@@ -40,6 +40,8 @@
 #include "../../../../../../out/assets/tiled/beginning-fields-objects/selected/map_bundle.h"
 #include "../../../../../../out/assets/tiled/beginning-fields-objects/selected/objects.h"
 #include "../../../../../../out/assets/tiled/beginning-fields-objects/selected/collision.h"
+#include "../../../../../../out/assets/tiled/beginning-fields-objects/selected/collision_shapes.h"
+#include "../../../../../../out/assets/tiled/beginning-fields-objects/selected/logic_objects.h"
 
 struct ExecBase* SysBase = nullptr;
 
@@ -67,8 +69,7 @@ extern "C" const unsigned char g_tiled_bank[];
 extern "C" const unsigned int g_tiled_bank_size;
 
 // Arte de los props en hoja par interleaved (imagen+máscara+guardas), 6 planos.
-// Un `Sprite`/`Bob` con esta hoja dibuja el objeto en UN blit cookie-cut.
-__asm__(".section tiled_obj_pair.MEMF_CHIP, \"aw\"\n"
+__asm__(".section object_pair.MEMF_CHIP, \"aw\"\n"
 	".globl g_object_pair\ng_object_pair:\n"
 	".align 2\n"
 	".incbin \"out/assets/tiled/beginning-fields-objects/selected/object_pair.bin\"\n"
@@ -302,7 +303,11 @@ struct Walker {
 	[[nodiscard]] eng::s16 foot_y() const noexcept {
 		return static_cast<eng::s16>(y + static_cast<eng::s16>(kActorH));
 	}
-	void update() noexcept {
+	/// Avanza un píxel por eje. Si la posición candidata choca con la máscara o
+	/// una shape del nivel, ese eje no se aplica y se salta el waypoint para no
+	/// quedar bloqueado en una ruta predefinida.
+	/// \param level nivel con colisión ligada; sin colisión se mueve igual.
+	void update(const eng::Level& level) noexcept {
 		// Ruta en mundo (píxeles). El tramo x=272 cruza el pie del árbol ordenado
 		// (id 43): y=55..65 queda detrás (pie < 90) y y=66..80 delante. El tramo
 		// (280,170) cruza el borde derecho del cartel con el pie del actor por
@@ -314,9 +319,19 @@ struct Walker {
 			190, 190, 160, 190, 60, 55, 65, 80, 80, 170, 190, 190, 190, 190};
 		const eng::s16 tx = kPathX[target];
 		const eng::s16 ty = kPathY[target];
-		if (x != tx) x = static_cast<eng::s16>(x + (tx > x ? 1 : -1));
-		if (y != ty) y = static_cast<eng::s16>(y + (ty > y ? 1 : -1));
-		if (x == tx && y == ty) target = static_cast<eng::u8>((target + 1u) % kPathCount);
+		const eng::s16 nx = x != tx ? static_cast<eng::s16>(x + (tx > x ? 1 : -1)) : x;
+		const eng::s16 ny = y != ty ? static_cast<eng::s16>(y + (ty > y ? 1 : -1)) : y;
+		bool blocked = false;
+		if (nx != x) {
+			if (level.rect_free(nx, y, kActorVisibleW, kActorH)) x = nx;
+			else blocked = true;
+		}
+		if (ny != y) {
+			if (level.rect_free(x, ny, kActorVisibleW, kActorH)) y = ny;
+			else blocked = true;
+		}
+		if (blocked) target = static_cast<eng::u8>((target + 1u) % kPathCount);
+		else if (x == tx && y == ty) target = static_cast<eng::u8>((target + 1u) % kPathCount);
 		++tick;
 		if ((tick & 7u) == phase) step ^= 1u;
 	}
@@ -336,7 +351,6 @@ struct DemoGame {
 	eng::Level::LayerView m_layer {};
 	eng::map::MapObjectsView m_objects {};
 	eng::map::TileCollisionView m_collision {};
-	const eng::map::MapObjectView* m_sign = nullptr;
 
 	playfield::XlimitedScene<kScrollConsts, eng::Level::LayerView> scene {};
 	playfield::XlimitedSceneConfigT<eng::Level::LayerView> scene_cfg {};
@@ -352,6 +366,7 @@ struct DemoGame {
 	eng::graphics::MapSpriteCache<4> m_actor_cache {};
 	eng::u16 m_actor_cache_index[2][2] {{0xffffu, 0xffffu}, {0xffffu, 0xffffu}};
 	eng::graphics::Sprite m_prop_sprites[TILED_MAP_OBJECT_IMAGE_COUNT] {};
+	eng::map::StaticObjectLayer m_static_objects {};
 	eng::graphics::BobTarget m_bob_target {};
 	eng::u16 m_stat_props = 0u;
 	eng::u16 m_stat_actors = 0u;
@@ -493,16 +508,6 @@ struct DemoGame {
 						      placement, view.ring_height);
 	}
 
-	bool draw_prop(eng::graphics::FramePlan& frame_plan, const eng::map::MapObjectView& object) {
-#if defined(DEMO_BLIT_STATS)
-		++m_stat_props;
-#endif
-		const eng::map::MapObjectImageView& image = m_objects.image_of(object);
-		const bool ok = draw_sprite(frame_plan, m_prop_sprites[object.image], image.width, object.x, object.y);
-		if (ok) eng::debug::metrics.add(eng::debug::Metric::ObjectDraws, 1u);
-		return ok;
-	}
-
 	eng::graphics::MapSpriteView actor_view() const noexcept {
 		return scene.map_sprite_view(m_bob_target.width, m_bob_target.height);
 	}
@@ -535,28 +540,7 @@ struct DemoGame {
 		       walker.x + static_cast<eng::s16>(kActorVisibleW) > 300;
 	}
 
-	bool behind_sign(const Walker& walker) const {
-		if (m_sign == nullptr) return false;
-		return walker.foot_y() < m_sign->foot_y &&
-		       walker.x < static_cast<eng::s16>(m_sign->x + m_sign->w) &&
-		       walker.x + static_cast<eng::s16>(kActorVisibleW) > m_sign->x &&
-		       walker.y < static_cast<eng::s16>(m_sign->y + m_sign->h) &&
-		       walker.y + static_cast<eng::s16>(kActorH) > m_sign->y;
-	}
 
-	/// Repinta el cartel después del actor cuando el actor va por detrás. La
-	/// base ya lo contiene, pero el overlay es necesario para que la silueta
-	/// del cartel tape parcialmente al actor; usa cookie-cut, no un rectángulo.
-	bool draw_sign_overlay(eng::graphics::FramePlan& frame_plan) {
-		if (m_sign == nullptr) return true;
-		const eng::map::MapObjectImageView& image = m_objects.image_of(*m_sign);
-		const bool ok = draw_sprite(frame_plan, m_prop_sprites[m_sign->image],
-					    image.width, m_sign->x, m_sign->y);
-#if defined(DEMO_BLIT_STATS)
-		if (ok) ++m_stat_occluders;
-#endif
-		return ok;
-	}
 
 	/// Repinta el guardia estático únicamente cuando el móvil pasa por detrás.
 	/// La base ya contiene al guardia; este blit sin save-under cubre la parte
@@ -641,6 +625,9 @@ struct DemoGame {
 		m_collision.bind({kTileCollision, sizeof(kTileCollision)}, TILED_COLLISION_W,
 				 TILED_COLLISION_H);
 		m_level.bind_collision(m_collision);
+#if TILED_COLLISION_SHAPE_COUNT > 0
+		m_level.bind_shapes({kTileCollisionShapes, TILED_COLLISION_SHAPE_COUNT});
+#endif
 		m_objects = eng::map::MapObjectsView {
 			eng::Span<const eng::map::MapObjectView> {kMapObjects, TILED_MAP_OBJECT_COUNT},
 			eng::Span<const eng::map::MapObjectImageView> {kMapObjectImages, TILED_MAP_OBJECT_IMAGE_COUNT},
@@ -650,9 +637,8 @@ struct DemoGame {
 			return;
 		}
 		m_level.bind_objects(m_objects);
-		for (eng::u16 i = 0u; i < m_objects.count(); ++i) {
-			if (m_objects.object(i).id == 89u) m_sign = &m_objects.object(i);
-		}
+		m_level.bind_logic_objects(eng::map::MapLogicObjectsView {
+			eng::Span<const eng::map::MapLogicObjectView> {kMapLogicObjects, TILED_MAP_LOGIC_COUNT}});
 		build_palette(m_level);
 		if (!upload_actor_art(backend) || !build_actor_pair_sprites(backend) ||
 		    !init_actor_cache(backend) || !build_prop_sprites()) {
@@ -684,6 +670,8 @@ struct DemoGame {
 			return;
 		}
 		m_bob_target = scene.sprite_context().targets[0];
+		m_static_objects.bind(m_objects, eng::Span<const eng::graphics::Sprite> {
+			m_prop_sprites, TILED_MAP_OBJECT_IMAGE_COUNT});
 		if (!scene.fill(backend, plan)) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::Fill);
 			return;
@@ -693,21 +681,18 @@ struct DemoGame {
 			return;
 		}
 		scene.bg().set_camera(kCameraX, kCameraY);
-		// El cartel es estático: se pinta una vez en el anillo. El explorador
-		// móvil lo cruza por delante; el cartel sigue disponible como occluder
-		// para cualquier actor con pie menor que 203.
-		if (m_sign != nullptr) {
-			plan.clear();
-			if (!draw_prop(plan, *m_sign)) {
-				eng::debug::mark_failed(g_eng_run_status, Fail::ObjectDraw);
-				return;
-			}
-			if (plan.blit_job_count() != 0u && !backend.execute_frame_plan(plan)) {
-				eng::debug::mark_failed(g_eng_run_status, Fail::Blitter);
-				return;
-			}
-			plan.clear();
+		// Todos los props estáticos (incluido el cartel) se pintan una sola vez.
+		// El actor solo paga su save-under; los props no se reblitean por frame.
+		plan.clear();
+		if (!m_static_objects.draw_static(plan, m_bob_target, actor_view())) {
+			eng::debug::mark_failed(g_eng_run_status, Fail::ObjectDraw);
+			return;
 		}
+		if (plan.blit_job_count() != 0u && !backend.execute_frame_plan(plan)) {
+			eng::debug::mark_failed(g_eng_run_status, Fail::Blitter);
+			return;
+		}
+		plan.clear();
 		// El explorador de guardia es estático: se pinta una vez en el anillo.
 		// Cuando el móvil queda por detrás, se repinta solo su silueta encima;
 		// no se oculta el actor ni se paga su save-under por frame.
@@ -748,7 +733,7 @@ struct DemoGame {
 #endif
 		DEMO_PROF_BEGIN(0u);
 		for (auto& walker : m_walkers) {
-			if (walker.active) walker.update();
+			if (walker.active) walker.update(m_level);
 		}
 		DEMO_PROF_END(0u);
 
@@ -765,48 +750,32 @@ struct DemoGame {
 		DEMO_PROF_END(1u);
 		DEMO_PROF_BEGIN(2u);
 
-		// Orden de pintado: props antes del actor cuyo pie es menor; después el
-		// actor; el resto de props; y por último los occluders (siempre encima).
+		// Los props estáticos ya están en el anillo; aquí solo se pintan
+		// los actores y se reestampan los props que queden delante de alguno.
 		eng::u8 order[2] = {0u, 1u};
 		if (m_walkers[order[0]].foot_y() > m_walkers[order[1]].foot_y()) {
 			const eng::u8 t = order[0];
 			order[0] = order[1];
 			order[1] = t;
 		}
-		eng::u16 cursor = 0u;
-		const eng::u16 fg_count = m_objects.foreground_count();
 		for (eng::u8 k = 0u; k < 2u; ++k) {
 			Walker& walker = m_walkers[order[k]];
 			if (!walker.active) continue;
-			while (cursor < fg_count &&
-			       m_objects.object(cursor).sort_key() <= walker.foot_y()) {
-				if (!draw_prop(plan, m_objects.object(cursor))) {
-					ready = false;
-					eng::debug::mark_failed(g_eng_run_status, Fail::ObjectDraw);
-					return;
-				}
-				++cursor;
-			}
 			if (!draw_actor(plan, walker, order[k])) {
 				ready = false;
 				eng::debug::mark_failed(g_eng_run_status, Fail::ObjectDraw);
 				return;
 			}
 		}
-		while (cursor < fg_count) {
-			if (!draw_prop(plan, m_objects.object(cursor))) {
-				ready = false;
-				eng::debug::mark_failed(g_eng_run_status, Fail::ObjectDraw);
-				return;
-			}
-			++cursor;
-		}
-		for (auto& walker : m_walkers) {
-			if (walker.active && behind_sign(walker) && !draw_sign_overlay(plan)) {
-				ready = false;
-				eng::debug::mark_failed(g_eng_run_status, Fail::ObjectDraw);
-				return;
-			}
+		const eng::map::ActorFootprint actors[2] {
+			{m_walkers[0].x, m_walkers[0].y, kActorVisibleW, kActorH, m_walkers[0].foot_y(), m_walkers[0].active},
+			{m_walkers[1].x, m_walkers[1].y, kActorVisibleW, kActorH, m_walkers[1].foot_y(), m_walkers[1].active},
+		};
+		if (!m_static_objects.draw_overlays(plan, m_bob_target, actor_view(),
+						      eng::Span<const eng::map::ActorFootprint> {actors, 2u})) {
+			ready = false;
+			eng::debug::mark_failed(g_eng_run_status, Fail::ObjectDraw);
+			return;
 		}
 		// El guardia de la base es estático; solo se repinta cuando el móvil
 		// cruza por detrás. Así la oclusión es parcial y continua.
@@ -814,17 +783,6 @@ struct DemoGame {
 			ready = false;
 			eng::debug::mark_failed(g_eng_run_status, Fail::ObjectDraw);
 			return;
-		}
-		for (eng::u16 i = fg_count; i < m_objects.count(); ++i) {
-			if (m_objects.object(i).id == 89u) continue; // el cartel está horneado
-#if defined(DEMO_BLIT_STATS)
-			++m_stat_occluders;
-#endif
-			if (!draw_prop(plan, m_objects.object(i))) {
-				ready = false;
-				eng::debug::mark_failed(g_eng_run_status, Fail::ObjectDraw);
-				return;
-			}
 		}
 		DEMO_PROF_END(2u);
 		if constexpr (eng::debug::metrics_enabled) {
@@ -859,28 +817,29 @@ struct DemoGame {
 		// Los buffers de save-under son fuente/destino de los blits del plan:
 		// solo se devuelven al banco después de ejecutarlo.
 		m_actor_cache.tick();
-		DEMO_PROF_BEGIN(4u);
-		if (!scene.compose()) {
-			ready = false;
-			eng::debug::mark_failed(g_eng_run_status, Fail::ComposeFrame);
-			return;
-		}
-		DEMO_PROF_END(4u);
-		DEMO_PROF_BEGIN(5u);
-		eng::util::TextLine<96> stats;
-		stats << "F=" << context.frame.frame_index << " SPLIT=" << cursor
-		      << " A0=" << m_walkers[0].foot_y() << " A1=" << m_walkers[1].foot_y();
+		// La cámara y la Copperlist son fijas: solo se recompone/reinstala al
+		// arrancar. Los blits del actor escriben en el anillo ya publicado.
+		eng::u16 split = m_objects.foreground_count();
+		host_hud.tick(context.frame.frame_index, eng::debug::prof_clock());
+		if ((context.frame.frame_index & 15u) == 0u) {
+			DEMO_PROF_BEGIN(5u);
+			eng::util::TextLine<96> stats;
+			stats << "F=" << context.frame.frame_index << " SPLIT=" << split
+			      << " A0=" << m_walkers[0].foot_y() << " A1=" << m_walkers[1].foot_y()
+			      << " C=" << static_cast<eng::u16>(m_level.collision().shapes().size())
+			      << " L=" << m_level.stats().logic_objects;
 #if defined(DEMO_BLIT_STATS)
-		stats << " J=" << budget.jobs << " W=" << budget.words
-		      << " P=" << m_stat_props << " A=" << m_stat_actors << " O=" << m_stat_occluders;
+			stats << " J=" << budget.jobs << " W=" << budget.words
+			      << " P=" << m_stat_props << " A=" << m_stat_actors << " O=" << m_stat_occluders;
 #endif
-		host_hud.draw(backend.debug(), "208 TILED OCCLUSION", kVersion,
-			      context.frame.frame_index, eng::debug::prof_clock(), stats.c_str());
-		DEMO_PROF_END(5u);
+			host_hud.draw(backend.debug(), "208 TILED OCCLUSION", kVersion,
+				      context.frame.frame_index, eng::debug::prof_clock(), stats.c_str());
+			DEMO_PROF_END(5u);
+		}
 	}
 
 	void render(eng::amiga::AmigaBackend& backend, eng::GameContext& context) {
-		if (ready) scene.install(backend);
+		// El display y la Copperlist se publicaron en el arranque; no se reinstalan por frame.
 		eng::debug::probe_when_ready(g_eng_run_status, context.frame.frame_index);
 	}
 };
@@ -893,6 +852,9 @@ int main() {
 	eng::amiga::AmigaBackend backend {};
 	DemoGame game {};
 	eng::Engine engine {backend, game};
-	engine.run_frames_polling(0xffffu);
+	// Sincronización por IRQ/VBlank: el bucle espera la señal del mini-SO
+	// en vez de sondear VPOSR; el sondeo añadía overhead al frame.
+	if (!backend.takeover_system()) return 0;
+	engine.run_frames(0xffffu);
 	return 0;
 }

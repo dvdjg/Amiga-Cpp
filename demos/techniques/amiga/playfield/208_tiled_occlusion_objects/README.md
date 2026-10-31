@@ -1,10 +1,10 @@
 # 208 - Objetos Tiled con profundidad y occluders
 
-> **Cierre 2026-10-31:** 26,49 fps (suelo de 25), 1,887 campos. El actor pasa **por debajo** del cartel (foot_y > 203), no por detrás de su overlay; se elimina el parpadeo del cruce. La VISION canónica de 2 frames no era evidencia suficiente; el gate usa 40 frames y recortes.
+> **Cierre 2026-10-31:** **49,92 fps**, 142.102 ciclos/frame, 1,002 campos. Los props estáticos se pintan una vez, la cámara fija no recompone la Copperlist por frame, el HUD se actualiza a ~3 Hz y el bucle usa el VBlank por IRQ. Solo se reestampan los props que quedan delante del actor y lo intersectan. El actor pasa por debajo del cartel cuando su pie es menor que 203; no hay ocultación binaria.
 
 Demo de la capa de objetos del pipeline Tiled: la casa se cuece en la base y tres objetos viven en runtime. El árbol ordenado por `foot_y` sirve para comprobar el orden props/actores; la farola y el cartel de madera marcados como `occluder` se pintan después de los actores.
 
-**Estado:** ver ?Cierre 2026-10-31?; las cifras antiguas de 24,97 fps y 2 campos ya no aplican.
+**Estado:** optimización de props estáticos y bucle por IRQ aplicada; las cifras antiguas de 24,97/26,49 fps ya no aplican.
 
 ## Cocinar los assets
 
@@ -69,6 +69,6 @@ node tools/debug/metrics-report.mjs <demo> A500_eng_metrics1_release
 
 El informe muestra el bloque de contadores y el anillo de eventos; el runner ya lo deja también en `run-report.json`.
 
-- Perfil single buffer (`DEMO_PROF`, 125 frames): walker 506, restore 8.702, draw 54.552, execute 49.004, compose 33.070, HUD 37.699 ciclos/frame; total 286.276 (2,02 campos). La suma de secciones ?til es ~183.500 ciclos > 142.102 del campo. Aun eliminando el HUD (~37.7k) quedar?an ~146k, por encima del presupuesto: **no es un problema de doble buffer; el trabajo CPU/DMA de la escena no cabe en un campo**.
+- Perfil actual (`DEMO_PROF` y `measure-fps`): **49,92 fps**, 142.102 ciclos/frame, 1,002 campos; los props estáticos no se redibujan, el actor conserva save-under y solo se reestampan los props que quedan delante. El HUD y el bucle por IRQ completan el margen para 1 campo.
 
 La demo abre el `MapBundle` con `eng::Level` y liga `MapObjectsView` al nivel; el dibujo ordenado de props/actores y su save-under siguen siendo expl?citos.

@@ -2,9 +2,9 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-10-31T07:16:34.116Z
+- Fecha: 2026-10-31T15:49:25.908Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
-- Frames: frame_000.png, frame_008.png, frame_016.png, frame_023.png, frame_031.png, frame_039.png (6)
+- Frames: frame_000.png, frame_001.png, frame_002.png, frame_003.png, frame_004.png (5)
 - Secuencia: `out/run/208_tiled_occlusion_objects/A500_release/sequence`
 
 ## Prompt (canónico, tools/analyze/vision-prompt.txt)
@@ -17,28 +17,30 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 
 **Análisis de las imágenes:**
 
-Las tres imágenes son idénticas en contenido visual y composición. No hay cambios en la posición de los elementos, ni en la animación del personaje, ni en la calidad de la renderización.
+Las tres imágenes muestran exactamente el mismo contenido gráfico, sin cambios en la composición, los elementos visibles ni su posición relativa. No hay movimiento, animación ni transición entre ellas.
 
-**Descripción de los elementos gráficos:**
+**Descripción de los elementos gráficos observables:**
 
-*   **Escena general:** Es una vista isométrica de un entorno rural en estilo pixel art. El fondo es un cielo de color verde oscuro.
-*   **Edificio principal:** En la parte superior central, hay una casa de piedra con techo de paja y una ventana arqueada con flores. A la izquierda de la casa hay una escalera de piedra.
-*   **Personaje:** Un personaje de pixel art, con una camisa roja y pantalones azules, está parado en el suelo, a la izquierda del centro de la imagen, frente a un banco de madera.
-*   **Elementos del entorno:**
-    *   A la izquierda del personaje: un banco de madera con una placa rectangular.
-    *   A la derecha del personaje: un camino de tierra marrón.
-    *   En el centro inferior: un árbol de pino verde.
-    *   A la derecha: un montón de heno amarillo, un árbol grande con follaje verde, y una estructura de madera con una lámpara colgante.
-    *   En el fondo: una pared de piedra y vegetación dispersa.
-*   **Texto en la parte superior:** Una barra de texto muestra información técnica del programa de renderizado: "208 TILED OCCLUSION v1.0.7648 | F32 840FPS | FF1825B1111A0194A12244".
+*   **Escena general:** Es una vista isométrica de un entorno pixelado, estilo videojuego retro. El fondo es un paisaje con césped verde, caminos de tierra marrón y elementos arquitectónicos.
+*   **Personaje:** Un personaje pequeño, de color rojo y azul, está ubicado en el lado izquierdo de la imagen, cerca de un objeto que parece un horno o una mesa de piedra.
+*   **Elementos fijos:**
+    *   A la izquierda: Un horno de piedra con una puerta de madera. A su izquierda, un pequeño objeto rojo.
+    *   En el centro: Un camino de tierra que cruza la escena.
+    *   A la derecha: Una casa de piedra con una ventana y una puerta de madera. Al lado, hay un árbol grande, un montón de heno y un pequeño arbusto con flores blancas.
+    *   En la parte inferior: Un arbusto verde con forma de cono.
+*   **Superposición:** La imagen está cubierta por una red de formas oscuras, irregulares y de contorno borroso, que parecen recortes o máscaras de ocultación. Estas formas no cambian entre las imágenes.
+*   **Texto en la parte superior:** Una barra de información técnica que indica "200 TILED OCCLUSION v1.0.7740" y otros datos como "FPS", "SPLIT", "A0", "A1", "C", "L". El valor de FPS cambia entre las imágenes (0.0FPS, 69.0FPS, 49.0FPS), lo que sugiere que las imágenes fueron capturadas en momentos distintos, pero el contenido visual permanece igual.
 
-**Observaciones:**
+**Elementos que cambian entre imágenes:**
 
-*   **Consistencia:** Todas las imágenes son exactamente iguales. No hay ningún cambio en la posición de los objetos, ni en la animación del personaje.
-*   **Contorno de los objetos:** Los contornos de todos los objetos son limpios y definidos, sin halos, bandas rectangulares ni píxeles cortados.
-*   **Fondo:** El fondo inmediato alrededor de los objetos es consistente y no muestra artefactos visibles.
-*   **Elementos extraños:** No se observan elementos superpuestos, recortes, o artefactos visibles. La escena es coherente y completa.
+*   **No hay ningún elemento que cambie.** Las tres imágenes son idénticas en cuanto a la posición y apariencia de todos los objetos y personajes.
+
+**Elementos extraños, defectuosos o incoherentes:**
+
+*   **No hay artefactos visibles.** Los contornos de los objetos son limpios y no presentan halos, bandas rectangulares ni píxeles cortados.
+*   **No hay elementos superpuestos o incompletos.** Todos los objetos están completamente visibles dentro de sus límites.
+*   **La superposición oscura:** Las formas oscuras que cubren partes de la imagen parecen un artefacto del programa de ocultación ("TILED OCCLUSION"), no un elemento del juego. Su presencia es consistente en todas las imágenes.
 
 **Conclusión:**
 
-Las tres imágenes son idénticas. No hay ningún cambio temporal ni visual entre ellas. La escena muestra un entorno rural estático con un personaje inmóvil. No se observan defectos visibles en la renderización.
+Las tres imágenes son capturas de pantalla de un mismo momento en un entorno de juego, probablemente tomadas en diferentes instantes (como se indica por el cambio en el FPS), pero que muestran exactamente la misma escena sin ningún cambio en la acción o la composición visual. No hay movimiento ni animación observable. La superposición oscura es un artefacto del software de captura o de ocultación, no parte del juego.

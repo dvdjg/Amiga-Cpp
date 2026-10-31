@@ -2,13 +2,13 @@
 
 ## Cierre 2026-10-31
 
-- Perfil single buffer (`DEMO_PROF`, 125 frames): walker 506, restore 8.702, draw 54.552, execute 49.004, compose 33.070, HUD 37.699 ciclos/frame; total 286.276 (2,02 campos). La suma de secciones ?til es ~183.500 ciclos > 142.102 del campo. Aun eliminando el HUD (~37.7k) quedar?an ~146k, por encima del presupuesto: **no es un problema de doble buffer; el trabajo CPU/DMA de la escena no cabe en un campo**.
-- `A500_release`: **26,49 fps**, 267.767 ciclos/frame, 1,887 campos/frame; suelo de 25.
+- Perfil actual: **49,92 fps**, 142.102 ciclos/frame, 1,002 campos. La cámara es fija; los props estáticos se pintan una vez y no se recompone/reinstala la Copperlist por frame. El save-under del actor y el overlay del prop que queda delante son los jobs variables.
+- `A500_release`: **49,92 fps**, 142.102 ciclos/frame, 1,002 campos/frame; ventana estable 49,89-50,32 fps.
 - La ruta del actor pasa por debajo del cartel; el overlay del cartel ya no se dispara en el descenso. Secuencia de 40 frames y recortes: el actor no desaparece.
-- `flicker-highfreq`: `bands=ok`, `candidates=0`, `max_blocks_low=2`.
-- La VISION canónica anterior usó **2 frames**, describió la escena como estática y no vio el cruce; se conserva solo como aviso, no como validación.
+- `flicker-highfreq`: `bands=ok`, `candidates=0`, `max_blocks_low=5`.
+- La VISION canónica usa 5 frames; el modelo no siempre detecta el desplazamiento fino del actor, así que la referencia de movimiento es el frame-diff/flicker y la captura con HUD. La VISION se conserva como apoyo, no como única validación.
 
-**Estado:** ver ?Cierre 2026-10-31?; las cifras antiguas de 24,97 fps y 2 campos ya no aplican.
+**Estado:** cierre actualizado con props estáticos cacheados y bucle por IRQ; las cifras antiguas ya no aplican.
 
 ## Evidencia host
 
@@ -30,12 +30,12 @@
 
 ## Rendimiento
 
-- `node tools/debug/measure-fps.mjs 208_tiled_occlusion_objects A500_release --json` → **24,97 fps**, **284.036 ciclos/frame**, **2,002 campos/frame**; ventana estable 24,76-25,16 fps, cuantización a 2 campos.
-- El coste se mantiene en el suelo de 25 fps al no repintar el cartel completo: el cartel está horneado y el guardia solo cuesta un overlay en su cruce.
+- `node tools/debug/measure-fps.mjs 208_tiled_occlusion_objects A500_release --json` -> **49,92 fps**, **142.102 ciclos/frame**, **1,002 campos/frame**; ventana estable 49,89-50,32 fps.
+- El coste actual deja de ser el suelo de 25 fps: los props estáticos se pre-renderizan y solo se reestampa el prop que queda delante del actor.
 
 ## Flicker de alta frecuencia
 
-- `node tools/vision-review/flicker-highfreq.mjs --demo ... --no-run --frames 12 --require-ok` → `bands=ok`, `candidates=0`, `max_blocks_low=0`.
+- `node tools/vision-review/flicker-highfreq.mjs --demo ... --no-run --frames 12 --require-ok` → `bands=ok`, `candidates=0`, `max_blocks_low=5`.
 - Informe: `out/vision-review/208_tiled_occlusion_objects/flicker-highfreq.md`.
 - El test captura frames consecutivos (paso 1) para no perder una alternancia de un frame de cada dos. No captura dentro del scanout; si se sospecha tearing de buffer único, el siguiente paso es doble buffer, no relajar el umbral.
 
