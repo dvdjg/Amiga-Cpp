@@ -152,7 +152,7 @@ public:
 		return eng::map::kInvalidMapLayer;
 	}
 
-	/// P?ginas residentes del banco de tiles y pin l?gico para el futuro
+	/// Páginas residentes del banco de tiles y pin lógico para el futuro
 	/// `TilePageCache` con desalojo/streaming.
 	[[nodiscard]] constexpr eng::map::TilePageCache& pages() noexcept { return m_pages; }
 	[[nodiscard]] constexpr const eng::map::TilePageCache& pages() const noexcept { return m_pages; }
