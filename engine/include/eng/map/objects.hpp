@@ -35,8 +35,14 @@ namespace eng::map {
 
 /// Rol de un objeto de runtime.
 enum class MapObjectKind : u8 {
-	Foreground = 0, ///< participa en el orden por profundidad con los actores
-	Occluder = 1,   ///< se dibuja después de todos los actores (copa/alero)
+	Foreground = 0, ///< participa en el orden por profundidad con los actores.
+	Occluder = 1,   ///< se dibuja después de todos los actores (copa/alero).
+	Spawn = 2,      ///< punto de aparición; no se dibuja por sí solo.
+	Trigger = 3,    ///< zona de evento de gameplay.
+	Collider = 4,   ///< forma de colisión sin arte asociado.
+	Door = 5,       ///< mecanismo de puerta/portal.
+	Mechanism = 6,  ///< mecanismo interactivo genérico.
+	Decor = 7,      ///< decorado sin orden de actor.
 };
 
 /// Clave de profundidad declarada por el artista.
@@ -201,7 +207,7 @@ public:
 	[[nodiscard]] constexpr const MapObjectImageView& image_of(const MapObjectView& object) const noexcept {
 		return m_images[object.image];
 	}
-	/// ¿El objeto `index` tiene animación con más de un frame?
+	/// ¿El objeto `index` tiene animación con más de un frame
 	[[nodiscard]] constexpr bool animated(u16 index) const noexcept {
 		return index < m_animations.size() && m_animations[index].frame_count > 1u;
 	}
@@ -221,6 +227,16 @@ public:
 	/// lectura habitual de un sprite que se apoya en el mismo pie.
 	/// \param key `foot_y` (o clave equivalente) del actor.
 	/// \returns índice en `[0, foreground_count]`.
+	/// Cuenta objetos de un tipo lógico; O(n), para setup/consulta.
+	[[nodiscard]] constexpr u16 count_of(MapObjectKind kind) const noexcept {
+		u16 n = 0u;
+		for (u16 i = 0u; i < count(); ++i) if (m_objects[i].kind == kind) ++n;
+		return n;
+	}
+
+	/// Primer índice de `foreground` con `sort_key() > key`.
+	/// \param key clave de profundidad del actor (p. ej. `foot_y`).
+	/// \return índice en `[0, foreground_count]`.
 	[[nodiscard]] constexpr u16 upper_bound_foreground(s16 key) const noexcept {
 		u16 lo = 0u;
 		u16 hi = m_foreground;

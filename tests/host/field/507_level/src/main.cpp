@@ -156,6 +156,8 @@ int main() {
 	level.bind_objects(object_view);
 	ok &= check(level.has_objects() && level.stats().objects == 1u,
 		    "objetos en Level");
+	ok &= check(level.objects().count_of(eng::map::MapObjectKind::Foreground) == 1u,
+		    "tipos de objeto");
 
 	const eng::playfield::TileLayerBinding layers[] = {
 		{0u, eng::playfield::TileLayerMode::Overlay, false, 0u},

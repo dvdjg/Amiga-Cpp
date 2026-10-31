@@ -35,6 +35,12 @@ function test(name, fn) {
 	}
 }
 
+function fnv1a(buffer) {
+	let hash = 0x811c9dc5;
+	for (const byte of buffer) { hash ^= byte; hash = Math.imul(hash, 0x01000193) >>> 0; }
+	return hash >>> 0;
+}
+
 function run(script, args) {
 	const result = spawnSync(process.execPath, [script, ...args], { cwd: ROOT, encoding: 'utf8' });
 	if (result.status !== 0) throw new Error(`${path.basename(script)} falló\n${result.stdout}\n${result.stderr}`);
@@ -125,6 +131,9 @@ try {
 		assert.deepEqual(tiles.palette[7], [0, 0, 0]);
 		const raw = fs.readFileSync(path.join(out, 'profiles', '8c', 'tilebank.raw.bin'));
 		assert.equal(Math.max(...raw), 5);
+		assert.equal(fnv1a(raw), 0xa5e43669);
+		const reconstruct = fs.readFileSync(path.join(out, 'profiles', '8c', 'reconstruct.png'));
+		assert.equal(fnv1a(reconstruct), 0x015ac823);
 	});
 
 	test('compose: objetos foreground no se hornean', () => {
