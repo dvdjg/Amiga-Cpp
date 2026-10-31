@@ -192,6 +192,18 @@ Medido en `room_1` (franja de arena, filas 96-144): los saltos de salida >0.05 O
 
 Notas de la fuente: las salas originales miden entre 8×144 y 1008×144 (42 son 320×144; hay panorámicas de 960/1008 px) y ahora **todas conservan su tamaño** con `--no-scale`. El PNG de preview se escribe al doble (2×2 en lores/HAM), así que una sala de 960×144 produce un preview de 1920×288, pero los datos codificados siguen siendo 960×144. Las salas casi vacías (22, 58, 88, 90 y las de 8 px) dan PSNR `inf` y S2 100 porque el origen tiene un solo color.
 
+## Adaptador de viewers (`png2amiga-viewer-to-asset.mjs`)
+
+`tools/assets/png2amiga-viewer-to-asset.mjs` convierte el `.cpp` de un viewer `png2amiga` (paleta, copperlist y planos embebidos) en binarios listos para el engine, sin volver a ejecutar el codificador. Autodetecta el prefijo `<name>_planes`/`<name>_copper`, acepta `--strips` y `--sliced` y detecta HAM por la cabecera; valida la forma regular (62 palabras por línea y WAITs en `vp=44+y` con hpos `0x38`/`0xE0`) y falla si el viewer cambia. Emite `<name>_planes.bin`, `<name>_strips.bin` (pares COLOR/RGB444) y `<name>_asset.h` con `kDpf`, `kHam`, `kPaletteCount` y los `extern` de los binarios. `--self-test` cubre una muestra strips y otra sliced.
+
+```bash
+node tools/assets/png2amiga-viewer-to-asset.mjs \
+  --input assets/amiga/fromthe/fromthe.cpp --name fromthe --out out/assets/fromthe
+node tools/assets/png2amiga-viewer-to-asset.mjs --self-test
+```
+
+La demo de referencia es `demos/techniques/amiga/playfield/212_dpf_strips_background` (fondo DPF 3+3 de 320x427, ventana runtime y scroll vertical).
+
 ## Limitaciones y trampas
 
 - `--strips` **no escribe `.iff` ni `.raw`**: los MOVEs de Copper no caben en ILBM; usa `.h` o `.cpp`.

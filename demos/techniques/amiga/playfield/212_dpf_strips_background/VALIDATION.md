@@ -8,6 +8,7 @@ Informe de validación (F3/F4/F5 de `docs/guides/methodology/PROCEDIMIENTO_DEMOS
 |---|---|---|---|
 | build | `build-demo.sh … --debug` | OK | sin warnings de la demo |
 | fps debug | `node tools/debug/measure-fps.mjs 212_dpf_strips_background A500_debug --json` | **49,92 fps**, 1,002 campos/frame, 142.102 ciclos/frame, 8/8 ventanas estables | 50 fps; el frame cabe en 1 campo |
+| ventana runtime | `bash tools/run-host-tests.sh tests/host/field/512_palette_strip_scroll` | OK: 2 y 3 sobre 4 líneas; 0 rechazado | la altura es `Config::window_height`, no un parámetro de plantilla |
 | secuencia | `run-demo.sh … --settle-ms 1000 --sequence-frames 6 --sequence-interval-ms 800` | 6 frames, `Y` creciente y luego decreciente | scroll activo y determinista |
 | visión | `vision-final.mjs 212_dpf_strips_background …/sequence --frames 5` | ser mecánico/cósmico, contornos limpios, sin artefactos | ver `src/VISION.md` (respuesta cruda) |
 | sonda roja | build `DEMO_FLAGS=-DK212_PROBE_RED` | la ventana se vuelve roja | los MOVEs de tira llegan al área visible |
