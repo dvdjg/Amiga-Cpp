@@ -363,8 +363,20 @@ struct DemoGame {
 	eng::map::MapObjectsView m_objects {};
 	eng::map::TileCollisionView m_collision {};
 
+	using Scene = playfield::XlimitedScene<kScrollConsts, eng::Level::LayerView>;
+	using Presenter = playfield::LevelPresenter<kScrollConsts, eng::amiga::AmigaBackend>;
+	struct FramePass final : playfield::LevelFramePass<Scene> {
+		DemoGame* game = nullptr;
+		explicit FramePass(DemoGame& owner) noexcept : game(&owner) {}
+		bool draw_actors(eng::graphics::FramePlan& plan, eng::Level&, Scene&) override;
+		bool after_actors(eng::graphics::FramePlan& plan, eng::Level&, Scene&,
+				  eng::Span<const eng::graphics::DirtyRect>) override;
+	};
+
 	playfield::XlimitedScene<kScrollConsts, eng::Level::LayerView> scene {};
 	playfield::XlimitedSceneConfigT<eng::Level::LayerView> scene_cfg {};
+	Presenter presenter {m_level, scene};
+	FramePass frame_pass {*this};
 	eng::graphics::FramePlan plan {};
 	eng::debug::HostHud host_hud {};
 
@@ -610,6 +622,41 @@ struct DemoGame {
 		return ok;
 	}
 
+	bool draw_actors_pass(eng::graphics::FramePlan& frame_plan) {
+		DEMO_PROF_BEGIN(1u);
+		for (eng::u8 slot = 0u; slot < 2u; ++slot) {
+			if (!restore_actor_under(frame_plan, slot)) return false;
+		}
+		DEMO_PROF_END(1u);
+		DEMO_PROF_BEGIN(2u);
+		eng::u8 order[2] = {0u, 1u};
+		if (m_walkers[order[0]].foot_y() > m_walkers[order[1]].foot_y()) {
+			const eng::u8 t = order[0];
+			order[0] = order[1];
+			order[1] = t;
+		}
+		for (eng::u8 k = 0u; k < 2u; ++k) {
+			Walker& walker = m_walkers[order[k]];
+			if (walker.active && !draw_actor(frame_plan, walker, order[k])) return false;
+		}
+		DEMO_PROF_END(2u);
+		return true;
+	}
+
+	bool after_actors_pass(eng::graphics::FramePlan& frame_plan) {
+		DEMO_PROF_BEGIN(2u);
+		const eng::map::ActorFootprint actors[2] {
+			{m_walkers[0].x, m_walkers[0].y, kActorVisibleW, kActorH, m_walkers[0].foot_y(), m_walkers[0].active},
+			{m_walkers[1].x, m_walkers[1].y, kActorVisibleW, kActorH, m_walkers[1].foot_y(), m_walkers[1].active},
+		};
+		if (!m_static_objects.draw_overlays(frame_plan, m_bob_target, actor_view(),
+						      eng::Span<const eng::map::ActorFootprint> {actors, 2u})) return false;
+		if (m_walkers[1].active && behind_guard(m_walkers[1]) &&
+		    !draw_guard_overlay(frame_plan)) return false;
+		DEMO_PROF_END(2u);
+		return true;
+	}
+
 	void init(eng::amiga::AmigaBackend& backend, eng::GameContext&) {
 		DEMO_PROF_INIT(8u);
 		DEMO_STAT_NAME(0u, "jobs");
@@ -740,6 +787,9 @@ struct DemoGame {
 			return;
 		}
 		scene.takeover(backend);
+		presenter.set_frame_pass(frame_pass);
+		presenter.set_static_display(true);
+		presenter.set_compose_each_frame(false);
 		ready = true;
 		eng::debug::mark_ready(g_eng_run_status, kReadyDetail);
 	}
@@ -759,86 +809,12 @@ struct DemoGame {
 		}
 		DEMO_PROF_END(0u);
 
-		plan.clear();
-		plan.set_blit_budget_limits({16384, 65536, 120, 512});
-		DEMO_PROF_BEGIN(1u);
-		for (eng::u8 slot = 0u; slot < 2u; ++slot) {
-			if (!restore_actor_under(plan, slot)) {
-				ready = false;
-				eng::debug::mark_failed(g_eng_run_status, Fail::ObjectDraw);
-				return;
-			}
-		}
-		DEMO_PROF_END(1u);
-		DEMO_PROF_BEGIN(2u);
-
-		// Los props estáticos ya están en el anillo; aquí solo se pintan
-		// los actores y se reestampan los props que queden delante de alguno.
-		eng::u8 order[2] = {0u, 1u};
-		if (m_walkers[order[0]].foot_y() > m_walkers[order[1]].foot_y()) {
-			const eng::u8 t = order[0];
-			order[0] = order[1];
-			order[1] = t;
-		}
-		for (eng::u8 k = 0u; k < 2u; ++k) {
-			Walker& walker = m_walkers[order[k]];
-			if (!walker.active) continue;
-			if (!draw_actor(plan, walker, order[k])) {
-				ready = false;
-				eng::debug::mark_failed(g_eng_run_status, Fail::ObjectDraw);
-				return;
-			}
-		}
-		const eng::map::ActorFootprint actors[2] {
-			{m_walkers[0].x, m_walkers[0].y, kActorVisibleW, kActorH, m_walkers[0].foot_y(), m_walkers[0].active},
-			{m_walkers[1].x, m_walkers[1].y, kActorVisibleW, kActorH, m_walkers[1].foot_y(), m_walkers[1].active},
-		};
-		if (!m_static_objects.draw_overlays(plan, m_bob_target, actor_view(),
-						      eng::Span<const eng::map::ActorFootprint> {actors, 2u})) {
-			ready = false;
-			eng::debug::mark_failed(g_eng_run_status, Fail::ObjectDraw);
-			return;
-		}
-		// El guardia de la base es estático; solo se repinta cuando el móvil
-		// cruza por detrás. Así la oclusión es parcial y continua.
-		if (m_walkers[1].active && behind_guard(m_walkers[1]) && !draw_guard_overlay(plan)) {
-			ready = false;
-			eng::debug::mark_failed(g_eng_run_status, Fail::ObjectDraw);
-			return;
-		}
-		DEMO_PROF_END(2u);
-		if constexpr (eng::debug::metrics_enabled) {
-			plan.finalize();
-			const eng::graphics::BlitBudget& b = plan.blit_budget();
-			eng::debug::metrics.set(eng::debug::Metric::BlitJobs, b.jobs);
-			eng::debug::metrics.set(eng::debug::Metric::BlitWords, b.words);
-			eng::debug::metrics.set(eng::debug::Metric::BlitMaskedJobs, b.masked_jobs);
-			eng::debug::metrics.set(eng::debug::Metric::BlitCopyJobs, b.copy_jobs);
-		}
-#if defined(DEMO_BLIT_STATS)
-		plan.finalize();
-		const eng::graphics::BlitBudget& budget = plan.blit_budget();
-		DEMO_STAT_VALUE(0u, budget.jobs);
-		DEMO_STAT_VALUE(1u, budget.words);
-		DEMO_STAT_VALUE(2u, budget.masked_jobs);
-		DEMO_STAT_VALUE(3u, budget.copy_jobs);
-		DEMO_STAT_VALUE(4u, m_stat_props);
-		DEMO_STAT_VALUE(5u, m_stat_actors);
-		DEMO_STAT_VALUE(6u, m_stat_occluders);
-		g_eng_frame_telemetry.frame = context.frame.frame_index;
-		g_eng_frame_telemetry.blit_jobs = budget.jobs;
-		g_eng_frame_telemetry.blit_words = static_cast<eng::u16>(budget.words > 0xffffu ? 0xffffu : budget.words);
-#endif
-		DEMO_PROF_BEGIN(3u);
-		if (plan.blit_job_count() != 0u && !backend.execute_frame_plan(plan)) {
-			ready = false;
-			eng::debug::mark_failed(g_eng_run_status, Fail::Blitter);
-			return;
-		}
-		DEMO_PROF_END(3u);
-		// Los buffers de save-under son fuente/destino de los blits del plan:
-		// solo se devuelven al banco después de ejecutarlo.
+		// El presenter externo ejecuta pass de actores + after_actors; el display
+		// y la Copperlist ya están publicados (208 usa cámara fija).
+		presenter.frame(backend);
 		m_actor_cache.tick();
+		const eng::graphics::BlitBudget& budget =
+			presenter.actor_plan().blit_budget();
 		// La cámara y la Copperlist son fijas: solo se recompone/reinstala al
 		// arrancar. Los blits del actor escriben en el anillo ya publicado.
 		eng::u16 split = m_objects.foreground_count();
@@ -865,6 +841,14 @@ struct DemoGame {
 		eng::debug::probe_when_ready(g_eng_run_status, context.frame.frame_index);
 	}
 };
+
+bool DemoGame::FramePass::draw_actors(eng::graphics::FramePlan& plan, eng::Level&, Scene&) {
+	return game->draw_actors_pass(plan);
+}
+bool DemoGame::FramePass::after_actors(eng::graphics::FramePlan& plan, eng::Level&, Scene&,
+				      eng::Span<const eng::graphics::DirtyRect>) {
+	return game->after_actors_pass(plan);
+}
 
 } // namespace
 

@@ -71,7 +71,20 @@ public:
 	using Scene = XlimitedScene<SC, eng::Level::LayerView>;
 	using Config = XlimitedSceneConfigT<eng::Level::LayerView>;
 
-	constexpr LevelPresenter() noexcept = default;
+	constexpr LevelPresenter() noexcept
+		: m_level(&m_owned_level), m_scene(&m_owned_scene),
+		  m_driver(m_owned_scene) {}
+
+	/// Presenter sobre un `Level` y una `XlimitedScene` ya creados por el juego.
+	/// El llamador conserva el arranque/pre-scroll de la escena; `begin` no
+	/// vuelve a hacer fill/compose. Pensado para demos con save-under/animator
+	/// propio que quieren el mismo pase de actores y `after_actors`.
+	/// \param level nivel abierto; debe sobrevivir al presenter.
+	/// \param scene escena ya configurada/arrancada; debe sobrevivir al presenter.
+	explicit LevelPresenter(eng::Level& level, Scene& scene) noexcept
+		: m_level(&level), m_scene(&scene), m_driver(m_owned_scene) {
+		m_external = true;
+	}
 
 	/// Abre el bundle y fija la geometría inicial de la escena. El llamador debe
 	/// completar `config()` con banco/paleta antes de registrar el presenter.
@@ -80,14 +93,15 @@ public:
 	/// \return `false` si el bundle no es válido.
 	[[nodiscard]] bool open(eng::Span<const eng::u8> bytes,
 				eng::LevelOpenOptions options = {}) noexcept {
-		if (!m_level.open(bytes, options)) return false;
+		if (m_external) return m_level->valid();
+		if (!m_level->open(bytes, options)) return false;
 		m_config.viewport_w = options.viewport_w;
 		m_config.viewport_h = options.viewport_h;
-		m_config.tile_width = m_level.asset().tile_width();
-		m_config.tile_height = m_level.asset().tile_height();
-		m_config.planes = m_level.asset().planes();
-		m_config.tileset_count = m_level.asset().tile_count();
-		m_config.map = m_level.base();
+		m_config.tile_width = m_level->asset().tile_width();
+		m_config.tile_height = m_level->asset().tile_height();
+		m_config.planes = m_level->asset().planes();
+		m_config.tileset_count = m_level->asset().tile_count();
+		m_config.map = m_level->base();
 		return true;
 	}
 
@@ -95,10 +109,10 @@ public:
 	/// opciones de composición antes de `App::add_level`.
 	[[nodiscard]] Config& config() noexcept { return m_config; }
 	[[nodiscard]] const Config& config() const noexcept { return m_config; }
-	[[nodiscard]] eng::Level& level() noexcept { return m_level; }
-	[[nodiscard]] const eng::Level& level() const noexcept { return m_level; }
-	[[nodiscard]] Scene& scene() noexcept { return m_scene; }
-	[[nodiscard]] const Scene& scene() const noexcept { return m_scene; }
+	[[nodiscard]] eng::Level& level() noexcept { return *m_level; }
+	[[nodiscard]] const eng::Level& level() const noexcept { return *m_level; }
+	[[nodiscard]] Scene& scene() noexcept { return *m_scene; }
+	[[nodiscard]] const Scene& scene() const noexcept { return *m_scene; }
 
 	/// Configura el animador desde el chunk EANM del bundle y lo liga al nivel.
 	/// \param sheet banco planar de frames en Chip.
@@ -106,7 +120,7 @@ public:
 	/// \return `false` si no hay tablas o el animador rechaza la geometría.
 	[[nodiscard]] bool configure_animator(eng::ChipView<eng::PatternTag> sheet,
 					      eng::ChipView<eng::MaskTag> masks) noexcept {
-		if (!m_level.configure_animator(m_animator, sheet, masks)) return false;
+		if (!m_level->configure_animator(m_animator, sheet, masks)) return false;
 		m_config.animator = m_animator;
 		return true;
 	}
@@ -115,6 +129,9 @@ public:
 	/// \param pass pase de actores/capas; `{}` lo desactiva.
 	void set_frame_pass(eng::Ref<LevelFramePass<Scene>> pass) noexcept { m_pass = pass; }
 	[[nodiscard]] constexpr bool has_frame_pass() const noexcept { return m_pass.valid(); }
+	/// Plan del último pase de actores/post-actores (telemetría).
+	/// \return vista const del plan; válida hasta el siguiente `frame`.
+	[[nodiscard]] const graphics::FramePlan& actor_plan() const noexcept { return m_actor_plan; }
 
 	/// Liga una máscara de sombra 1bpp y su recorte dentro del ring. El
 	/// presenter la aplica una vez en `begin`, después del fill y antes de
@@ -129,11 +146,19 @@ public:
 		m_shadow_y = src_y;
 	}
 
+	/// Si la escena externa ya tiene cámara/ring fijos, evita `advance_layer`
+	/// por frame. Solo aplica al constructor de escena externa.
+	/// \param on `true` para no avanzar scroll.
+	void set_static_display(bool on) noexcept { m_static_display = on; }
+	/// Si el display/Copperlist es fijo, evita recomponer/instalar por frame.
+	/// \param on `true` para no llamar a `compose`/`install`.
+	void set_compose_each_frame(bool on) noexcept { m_compose_each_frame = on; }
+
 	/// Cámara que sigue la escena; `x`/`y` deben sobrevivir al presenter.
 	/// \param x puntero a la coordenada X (puede ser null para no seguir X).
 	/// \param y puntero a la coordenada Y (puede ser null).
 	void track_camera(const eng::s32* x, const eng::s32* y = nullptr) noexcept {
-		m_scene.track_camera(x, y);
+		m_scene->track_camera(x, y);
 	}
 
 	/// Arranca escena y display; lo invoca `App::add_level`.
@@ -141,12 +166,13 @@ public:
 	/// \param backend backend ya inicializado.
 	/// \return `false` si la escena no puede reservar/componer.
 	[[nodiscard]] bool begin(MemoryManager& memory, Backend& backend) noexcept override {
-		m_scene.set_config(m_config);
+		if (m_external) return true;
+		m_scene->set_config(m_config);
 		if (!m_driver.begin(memory, backend)) return false;
 		if (m_shadow.valid()) {
 			m_actor_plan.clear();
 			if (!eng::map::ShadowMaskLayer::paint(m_actor_plan,
-					m_scene.sprite_context().targets[0], m_shadow, m_shadow_x,
+					m_scene->sprite_context().targets[0], m_shadow, m_shadow_x,
 					m_shadow_y)) return false;
 			if (m_actor_plan.blit_job_count() != 0u &&
 			    !backend.execute_frame_plan(m_actor_plan)) return false;
@@ -158,44 +184,70 @@ public:
 	/// avanza el scroll, ejecuta actores, `after_actors`, compone e instala.
 	/// \param backend backend del `App`.
 	void frame(Backend& backend) noexcept override {
+		if (m_external) {
+			if (!m_static_display && !m_scene->advance_layer(backend)) return;
+			if (!m_pass.valid()) return;
+			m_actor_plan.clear();
+			if (!m_pass->draw_actors(m_actor_plan, *m_level, *m_scene)) return;
+			if (m_actor_plan.blit_job_count() != 0u &&
+			    !backend.execute_frame_plan(m_actor_plan)) return;
+			m_actor_plan.clear();
+			if (!m_pass->after_actors(m_actor_plan, *m_level, *m_scene, {})) return;
+			if (m_actor_plan.blit_job_count() != 0u &&
+			    !backend.execute_frame_plan(m_actor_plan)) return;
+			if (m_compose_each_frame) {
+				if (!m_scene->compose()) return;
+				m_scene->install(backend);
+			}
+			return;
+		}
 		if (!m_pass.valid()) {
 			m_driver.frame(backend);
 			return;
 		}
-		if (!m_scene.advance_layer(backend)) return;
+		if (!m_scene->advance_layer(backend)) return;
 		m_actor_plan.clear();
-		if (!m_pass->draw_actors(m_actor_plan, m_level, m_scene)) return;
+		if (!m_pass->draw_actors(m_actor_plan, *m_level, *m_scene)) return;
 		if (m_actor_plan.blit_job_count() != 0u && !backend.execute_frame_plan(m_actor_plan)) return;
 		m_actor_plan.clear();
-		if (!m_pass->after_actors(m_actor_plan, m_level, m_scene, {})) return;
+		if (!m_pass->after_actors(m_actor_plan, *m_level, *m_scene, {})) return;
 		if (m_actor_plan.blit_job_count() != 0u && !backend.execute_frame_plan(m_actor_plan)) return;
-		if (!m_scene.compose()) return;
-		m_scene.install(backend);
+		if (!m_scene->compose()) return;
+		m_scene->install(backend);
 	}
 
 	/// Número de vistas de banda que el presenter aporta al `App` (1 o 2).
 	/// \return 1 en single, 2 en dual playfield.
 	[[nodiscard]] eng::u8 band_view_count() const noexcept override {
+		if (m_external) return m_scene->config().dpf.enabled ? 2u : 1u;
 		return m_driver.band_view_count();
 	}
 	/// Vista de hardware de la banda `i` para `App::scene_layout`.
 	/// \param i ?ndice de banda (0 = PF1; 1 = PF2 en dual).
 	/// \return vista del campo; vacía si `i` no existe.
 	[[nodiscard]] PlayfieldHardwareView band_view(eng::u8 i) const noexcept override {
-		return m_driver.band_view(i);
+		if (!m_external) return m_driver.band_view(i);
+		if (i == 0u) return m_scene->bg().hardware_view();
+		return m_scene->config().dpf.fg_canvas ? m_scene->canvas_fg().hardware_view()
+						      : m_scene->fg().hardware_view();
 	}
 
 private:
-	eng::Level m_level {};
+	eng::Level m_owned_level {};
+	Scene m_owned_scene {};
+	eng::Level* m_level = &m_owned_level;
+	Scene* m_scene = &m_owned_scene;
 	eng::playfield::TileAnimator m_animator {};
-	Scene m_scene {};
-	XlimitedScrollLayer<Scene, Backend> m_driver {m_scene};
+	XlimitedScrollLayer<Scene, Backend> m_driver;
 	Config m_config {};
 	eng::Ref<LevelFramePass<Scene>> m_pass {}; ///< pase opcional de actores.
 	graphics::FramePlan m_actor_plan {}; ///< plan de actores/post-actores.
 	eng::map::ShadowMaskView m_shadow {}; ///< sombra 1bpp opcional.
 	s16 m_shadow_x = 0;
 	s16 m_shadow_y = 0;
+	bool m_external = false;
+	bool m_static_display = false;
+	bool m_compose_each_frame = true;
 };
 
 } // namespace eng::playfield
