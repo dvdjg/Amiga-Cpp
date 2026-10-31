@@ -25,6 +25,7 @@
 #include <eng/map/asset.hpp>
 #include <eng/map/collision.hpp>
 #include <eng/map/objects.hpp>
+#include <eng/map/tile_pages.hpp>
 #include <eng/field/tile_layer_stack.hpp>
 #include <eng/scene/virtual_scene.hpp>
 
@@ -118,6 +119,7 @@ public:
 		m_objects = {};
 		m_collision = {};
 		m_layer_stack = {};
+		m_pages.configure(m_asset.tile_count());
 		m_error = LevelError::None;
 		refresh_stats();
 		return true;
@@ -149,6 +151,13 @@ public:
 		}
 		return eng::map::kInvalidMapLayer;
 	}
+
+	/// P?ginas residentes del banco de tiles y pin l?gico para el futuro
+	/// `TilePageCache` con desalojo/streaming.
+	[[nodiscard]] constexpr eng::map::TilePageCache& pages() noexcept { return m_pages; }
+	[[nodiscard]] constexpr const eng::map::TilePageCache& pages() const noexcept { return m_pages; }
+	[[nodiscard]] constexpr bool pin_page(eng::u16 page) noexcept { return m_pages.pin(page); }
+	void unpin_page(eng::u16 page) noexcept { m_pages.unpin(page); }
 
 	[[nodiscard]] constexpr eng::scene::Camera2D& camera() noexcept { return m_camera; }
 	[[nodiscard]] constexpr const eng::scene::Camera2D& camera() const noexcept {
@@ -249,6 +258,7 @@ private:
 	eng::map::MapObjectsView m_objects {};
 	eng::map::TileCollisionView m_collision {};
 	eng::playfield::TileLayerStack m_layer_stack {};
+	eng::map::TilePageCache m_pages {};
 	eng::scene::Camera2D m_camera {};
 	LevelOpenOptions m_options {};
 	LevelStats m_stats {};

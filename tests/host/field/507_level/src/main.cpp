@@ -120,6 +120,10 @@ int main() {
 	ok &= check(level.stats().layers == 1u && level.stats().visual_ids == 4u,
 		    "stats de bundle");
 	ok &= check(level.camera().viewport().width == 320u, "cámara/viewport");
+	ok &= check(level.pages().page_count() == 1u, "p?ginas residentes");
+	ok &= check(level.pin_page(0u) && level.pages().pinned(0u), "pin de p?gina");
+	level.unpin_page(0u);
+	ok &= check(!level.pages().pinned(0u), "unpin de p?gina");
 
 	eng::u8 solid[] = {0u, 1u, 1u, 0u};
 	TileCollisionView collision;

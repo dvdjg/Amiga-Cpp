@@ -127,6 +127,36 @@ function recommend(profiles, unique, hasShadow) {
 	return byName.has(preferred) ? preferred : profiles.slice().sort((a, b) => (b.psnr ?? 0) - (a.psnr ?? 0))[0]?.name ?? null;
 }
 
+function fnv1a(buffer) {
+	let hash = 0x811c9dc5;
+	for (const byte of buffer) {
+		hash ^= byte;
+		hash = Math.imul(hash, 0x01000193) >>> 0;
+	}
+	return hash >>> 0;
+}
+
+/// Asigna VisualId estables por contenido (hash FNV del tile del banco) y
+/// devuelve el catalogo visual->banco y las celdas remapeadas. El orden de los
+/// tiles del banco no es identidad logica: dos cocinas con el mismo contenido
+/// asignan el mismo id aunque cambie el orden de dedupe.
+export function buildVisualCatalog(profileDir, tiles) {
+	const tileBytes = tiles.tile * tiles.tile;
+	const count = tiles.stats.unique;
+	const raw = fs.readFileSync(path.join(profileDir, 'tilebank.raw.bin'));
+	if (raw.length < count * tileBytes) {
+		return { catalog: Array.from({ length: count }, (_, i) => i), cells: tiles.map };
+	}
+	const hashes = Array.from({ length: count }, (_, i) =>
+		fnv1a(raw.subarray(i * tileBytes, (i + 1) * tileBytes)));
+	const order = Array.from({ length: count }, (_, i) => i);
+	order.sort((a, b) => hashes[a] - hashes[b] || a - b);
+	const bankToVisual = new Uint16Array(count);
+	order.forEach((bank, visual) => { bankToVisual[bank] = visual; });
+	const cells = tiles.map.map((value) => value === 0xffff ? 0xffff : bankToVisual[value]);
+	return { catalog: order, cells };
+}
+
 function writeSelected(outDir, profile, ir, plan) {
 	const selectedDir = path.join(outDir, 'selected');
 	fs.mkdirSync(selectedDir, { recursive: true });
@@ -153,7 +183,7 @@ function writeSelected(outDir, profile, ir, plan) {
 	// MapBundle v2: banco externo + capa baked con nombre y catalogo VisualId.
 	// El catalogo es identidad para el bake actual; el formato ya separa la
 	// identidad logica de la celda del indice fisico del banco.
-	const catalog = Array.from({ length: tiles.stats.unique }, (_, i) => i);
+	const visual = buildVisualCatalog(profileDir, tiles);
 	const bundle = packMapBundleV2({
 		tileWidth: tiles.tile,
 		tileHeight: tiles.tile,
@@ -161,7 +191,7 @@ function writeSelected(outDir, profile, ir, plan) {
 		tileCount: tiles.stats.unique,
 		bankBytes: fs.statSync(path.join(profileDir, 'tilebank.xlimited.bin')).size,
 		palette: tiles.palette,
-		catalog,
+		catalog: visual.catalog,
 		layers: [{
 			id: 0,
 			name: 'baked',
@@ -173,7 +203,7 @@ function writeSelected(outDir, profile, ir, plan) {
 			wrapX: tiles.cols,
 			wrapY: tiles.rows,
 			emptyTile: 0xffff,
-			cells: tiles.map,
+			cells: visual.cells,
 		}],
 	});
 	fs.writeFileSync(path.join(selectedDir, 'map.bundle'), bundle);

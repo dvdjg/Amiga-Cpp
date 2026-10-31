@@ -100,6 +100,12 @@ try {
 		assert.equal(bundle.readUInt16BE(4), 2);
 		assert.equal(bundle.readUInt16BE(16), tiles.stats.unique);
 		assert.equal(bundle.readUInt16BE(18), tiles.stats.unique);
+		const catalogOffset = bundle.readUInt32BE(36);
+		let nonIdentity = false;
+		for (let i = 0; i < tiles.stats.unique; ++i) {
+			if (bundle.readUInt16BE(catalogOffset + i * 2) !== i) nonIdentity = true;
+		}
+		assert.ok(nonIdentity, 'el catalogo VisualId no es identidad');
 		const collision = fs.readFileSync(path.join(out, 'selected', 'collision.bin'));
 		assert.equal(collision.length, 4 * 3);
 		assert.ok(collision.some((value) => value !== 0));
