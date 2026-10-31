@@ -47,6 +47,7 @@ Hallazgos concretos de depuración: **bloqueos abiertos**, **post-mortems/leccio
 | [sim-ecosystem-scenarios.md](sim-ecosystem-scenarios.md) | Laboratorio de escenarios del ecosistema (`eng::sim`). |
 | [066-async-blit-irq-bajo-el-so.md](066-async-blit-irq-bajo-el-so.md) | **066, cerrado**: bugs del camino async de blits (caché de comunes entre jobs, recursión del feeder, una IRQ por job con gate INTENA, servicio nunca instalado — `run_frames` ya ocupaba el slot — y BPLCON0 con plano fantasma); medidas A/B sync vs async. |
 | [218-campana-rendimiento.md](218-campana-rendimiento.md) | **218, campaña cerrada**: baseline común medido (watchpoints de `BLTSIZE`/`COP1LC` + ciclos del canal lateral; referencia a 1,00 campo con 40-55 jobs, port a 2,00 con ~35), tabla diferencial del hueco (+78,6k, atribuido a BOBs y restores) y cierre en F8: **50 fps con recorte autorizado a 3 BOBs** (residual de emisión C++ y suelo estructural documentados). Incluye caveats de herramienta (registros/VPOSR en parada no fiables). |
+| [host-hud-overlay-cost.md](host-hud-overlay-cost.md) | **HostHud (cerrado)**: `draw` cada frame cuesta ~2 campos por la UaeLib del host (`support/gcc8_c_support.c:231`); `tick` ~10-15 ciclos; `clear=false` deja glifos viejos; la demo 212 usa guest PF1 (`DiffText`) y mide 48,93 fps (144.979 ciclos) frente a 49,92 sin PF1. |
 
 ## Consultas a IA externa (autocontenidas)
 

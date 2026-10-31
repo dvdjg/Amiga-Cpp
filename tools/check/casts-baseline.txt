@@ -408,7 +408,7 @@
   4     7  engine/src/platform/amiga/amiga_trackdisk.cpp
 
 # palette_strip_scroll: narrowing u32->u16 de registros/valores del Copper y capacidades compile-time.
-  0    34  engine/include/eng/field/palette_strip_scroll.hpp
+  0    35  engine/include/eng/field/palette_strip_scroll.hpp
 
 # arc_path: conversiones fixed-point (Q12) y redondeos de la ruta; frontera matematica documentada.
   0    11  engine/include/eng/scene/arc_path.hpp

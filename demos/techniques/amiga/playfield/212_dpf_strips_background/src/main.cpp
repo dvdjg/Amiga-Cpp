@@ -13,7 +13,7 @@
 // asset y el coste por frame es parchear la copperlist inactiva y publicarla.
 //
 // El trabajo de hardware lo encapsula `eng::playfield::PaletteStripScroll`
-// (`engine/include/eng/field/palette_strip_scroll.hpp`), validado por HOST-511:
+// (`engine/include/eng/field/palette_strip_scroll.hpp`), validado por HOST-512:
 //   - Emite una vez la cabecera (DMACON/BPLCONx/DIW/DDF/paleta) y las 427
 //     entradas (9 MOVEs base + WAIT1 + 20 MOVEs de tira + WAIT2) en **dos**
 //     bloques de Copper.
@@ -35,6 +35,8 @@
 
 #include <eng/api/api.hpp>
 #include <eng/debug/host_hud.hpp>
+#include <eng/field/canvas_playfield.hpp>
+#include <eng/field/diff_text.hpp>
 #include <eng/field/palette_strip_scroll.hpp>
 #include <eng/graphics/composition/limits.hpp>
 #include <eng/platform/amiga/backend.hpp>
@@ -71,16 +73,26 @@ using eng::u16;
 using eng::u32;
 using eng::u8;
 
-// Ventana visible: PAL estándar x=129..449 (320 px) y líneas 44..256 (212).
-// VSTOP=0x00C1 codifica 0x100=256 (V8 = complemento de V7), de modo que la
-// ventana no cruza la línea 255 y no necesita el par de overflow del Copper.
-constexpr u16 kWindowHeight = 212u;
-constexpr u16 kDiwStart = 0x2c81u; // VSTART=44, HSTART=0x81 (AHRM cap. 3)
-constexpr u16 kDiwStop = 0x00c1u;  // VSTOP=256, HSTOP=0xC1
+// Ventana visible configurable en compilación: 212 (por defecto), 171 o 256.
+// 212/171 empiezan en la línea 44; 256 empieza en 0 y no puede bajar más.
+#ifndef K212_WINDOW_HEIGHT
+#define K212_WINDOW_HEIGHT 212
+#endif
+constexpr u16 kWindowHeight = static_cast<u16>(K212_WINDOW_HEIGHT);
+// 256 exige VSTART=0 y un WAIT de Copper en la línea 0 que el módulo no cubre:
+// la ventana se ve con ruido horizontal (probado on-target). Solo 171 y 212.
+static_assert(kWindowHeight != 256u,
+	      "K212_WINDOW_HEIGHT=256 no esta validado (VSTART=0/WAIT linea 0); usar 171 o 212");
+constexpr bool kWindowFromZero = kWindowHeight == 256u;
+constexpr u16 kFirstRasterLine = kWindowFromZero ? 0u : 44u;
+constexpr u16 kDiwStart = kWindowFromZero ? 0x0081u : 0x2c81u; // VSTART=0/44
+constexpr u16 kDiwStop = (kWindowHeight == 171u) ? 0xd7c1u : 0x00c1u; // VSTOP=215/256
 constexpr u16 kDdfStart = 0x0038u; // 20 palabras/fila en lores (AHRM cap. 3)
 constexpr u16 kDdfStop = 0x00d0u;
-constexpr u16 kPlaneModulo = static_cast<u16>(asset::kRowBytes - asset::kBytesPerRow); // 200
-constexpr u16 kMaxScroll = static_cast<u16>(asset::kImageHeight - kWindowHeight);     // 215
+// PF1 (canvas HUD de 3 planos, fila 120) y PF2 (imagen de 6 planos, fila 240).
+constexpr u16 kPf1Modulo = static_cast<u16>(3u * asset::kBytesPerRow - asset::kBytesPerRow); // 80
+constexpr u16 kPf2Modulo = static_cast<u16>(asset::kRowBytes - asset::kBytesPerRow);         // 200
+constexpr u16 kMaxScroll = static_cast<u16>(asset::kImageHeight - kWindowHeight);             // 215/256/171
 constexpr u8 kFirstVisibleFrame = 2u; // margen para que el primer frame esté estable
 // El overlay del host (UaeLib) es síncrono; el primer texto sale a 1 s, con la
 // ventana de fps llena, y después se redibuja cada 5 s. `tick` mantiene el fps
@@ -95,6 +107,7 @@ constexpr eng::debug::Version kVersion {1u, 0u}; // el build inyecta el número 
 enum class Fail : u32 {
 	Memory = 0x00021201u,
 	Scroll = 0x00021202u,
+	Pf1 = 0x00021203u,
 };
 
 /// Tipo de la capa de tiras: el asset fija filas, ventana, MOVEs base y de tira.
@@ -123,20 +136,36 @@ struct DpfStripsGame {
 		cfg.bplcon0 = eng::graphics::composition::bplcon0_for(kSceneMode, asset::kPlanes);
 		cfg.dmacon = static_cast<u16>(copper::DmaSetClear | copper::DmaMaster |
 					      copper::DmaCopper | copper::DmaBitplane);
-		cfg.bpl1mod = kPlaneModulo;
-		cfg.bpl2mod = kPlaneModulo;
+		cfg.bpl1mod = kPf1Modulo;
+		cfg.bpl2mod = kPf2Modulo;
 		cfg.diwstrt = kDiwStart;
 		cfg.diwstop = kDiwStop;
 		cfg.ddfstrt = kDdfStart;
 		cfg.ddfstop = kDdfStop;
 		cfg.window_height = kWindowHeight;
-		cfg.first_raster_line = asset::kFirstRasterLine;
+		cfg.first_raster_line = kFirstRasterLine;
 		cfg.wait1_hpos = asset::kWait1Hpos;
 		cfg.wait2_hpos = asset::kWait2Hpos;
 		cfg.planes = asset::kPlanes;
 		cfg.bytes_per_row = asset::kBytesPerRow;
 		cfg.row_bytes = asset::kRowBytes;
 		cfg.palette = eng::PaletteWords {asset::kPalette, asset::kPaletteCount};
+
+		// Canvas PF1 fijo para el fps guest: 3 planos, 320xwindow_height. No
+		// scrollea; la Copper lo muestra delante de PF2 (el texto tapa la imagen).
+		eng::playfield::CanvasPlayfield::Config pf1_cfg {};
+		pf1_cfg.width = 320u;
+		pf1_cfg.height = kWindowHeight;
+		pf1_cfg.planes = 3u;
+		pf1_cfg.row_bytes = asset::kBytesPerRow;
+		if (!m_pf1_hud.begin(backend.memory_manager(), pf1_cfg)) {
+			eng::debug::mark_failed(eng::debug::g_eng_run_status,
+						static_cast<u32>(Fail::Pf1));
+			return;
+		}
+		m_pf1_surface = eng::playfield::Surface {m_pf1_hud, {0, 0, 320, 8}};
+		cfg.pf1 = m_pf1_hud.bitmap().chip_planes();
+		cfg.pf1_bytes_per_row = asset::kBytesPerRow;
 
 		const eng::ChipView<eng::PlaneTag> image {
 			eng::Address<eng::MemoryKind::Chip>::from_storage(fromthe_planes),
@@ -205,6 +234,20 @@ struct DpfStripsGame {
 		if (m_hud_countdown > 0u) {
 			--m_hud_countdown;
 		}
+		// Fps guest en PF1: `DiffText` repinta solo las celdas que cambian; el
+		// texto queda fijo sobre la imagen que scrollea en PF2. No cruza al host.
+#if !defined(K212_NO_PF1_TEXT)
+		// Reconstruye el texto solo cuando cambia la ventana de fps (1/s): el
+		// frame cambia cada frame y repintar su celda cuesta un campo entero.
+		const u32 fps10 = m_host_hud.fps10();
+		if (fps10 != m_pf1_fps10) {
+			m_pf1_fps10 = fps10;
+			m_pf1_line.clear();
+			m_pf1_line << 'F' << context.frame.frame_index << ' '
+				   << eng::util::scaled(fps10, 1u) << "FPS";
+		}
+		(void)m_pf1_text.paint(m_pf1_surface, 16, 0, m_pf1_line.c_str(), 7u);
+#endif
 		eng::debug::probe_when_ready(eng::debug::g_eng_run_status,
 					     context.frame.frame_index);
 		if (context.frame.frame_index >= kFirstVisibleFrame && !m_marked) {
@@ -216,6 +259,11 @@ struct DpfStripsGame {
 
 private:
 	StripScroll m_layer {}; ///< copperlist doble-buffered + tiras
+	eng::playfield::CanvasPlayfield m_pf1_hud {}; ///< canvas PF1 fijo del fps
+	eng::playfield::Surface m_pf1_surface {}; ///< clip del texto PF1 (320x8)
+	eng::playfield::DiffText<32u> m_pf1_text {}; ///< repintado por celdas
+	eng::util::TextLine<32u> m_pf1_line {}; ///< "F<frame> <fps>FPS"
+	u32 m_pf1_fps10 = 0xffffffffu; ///< última ventana pintada (reconstruye el texto)
 	u16 m_scroll = 0u; ///< fila superior de la ventana (0..215)
 	s8 m_dir = 1; ///< +1 = baja la ventana, -1 = sube
 	eng::debug::HostHud m_host_hud {};

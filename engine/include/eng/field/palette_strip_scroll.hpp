@@ -102,6 +102,12 @@ public:
 		eng::u8 planes = 6u;       ///< Planos del bitmap (1..6).
 		eng::u16 bytes_per_row = 40u; ///< Bytes por fila de **un** plano.
 		eng::u16 row_bytes = 240u; ///< Bytes por fila de **todos** los planos.
+		/// Canvas PF1 opcional (3 planos interleaved, `window_height` filas). Si se
+		/// aporta, los punteros PF1 (BPL1/3/5) quedan fijos en él y solo PF2
+		/// (BPL2/4/6) scrollea; el llamador pone `bpl1mod` al paso de fila PF1
+		/// (`3*pf1_bytes_per_row - pf1_bytes_per_row`). Debe ser `planes == 6`.
+		eng::ChipView<eng::PlaneTag> pf1 {};
+		eng::u16 pf1_bytes_per_row = 0u; ///< Bytes por fila de un plano PF1 (40 en lores).
 		eng::PaletteWords palette {}; ///< Paleta inicial (la emite la cabecera).
 	};
 
@@ -128,6 +134,9 @@ public:
 		    image.size() < static_cast<eng::u32>(Lines) * cfg.row_bytes ||
 		    line_moves.size() <
 			    static_cast<eng::u32>(Lines) * (BaseMoves + StripMoves) * 2u ||
+		    (!cfg.pf1.empty() &&
+		     (cfg.planes != 6u || cfg.pf1_bytes_per_row == 0u ||
+		      cfg.pf1.size() < 3u * cfg.pf1_bytes_per_row * cfg.window_height)) ||
 		    !eng::setup::check_bplcon0(cfg.bplcon0, cfg.planes).ok()) {
 			return false;
 		}
@@ -213,7 +222,11 @@ private:
 
 		for (eng::u8 p = 0u; p < m_cfg.planes; ++p) {
 			const eng::Address<eng::MemoryKind::Chip> a =
-				m_image.address(static_cast<eng::u32>(p) * m_cfg.bytes_per_row);
+				(!m_cfg.pf1.empty() && (p & 1u) == 0u)
+					? m_cfg.pf1.address(static_cast<eng::u32>(p / 2u) *
+							    m_cfg.pf1_bytes_per_row)
+					: m_image.address(static_cast<eng::u32>(p) *
+							  m_cfg.bytes_per_row);
 			m_ptr_hi[p] = sched.move_at(
 				copper::bitplane_pointer_high_register(p),
 				static_cast<eng::u16>(a.value >> 16u));
@@ -274,6 +287,9 @@ private:
 		copper::patch_data(words, m_cop2_lo,
 				   static_cast<eng::u16>(entry_addr.value & 0xffffu));
 		for (eng::u8 p = 0u; p < m_cfg.planes; ++p) {
+			if (!m_cfg.pf1.empty() && (p & 1u) == 0u) {
+				continue; // PF1 fijo en su canvas; solo PF2 scrollea
+			}
 			const eng::Address<eng::MemoryKind::Chip> a =
 				m_image.address(static_cast<eng::u32>(scroll_v) * m_cfg.row_bytes +
 						static_cast<eng::u32>(p) * m_cfg.bytes_per_row);

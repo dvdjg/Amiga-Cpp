@@ -49,6 +49,8 @@ struct MockBackend {
 
 alignas(16) eng::u8 g_chip[64u * 1024u];
 alignas(16) eng::u8 g_image[static_cast<u32>(kLines) * 4u];
+alignas(16) eng::u8 g_image6[static_cast<u32>(kLines) * 12u];
+alignas(16) eng::u8 g_pf1[12u];
 
 /// Pares (índice COLOR, valor) por línea: 1 base + 2 tiras. El valor lleva la
 /// línea en los bits bajos para comprobar que cada entrada usa su fila.
@@ -61,15 +63,17 @@ constexpr u16 kMoves[kLines * (kBaseMoves + kStripMoves) * 2u] = {
 
 constexpr u16 kPalette[4] = {0x000u, 0x111u, 0x222u, 0x333u};
 
-/// Valor del MOVE de `reg` en la lista (0xffff si no aparece).
+/// Último valor del MOVE de `reg` en la lista (0xffff si no aparece). La cabecera
+/// puede emitir un puntero inicial; el slot que parchea `frame` es el último.
 u16 value_of(const u16* words, u16 count, u16 reg) {
+	u16 value = 0xffffu;
 	for (u16 i = 0u; i + 1u < count; i += 2u) {
 		const u16 w0 = words[i];
 		if (w0 == 0xffffu) break;
 		if ((w0 & 1u) != 0u) continue;
-		if (w0 == reg) return words[i + 1u];
+		if (w0 == reg) value = words[i + 1u];
 	}
-	return 0xffffu;
+	return value;
 }
 
 /// Índice de la primera palabra de la entrada 0 para la línea `first_value`
@@ -161,6 +165,79 @@ int main() {
 			eng::Span<const u16> {kMoves, sizeof(kMoves) / sizeof(kMoves[0])})) {
 		std::printf("[FAIL] begin acepto window_height=0\n");
 		return 1;
+	}
+
+	// PF1 fijo en un canvas propio: los punteros BPL1/3/5 no cambian con el
+	// scroll; solo PF2 (BPL2/4/6) avanza. El canvas PF1 es de 3 planos (6 bytes
+	// de fila) y el PF2 de 6 planos (12 bytes de fila).
+	Scroll scroll_pf1;
+	const eng::ChipView<eng::PlaneTag> image6 {
+		eng::Address<MemoryKind::Chip>::from_storage(g_image6), sizeof(g_image6)};
+	Scroll::Config cfg4 {};
+	cfg4.bplcon0 = eng::graphics::composition::bplcon0_for(
+		eng::graphics::composition::SceneMode::DualPlayfield, 6u);
+	cfg4.dmacon = cfg.dmacon;
+	cfg4.bpl1mod = 4u;  // PF1: 3*2 - 2
+	cfg4.bpl2mod = 10u; // PF2: 6*2 - 2
+	cfg4.planes = 6u;
+	cfg4.bytes_per_row = 2u;
+	cfg4.row_bytes = 12u;
+	cfg4.window_height = 2u;
+	cfg4.pf1 = eng::ChipView<eng::PlaneTag> {
+		eng::Address<MemoryKind::Chip>::from_storage(g_pf1), sizeof(g_pf1)};
+	cfg4.pf1_bytes_per_row = 2u;
+	cfg4.palette = eng::PaletteWords {kPalette, 4u};
+	if (!scroll_pf1.begin(mem, cfg4, image6,
+			      eng::Span<const u16> {kMoves, sizeof(kMoves) / sizeof(kMoves[0])})) {
+		std::printf("[FAIL] begin con canvas PF1\n");
+		return 1;
+	}
+	MockBackend backend_pf1;
+	if (!scroll_pf1.frame(backend_pf1, 0u)) {
+		std::printf("[FAIL] frame(0) con canvas PF1\n");
+		return 1;
+	}
+	{
+		const u16* w = reinterpret_cast<const u16*>(scroll_pf1.active_view().data());
+		const u16 count = static_cast<u16>(scroll_pf1.active_view().size() / 2u);
+		const u32 pf1_addr = eng::Address<MemoryKind::Chip>::from_storage(g_pf1).value;
+		const u32 pf1_hi = (static_cast<u32>(value_of(w, count, 0x00e0u)) << 16u) |
+				   value_of(w, count, 0x00e2u);
+		const u32 pf2_hi = (static_cast<u32>(value_of(w, count, 0x00e4u)) << 16u) |
+				   value_of(w, count, 0x00e6u);
+		const u32 exp_pf2 = image6.address(0).value + 2u;
+		const bool ok_pf1 = pf1_hi == pf1_addr;
+		const bool ok_pf2 = pf2_hi == exp_pf2;
+		if (!ok_pf1 || !ok_pf2) {
+			std::printf("[FAIL] punteros PF1/PF2 iniciales: pf1=%08x exp=%08x pf2=%08x exp=%08x ok=%d/%d\n",
+				    static_cast<unsigned>(pf1_hi), static_cast<unsigned>(pf1_addr),
+				    static_cast<unsigned>(pf2_hi), static_cast<unsigned>(exp_pf2),
+				    ok_pf1 ? 1 : 0, ok_pf2 ? 1 : 0);
+			return 1;
+		}
+	}
+	if (!scroll_pf1.frame(backend_pf1, 2u)) {
+		std::printf("[FAIL] frame(2) con canvas PF1\n");
+		return 1;
+	}
+	{
+		const u16* w = reinterpret_cast<const u16*>(scroll_pf1.active_view().data());
+		const u16 count = static_cast<u16>(scroll_pf1.active_view().size() / 2u);
+		const u32 pf1_addr = eng::Address<MemoryKind::Chip>::from_storage(g_pf1).value;
+		const u32 pf1_hi = (static_cast<u32>(value_of(w, count, 0x00e0u)) << 16u) |
+				   value_of(w, count, 0x00e2u);
+		const u32 pf2_hi = (static_cast<u32>(value_of(w, count, 0x00e4u)) << 16u) |
+				   value_of(w, count, 0x00e6u);
+		const u32 exp_pf2 = image6.address(2u * 12u + 2u).value;
+		const bool ok_pf1 = pf1_hi == pf1_addr;
+		const bool ok_pf2 = pf2_hi == exp_pf2;
+		if (!ok_pf1 || !ok_pf2) {
+			std::printf("[FAIL] punteros PF1 fijo/PF2 scrolleado: pf1=%08x exp=%08x pf2=%08x exp=%08x ok=%d/%d\n",
+				    static_cast<unsigned>(pf1_hi), static_cast<unsigned>(pf1_addr),
+				    static_cast<unsigned>(pf2_hi), static_cast<unsigned>(exp_pf2),
+				    ok_pf1 ? 1 : 0, ok_pf2 ? 1 : 0);
+			return 1;
+		}
 	}
 
 	MockBackend backend;
