@@ -49,3 +49,4 @@ Categoría `field` de la batería host (L1). El índice de categorías está en 
 | HOST-507 | [level](507_level/README.md) | `eng/map/asset.hpp` v2 + `eng/level.hpp`: catálogo VisualId, nombres/modos de capa, cámara, stats, `TileCollisionView` y objetos ligados al nivel. |
 | HOST-508 | [shadow_mask](508_shadow_mask/README.md) | `ShadowMaskView`/`ShadowMaskLayer`: jobs `LogicBlit`, ruta CPU, rechazo de `src_x` no alineado y telemetría `LevelStats`. |
 | HOST-510 | [iso_projection](510_iso_projection/README.md) | `eng/map/iso.hpp`: proyección/inversa iso con dos escalares, picking del rombo y `IsoDepthKey`. |
+| HOST-511 | [gameplay_chunk](511_gameplay_chunk/README.md) | `eng/map/gameplay.hpp`: chunk `EGMP` v1 con objetos lógicos, colisión y shapes BE. |
