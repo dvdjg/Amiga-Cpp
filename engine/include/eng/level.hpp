@@ -26,6 +26,7 @@
 #include <eng/map/animation_asset.hpp>
 #include <eng/map/collision.hpp>
 #include <eng/map/objects.hpp>
+#include <eng/map/shadow_layer.hpp>
 #include <eng/map/tile_pages.hpp>
 #include <eng/field/tile_layer_stack.hpp>
 #include <eng/field/tile_animation.hpp>
@@ -66,6 +67,12 @@ struct LevelStats {
 	u16 animation_layers = 0u; ///< capas animadas del bundle.
 	u16 collision_width = 0u; ///< celdas X de la máscara de colisión.
 	u16 collision_height = 0u; ///< celdas Y de la máscara de colisión.
+	u16 shadow_width = 0u; ///< ancho de la máscara de sombra en píxeles.
+	u16 shadow_height = 0u; ///< alto de la máscara de sombra en píxeles.
+	u32 shadow_bytes = 0u; ///< bytes de la máscara de sombra.
+	s16 shadow_x = 0; ///< recorte X de la máscara en el mapa.
+	s16 shadow_y = 0; ///< recorte Y de la máscara en el mapa.
+	eng::map::ShadowMaskRoute shadow_route = eng::map::ShadowMaskRoute::None; ///< vía usada.
 };
 
 /// Nivel de contenido Tiled: bundle + capa base + cámara + consultas.
@@ -353,6 +360,25 @@ public:
 		return true;
 	}
 
+	/// Liga la máscara de sombra usada por la presentación para telemetría.
+	/// No la aplica ni la posee; el llamador conserva la memoria Chip.
+	/// \param mask máscara keep 1bpp que debe sobrevivir al nivel.
+	/// \param src_x recorte X aplicado por el presenter.
+	/// \param src_y recorte Y aplicado por el presenter.
+	/// \param route vía usada (`Cpu`/`Blitter`); `None` desactiva la telemetría.
+	void bind_shadow(const eng::map::ShadowMaskView& mask, s16 src_x, s16 src_y,
+			 eng::map::ShadowMaskRoute route) noexcept {
+		m_shadow = mask;
+		m_shadow_x = src_x;
+		m_shadow_y = src_y;
+		m_shadow_route = route;
+		refresh_shadow_stats();
+	}
+	/// Vista de la máscara de sombra ligada (no propietaria).
+	[[nodiscard]] constexpr const eng::map::ShadowMaskView& shadow() const noexcept {
+		return m_shadow;
+	}
+
 	[[nodiscard]] constexpr const LevelStats& stats() const noexcept { return m_stats; }
 	/// Opciones de apertura usadas por `open`.
 	[[nodiscard]] constexpr const LevelOpenOptions& options() const noexcept {
@@ -374,6 +400,19 @@ private:
 		m_stats.animation_layers = m_animation.valid() ? m_animation.layer_count() : 0u;
 		m_stats.collision_width = m_collision.width();
 		m_stats.collision_height = m_collision.height();
+		refresh_shadow_stats();
+	}
+
+	/// Refresca solo los campos de la máscara de sombra; es válido antes de
+	/// `open` para que el HUD pueda leerla sin depender del bundle.
+	void refresh_shadow_stats() noexcept {
+		const bool active = m_shadow.valid() && m_shadow_route != eng::map::ShadowMaskRoute::None;
+		m_stats.shadow_width = active ? m_shadow.width : 0u;
+		m_stats.shadow_height = active ? m_shadow.height : 0u;
+		m_stats.shadow_bytes = active ? u32(m_shadow.stride()) * m_shadow.height : 0u;
+		m_stats.shadow_x = active ? m_shadow_x : 0;
+		m_stats.shadow_y = active ? m_shadow_y : 0;
+		m_stats.shadow_route = active ? m_shadow_route : eng::map::ShadowMaskRoute::None;
 	}
 
 	/// `MapAssetView` no expone el tamaño del span original; se conserva aparte
@@ -392,6 +431,10 @@ private:
 	eng::map::TilePageCache m_pages {};
 	eng::Ref<const eng::playfield::TileAnimator> m_animator {}; ///< animador externo opcional.
 	eng::scene::Camera2D m_camera {};
+	eng::map::ShadowMaskView m_shadow {};
+	s16 m_shadow_x = 0;
+	s16 m_shadow_y = 0;
+	eng::map::ShadowMaskRoute m_shadow_route = eng::map::ShadowMaskRoute::None;
 	LevelOpenOptions m_options {};
 	LevelStats m_stats {};
 	LevelError m_error = LevelError::InvalidBundle;

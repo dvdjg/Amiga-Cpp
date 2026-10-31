@@ -156,6 +156,7 @@ struct BlitOp {
 	const bool clear = j.kind == BlitJobKind::ClearRect;
 	const bool masked = j.kind == BlitJobKind::MaskedBobCookieCut ||
 			    j.kind == BlitJobKind::MaskedBlobNoSave;
+	const bool logic = j.kind == BlitJobKind::LogicBlit;
 	// Módulo de A: si el trabajo declara un ancho de fila de origen propio, se deriva; si no, el
 	// clásico (fuente compacta). Es la MISMA regla que usa el backend (fuente «apretada» vs ancha).
 	const eng::s16 src_mod =
@@ -279,7 +280,11 @@ struct BlitOp {
 	// "anded" con el dato crudo, AHRM 6). Sin ello, un BOB desplazado (`shift > 0`) escribe
 	// basura de la fila anterior en el borde izquierdo de cada fila — incluido el canal de
 	// máscara del cookie-cut. Aplica a TODOS los tipos; `shift = 0` la deja a `0xFFFF`.
-	b.bltalwm = static_cast<eng::u16>(0xffffu << shift);
+	// En `LogicBlit` el canal B es el propio destino: recortar su última palabra
+	// borraría bits que `D = A & D` debe conservar. La fuente desplazada ya
+	// incluye su palabra de guarda (`source_words_per_row`), así que la ventana
+	// fina solo se aplica a los caminos cuyo B es una fuente real.
+	b.bltalwm = logic ? 0xffffu : static_cast<eng::u16>(0xffffu << shift);
 	b.bltamod = src_mod;
 	b.bltbmod = masked ? src_mod : (clear ? 0 : j.destination_modulo_bytes);
 	b.bltcmod = masked ? j.destination_modulo_bytes : src_mod;

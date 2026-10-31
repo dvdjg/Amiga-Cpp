@@ -43,22 +43,36 @@ struct ShadowMaskView {
 	}
 };
 
+/// Vía con la que se materializó una máscara de sombra (telemetría).
+enum class ShadowMaskRoute : u8 {
+	None = 0,    ///< sin máscara ligada.
+	Cpu = 1,     ///< `paint_cpu` (admite cualquier recorte).
+	Blitter = 2, ///< `paint` alineado a 16 px.
+};
+
 /// Aplica una `ShadowMaskView` a un `BobTarget` planar o interleaved.
 class ShadowMaskLayer {
 public:
 	/// Aplica la máscara completa al destino. Debe llamarse una vez por frame
 	/// base (o una vez si el bitmap es estático), no por cada objeto.
+	///
+	/// La ruta Blitter exige `src_x` alineado a 16 px: el barrel shifter solo
+	/// desplaza a la derecha y no puede extraer una ventana que empiece en un
+	/// píxel interior sin cambiar la semántica del destino. Para un recorte
+	/// arbitrario, usar `paint_cpu`.
 	/// \param plan plan donde se encolan los blits.
 	/// \param target bitmap destino ya pintado con el fondo.
 	/// \param mask máscara keep; debe cubrir al menos la ventana solicitada.
-	/// \param src_x columna de la máscara (puede no estar alineada).
+	/// \param src_x columna de la máscara (múltiplo de 16).
 	/// \param src_y fila superior de la máscara.
-	/// \return `false` si la geometría no coincide o el plan rechaza un job.
+	/// \return `false` si la geometría no coincide, `src_x` no está alineado o
+	///         el plan rechaza un job.
 	[[nodiscard]] static bool paint(graphics::FramePlan& plan,
 					const graphics::BobTarget& target,
 					const ShadowMaskView& mask,
 					s16 src_x = 0, s16 src_y = 0) noexcept {
 		if (!target.valid() || !mask.valid() || src_x < 0 || src_y < 0 ||
+		    (src_x & 15) != 0 ||
 		    target.width == 0u || target.height == 0u || (target.width & 15u) != 0u ||
 		    src_x + target.width > mask.width || src_y + target.height > mask.height ||
 		    target.plane_count == 0u) {
