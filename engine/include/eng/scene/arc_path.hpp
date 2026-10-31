@@ -10,12 +10,12 @@
 /// dinámica.
 ///
 /// Uso típico de cámara/actor:
-///   ArcPath<512> path;
+///   ArcPath<512, eng::s32> path;
 ///   for (muestras) path.push({x_q8, y_q8});
 ///   path.sample(distancia_q8, pos_q8); // avanza kPxPorFrame<<8 por frame
 ///
 /// \tparam Capacity número máximo de muestras (>= 2).
-/// \tparam S escalar de las coordenadas Q8 (por defecto s32).
+/// \tparam S escalar de las coordenadas Q8 (lo elige el consumidor).
 
 #include <eng/core/math/linalg.hpp>
 #include <eng/core/types/types.hpp>
@@ -23,8 +23,8 @@
 namespace eng::scene {
 
 /// \tparam Capacity número máximo de muestras (>= 2).
-/// \tparam S escalar de las coordenadas Q8 (por defecto s32).
-template <u16 Capacity, class S = eng::s32>
+/// \tparam S escalar de las coordenadas Q8 (lo elige el consumidor).
+template <u16 Capacity, class S>
 class ArcPath {
 public:
 	static_assert(Capacity >= 2u, "ArcPath necesita al menos dos muestras");

@@ -25,23 +25,6 @@
 #include <eng/scene/plane_bobs.hpp>
 #include <eng/setup/coherence.hpp>
 
-#include <proto/exec.h>
-#include <exec/execbase.h>
-
-#include "support/gcc8_c_support.h"
-
-struct ExecBase* SysBase = nullptr;
-
-extern "C" {
-__attribute__((used)) volatile eng::debug::RunStatus g_eng_run_status {
-	eng::debug::run_status_magic,
-	eng::debug::run_status_version,
-	static_cast<eng::u16>(eng::debug::RunState::Cold),
-	0,
-	0,
-};
-}
-
 namespace {
 constexpr eng::u16 kWidth = 320u;
 constexpr eng::u16 kHeight = 256u;
@@ -94,17 +77,17 @@ struct Ball {
 class BeamBobsDemo {
 public:
 	void init(eng::amiga::AmigaBackend& backend, eng::GameContext&) {
-		eng::debug::mark_init_started(g_eng_run_status);
+		eng::debug::mark_init_started(eng::debug::g_eng_run_status);
 		backend.set_vblank_sleep(false);
 		if (!backend.configure_memory({kChipBytes, 8u * 1024u, 0u})) {
-			eng::debug::mark_failed(g_eng_run_status, Fail::Memory);
+			eng::debug::mark_failed(eng::debug::g_eng_run_status, Fail::Memory);
 			return;
 		}
 		m_planes = backend.memory_manager().chip().reserve<eng::PlaneTag>(kBitmapBytes + 2u * kCanary, 16u);
 		m_sheets = backend.memory_manager().chip().reserve<eng::BobTag>(kSheetTotal + 2u * kSheetCanary, 16u);
 		m_copper = backend.memory_manager().chip().reserve<eng::CopperTag>(kCopperWords, 16u);
 		if (!m_planes.valid() || !m_sheets.valid() || !m_copper.valid()) {
-			eng::debug::mark_failed(g_eng_run_status, Fail::Memory);
+			eng::debug::mark_failed(eng::debug::g_eng_run_status, Fail::Memory);
 			return;
 		}
 		set_canaries();
@@ -113,34 +96,34 @@ public:
 			eng::graphics::BobLayout::Interleaved);
 		clear_bitmap();
 		if (!build_art()) {
-			eng::debug::mark_failed(g_eng_run_status, Fail::Art);
+			eng::debug::mark_failed(eng::debug::g_eng_run_status, Fail::Art);
 			return;
 		}
 		init_balls(m_balls);
 		m_layer.set_sheet(m_bob, 0u, 0u);
 		m_layer.resize(kBobCount);
 		if (!build_display(backend)) {
-			eng::debug::mark_failed(g_eng_run_status, Fail::Display);
+			eng::debug::mark_failed(eng::debug::g_eng_run_status, Fail::Display);
 			return;
 		}
 		m_plan.set_target_bounds(m_target.bound());
 		if (!draw_frame(backend, true, 0u)) {
-			eng::debug::mark_failed(g_eng_run_status, Fail::Blitter);
+			eng::debug::mark_failed(eng::debug::g_eng_run_status, Fail::Blitter);
 			return;
 		}
 		backend.takeover_display(m_display);
-		eng::debug::mark_ready(g_eng_run_status, kReadyDetail);
+		eng::debug::mark_ready(eng::debug::g_eng_run_status, kReadyDetail);
 	}
 
 	void update(eng::amiga::AmigaBackend& backend, eng::GameContext& context) {
 		step_balls(context.frame.frame_index);
 		if (!draw_frame(backend, false, context.frame.frame_index)) {
-			eng::debug::mark_failed(g_eng_run_status, Fail::Blitter);
+			eng::debug::mark_failed(eng::debug::g_eng_run_status, Fail::Blitter);
 		}
 	}
 
 	void render(eng::amiga::AmigaBackend& backend, eng::GameContext& context) {
-		eng::debug::probe_when_ready(g_eng_run_status, context.frame.frame_index);
+		eng::debug::probe_when_ready(eng::debug::g_eng_run_status, context.frame.frame_index);
 		eng::util::TextLine<96> stats;
 		stats << "J" << m_plan.blit_job_count() << " B" << backend.blitter_starts()
 		      << " D" << backend.last_frame_plan_execution().deferred_bobs;
@@ -309,8 +292,7 @@ private:
 } // namespace
 
 int main() {
-	SysBase = *reinterpret_cast<struct ExecBase**>(4UL);
-	eng::debug::reset(g_eng_run_status);
+	eng::debug::reset(eng::debug::g_eng_run_status);
 	eng::amiga::AmigaBackend backend {};
 	backend.set_vblank_sleep(false);
 	BeamBobsDemo game {};

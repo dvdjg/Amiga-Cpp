@@ -636,3 +636,11 @@ Referencias: `docs/debugging/investigaciones/consultas/consulta-224-intena-vertb
 **Referencias:** `games/500_caverna/VALIDATION.md`, `docs/guides/methodology/DEMO_VISUAL_DEBUG.md` 6.1.1.
 
 **Cierre (2026-10-25):** la demo usa arte procedural (`caverna_art.cpp`), ocho enemigos con tipos y poses diferenciadas, posición cada frame y animación de arte desacoplada cada 8 frames; `SpriteDirectorPass` conduce el director desde el `App`. Medición: **49,82 fps** estático (142384 ciclos/frame) y **49,87 fps** con entrada real sostenida a 2 px/frame (142242 ciclos/frame); la tabla de parcheo por placement mantiene el camino rápido con nueve actores (un canal reutilizado por multiplexado vertical). Secuencia de 6 frames con `vision-final` + band-diff (`check-elements`) y contornos limpios. Durante la validación se corrigió el bloque de terreno en la parte alta al scrollear: el walk horizontal lee hasta la fila de staging 17 y las filas 14..19 del mapa PF2 no deben tener contenido visible (`caverna_art.cpp` las deja vacías; anillo `viewport_h + 2·tile`). Queda fuera de este DT, como deuda independiente, la sonda automática de salto (`vision-jump` sigue `SALTO: NO`) y la latencia input→visible.
+
+## DT-047 - `generic-headers`: tipo crudo en `eng/scene/arc_path.hpp` - RESUELTA
+
+**Estado: RESUELTA (2026-10-31).** El default `class S = eng::s32` de `ArcPath` fijaba el escalar en una cabecera genérica. Se eliminó el default; la demo 209 pasa `ArcPath<512, eng::s32>` explícito y el doc de la cabecera refleja que el escalar lo elige el consumidor. Gate de cierre: `node tools/check/generic-headers.mjs` en verde.
+
+## DT-048 - `demo-ergonomics`: 210/211 usaban plomería de plataforma - RESUELTA
+
+**Estado: RESUELTA (2026-10-31).** `210_beam_aware_bobs` y `211_plane_bob_teleport` ya no incluyen `support/gcc8_c_support.h`, no declaran `SysBase` ni definen `g_eng_run_status`: usan los símbolos débiles del engine (`amiga_boot.cpp`) y `eng::debug::g_eng_run_status`. Gate de cierre: `node tools/check/demo-ergonomics.mjs` en verde (170 apps, 139 históricas).

@@ -107,7 +107,7 @@ struct DemoGame {
 	eng::u16 m_fire_y = kFireWorldY;
 	eng::u16 m_fire_frames[4][kFirePlaneWords * 3u] {};
 	/// Recorrido cerrado por longitud de arco: 8 segmentos × 32 muestras.
-	eng::scene::ArcPath<512> m_path {};
+	eng::scene::ArcPath<512, eng::s32> m_path {};
 	eng::u32 m_dist_q8 = 0u;    ///< distancia recorrida (Q8)
 	eng::u16 m_stop_frames = 0u; ///< frames restantes de parada
 	eng::u16 m_run_frames = 0u;  ///< frames desde la última parada
