@@ -15,7 +15,7 @@ import { PNG } from 'pngjs';
 
 const argV = (n, d) => { const i = process.argv.indexOf(n); return i >= 0 ? process.argv[i + 1] : d; };
 const imgPath = argV('--img', process.argv[2]) || null;
-if (!imgPath) { console.error('Uso: quantize-ehb.mjs <png> [--tile 16]'); process.exit(2); }
+if (!imgPath) { console.error('Uso: quantize-ehb.mjs <png> [--tile 16] [--force 3|4|5|ehb] [--reserve 6,7]'); process.exit(2); }
 const tile = parseInt(argV('--tile', '16'), 10);
 
 const png = PNG.sync.read(fs.readFileSync(imgPath));
@@ -38,6 +38,9 @@ console.log(`[ehb] ${uid} colores únicos (sin transparencia)`);
 //   <=16 -> 4 planes (sin EHB) · <=32 -> 5 planes (sin EHB) · >32 -> 6 planes EHB.
 // Con pocos colores NO se gastan 6 bits por píxel; se reserva color 0 siempre.
 const force = argV('--force', '');
+const reserveArg = argV('--reserve', '');
+const reserved = reserveArg === '' ? [] : reserveArg.split(',').map((v) => Number.parseInt(v, 10)).filter((v) => Number.isInteger(v));
+const reservedSet = new Set(reserved);
 let planes = 6, K = 32, useEHB = true, modeNote = '';
 try {
   const mi = Number.parseInt(force, 10);
@@ -54,6 +57,13 @@ if (force === '') {
   if (uid <= 16) { planes = 4; K = 16; useEHB = false; modeNote = '(<=16 colores: 4 planes, sin EHB)'; }
   else if (uid <= 32) { planes = 5; K = 32; useEHB = false; modeNote = '(<=32 colores: 5 planes, sin EHB)'; }
   else { planes = 6; K = 32; useEHB = true; modeNote = '; EHB (32 base + half)'; }
+}
+if (reserved.length !== 0) {
+  if (useEHB) { console.error('[ehb] --reserve no se combina con EHB'); process.exit(2); }
+  const target = 1 << planes;
+  for (const index of reserved) if (index < 0 || index >= target) { console.error(`[ehb] indice reservado fuera de rango: ${index}`); process.exit(2); }
+  K = Math.max(1, target - reserved.length);
+  modeNote += ` (${reserved.length} indices reservados)`;
 }
 console.log(`[ehb] modo detectado: ${planes} planes / ${K} colores base ${useEHB ? 'con EHB' : 'sin EHB'} ${modeNote}`);
 
@@ -156,13 +166,23 @@ for (let it = 0; it < 60; it++) {
 const order = centers.map((c, i) => ({ c, i })).sort((a, b) => lum(a.c) - lum(b.c));
 const pal = order.map((o) => o.c);
 function to444(c) { return ((((c >> 16) & 255) >> 4) << 8) | ((((c >> 8) & 255) >> 4) << 4) | ((c & 255) >> 4); }
-const pal444 = pal.map(to444);
-
 // Emitir también la paleta en JSON (32 bases RGB) para slice-tiles con --palette.
-const palJson = pal.map((c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255]);
+const slots = 1 << planes;
+const palSlots = new Array(slots).fill([0, 0, 0]);
+let slotCursor = 0;
+for (let slot = 0; slot < slots; ++slot) {
+  if (reservedSet.has(slot)) continue;
+  if (slotCursor < pal.length) palSlots[slot] = pal[slotCursor++];
+}
+const pal444 = palSlots.map(to444);
+const palJson = [];
+for (let i = 0; i < palSlots.length; ++i) {
+  const c = palSlots[i];
+  palJson[i] = [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+}
 const outDirP = argV('--out', 'out/assets/ehb');
 fs.mkdirSync(outDirP, { recursive: true });
-fs.writeFileSync(path.join(outDirP, 'palette.json'), JSON.stringify({ planes, bases: palJson }, null, 2), 'utf8');
+fs.writeFileSync(path.join(outDirP, 'palette.json'), JSON.stringify({ planes, bases: palJson, reserved }, null, 2), 'utf8');
 console.log(`[ehb] palette.json (${K} bases) -> ${path.join(outDirP, 'palette.json')}`);
 
 // --- MSE del remapeo {base, half} ---
@@ -179,7 +199,7 @@ const psnr = 10 * Math.log10(255 * 255 * 3 / (mse + eps));
 const outDir = argV('--out', 'out/assets/ehb');
 fs.mkdirSync(outDir, { recursive: true });
 const lines = ['// Paleta EHB generada (32 bases; half = c>>1 en el hardware).', '// base 0 = transparencia. Ordenada por luminosidad.', 'constexpr eng::u16 kEhbPalette[32] {'];
-for (let r = 0; r < Math.ceil(K / 8); r++) {
+for (let r = 0; r < Math.ceil(slots / 8); r++) {
   const row = [];
   for (let c = 0; c < 8; c++) row.push(`0x${pal444[r * 8 + c].toString(16).padStart(3, '0')}`);
   lines.push('    ' + row.join(', ') + (r < 3 ? ',' : ''));
@@ -192,8 +212,8 @@ fs.writeFileSync(cFile, lines.join('\n') + '\n', 'utf8');
 const sw = 24, swH = 24;
 const prev = new PNG({ width: sw * 32, height: swH * 3 });
 function put(x, y, rgb) { const o = (y * prev.width + x) * 4; prev.data[o] = rgb[0]; prev.data[o + 1] = rgb[1]; prev.data[o + 2] = rgb[2]; prev.data[o + 3] = 255; }
-for (let i = 0; i < K; i++) {
-  const c = pal[i];
+for (let i = 0; i < slots; i++) {
+  const c = palSlots[i];
   for (let yy = 0; yy < swH; yy++) for (let xx = 0; xx < sw; xx++) put(i * sw + xx, yy, [(c >> 16) & 255, (c >> 8) & 255, c & 255]);
   const h = useEHB ? half(c) : c;
   for (let yy = 0; yy < swH; yy++) for (let xx = 0; xx < sw; xx++) put(i * sw + xx, swH + yy, [(h >> 16) & 255, (h >> 8) & 255, h & 255]);
@@ -205,7 +225,7 @@ for (let y = 0; y < Math.min(swH, H); y++) {
     if (a < 128) { put(x, swH * 2 + y, [0, 0, 255]); continue; }
     const c = (png.data[o] << 16) | (png.data[o + 1] << 8) | png.data[o + 2];
     let bi = 0, dmin = Infinity, isH = false;
-    for (let i = 0; i < K; i++) { const d = Math.min(dist2(c, pal[i]), dist2(c, half(pal[i]))); if (d < dmin) { dmin = d; bi = i; isH = dist2(c, half(pal[i])) < dist2(c, pal[i]); } }
+    for (let i = 0; i < slots; i++) { if (reservedSet.has(i)) continue; const d = Math.min(dist2(c, palSlots[i]), dist2(c, half(palSlots[i]))); if (d < dmin) { dmin = d; bi = i; isH = dist2(c, half(palSlots[i])) < dist2(c, palSlots[i]); } }
     const r = (useEHB && isH) ? half(pal[bi]) : pal[bi];
     put(x, swH * 2 + y, [(r >> 16) & 255, (r >> 8) & 255, r & 255]);
   }

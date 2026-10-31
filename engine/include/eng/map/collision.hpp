@@ -78,4 +78,47 @@ private:
 	eng::u16 m_wrap_y = 0u;
 };
 
+/// Forma rectangular de colisi?n en p?xeles de mundo (objetos/puertas).
+struct CollisionShapeView {
+	s16 x = 0;      ///< borde izquierdo en p?xeles de mundo.
+	s16 y = 0;      ///< borde superior en p?xeles de mundo.
+	u16 w = 0u;     ///< ancho en p?xeles.
+	u16 h = 0u;     ///< alto en p?xeles.
+	u8 material = 1u; ///< material/flags de gameplay (0 = libre).
+	u8 reserved = 0u;
+};
+
+/// Consulta combinada de celdas + formas rectangulares.
+class CollisionView {
+public:
+	constexpr CollisionView() noexcept = default;
+	constexpr CollisionView(TileCollisionView tiles, eng::Span<const CollisionShapeView> shapes = {}) noexcept
+		: m_tiles(tiles), m_shapes(shapes) {}
+
+	void bind(TileCollisionView tiles, eng::Span<const CollisionShapeView> shapes = {}) noexcept {
+		m_tiles = tiles;
+		m_shapes = shapes;
+	}
+	/// Consulta por celda y por rect?ngulo de mundo.
+	[[nodiscard]] constexpr bool solid_at(s32 cell_x, s32 cell_y, s32 world_x = -1, s32 world_y = -1) const noexcept {
+		if (m_tiles.solid_at(cell_x, cell_y)) return true;
+		if (world_x >= 0 && world_y >= 0) {
+			for (const CollisionShapeView& shape : m_shapes) {
+				if (shape.material == 0u) continue;
+				if (world_x >= shape.x && world_x < static_cast<s32>(shape.x) + shape.w &&
+				    world_y >= shape.y && world_y < static_cast<s32>(shape.y) + shape.h) return true;
+			}
+		}
+		return false;
+	}
+	[[nodiscard]] constexpr const TileCollisionView& tiles() const noexcept { return m_tiles; }
+	[[nodiscard]] constexpr eng::Span<const CollisionShapeView> shapes() const noexcept { return m_shapes; }
+	[[nodiscard]] constexpr u16 width() const noexcept { return m_tiles.width(); }
+	[[nodiscard]] constexpr u16 height() const noexcept { return m_tiles.height(); }
+
+private:
+	TileCollisionView m_tiles {};
+	eng::Span<const CollisionShapeView> m_shapes {};
+};
+
 } // namespace eng::map

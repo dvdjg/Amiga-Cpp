@@ -218,14 +218,22 @@ public:
 
 	/// Liga la máscara de colisión por celda (no propietaria).
 	void bind_collision(const eng::map::TileCollisionView& collision) noexcept {
-		m_collision = collision;
+		m_collision = eng::map::CollisionView {collision};
 		if (m_error == LevelError::None) refresh_stats();
+	}
+	/// Liga formas rectangulares de colisión (objetos/puertas) sobre la máscara.
+	void bind_shapes(eng::Span<const eng::map::CollisionShapeView> shapes) noexcept {
+		m_collision = eng::map::CollisionView {m_collision.tiles(), shapes};
 	}
 	/// Consulta de gameplay por celda; no mira el tile visual.
 	[[nodiscard]] constexpr bool solid_at(eng::s32 x, eng::s32 y) const noexcept {
 		return m_collision.solid_at(x, y);
 	}
-	[[nodiscard]] constexpr const eng::map::TileCollisionView& collision() const noexcept {
+	[[nodiscard]] constexpr bool solid_at(eng::s32 x, eng::s32 y, eng::s32 world_x,
+					 eng::s32 world_y) const noexcept {
+		return m_collision.solid_at(x, y, world_x, world_y);
+	}
+	[[nodiscard]] constexpr const eng::map::CollisionView& collision() const noexcept {
 		return m_collision;
 	}
 
@@ -256,7 +264,7 @@ private:
 	eng::map::MapAssetView m_asset {};
 	eng::map::LayerView m_base {};
 	eng::map::MapObjectsView m_objects {};
-	eng::map::TileCollisionView m_collision {};
+	eng::map::CollisionView m_collision {};
 	eng::playfield::TileLayerStack m_layer_stack {};
 	eng::map::TilePageCache m_pages {};
 	eng::scene::Camera2D m_camera {};

@@ -123,7 +123,7 @@ Todo se escribe en `out/assets/tiled/<proyecto>/` (generado, fuera de git); el r
 
 ## 4. Formato cocinado: MapBundle
 
-Estado: `MapBundle` **v2** implementado (`tools/tiled/map_bundle.mjs`, `eng::map::MapAssetView`/`LayerView`, HOST-498/507): cabecera BE, capas con nombre/modo, celdas `VisualId`, catálogo identidad, paleta y banco externo. v1 sigue aceptado. El catálogo no identidad, las páginas y la carga de objetos/colisión dentro del bundle siguen siendo objetivo de T4/T5; `eng::Level` ya cubre apertura, capa base, cámara, objetos y `TileCollisionView`.
+Estado: `MapBundle` **v2** implementado (`tools/tiled/map_bundle.mjs`, `eng::map::MapAssetView`/`LayerView`, HOST-498/507): cabecera BE, capas con nombre/modo, celdas `VisualId`, catálogo estable por hash de contenido, paleta y banco externo. v1 sigue aceptado. El catálogo no identidad, las páginas y la carga de objetos/colisión dentro del bundle siguen siendo objetivo de T4/T5; `eng::Level` ya cubre apertura, capa base, cámara, objetos y `TileCollisionView`.
 
 El `WorldMap` actual (versión 1, una capa, un banco/paleta) se conserva para los mapas y capas que usan un **banco único residente** y para no romper a los consumidores existentes. Las capas que usan catálogo/páginas necesitan una variante con el mismo directorio y celdas pero referencias a `TileCatalog`/`TilePages`: `MapLayerCells` (o `WorldMap` v2, decisión de T3). Un `MapBundle` añade los chunks que faltan para describir un proyecto Tiled soportado. Los tipos nuevos se añaden a `eng::assets::ChunkType` cuando se implementen; los números concretos se fijan en T3 y no pueden colisionar con los existentes.
 

@@ -114,6 +114,19 @@ try {
 		assert.match(collisionHeader, /TILED_COLLISION_H 3u/);
 	});
 
+	test('cook: perfil 8c con indices reservados', () => {
+		const out = path.join(temp, '3bpp-reserved');
+		run(COOK, [FIXTURE, '--out', out, '--profiles', '8c', '--reserve', '6,7', '--select', '8c']);
+		const tiles = JSON.parse(fs.readFileSync(path.join(out, 'profiles', '8c', 'tiles.json'), 'utf8'));
+		const palette = JSON.parse(fs.readFileSync(path.join(out, 'profiles', '8c', 'quant', 'palette.json'), 'utf8'));
+		assert.deepEqual(palette.reserved, [6, 7]);
+		assert.equal(palette.bases.length, 8);
+		assert.deepEqual(tiles.palette[6], [0, 0, 0]);
+		assert.deepEqual(tiles.palette[7], [0, 0, 0]);
+		const raw = fs.readFileSync(path.join(out, 'profiles', '8c', 'tilebank.raw.bin'));
+		assert.equal(Math.max(...raw), 5);
+	});
+
 	test('compose: objetos foreground no se hornean', () => {
 		const ir = parseTmxFile(FIXTURE);
 		const plan = {

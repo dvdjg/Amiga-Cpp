@@ -5,7 +5,7 @@
 //
 // Uso:
 //   node tools/tiled/cook-map.mjs <mapa.tmx> --plan cook-plan.json --out out/assets/tiled/<mapa>
-//        [--profiles auto|8c,16c,32c,ehb] [--dither checker|none] [--select <perfil>]
+//        [--profiles auto|8c,16c,32c,ehb] [--reserve 6,7] [--dither checker|none] [--select <perfil>]
 //        [--palette paleta.json --planes N]   (perfil `custom`)
 //
 // Perfiles automáticos: 16c (4 planos), 32c (5 planos), ehb (6 planos EHB).
@@ -267,6 +267,7 @@ function main() {
 	let planFile = null;
 	let outDir = null;
 	let paletteFile = null;
+	const reserve = argValue(args, '--reserve') ?? '';
 	let planes = null;
 	let select = null;
 	let dither = 'checker';
@@ -282,7 +283,7 @@ function main() {
 		if (file == null) file = arg;
 	}
 	if (file == null) {
-		console.error('Uso: node tools/tiled/cook-map.mjs <mapa.tmx> [--plan cook-plan.json] [--out dir] [--profiles 16c,32c,ehb] [--dither checker] [--select perfil]');
+		console.error('Uso: node tools/tiled/cook-map.mjs <mapa.tmx> [--plan cook-plan.json] [--out dir] [--profiles 8c,16c,32c,ehb] [--reserve 6,7] [--dither checker] [--select perfil]');
 		process.exit(2);
 	}
 	if (dither !== 'checker' && dither !== 'none') {
@@ -353,7 +354,9 @@ function main() {
 			const dir = path.join(out, 'profiles', name);
 			const quantDir = path.join(dir, 'quant');
 			fs.mkdirSync(quantDir, { recursive: true });
-			const quantOut = runNode(QUANTIZE, [paletteSourcePath, '--force', profile.force, '--out', quantDir]);
+			const quantArgs = [paletteSourcePath, '--force', profile.force, '--out', quantDir];
+			if (reserve !== '') quantArgs.push('--reserve', reserve);
+			const quantOut = runNode(QUANTIZE, quantArgs);
 			const sliceOut = runNode(SLICE, [composedPath, '--palette', path.join(quantDir, 'palette.json'), '--out', dir, '--dither', dither]);
 			runNode(EMIT, ['--planes', String(profile.planes), '--in', path.join(dir, 'tilebank.raw.bin'), '--out-bin', path.join(dir, 'tilebank.xlimited.bin'), '--out-h', path.join(dir, 'tilebank.xlimited.h')]);
 			selectedProfiles.push(profileReport(name, profile.planes, dir, quantOut + sliceOut, composedPath));

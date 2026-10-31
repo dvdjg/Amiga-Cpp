@@ -27,10 +27,10 @@ Plan de adopción para convertir proyectos de Tiled (`.tmx`/`.tsx` e imágenes) 
 ### 2.1 Estado contrastado con el código
 
 - **Host**: `parse-tmx.mjs` (T1) está hecho y conserva IR completo; `compose-map.mjs`/`cook-map.mjs` cubren bake, perfiles **8c/16c/32c/EHB**, tilebank, animaciones y objetos parciales. El parser no es el cuello de botella.
-- **Runtime de mapa**: `eng::map::MapAssetView`/`LayerView` aceptan `MapBundle` v1/v2; v2 tiene capas con nombre/modo, celdas `VisualId`, catálogo identidad y nombres. `MapObjectsView` solo expone `Foreground`/`Occluder`; `TileAnimator`/`TileLayerStack` consumen tablas cocinadas, no un catálogo Tiled completo.
+- **Runtime de mapa**: `eng::map::MapAssetView`/`LayerView` aceptan `MapBundle` v1/v2; v2 tiene capas con nombre/modo, celdas `VisualId`, catálogo estable por hash de contenido y nombres. `MapObjectsView` solo expone `Foreground`/`Occluder`; `TileAnimator`/`TileLayerStack` consumen tablas cocinadas, no un catálogo Tiled completo.
 - **Presentación**: `XlimitedScene` compone una o dos capas de playfield con `TileLayerStack`, animación y pase `after_actors`; no hay una fachada de nivel que una mapa, cámara, capas, objetos, colisión y presupuesto.
 - **Perfiles**: `cook-map.mjs` declara **8c/16c/32c/EHB**; el perfil 8c/3bpp ya se cuece y se prueba en `test-cook`. Falta reserva de índices de paleta para capas vivas y un golden de paridad Tiled en 3 planos; 209 sigue usando una tubería ad hoc.
-- **Formato**: `MapBundle` v2 incluye capa nombrada, modo, celdas `VisualId` y catálogo identidad; no incluye `MapManifest`/`MapLayers` separadas, catálogo no identidad, `TilePages`, animaciones, objetos tipados ni colisión dentro del bundle. Los chunks objetivo están en `TILED_MAP_RUNTIME.md` §4; T3/T4 siguen parciales.
+- **Formato**: `MapBundle` v2 incluye capa nombrada, modo, celdas `VisualId` y catálogo estable por hash de contenido; no incluye `MapManifest`/`MapLayers` separadas, catálogo no identidad, `TilePages`, animaciones, objetos tipados ni colisión dentro del bundle. Los chunks objetivo están en `TILED_MAP_RUNTIME.md` §4; T3/T4 siguen parciales.
 - **API de juego**: existe `eng::Level` de contenido (v1/v2, cámara, base, `find_layer`, objetos, `TileCollisionView`, stats y helpers de presentación); 206/207/208 ya lo usan. Faltan `App::add_level`, presenter automático y la integración total de animación/colisión en el bucle del juego.
 
 ### 2.2 Foco de implementación actual
@@ -108,7 +108,7 @@ Cada fase termina con un gate reproducible. Las fases no se solapan en implement
 
 ### T3 - Cooker de mapa y `MapBundle` - **PARCIAL (bake + v2 identidad)**
 
-- Entregado: capas estáticas fundidas en una imagen bake 640×640 respetando orden, offsets, opacidad de grupo, tile objects e image layers; salida `composed.png` + `compose.json` + `proposal.*` + `selected/tiled_map.h`/`tilebank_indexed.h`/`tilebank.xlimited.bin` y `MapBundle` v2 con capa nombrada, modo y catálogo identidad `VisualId`→tile. La demo 206 consume v2 a través de `eng::Level`; 207/208 abren su mapa por `Level`; HOST-507 y `test-cook` cubren formato, perfiles y colisión.
+- Entregado: capas estáticas fundidas en una imagen bake 640×640 respetando orden, offsets, opacidad de grupo, tile objects e image layers; salida `composed.png` + `compose.json` + `proposal.*` + `selected/tiled_map.h`/`tilebank_indexed.h`/`tilebank.xlimited.bin` y `MapBundle` v2 con capa nombrada, modo y catálogo estable por hash de contenido `VisualId`→tile. La demo 206 consume v2 a través de `eng::Level`; 207/208 abren su mapa por `Level`; HOST-507 y `test-cook` cubren formato, perfiles y colisión.
 - Pendiente para el gate completo: catálogo no identidad, `TilePages`/residencia, `TileAnimations`/`MapObjects`/`Collision` dentro del bundle y round-trip multicapa. El perfil actual sigue siendo un **bake opaco**; las capas vivas/overlay no viajan separadas.
 - Clasificar capas (`Baked`/`Base`/`Overlay`/`Occluder`/`Parallax`/`CollisionOnly`) desde propiedades + `cook-plan`.
 - Fundir las capas estáticas en el fondo base respetando orden, offsets, opacidad horneada y paleta.
@@ -119,7 +119,7 @@ Cada fase termina con un gate reproducible. Las fases no se solapan en implement
 
 ### T4 - Runtime de contenido y catálogo - **PARCIAL (v2 + Level)**
 
-- Implementado: `MapAssetView` v1/v2, catálogo identidad, `LayerView` con `visual_id_at`/resolución y `eng::Level` de contenido (cámara, capas, objetos, `TileCollisionView`, stats, helpers de presentación); demos 206/207/208 migradas.
+- Implementado: `MapAssetView` v1/v2, catálogo estable por hash de contenido, `LayerView` con `visual_id_at`/resolución y `eng::Level` de contenido (cámara, capas, objetos, `TileCollisionView`, stats, helpers de presentación); demos 206/207/208 migradas.
 - Pendiente: catálogo no identidad, `TileResolver`/`LayerCellSource`, páginas Chip/pin y `MapRuntime` completo.
 - Adaptar `WorldLayerSource`/`WorldMapChunkLoader` para capas del bundle sin romper `WorldView`.
 - Añadir `TilePageCache` residente (sin LRU todavía) con pin por frame y vistas Chip tipadas.

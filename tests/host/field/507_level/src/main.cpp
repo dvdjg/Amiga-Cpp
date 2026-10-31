@@ -117,6 +117,10 @@ int main() {
 	ok &= check(base.tile_at(0, 0) == 2u, "catálogo resuelve tile físico");
 	ok &= check(base.tile_at(1, 0) == 1u, "catálogo resuelve tile 2");
 	ok &= check(base.tile_at(2, 0) == 2u, "wrap x del TileMap");
+	const eng::map::CollisionShapeView shapes[] = {{0, 0, 2u, 2u, 1u, 0u}};
+	level.bind_shapes({shapes, 1u});
+	ok &= check(level.solid_at(20, 20, 1, 1), "colisi?n por shape");
+	ok &= check(!level.solid_at(20, 20, 9, 9), "shape fuera");
 	ok &= check(level.stats().layers == 1u && level.stats().visual_ids == 4u,
 		    "stats de bundle");
 	ok &= check(level.camera().viewport().width == 320u, "cámara/viewport");

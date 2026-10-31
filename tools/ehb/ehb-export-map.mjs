@@ -7,7 +7,10 @@
 // idempotente: solo se aplica una vez a los índices intercalados internos.
 //
 // Uso: const { expPalette, expIndex } = buildExport(paletteI, hasAlphaSrc);
-export function buildExport(paletteI, hasAlphaSrc) {
+export function buildExport(paletteI, hasAlphaSrc, interleaved = true) {
+  if (!interleaved) {
+    return { expPalette: paletteI.map((c) => [...c]), expIndex: (v) => v };
+  }
   const palSize = paletteI.length;
   const expT = hasAlphaSrc ? 1 : 0;            // slot transparente reservado
   const expNB = (palSize - expT) / 2;          // nº de bases (= nº de half)

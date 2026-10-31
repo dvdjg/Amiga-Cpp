@@ -34,8 +34,9 @@ console.log(`[slice] ${png.width}x${png.height} -> ${cols}x${rows} tiles de ${ti
 // Solo se reserva el índice 0 para transparente si la fuente tiene píxeles
 // transparentes. Si es opaca (p. ej. un tileset de suelo): 16 colores = 4 bits/
 // píxel sin desperdiciar slots.
-let bases = [], planes = 6;
-try { const j = JSON.parse(fs.readFileSync(argV('--palette', ''), 'utf8')); bases = Array.isArray(j.bases) ? j.bases : []; if (typeof j.planes === 'number') planes = j.planes; } catch { }
+let bases = [], planes = 6, reserved = [];
+try { const j = JSON.parse(fs.readFileSync(argV('--palette', ''), 'utf8')); bases = Array.isArray(j.bases) ? j.bases : []; if (typeof j.planes === 'number') planes = j.planes; reserved = Array.isArray(j.reserved) ? j.reserved : []; } catch { }
+const reservedSet = new Set(reserved);
 if (!bases.length) { console.error('[slice] requiere --palette palette.json (corre quantize-ehb primero)'); process.exit(1); }
 const wantAlpha = !process.argv.includes('--no-alpha');
 const alphaN = (() => { let n = 0; for (let i = 0; i < png.width * png.height; i++) if (png.data[i * 4 + 3] < 128) n++; return n; })();
@@ -56,7 +57,7 @@ if (hasAlphaSrc) paletteI.push([0, 0, 0]); // índice 0 = transparente (si hace 
 for (const b of bases) { paletteI.push([b[0] & 255, b[1] & 255, b[2] & 255]); if (planes >= 6) paletteI.push([b[0] >> 1, b[1] >> 1, b[2] >> 1]); }
 const palSize = paletteI.length;
 console.log(`[slice] paleta ${palSize} colores (${palSize <= 16 ? '4 bits/px' : palSize <= 32 ? '5 bits/px' : 'EHB 64'}${hasAlphaSrc ? ', índice 0 transparente' : ' sin transparencia'})`);
-const nearest = (r, g, bl) => { let bi = 0, dmin = Infinity; for (let q = 0; q < palSize; q++) { const p = paletteI[q]; const dr = r - p[0], dg = g - p[1], db = bl - p[2]; const d = dr * dr + dg * dg + db * db; if (d < dmin) { dmin = d; bi = q; } } return bi; };
+const nearest = (r, g, bl) => { let bi = 0, dmin = Infinity; for (let q = 0; q < palSize; q++) { if (reservedSet.has(q)) continue; const p = paletteI[q]; const dr = r - p[0], dg = g - p[1], db = bl - p[2]; const d = dr * dr + dg * dg + db * db; if (d < dmin) { dmin = d; bi = q; } } return bi; };
 
 // "Optimal checker" (estilo core-design): busca el par de colores consecutivos
 // por luminancia que enmarca el tono del pixel y lo dibuja como tablero 2x2 con
@@ -65,7 +66,7 @@ const nearest = (r, g, bl) => { let bi = 0, dmin = Infinity; for (let q = 0; q <
 // sobre un color, usa el mas cercano. Portado de tools/amiga-tiles/amiga-tiles.mjs.
 const checkerEntries = [];
 for (let q = 0; q < palSize; q++) {
-  if (hasAlphaSrc && q === 0) continue;
+  if ((hasAlphaSrc && q === 0) || reservedSet.has(q)) continue;
   const p = paletteI[q];
   checkerEntries.push({ index: q, rgb: p, lum: 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2] });
 }
@@ -167,7 +168,7 @@ if (ehbMerge === 1 && pct < 100) { console.error('[slice] FALLO: sin fusión la 
 //   half k (intercalado 2k+1)-> pos nB+k         (T+nB+k con transparente)
 // (equivale a e=(u>>1)|((u&1)<<5) tras restar el slot transparente).
 // La construcción vive en tools/ehb/ehb-export-map.mjs (compartida con el test).
-const { expPalette, expIndex } = buildExport(paletteI, hasAlphaSrc);
+const { expPalette, expIndex } = buildExport(paletteI, hasAlphaSrc, planes >= 6);
 const bits = palSize <= 16 ? 4 : palSize <= 32 ? 5 : 6;
 const perByte = bits === 6 ? 1 : 8 / bits; // 16col->2 px/byte, 32col->1 px/byte (5b) ó 6b->1
 const bankBytes = Math.ceil((bank.length * tile * tile) / perByte);
