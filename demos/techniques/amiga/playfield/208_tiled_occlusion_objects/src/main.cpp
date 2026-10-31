@@ -39,6 +39,7 @@
 
 #include "../../../../../../out/assets/tiled/beginning-fields-objects/selected/map_bundle.h"
 #include "../../../../../../out/assets/tiled/beginning-fields-objects/selected/objects.h"
+#include "../../../../../../out/assets/tiled/beginning-fields-objects/selected/collision.h"
 
 struct ExecBase* SysBase = nullptr;
 
@@ -334,6 +335,7 @@ struct DemoGame {
 	eng::Level m_level {};
 	eng::Level::LayerView m_layer {};
 	eng::map::MapObjectsView m_objects {};
+	eng::map::TileCollisionView m_collision {};
 	const eng::map::MapObjectView* m_sign = nullptr;
 
 	playfield::XlimitedScene<kScrollConsts, eng::Level::LayerView> scene {};
@@ -636,6 +638,9 @@ struct DemoGame {
 			return;
 		}
 		m_layer = m_level.base();
+		m_collision.bind({kTileCollision, sizeof(kTileCollision)}, TILED_COLLISION_W,
+				 TILED_COLLISION_H);
+		m_level.bind_collision(m_collision);
 		m_objects = eng::map::MapObjectsView {
 			eng::Span<const eng::map::MapObjectView> {kMapObjects, TILED_MAP_OBJECT_COUNT},
 			eng::Span<const eng::map::MapObjectImageView> {kMapObjectImages, TILED_MAP_OBJECT_IMAGE_COUNT},
