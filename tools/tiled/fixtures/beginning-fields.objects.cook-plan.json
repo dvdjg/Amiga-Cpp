@@ -34,7 +34,7 @@
       "Water"
     ],
     "occluders": [],
-    "shadow_mode": "bitplane"
+    "shadow_mode": "ehb"
   },
   "layers": {
     "Ground": "baked",

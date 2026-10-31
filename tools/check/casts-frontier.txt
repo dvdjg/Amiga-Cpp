@@ -31,3 +31,4 @@ engine/include/eng/graphics/copper/copper.hpp    # ListBuilder: palabras de la c
 engine/include/eng/graphics/sprite_attached.hpp  # cocina de estructuras DMA del par attached: Address<Chip> -> words
 engine/include/eng/assets/model3d.hpp   # parser big-endian del chunk Model3D (frontera de formato)
 engine/include/eng/sim/model_body3d.hpp   # conversion asset Q8.8/enteros -> escalar de fisica
+engine/include/eng/map/gameplay.hpp   # parser BE de EGMP/EOBJ: bytes -> registros de dominio

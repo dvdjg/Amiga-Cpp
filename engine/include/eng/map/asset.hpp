@@ -3,7 +3,8 @@
 /// \file asset.hpp
 /// **Vista de un `MapBundle` v1/v2/v3** (`eng::map`): valida y expone el mapa
 /// cocinado big-endian sin poseer memoria ni parsear XML. v3 añade el chunk
-/// `EGMP` de gameplay (objetos lógicos, colisión y shapes) al v2 de contenido.
+/// `EGMP` de gameplay (objetos lógicos, colisión y shapes) y su chunk opcional
+/// `EOBJ` (metadatos de objetos de arte, imágenes y animaciones) al v2 de contenido.
 ///
 /// ```text
 /// MapBundle (bytes, .rodata/INCBIN)

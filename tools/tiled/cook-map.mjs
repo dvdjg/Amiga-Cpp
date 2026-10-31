@@ -192,7 +192,19 @@ function writeSelected(outDir, profile, ir, plan) {
 		planes: profile.planes,
 		outDir: selectedDir,
 	});
+	const objects = cookObjects({
+		ir,
+		plan,
+		paletteFile: path.join(profileDir, 'quant', 'palette.json'),
+		planes: profile.planes,
+		outDir: selectedDir,
+	});
 	const collision = cookCollision({ ir, plan });
+	const gameplay = collision == null && objects == null ? null : {
+		logic: collision?.logic ?? [],
+		collision,
+		objects: objects?.table ?? null,
+	};
 	const bundle = packMapBundleV2({
 		tileWidth: tiles.tile,
 		tileHeight: tiles.tile,
@@ -205,10 +217,7 @@ function writeSelected(outDir, profile, ir, plan) {
 		palette: tiles.palette.slice(0, 1 << profile.planes),
 		catalog: visual.catalog,
 		animations: animations?.tables ?? null,
-		gameplay: collision == null ? null : {
-			logic: collision.logic ?? [],
-			collision,
-		},
+		gameplay,
 		layers: [{
 			id: 0,
 			name: 'baked',
@@ -225,14 +234,11 @@ function writeSelected(outDir, profile, ir, plan) {
 	});
 	fs.writeFileSync(path.join(selectedDir, 'map.bundle'), bundle);
 	fs.writeFileSync(path.join(selectedDir, 'map_bundle.h'), bundleHeader('kMapBundle', bundle), 'utf8');
-	const objects = cookObjects({
-		ir,
-		plan,
-		paletteFile: path.join(profileDir, 'quant', 'palette.json'),
-		planes: profile.planes,
-		outDir: selectedDir,
-	});
-	const shadow = plan?.render?.shadow_mode === 'bitplane' ? cookShadowMask(ir, plan) : null;
+	const shadowMode = plan?.render?.shadow_mode;
+	if (shadowMode === 'ehb' && profile.planes !== 6) {
+		throw new Error('shadow_mode=ehb exige un perfil EHB de 6 planos');
+	}
+	const shadow = (shadowMode === 'bitplane' || shadowMode === 'ehb') ? cookShadowMask(ir, plan) : null;
 	if (shadow != null) {
 		fs.writeFileSync(path.join(selectedDir, 'shadow_mask.bin'), shadow.bytes);
 		fs.writeFileSync(path.join(selectedDir, 'shadow_mask.h'), shadowHeader('kShadowMask', shadow), 'utf8');

@@ -26,7 +26,7 @@ bool check(bool condition, const char* what) {
 } // namespace
 
 int main() {
-	eng::u8 chunk[80] {};
+	eng::u8 chunk[160] {};
 	chunk[0] = 'E'; chunk[1] = 'G'; chunk[2] = 'M'; chunk[3] = 'P';
 	put16(chunk, 4u, eng::map::kGameplayChunkVersion);
 	put16(chunk, 6u, 1u);  // logic
@@ -55,6 +55,43 @@ int main() {
 	put16(chunk, 64u, 2u);
 	put16(chunk, 66u, 2u);
 	chunk[68u] = 1u;
+	// EOBJ embebido tras las shapes: metadatos de un objeto y su imagen.
+	const eng::u32 objAt = 70u;
+	chunk[objAt + 0u] = 'E'; chunk[objAt + 1u] = 'O';
+	chunk[objAt + 2u] = 'B'; chunk[objAt + 3u] = 'J';
+	put16(chunk, objAt + 4u, eng::map::kObjectChunkVersion);
+	put16(chunk, objAt + 6u, 1u);  // objetos
+	put16(chunk, objAt + 8u, 1u);  // imágenes
+	put16(chunk, objAt + 10u, 1u); // animaciones
+	put16(chunk, objAt + 12u, 1u); // foreground
+	put32(chunk, objAt + 16u, 40u);
+	put32(chunk, objAt + 20u, 56u);
+	put32(chunk, objAt + 24u, 72u);
+	put32(chunk, objAt + 28u, 84u);
+	put32(chunk, objAt + 32u, 88u);
+	// Objeto: x=10,y=20,pie=40,w=16,h=20,id=5,imagen=0,foreground/base.
+	put16(chunk, objAt + 40u, 10u);
+	put16(chunk, objAt + 42u, 20u);
+	put16(chunk, objAt + 44u, 40u);
+	put16(chunk, objAt + 46u, 16u);
+	put16(chunk, objAt + 48u, 20u);
+	put16(chunk, objAt + 50u, 5u);
+	put16(chunk, objAt + 52u, 0u);
+	chunk[objAt + 54u] = 0u;
+	chunk[objAt + 55u] = 0u;
+	// Imagen: sheet=2, mask=9, 16x20, row_words=2.
+	put32(chunk, objAt + 56u, 2u);
+	put32(chunk, objAt + 60u, 9u);
+	put16(chunk, objAt + 64u, 16u);
+	put16(chunk, objAt + 66u, 20u);
+	put16(chunk, objAt + 68u, 2u);
+	// Animación: stride=40, 1 frame, duración 2.
+	put16(chunk, objAt + 72u, 40u);
+	chunk[objAt + 74u] = 1u;
+	chunk[objAt + 76u] = 2u;
+	put32(chunk, objAt + 84u, 3u); // offset de pares
+	put32(chunk, 32u, objAt);
+	put32(chunk, 36u, 88u);
 
 	const eng::map::MapGameplayView view {{chunk, sizeof(chunk)}};
 	bool ok = check(view.valid(), "chunk válido");
@@ -72,6 +109,21 @@ int main() {
 	const eng::map::CollisionShapeView shape = view.shape(0u);
 	ok &= check(shape.w == 2u && shape.h == 2u && shape.material == 1u,
 		    "shape empaquetada");
+	const eng::map::MapObjectTableView table {view.object_chunk()};
+	ok &= check(table.valid(), "EOBJ válido");
+	ok &= check(table.object_count() == 1u && table.image_count() == 1u &&
+		    table.animation_count() == 1u && table.foreground_count() == 1u,
+		    "conteos EOBJ");
+	const eng::map::MapObjectView object = table.object(0u);
+	ok &= check(object.id == 5u && object.foot_y == 40 && object.image == 0u,
+		    "objeto de arte");
+	const eng::map::MapObjectImageView image = table.image(0u);
+	ok &= check(image.sheet_word_offset == 2u && image.mask_word_offset == 9u &&
+		    image.row_words == 2u, "imagen de objeto");
+	const eng::map::MapObjectAnimationView animation = table.animation(0u);
+	ok &= check(animation.frame_stride_words == 40u && animation.frame_count == 1u &&
+		    animation.durations[0] == 2u, "animación de objeto");
+	ok &= check(table.pair_word_offset(0u) == 3u, "offset de pares");
 
 	eng::map::MapGameplayView truncated {{chunk, 20u}};
 	ok &= check(!truncated.valid(), "rechaza chunk truncado");
@@ -80,6 +132,6 @@ int main() {
 		std::printf("HOST-511 FALLO\n");
 		return 1;
 	}
-	std::printf("HOST-511 OK: chunk EGMP con objetos, colisión y shapes.\n");
+	std::printf("HOST-511 OK: chunk EGMP con objetos, colisión, shapes y EOBJ.\n");
 	return 0;
 }

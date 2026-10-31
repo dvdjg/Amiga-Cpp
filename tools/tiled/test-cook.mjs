@@ -217,7 +217,7 @@ try {
 		assert.equal(result.stats.objects, 0);
 	});
 
-	test('cook: objetos foreground emiten objects.h y arte planar', () => {
+	test('cook: objetos foreground emiten EOBJ, objects.h y arte planar', () => {
 		const out = path.join(temp, 'objects');
 		const planFile = path.join(temp, 'objects-plan.json');
 		fs.writeFileSync(planFile, JSON.stringify({
@@ -244,6 +244,14 @@ try {
 		const selected = JSON.parse(fs.readFileSync(path.join(out, 'selected.json'), 'utf8'));
 		assert.ok(selected.objects != null);
 		assert.ok(selected.objects.header.endsWith('objects.h'));
+		const bundle = fs.readFileSync(path.join(out, 'selected', 'map.bundle'));
+		const gameplay = bundle.readUInt32BE(56);
+		assert.ok(gameplay > 0);
+		const objectAt = gameplay + bundle.readUInt32BE(gameplay + 32);
+		assert.equal(bundle.subarray(objectAt, objectAt + 4).toString('ascii'), 'EOBJ');
+		assert.equal(bundle.readUInt16BE(objectAt + 6), 1);
+		assert.equal(bundle.readUInt16BE(objectAt + 8), 1);
+		assert.ok(bundle.readUInt16BE(objectAt + 10) >= 1);
 	});
 
 	test('cook: objeto animado no alineado conserva frames y cadencia', () => {

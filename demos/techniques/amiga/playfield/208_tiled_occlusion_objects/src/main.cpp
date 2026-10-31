@@ -38,10 +38,6 @@
 #include "support/gcc8_c_support.h"
 
 #include "../../../../../../out/assets/tiled/beginning-fields-objects/selected/map_bundle.h"
-#include "../../../../../../out/assets/tiled/beginning-fields-objects/selected/objects.h"
-#include "../../../../../../out/assets/tiled/beginning-fields-objects/selected/collision.h"
-#include "../../../../../../out/assets/tiled/beginning-fields-objects/selected/collision_shapes.h"
-#include "../../../../../../out/assets/tiled/beginning-fields-objects/selected/logic_objects.h"
 #include "../../../../../../out/assets/tiled/beginning-fields-objects/selected/shadow_mask.h"
 
 struct ExecBase* SysBase = nullptr;
@@ -361,7 +357,6 @@ struct ActorArt {
 struct DemoGame {
 	eng::Level m_level {};
 	eng::Level::LayerView m_layer {};
-	eng::map::MapObjectsView m_objects {};
 	eng::map::TileCollisionView m_collision {};
 
 	using Scene = playfield::XlimitedScene<kScrollConsts, eng::Level::LayerView>;
@@ -389,7 +384,7 @@ struct DemoGame {
 	eng::graphics::Sprite m_actor_pair_sprites[2] {};
 	eng::graphics::MapSpriteCache<4> m_actor_cache {};
 	eng::u16 m_actor_cache_index[2][2] {{0xffffu, 0xffffu}, {0xffffu, 0xffffu}};
-	eng::graphics::Sprite m_prop_sprites[TILED_MAP_OBJECT_IMAGE_COUNT] {};
+	eng::graphics::Sprite m_prop_sprites[eng::kLevelMaxObjectImages] {};
 	eng::map::StaticObjectLayer m_static_objects {};
 	eng::graphics::BobTarget m_bob_target {};
 	eng::u16 m_stat_props = 0u;
@@ -498,24 +493,8 @@ struct DemoGame {
 	}
 
 	bool build_prop_sprites() {
-		for (eng::u16 i = 0u; i < TILED_MAP_OBJECT_IMAGE_COUNT; ++i) {
-			const eng::map::MapObjectImageView& image = m_objects.image(i);
-			const eng::u32 bytes = static_cast<eng::u32>(image.height) * kPlanes *
-				static_cast<eng::u32>(4u * (image.width / 16u)) * 2u;
-			const eng::u32 off = kMapObjectPairWordOffset[i] * 2u;
-			eng::graphics::Bob bob {};
-			bob.sheet = eng::ChipView<eng::BobTag> {
-				eng::Address<eng::MemoryKind::Chip>::from_storage(g_object_pair + off), bytes};
-			bob.width = static_cast<eng::u16>(image.width * 2u);
-			bob.height = image.height;
-			bob.planes = kPlanes;
-			bob.frame_count = 1u;
-			bob.layout = eng::graphics::BobLayout::Interleaved;
-			bob.draw = eng::graphics::BobDraw::CookieCut;
-			bob.mask_pack = eng::graphics::BobMaskPack::InterleavedPair;
-			m_prop_sprites[i] = eng::graphics::Sprite {bob, bytes, 0u};
-		}
-		return true;
+		return m_level.build_object_sprites(eng::Span<eng::graphics::Sprite> {
+			m_prop_sprites, m_level.objects().image_count()});
 	}
 
 	/// Dibuja una hoja par interleaved en coordenadas de mundo. La traducción
@@ -681,15 +660,17 @@ struct DemoGame {
 			return;
 		}
 		m_layer = m_level.base();
-		m_objects = eng::map::MapObjectsView {
-			eng::Span<const eng::map::MapObjectView> {kMapObjects, TILED_MAP_OBJECT_COUNT},
-			eng::Span<const eng::map::MapObjectImageView> {kMapObjectImages, TILED_MAP_OBJECT_IMAGE_COUNT},
-			TILED_MAP_OBJECT_FOREGROUND_COUNT};
-		if (!m_objects.valid() || m_objects.image_count() == 0u) {
+		const eng::map::MapObjectsView& objects = m_level.objects();
+		if (!objects.valid() || objects.image_count() == 0u) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::MapAsset);
 			return;
 		}
-		m_level.bind_objects(m_objects);
+		eng::map::LevelAssets assets {};
+		assets.object_pair = eng::ChipView<eng::BobTag> {
+			eng::Address<eng::MemoryKind::Chip>::from_storage(g_object_pair),
+			g_object_pair_size};
+		assets.object_planes = kPlanes;
+		m_level.bind_assets(assets);
 		// Gate T6: el chunk EGMP del bundle debe traer el collider del árbol y
 		// su shape debe bloquear el rectángulo del actor que lo cruza.
 		if (!m_level.has_gameplay() || m_level.stats().logic_objects == 0u ||
@@ -729,8 +710,8 @@ struct DemoGame {
 			return;
 		}
 		m_bob_target = scene.sprite_context().targets[0];
-		m_static_objects.bind(m_objects, eng::Span<const eng::graphics::Sprite> {
-			m_prop_sprites, TILED_MAP_OBJECT_IMAGE_COUNT});
+		m_static_objects.bind(m_level.objects(), eng::Span<const eng::graphics::Sprite> {
+			m_prop_sprites, m_level.objects().image_count()});
 		if (!scene.fill(backend, plan)) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::Fill);
 			return;
@@ -747,12 +728,12 @@ struct DemoGame {
 		const eng::map::ShadowMaskView shadow {
 			eng::as_chip(eng::MaskBytes {g_shadow_mask, TILED_SHADOW_BYTES}),
 			TILED_SHADOW_W, TILED_SHADOW_H, TILED_SHADOW_ROW_BYTES};
-		if (!eng::map::ShadowMaskLayer::paint_cpu(m_bob_target, shadow, kCameraX, kCameraY)) {
+		if (!eng::map::ShadowMaskLayer::paint_cpu_ehb_halfbright(m_bob_target, shadow, kCameraX, kCameraY)) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::ObjectDraw);
 			return;
 		}
 		m_level.bind_shadow(shadow, kCameraX, kCameraY,
-				    eng::map::ShadowMaskRoute::Cpu);
+				    eng::map::ShadowMaskRoute::EhbHalfBright);
 		// Todos los props estáticos (incluido el cartel) se pintan una sola vez.
 		// El actor solo paga su save-under; los props no se reblitean por frame.
 		plan.clear();
@@ -820,7 +801,7 @@ struct DemoGame {
 			presenter.actor_plan().blit_budget();
 		// La cámara y la Copperlist son fijas: solo se recompone/reinstala al
 		// arrancar. Los blits del actor escriben en el anillo ya publicado.
-		eng::u16 split = m_objects.foreground_count();
+		eng::u16 split = m_level.objects().foreground_count();
 		host_hud.tick(context.frame.frame_index, eng::debug::prof_clock());
 		if ((context.frame.frame_index & 15u) == 0u) {
 			DEMO_PROF_BEGIN(5u);

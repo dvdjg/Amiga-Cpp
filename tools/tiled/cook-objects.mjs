@@ -151,7 +151,7 @@ function packObject(image, colors, planes) {
 
 /// Cocina objetos y escribe los assets en `outDir`.
 /// \param {object} opts `{ ir, plan, paletteFile, planes, outDir }`.
-/// \returns {object|null} resumen o null si no hay objetos de runtime.
+/// \returns {object|null} resumen (y `table` para EOBJ) o null si no hay objetos de runtime.
 export function cookObjects({ ir, plan, paletteFile, planes, outDir }) {
 	const collected = collectMapObjects(ir, plan);
 	if (collected.errors.length > 0) {
@@ -301,7 +301,25 @@ export function cookObjects({ ir, plan, paletteFile, planes, outDir }) {
 		bytes: { sheet: sheet.length, masks: masks.length, pair: pair.length },
 	};
 	fs.writeFileSync(path.join(outDir, 'objects.json'), JSON.stringify(report, null, 2) + '\n', 'utf8');
+	const table = {
+		objects: collected.objects.map((object) => ({
+			x: object.x, y: object.y, foot_y: object.foot_y, w: object.w, h: object.h,
+			id: object.id, image: object.image, kind: object.kind, sort_y: object.sort_y,
+		})),
+		images: imageMeta,
+		animations: collected.objects.map((object) => {
+			const image = imageMeta[object.image];
+			const durations = collected.images[object.image].frames?.map((frame) => frame.ticks) ?? [1];
+			return {
+				frame_stride_words: image.frame_stride_words,
+				frame_count: image.frame_count,
+				durations,
+			};
+		}),
+		foreground_count: collected.foreground_count,
+	};
 	return {
+		table,
 		foreground: collected.foreground_count,
 		occluders: collected.occluder_count,
 		logic: logic.objects.length,

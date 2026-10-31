@@ -139,12 +139,15 @@ public:
 	/// \param mask máscara keep; debe sobrevivir al presenter.
 	/// \param src_x columna de la máscara (múltiplo de 16).
 	/// \param src_y fila superior de la máscara.
+	/// \param route `Cpu` (sombra negra) o `EhbHalfBright` (plano 5 EHB).
 	void bind_shadow(const eng::map::ShadowMaskView& mask, s16 src_x = 0,
-			 s16 src_y = 0) noexcept {
+			 s16 src_y = 0,
+			 eng::map::ShadowMaskRoute route = eng::map::ShadowMaskRoute::Cpu) noexcept {
 		m_shadow = mask;
 		m_shadow_x = src_x;
 		m_shadow_y = src_y;
-		m_level->bind_shadow(mask, src_x, src_y, eng::map::ShadowMaskRoute::Cpu);
+		m_shadow_route = route;
+		m_level->bind_shadow(mask, src_x, src_y, route);
 	}
 
 	/// Si la escena externa ya tiene cámara/ring fijos, evita `advance_layer`
@@ -172,11 +175,15 @@ public:
 		m_scene->set_config(m_config);
 		if (!m_driver.begin(memory, backend)) return false;
 		if (m_shadow.valid()) {
-			// La sombra se materializa una vez: `paint_cpu` admite cualquier
-			// recorte horizontal; la ruta Blitter solo cubre src_x alineado.
-			if (!eng::map::ShadowMaskLayer::paint_cpu(
-					m_scene->sprite_context().targets[0], m_shadow, m_shadow_x,
-					m_shadow_y)) return false;
+			// La sombra se materializa una vez. La ruta CPU admite cualquier
+			// recorte; EHB activa el plano 5 sin tocar los colores base.
+			const auto& target = m_scene->sprite_context().targets[0];
+			const bool painted = m_shadow_route == eng::map::ShadowMaskRoute::EhbHalfBright
+				? eng::map::ShadowMaskLayer::paint_cpu_ehb_halfbright(
+					target, m_shadow, m_shadow_x, m_shadow_y)
+				: eng::map::ShadowMaskLayer::paint_cpu(
+					target, m_shadow, m_shadow_x, m_shadow_y);
+			if (!painted) return false;
 		}
 		return true;
 	}
@@ -266,6 +273,7 @@ private:
 	eng::map::ShadowMaskView m_shadow {}; ///< sombra 1bpp opcional.
 	s16 m_shadow_x = 0;
 	s16 m_shadow_y = 0;
+	eng::map::ShadowMaskRoute m_shadow_route = eng::map::ShadowMaskRoute::Cpu;
 	bool m_external = false;
 	bool m_static_display = false;
 	bool m_compose_each_frame = true;

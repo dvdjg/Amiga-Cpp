@@ -97,4 +97,9 @@ const bitplaneReport = validateCookPlan(objectIr, bitplanePlan);
 assert.equal(bitplaneReport.ok, true, bitplaneReport.errors.join('; '));
 assert.equal(bitplaneReport.errors.length, 0);
 
+const ehbPlan = { ...objectPlan, render: { ...objectPlan.render, shadow_mode: 'ehb' } };
+const ehbReport = validateCookPlan(objectIr, ehbPlan);
+assert.equal(ehbReport.ok, true, ehbReport.errors.join('; '));
+assert.equal(ehbReport.errors.length, 0);
+
 console.log('OK: cook-plan contract');

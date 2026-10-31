@@ -281,7 +281,7 @@ function applyPlan(ir, plan) {
 	const layerPolicy = plan?.layers ?? {};
 	const objectPolicy = plan?.objects ?? {};
 	const flat = [];
-	const shadowBitplane = plan?.render?.shadow_mode === 'bitplane';
+	const shadowBitplane = plan?.render?.shadow_mode === 'bitplane' || plan?.render?.shadow_mode === 'ehb';
 	flattenLayers(ir.layers, { visible: true, opacity: 1, offsetx: 0, offsety: 0 }, flat);
 	const usable = [];
 	for (const item of flat) {

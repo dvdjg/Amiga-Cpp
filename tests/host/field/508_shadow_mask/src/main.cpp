@@ -60,6 +60,31 @@ int main() {
 		    "aplicar sombra por CPU");
 	ok &= check(cpu_planes[0] == 0u && cpu_planes[16u] == 0u, "planos limpiados");
 
+	// Half-bright EHB: un solo OR sobre el plano 5; no toca 0..4.
+	mask_bytes[0] = 0u; // primeros 8 píxeles dentro de la sombra.
+	eng::u8 ehb_planes[32 * 16 / 8 * 6] {};
+	const eng::ChipView<eng::PlaneTag> ehb_planes_chip =
+		eng::as_chip(eng::PlaneViewBytes {ehb_planes, sizeof(ehb_planes)});
+	eng::graphics::BobTarget ehb_target = target;
+	ehb_target.planes = ehb_planes_chip;
+	ehb_target.plane_count = 6u;
+	eng::graphics::FramePlan ehb_plan;
+	ok &= check(eng::map::ShadowMaskLayer::paint_ehb_halfbright(ehb_plan, ehb_target, view),
+		    "aplicar half-bright EHB");
+	ok &= check(ehb_plan.blit_job_count() == 1u &&
+		    ehb_plan.blit_job(0u).minterm == 0x45u,
+		    "un job OR en plano 5");
+	eng::u8 ehb_cpu[32 * 16 / 8 * 6] {};
+	const eng::ChipView<eng::PlaneTag> ehb_cpu_chip =
+		eng::as_chip(eng::PlaneViewBytes {ehb_cpu, sizeof(ehb_cpu)});
+	eng::graphics::BobTarget ehb_cpu_target = ehb_target;
+	ehb_cpu_target.planes = ehb_cpu_chip;
+	ok &= check(eng::map::ShadowMaskLayer::paint_cpu_ehb_halfbright(
+			    ehb_cpu_target, eng::map::ShadowMaskView {mask, 32u, 16u, 4u}),
+		    "aplicar half-bright EHB por CPU");
+	ok &= check(ehb_cpu[5u * 64u] == 0xffu && ehb_cpu[5u * 64u + 1u] == 0u,
+		    "half-bright activa el plano 5 solo en la sombra");
+
 	const eng::map::ShadowMaskView wrong {mask, 16u, 16u, 2u};
 	eng::graphics::FramePlan bad_plan;
 	ok &= check(!eng::map::ShadowMaskLayer::paint(bad_plan, target, wrong),
@@ -80,6 +105,6 @@ int main() {
 		std::printf("HOST-508 FALLO\n");
 		return 1;
 	}
-	std::printf("HOST-508 OK: sombra bitplane y jobs LogicBlit.\n");
+	std::printf("HOST-508 OK: sombra bitplane, half-bright y jobs LogicBlit.\n");
 	return 0;
 }

@@ -29,6 +29,13 @@ inline constexpr u32 kGameplayChunkVersion = 1u;
 inline constexpr u32 kGameplayHeaderSize = 40u;
 inline constexpr u32 kGameplayLogicSize = 16u;
 inline constexpr u32 kGameplayShapeSize = 10u;
+inline constexpr u32 kObjectChunkVersion = 1u;
+inline constexpr u32 kObjectHeaderSize = 40u;
+inline constexpr u32 kObjectRecordSize = 16u;
+inline constexpr u32 kObjectImageSize = 16u;
+inline constexpr u32 kObjectAnimationSize = 12u;
+
+class MapObjectTableView;
 
 /// Vista no propietaria del chunk `EGMP`.
 class MapGameplayView {
@@ -48,6 +55,13 @@ public:
 		if (!has(logic_at, u32(logic_count()) * kGameplayLogicSize)) return false;
 		if (!has(cells_at, u32(collision_width()) * collision_height())) return false;
 		if (!has(shapes_at, u32(shape_count()) * kGameplayShapeSize)) return false;
+		const u32 objects_at = read32(32u);
+		const u32 objects_bytes = read32(36u);
+		if (objects_at != 0u || objects_bytes != 0u) {
+			if (!has(objects_at, objects_bytes) || objects_bytes < kObjectHeaderSize) return false;
+			if (m_bytes[objects_at] != 'E' || m_bytes[objects_at + 1u] != 'O' ||
+			    m_bytes[objects_at + 2u] != 'B' || m_bytes[objects_at + 3u] != 'J') return false;
+		}
 		return true;
 	}
 
@@ -57,6 +71,15 @@ public:
 	[[nodiscard]] constexpr u16 shape_count() const noexcept { return read16(12u); }
 	[[nodiscard]] constexpr u16 wrap_x() const noexcept { return read16(14u); }
 	[[nodiscard]] constexpr u16 wrap_y() const noexcept { return read16(16u); }
+
+	/// Chunk `EOBJ` opcional embebido en `EGMP`; vacío si no hay arte/metadatos.
+	[[nodiscard]] constexpr Span<const u8> object_chunk() const noexcept {
+		if (m_bytes.size() < kGameplayHeaderSize) return {};
+		const u32 at = read32(32u);
+		const u32 bytes = read32(36u);
+		if (at == 0u || bytes < kObjectHeaderSize || !has(at, bytes)) return {};
+		return m_bytes.subspan(at, bytes);
+	}
 
 	/// Objeto lógico `index`, por valor (campos BE).
 	[[nodiscard]] constexpr MapLogicObjectView logic_object(u16 index) const noexcept {
@@ -105,6 +128,92 @@ public:
 			if (x >= s.x && x < s.x + s.w && y >= s.y && y < s.y + s.h) return true;
 		}
 		return false;
+	}
+
+private:
+	[[nodiscard]] constexpr bool has(u32 offset, u32 bytes) const noexcept {
+		return offset <= m_bytes.size() && bytes <= m_bytes.size() - offset;
+	}
+	[[nodiscard]] constexpr u16 read16(u32 at) const noexcept {
+		return static_cast<u16>((static_cast<u16>(m_bytes[at]) << 8u) | m_bytes[at + 1u]);
+	}
+	[[nodiscard]] constexpr u32 read32(u32 at) const noexcept {
+		return (static_cast<u32>(m_bytes[at]) << 24u) |
+		       (static_cast<u32>(m_bytes[at + 1u]) << 16u) |
+		       (static_cast<u32>(m_bytes[at + 2u]) << 8u) |
+		       static_cast<u32>(m_bytes[at + 3u]);
+	}
+
+	Span<const u8> m_bytes {};
+};
+
+/// Vista no propietaria del chunk `EOBJ`: metadatos de objetos de mapa y de sus
+/// imágenes/animaciones. El arte sigue en `object_sheet.bin`/`object_masks.bin`.
+class MapObjectTableView {
+public:
+	constexpr MapObjectTableView() noexcept = default;
+	/// \param bytes chunk completo, incluida la cabecera; debe sobrevivir a la vista.
+	constexpr explicit MapObjectTableView(Span<const u8> bytes) noexcept : m_bytes(bytes) {}
+
+	[[nodiscard]] constexpr bool valid() const noexcept {
+		if (m_bytes.size() < kObjectHeaderSize) return false;
+		if (m_bytes[0] != 'E' || m_bytes[1] != 'O' || m_bytes[2] != 'B' || m_bytes[3] != 'J') return false;
+		if (read16(4u) != kObjectChunkVersion) return false;
+		const u32 objects_at = read32(16u);
+		const u32 images_at = read32(20u);
+		const u32 animations_at = read32(24u);
+		const u32 pairs_at = read32(28u);
+		if (!has(objects_at, u32(object_count()) * kObjectRecordSize)) return false;
+		if (!has(images_at, u32(image_count()) * kObjectImageSize)) return false;
+		if (!has(animations_at, u32(animation_count()) * kObjectAnimationSize)) return false;
+		if (!has(pairs_at, u32(image_count()) * 4u)) return false;
+		return true;
+	}
+
+	[[nodiscard]] constexpr u16 object_count() const noexcept { return read16(6u); }
+	[[nodiscard]] constexpr u16 image_count() const noexcept { return read16(8u); }
+	[[nodiscard]] constexpr u16 animation_count() const noexcept { return read16(10u); }
+	[[nodiscard]] constexpr u16 foreground_count() const noexcept { return read16(12u); }
+
+	[[nodiscard]] constexpr MapObjectView object(u16 index) const noexcept {
+		const u32 at = read32(16u) + u32(index) * kObjectRecordSize;
+		MapObjectView out {};
+		out.x = static_cast<s16>(read16(at + 0u));
+		out.y = static_cast<s16>(read16(at + 2u));
+		out.foot_y = static_cast<s16>(read16(at + 4u));
+		out.w = read16(at + 6u);
+		out.h = read16(at + 8u);
+		out.id = read16(at + 10u);
+		out.image = read16(at + 12u);
+		out.kind = static_cast<MapObjectKind>(m_bytes[at + 14u]);
+		out.sort = static_cast<MapObjectSort>(m_bytes[at + 15u]);
+		return out;
+	}
+
+	[[nodiscard]] constexpr MapObjectImageView image(u16 index) const noexcept {
+		const u32 at = read32(20u) + u32(index) * kObjectImageSize;
+		MapObjectImageView out {};
+		out.sheet_word_offset = read32(at + 0u);
+		out.mask_word_offset = read32(at + 4u);
+		out.width = read16(at + 8u);
+		out.height = read16(at + 10u);
+		out.row_words = read16(at + 12u);
+		out.reserved = read16(at + 14u);
+		return out;
+	}
+
+	[[nodiscard]] constexpr MapObjectAnimationView animation(u16 index) const noexcept {
+		const u32 at = read32(24u) + u32(index) * kObjectAnimationSize;
+		MapObjectAnimationView out {};
+		out.frame_stride_words = read16(at + 0u);
+		out.frame_count = m_bytes[at + 2u];
+		out.reserved = m_bytes[at + 3u];
+		for (u8 i = 0u; i < kMapObjectMaxFrames; ++i) out.durations[i] = m_bytes[at + 4u + i];
+		return out;
+	}
+
+	[[nodiscard]] constexpr u32 pair_word_offset(u16 index) const noexcept {
+		return read32(read32(28u) + u32(index) * 4u);
 	}
 
 private:

@@ -16,17 +16,21 @@
 /// if (level.solid_at(cell_x, cell_y)) { ... }
 /// ```
 ///
-/// No reserva memoria ni parsea XML; el bundle y las tablas de objetos/colisión
-/// deben sobrevivir al nivel. No incluye el backend ni crea un display.
+/// No usa heap ni parsea XML; el bundle debe sobrevivir al nivel y los metadatos
+/// de objetos se copian a capacidad fija. Las tablas externas no se poseen.
+/// No incluye el backend ni crea un display.
 
 #include <eng/core/types/span.hpp>
 #include <eng/core/types/types.hpp>
+#include <eng/core/util/array.hpp>
 #include <eng/core/util/string_view.hpp>
 #include <eng/map/asset.hpp>
 #include <eng/map/animation_asset.hpp>
 #include <eng/map/collision.hpp>
 #include <eng/map/objects.hpp>
 #include <eng/map/gameplay.hpp>
+#include <eng/map/level_assets.hpp>
+#include <eng/graphics/sprite_asset.hpp>
 #include <eng/map/shadow_layer.hpp>
 #include <eng/map/tile_pages.hpp>
 #include <eng/field/tile_layer_stack.hpp>
@@ -35,6 +39,14 @@
 
 namespace eng {
 
+inline constexpr u16 kLevelMaxObjects = 128u;
+inline constexpr u16 kLevelMaxObjectImages = 32u;
+inline constexpr u16 kLevelMaxShapes = 128u;
+inline constexpr u32 kLevelShapeGridDim = 32u;
+inline constexpr u32 kLevelShapeGridShift = 7u; ///< bloque de 128 px por celda.
+inline constexpr u32 kLevelShapeGridCells = kLevelShapeGridDim * kLevelShapeGridDim;
+inline constexpr u8 kLevelShapeGridEmpty = 0xffu;
+
 /// Causa del fallo de `Level::open`.
 enum class LevelError : u8 {
 	None = 0,
@@ -42,6 +54,7 @@ enum class LevelError : u8 {
 	UnsupportedVersion = 2,
 	NoLayers = 3,
 	InvalidGeometry = 4,
+	ObjectCapacity = 5,
 };
 
 /// Opciones de apertura para la cámara/capa base.
@@ -147,6 +160,8 @@ public:
 		m_collision = m_gameplay.valid()
 			? eng::map::CollisionView {m_gameplay.collision()}
 			: eng::map::CollisionView {};
+		m_shape_grid.build(m_gameplay);
+		if (!decode_object_table()) return false;
 		m_layer_stack = {};
 		m_animator = {};
 		m_pages.configure(m_asset.tile_count());
@@ -256,6 +271,7 @@ public:
 	/// \param objects vista no propietaria que debe sobrevivir al nivel.
 	void bind_objects(const eng::map::MapObjectsView& objects) noexcept {
 		m_objects = objects;
+		m_objects_from_bundle = false;
 		if (m_error == LevelError::None) refresh_stats();
 	}
 	[[nodiscard]] constexpr bool has_objects() const noexcept {
@@ -263,6 +279,50 @@ public:
 	}
 	[[nodiscard]] constexpr const eng::map::MapObjectsView& objects() const noexcept {
 		return m_objects;
+	}
+	/// Offset en palabras de la tabla de pares interleaved de `image`.
+	/// Solo válido para tablas decodificadas del bundle; 0 si es externa.
+	[[nodiscard]] constexpr u32 object_pair_word_offset(u16 image) const noexcept {
+		return image < kLevelMaxObjectImages ? m_object_pair_storage[image] : 0u;
+	}
+	/// Liga los bancos DMA externos usados por el nivel.
+	/// \param assets vistas no propietarias; deben sobrevivir al nivel.
+	void bind_assets(const eng::map::LevelAssets& assets) noexcept { m_assets = assets; }
+	[[nodiscard]] constexpr const eng::map::LevelAssets& assets() const noexcept {
+		return m_assets;
+	}
+	/// Construye un `Sprite` por imagen de objeto a partir de `assets().object_pair`
+	/// y de los metadatos `EOBJ` del bundle.
+	/// \param out destino con capacidad al menos `objects().image_count()`.
+	/// \return `true` si todas las imágenes caben y sus offsets son válidos.
+	[[nodiscard]] bool build_object_sprites(eng::Span<eng::graphics::Sprite> out) const noexcept {
+		const eng::map::MapObjectsView& objects = m_objects;
+		if (!m_assets.has_object_pair() || m_assets.object_planes > 6u ||
+		    !m_objects_from_bundle || !objects.valid() ||
+		    out.size() < objects.image_count()) return false;
+		for (u16 i = 0u; i < objects.image_count(); ++i) {
+			const eng::map::MapObjectImageView& image = objects.image(i);
+			if (image.width == 0u || image.height == 0u || (image.width % 16u) != 0u) {
+				return false;
+			}
+			const eng::u32 offset = m_object_pair_storage[i] * 2u;
+			const eng::u32 bytes = eng::u32(image.height) * m_assets.object_planes *
+				eng::u32(4u * (image.width / 16u)) * 2u;
+			if (bytes == 0u || offset > m_assets.object_pair.size() ||
+			    bytes > m_assets.object_pair.size() - offset) return false;
+			eng::graphics::Bob bob {};
+			bob.sheet = m_assets.object_pair.subview(offset, bytes);
+			bob.width = image.width;
+			bob.width *= 2u;
+			bob.height = image.height;
+			bob.planes = m_assets.object_planes;
+			bob.frame_count = 1u;
+			bob.layout = eng::graphics::BobLayout::Interleaved;
+			bob.draw = eng::graphics::BobDraw::CookieCut;
+			bob.mask_pack = eng::graphics::BobMaskPack::InterleavedPair;
+			out[i] = eng::graphics::Sprite {bob, bytes, 0u};
+		}
+		return true;
 	}
 	/// Liga objetos lógicos tipados (spawn/trigger/collider/...).
 	/// \param objects vista no propietaria; debe sobrevivir al nivel.
@@ -328,6 +388,7 @@ public:
 	/// \param collision vista no propietaria que debe sobrevivir al nivel.
 	void bind_collision(const eng::map::TileCollisionView& collision) noexcept {
 		m_collision = eng::map::CollisionView {collision};
+		m_shape_grid.reset();
 		if (m_error == LevelError::None) refresh_stats();
 	}
 	/// Liga formas rectangulares de colisión (objetos/puertas) sobre la máscara.
@@ -335,6 +396,7 @@ public:
 	/// \param shapes vista no propietaria que debe sobrevivir al nivel.
 	void bind_shapes(eng::Span<const eng::map::CollisionShapeView> shapes) noexcept {
 		m_collision = eng::map::CollisionView {m_collision.tiles(), shapes};
+		m_shape_grid.reset();
 	}
 	/// Consulta de gameplay por celda; no mira el tile visual.
 	/// Consulta de solidez por celda.
@@ -344,10 +406,10 @@ public:
 	[[nodiscard]] constexpr bool solid_at(eng::s32 x, eng::s32 y) const noexcept {
 		return m_collision.solid_at(x, y);
 	}
-	[[nodiscard]] constexpr bool solid_at(eng::s32 x, eng::s32 y, eng::s32 world_x,
-					 eng::s32 world_y) const noexcept {
+	[[nodiscard]] bool solid_at(eng::s32 x, eng::s32 y, eng::s32 world_x,
+				    eng::s32 world_y) const noexcept {
 		if (m_collision.solid_at(x, y, world_x, world_y)) return true;
-		return m_gameplay.valid() && m_gameplay.shape_solid_at(world_x, world_y);
+		return shape_solid_at(world_x, world_y);
 	}
 	[[nodiscard]] constexpr const eng::map::CollisionView& collision() const noexcept {
 		return m_collision;
@@ -362,7 +424,7 @@ public:
 	/// \param h alto del actor en píxeles (>0).
 	/// \param step separación de muestras en píxeles (>0).
 	/// \return `true` si no hay colisión ligada o si todas las muestras están libres.
-	[[nodiscard]] constexpr bool rect_free(s32 x, s32 y, u16 w, u16 h, u16 step = 16u) const noexcept {
+	[[nodiscard]] bool rect_free(s32 x, s32 y, u16 w, u16 h, u16 step = 16u) const noexcept {
 		if (w == 0u || h == 0u ||
 		    (!m_collision.tiles().valid() && m_collision.shapes().empty() &&
 		     (!m_gameplay.valid() || m_gameplay.shape_count() == 0u))) return true;
@@ -376,7 +438,7 @@ public:
 			for (s32 px = x; px <= right; px += step) {
 				const s32 sample_x = px < right && px + step > right ? right : px;
 				if (m_collision.solid_at(sample_x / tile_w, sample_y / tile_h, sample_x, sample_y) ||
-				    (m_gameplay.valid() && m_gameplay.shape_solid_at(sample_x, sample_y))) return false;
+				    shape_solid_at(sample_x, sample_y)) return false;
 			}
 		}
 		return true;
@@ -408,6 +470,126 @@ public:
 	}
 
 private:
+	[[nodiscard]] bool shape_solid_at(s32 x, s32 y) const noexcept {
+		if (!m_gameplay.valid()) return false;
+		if (m_shape_grid.ready()) return m_shape_grid.solid_at(m_gameplay, x, y);
+		return m_gameplay.shape_solid_at(x, y);
+	}
+
+	/// Rejilla de broadphase para shapes: una lista enlazada por bloque de
+	/// 128×128 px. Evita recorrer todas las shapes en cada muestra de `rect_free`.
+	class ShapeGrid {
+	public:
+		void reset() noexcept {
+			for (auto& head : m_heads) head = kLevelShapeGridEmpty;
+			for (u16 i = 0u; i < kLevelMaxShapes; ++i) m_next[i] = kLevelShapeGridEmpty;
+			m_ready = false;
+		}
+
+		void build(const eng::map::MapGameplayView& gameplay) noexcept {
+			reset();
+			if (!gameplay.valid() || gameplay.shape_count() > kLevelMaxShapes) return;
+			m_ready = true;
+			for (u16 i = 0u; i < gameplay.shape_count(); ++i) {
+				const eng::map::CollisionShapeView shape = gameplay.shape(i);
+				if (shape.material == 0u || shape.w == 0u || shape.h == 0u) continue;
+				const s32 x0 = block_of(shape.x);
+				const s32 y0 = block_of(shape.y);
+				const s32 x1 = block_of(s32(shape.x) + s32(shape.w) - 1);
+				const s32 y1 = block_of(s32(shape.y) + s32(shape.h) - 1);
+				for (s32 by = y0; by <= y1; ++by) {
+					for (s32 bx = x0; bx <= x1; ++bx) {
+						const u32 cell = u32(by) * kLevelShapeGridDim + u32(bx);
+						m_next[i] = m_heads[cell];
+						m_heads[cell] = static_cast<u8>(i);
+					}
+				}
+			}
+		}
+
+		[[nodiscard]] bool solid_at(const eng::map::MapGameplayView& gameplay,
+					    s32 x, s32 y) const noexcept {
+			if (!m_ready || x < 0 || y < 0) return false;
+			u32 bx = u32(x) >> kLevelShapeGridShift;
+			u32 by = u32(y) >> kLevelShapeGridShift;
+			if (bx >= kLevelShapeGridDim) bx = kLevelShapeGridDim - 1u;
+			if (by >= kLevelShapeGridDim) by = kLevelShapeGridDim - 1u;
+			u8 index = m_heads[by * kLevelShapeGridDim + bx];
+			while (index != kLevelShapeGridEmpty) {
+				const eng::map::CollisionShapeView shape = gameplay.shape(index);
+				if (shape.material != 0u && x >= shape.x && x < s32(shape.x) + s32(shape.w) &&
+				    y >= shape.y && y < s32(shape.y) + s32(shape.h)) return true;
+				index = m_next[index];
+			}
+			return false;
+		}
+
+		[[nodiscard]] constexpr bool ready() const noexcept { return m_ready; }
+
+	private:
+		[[nodiscard]] static constexpr s32 block_of(s32 value) noexcept {
+			if (value < 0) return 0;
+			const u32 block = u32(value) >> kLevelShapeGridShift;
+			return block < kLevelShapeGridDim ? s32(block) : s32(kLevelShapeGridDim) - 1;
+		}
+
+		eng::util::Array<u8, kLevelShapeGridCells> m_heads {};
+		eng::util::Array<u8, kLevelMaxShapes> m_next {};
+		bool m_ready = false;
+	};
+
+	/// Decodifica el chunk `EOBJ` opcional en almacenamiento fijo del nivel.
+	/// \return `false` si el chunk es incoherente o excede la capacidad.
+	[[nodiscard]] bool decode_object_table() noexcept {
+		m_objects = {};
+		m_objects_from_bundle = false;
+		const eng::Span<const eng::u8> chunk = m_gameplay.valid()
+			? m_gameplay.object_chunk()
+			: eng::Span<const eng::u8> {};
+		if (chunk.empty()) return true;
+		const eng::map::MapObjectTableView table {chunk};
+		if (!table.valid()) {
+			m_error = LevelError::InvalidBundle;
+			return false;
+		}
+		if (table.object_count() > kLevelMaxObjects ||
+		    table.image_count() > kLevelMaxObjectImages ||
+		    table.animation_count() > kLevelMaxObjects) {
+			m_error = LevelError::ObjectCapacity;
+			return false;
+		}
+		for (u16 i = 0u; i < table.object_count(); ++i) m_object_storage[i] = table.object(i);
+		for (u16 i = 0u; i < table.image_count(); ++i) {
+			m_object_image_storage[i] = table.image(i);
+			m_object_pair_storage[i] = table.pair_word_offset(i);
+		}
+		for (u16 i = 0u; i < table.animation_count(); ++i) {
+			m_object_animation_storage[i] = table.animation(i);
+		}
+		if (table.animation_count() != 0u && table.animation_count() != table.object_count()) {
+			m_error = LevelError::InvalidBundle;
+			return false;
+		}
+		m_objects = eng::map::MapObjectsView {
+			eng::Span<const eng::map::MapObjectView> {m_object_storage.data(),
+				table.object_count()},
+			eng::Span<const eng::map::MapObjectImageView> {m_object_image_storage.data(),
+				table.image_count()},
+			table.foreground_count(),
+			table.animation_count() == 0u
+				? eng::Span<const eng::map::MapObjectAnimationView> {}
+				: eng::Span<const eng::map::MapObjectAnimationView> {
+					m_object_animation_storage.data(), table.animation_count()},
+		};
+		if (!m_objects.valid()) {
+			m_objects = {};
+			m_error = LevelError::InvalidBundle;
+			return false;
+		}
+		m_objects_from_bundle = true;
+		return true;
+	}
+
 	/// Recalcula `LevelStats` a partir de las vistas ligadas.
 	void refresh_stats() noexcept {
 		m_stats.layers = m_asset.layer_count();
@@ -450,9 +632,16 @@ private:
 	eng::map::MapGameplayView m_gameplay {};
 	eng::map::LayerView m_base {};
 	eng::map::AnimationAssetView m_animation {};
+	eng::map::LevelAssets m_assets {};
 	eng::map::MapObjectsView m_objects {};
+	bool m_objects_from_bundle = false;
+	eng::util::Array<eng::map::MapObjectView, kLevelMaxObjects> m_object_storage {};
+	eng::util::Array<eng::map::MapObjectImageView, kLevelMaxObjectImages> m_object_image_storage {};
+	eng::util::Array<eng::map::MapObjectAnimationView, kLevelMaxObjects> m_object_animation_storage {};
+	eng::util::Array<eng::u32, kLevelMaxObjectImages> m_object_pair_storage {};
 	eng::map::MapLogicObjectsView m_logic_objects {};
 	eng::map::CollisionView m_collision {};
+	ShapeGrid m_shape_grid {};
 	eng::playfield::TileLayerStack m_layer_stack {};
 	eng::map::TilePageCache m_pages {};
 	eng::Ref<const eng::playfield::TileAnimator> m_animator {}; ///< animador externo opcional.

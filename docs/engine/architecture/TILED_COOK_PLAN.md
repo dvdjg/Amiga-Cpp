@@ -30,7 +30,7 @@ capas >  baked_through : overlay | animated | occluder | parallax | skip
 | `parallax` | campo separado/DPF | no es una capa libre más |
 | `skip`/`collision` | no se dibuja | colisión o datos auxiliares |
 
-Una capa `live` estática no replica la **opacidad de capa** de Tiled: si la capa usa blending global (p. ej. sombras), se resuelve con un bitplane/índice de sombra o dithering; no se asume alpha blending general. La opción de cocinado debe declarar `shadow_mode: baked|dither`. `baked` compone la sombra contra el fondo con alpha al hornear; `dither` aproxima la cobertura con una matriz ordenada 2x2 a partir del alfa de origen (alfa 64 = 1 de cada 4 píxeles, 255 = opaco) y usa `render.shadow_color` (por defecto negro) como índice. `bitplane` se rechaza: el perfil EHB usa el sexto plano para half-brights y no queda un plano dedicado a sombra. Por eso el prefijo cocido sigue siendo la opción segura para capas superiores con opacidad.
+Una capa `live` estática no replica la **opacidad de capa** de Tiled: si la capa usa blending global (p. ej. sombras), se resuelve con un bitplane/índice de sombra o dithering; no se asume alpha blending general. La opción de cocinado declara `shadow_mode: baked|dither|bitplane|ehb`. `baked` compone la sombra contra el fondo con alpha al hornear; `dither` aproxima la cobertura con una matriz ordenada 2x2 a partir del alfa de origen (alfa 64 = 1 de cada 4 píxeles, 255 = opaco) y usa `render.shadow_color` (por defecto negro) como índice. `bitplane` emite una máscara keep 1bpp para sombra negra; `ehb` usa la misma máscara para **half-bright EHB** (OR en el plano 5, conserva los colores 0..4) y es el camino normal del perfil EHB. `bitplane`/`ehb` omiten la capa de sombra del bake y el runtime la aplica una vez.
 
 
 

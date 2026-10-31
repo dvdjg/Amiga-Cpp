@@ -215,7 +215,7 @@ export function validateCookPlan(ir, plan = {}) {
 	}
 
 	const shadowMode = plan?.render?.shadow_mode ?? 'baked';
-	if (!['baked', 'dither', 'bitplane'].includes(shadowMode)) {
+	if (!['baked', 'dither', 'bitplane', 'ehb'].includes(shadowMode)) {
 		errors.push(`render.shadow_mode desconocido "${shadowMode}"`);
 	}
 	const shadowColor = plan?.render?.shadow_color;

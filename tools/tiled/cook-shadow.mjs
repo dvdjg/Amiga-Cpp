@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Cocina la máscara 1bpp de sombra para `render.shadow_mode: "bitplane"`.
+// Cocina la máscara 1bpp keep para `shadow_mode: "bitplane"` (sombra negra)
 //
 // Compone solo las capas cuyo nombre contiene shadow/sombra sobre un fondo
 // transparente y convierte el alfa resultante en una máscara **keep**:

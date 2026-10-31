@@ -127,6 +127,11 @@ export const GAMEPLAY_CHUNK_VERSION = 1;
 export const GAMEPLAY_HEADER_SIZE = 40;
 export const GAMEPLAY_LOGIC_SIZE = 16;
 export const GAMEPLAY_SHAPE_SIZE = 10;
+export const OBJECT_CHUNK_VERSION = 1;
+export const OBJECT_HEADER_SIZE = 40;
+export const OBJECT_RECORD_SIZE = 16;
+export const OBJECT_IMAGE_SIZE = 16;
+export const OBJECT_ANIMATION_SIZE = 12;
 const LOGIC_KIND = Object.freeze({
 	Spawn: 2, Trigger: 3, Collider: 4, Door: 5, Mechanism: 6, Decor: 7,
 });
@@ -211,6 +216,73 @@ export function packAnimationChunk(tables) {
 	return buf;
 }
 
+/// Empaqueta el chunk `EOBJ`: metadatos de objetos de arte, imágenes y
+/// animaciones. Los píxeles siguen en `object_sheet.bin`/`object_masks.bin`.
+/// \param {object} objects `{ objects, images, animations, foreground_count }`.
+/// \returns {Buffer} chunk completo, alineado a palabra.
+export function packObjectChunk(objects) {
+	const list = objects?.objects ?? [];
+	const images = objects?.images ?? [];
+	const animations = objects?.animations ?? [];
+	const foreground = objects?.foreground_count ?? 0;
+	if (list.length > 0xffff || images.length > 0xffff || animations.length > 0xffff) {
+		throw new Error('ObjectChunk: conteos > 65535');
+	}
+	const objectsAt = OBJECT_HEADER_SIZE;
+	const imagesAt = objectsAt + list.length * OBJECT_RECORD_SIZE;
+	const animationsAt = imagesAt + images.length * OBJECT_IMAGE_SIZE;
+	const pairsAt = animationsAt + animations.length * OBJECT_ANIMATION_SIZE;
+	let total = pairsAt + images.length * 4;
+	if (total & 1) ++total;
+	const buf = Buffer.alloc(total, 0);
+	buf.write('EOBJ', 0, 'ascii');
+	buf.writeUInt16BE(OBJECT_CHUNK_VERSION, 4);
+	buf.writeUInt16BE(list.length, 6);
+	buf.writeUInt16BE(images.length, 8);
+	buf.writeUInt16BE(animations.length, 10);
+	buf.writeUInt16BE(foreground, 12);
+	buf.writeUInt32BE(objectsAt, 16);
+	buf.writeUInt32BE(imagesAt, 20);
+	buf.writeUInt32BE(animationsAt, 24);
+	buf.writeUInt32BE(pairsAt, 28);
+	buf.writeUInt32BE(total, 32);
+	for (let i = 0; i < list.length; ++i) {
+		const o = list[i];
+		const at = objectsAt + i * OBJECT_RECORD_SIZE;
+		buf.writeInt16BE(Math.round(o.x ?? 0), at + 0);
+		buf.writeInt16BE(Math.round(o.y ?? 0), at + 2);
+		buf.writeInt16BE(Math.round(o.foot_y ?? (o.y ?? 0) + (o.h ?? 0)), at + 4);
+		buf.writeUInt16BE(o.w ?? 0, at + 6);
+		buf.writeUInt16BE(o.h ?? 0, at + 8);
+		buf.writeUInt16BE(o.id ?? 0, at + 10);
+		buf.writeUInt16BE(o.image ?? 0, at + 12);
+		buf[at + 14] = o.kind === 'occluder' ? 1 : 0;
+		buf[at + 15] = o.sort_y === 'top' ? 1 : 0;
+	}
+	for (let i = 0; i < images.length; ++i) {
+		const image = images[i];
+		const at = imagesAt + i * OBJECT_IMAGE_SIZE;
+		buf.writeUInt32BE(image.sheet_word_offset ?? 0, at + 0);
+		buf.writeUInt32BE(image.mask_word_offset ?? 0, at + 4);
+		buf.writeUInt16BE(image.width ?? 0, at + 8);
+		buf.writeUInt16BE(image.height ?? 0, at + 10);
+		buf.writeUInt16BE(image.row_words ?? 0, at + 12);
+		buf.writeUInt16BE(0, at + 14);
+	}
+	for (let i = 0; i < animations.length; ++i) {
+		const anim = animations[i];
+		const at = animationsAt + i * OBJECT_ANIMATION_SIZE;
+		buf.writeUInt16BE(anim.frame_stride_words ?? 0, at + 0);
+		buf[at + 2] = anim.frame_count ?? 1;
+		buf[at + 3] = 0;
+		for (let f = 0; f < 8; ++f) buf[at + 4 + f] = anim.durations?.[f] ?? 0;
+	}
+	for (let i = 0; i < images.length; ++i) {
+		buf.writeUInt32BE(images[i].pair_word_offset ?? 0, pairsAt + i * 4);
+	}
+	return buf;
+}
+
 /// Empaqueta el chunk `EGMP` de gameplay: objetos lógicos, máscara de colisión
 /// por celda y shapes rectangulares. Todo va en BE para que `MapGameplayView`
 /// lo lea sin heap tanto en host como en 68000.
@@ -234,6 +306,9 @@ export function packGameplayChunk(gameplay) {
 	const shapesAt = cellsAt + width * height;
 	let total = shapesAt + shapes.length * GAMEPLAY_SHAPE_SIZE;
 	if (total & 1) ++total; // palabra para el siguiente chunk
+	const objectChunk = gameplay.objects == null ? null : packObjectChunk(gameplay.objects);
+	const objectsAt = objectChunk == null ? 0 : total;
+	total += objectChunk?.length ?? 0;
 	const buf = Buffer.alloc(total, 0);
 	buf.write('EGMP', 0, 'ascii');
 	buf.writeUInt16BE(GAMEPLAY_CHUNK_VERSION, 4);
@@ -269,6 +344,11 @@ export function packGameplayChunk(gameplay) {
 		buf.writeUInt16BE(Math.max(1, Math.round(s.h ?? 1)), at + 6);
 		buf[at + 8] = s.material ?? 1;
 		buf[at + 9] = 0;
+	}
+	if (objectChunk != null) {
+		buf.writeUInt32BE(objectsAt, 32);
+		buf.writeUInt32BE(objectChunk.length, 36);
+		objectChunk.copy(buf, objectsAt);
 	}
 	return buf;
 }
