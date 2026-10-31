@@ -83,6 +83,18 @@ void test_identity_and_fps() {
 	CHECK(overlay.clears == 2);
 }
 
+void test_tick_updates_fps_with_sparse_draw() {
+	FakeOverlay overlay {};
+	eng::debug::HostHud hud {};
+	hud.tick(0u, 1000u);
+	hud.tick(50u, 1000u + eng::debug::prof_clock_hz);
+	CHECK(hud.fps10() == 500u);
+	// El texto puede dibujarse más tarde sin reiniciar la ventana de fps.
+	hud.draw(overlay, "486 TEST HUD", eng::debug::Version {1u, 0u}, 50u,
+		 1000u + eng::debug::prof_clock_hz);
+	CHECK(std::strcmp(overlay.state, "F50 50.0FPS") == 0);
+}
+
 void test_stats_and_clear() {
 	FakeOverlay overlay {};
 	eng::debug::HostHud hud {};
@@ -100,6 +112,7 @@ void test_stats_and_clear() {
 
 int main() {
 	test_identity_and_fps();
+	test_tick_updates_fps_with_sparse_draw();
 	test_stats_and_clear();
 	if (g_fail == 0) {
 		std::printf("HOST-486 host_hud: OK\n");

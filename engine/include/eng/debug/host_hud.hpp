@@ -19,6 +19,16 @@ namespace eng::debug {
 /// `draw` una vez por frame (o con el frame renderizado que quiera mostrar).
 class HostHud {
 public:
+	/// Actualiza solo la ventana de fps, sin escribir el overlay. Permite
+	/// llamar cada frame aunque el texto se redibuje a menor cadencia; así el
+	/// cálculo de fps no se degrada por actualizar el HUD cada N frames.
+	/// \param frame contador de frames renderizados.
+	/// \param cycle_now reloj PAL (`prof_clock()`); `0` desactiva la ventana.
+	void tick(eng::u32 frame, eng::u32 cycle_now) noexcept {
+		eng::u32 fps10 = 0u;
+		if (m_fps.update(frame, cycle_now, fps10)) m_fps10 = fps10;
+	}
+
 	/// Escribe el HUD en el overlay de depuración del host.
 	/// \tparam DebugOverlay tipo con `clear()` y `text(x,y,texto,rgb)` (p. ej. el
 	///         `DebugOverlay` del backend Amiga).
@@ -34,10 +44,7 @@ public:
 	template <class DebugOverlay>
 	void draw(DebugOverlay& dbg, const char* name, const Version& version, eng::u32 frame,
 		  eng::u32 cycle_now, const char* stats = nullptr, bool clear = true) noexcept {
-		eng::u32 fps10 = 0u;
-		if (m_fps.update(frame, cycle_now, fps10)) {
-			m_fps10 = fps10;
-		}
+		tick(frame, cycle_now);
 		char label[16] {};
 		const eng::u8 len = version_label(version, label, static_cast<eng::u8>(sizeof(label)));
 		if (clear) {

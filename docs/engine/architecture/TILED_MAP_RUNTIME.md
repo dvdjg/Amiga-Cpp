@@ -123,7 +123,9 @@ Todo se escribe en `out/assets/tiled/<proyecto>/` (generado, fuera de git); el r
 
 ## 4. Formato cocinado: MapBundle
 
-Estado: `MapBundle` **v2** implementado (`tools/tiled/map_bundle.mjs`, `eng::map::MapAssetView`/`LayerView`, HOST-498/507): cabecera BE, capas con nombre/modo, celdas `VisualId`, catálogo estable por hash de contenido, paleta y banco externo. v1 sigue aceptado. El catálogo no identidad, las páginas y la carga de objetos/colisión dentro del bundle siguen siendo objetivo de T4/T5; `eng::Level` ya cubre apertura, capa base, cámara, objetos y `TileCollisionView`.
+Estado: `MapBundle` **v2** implementado (`tools/tiled/map_bundle.mjs`, `eng::map::MapAssetView`/`LayerView`, HOST-498/507): cabecera BE, capas con nombre/modo, celdas `VisualId`, catálogo estable por hash de contenido, paleta y banco externo. v1 sigue aceptado. Los bytes reservados 48/52 de la cabecera v2 apuntan a un chunk **EANM** opcional con las tablas BE de animación (`groups/layers/cells`); los bancos de frames/máscaras siguen siendo DMA Chip externos. Los objetos de arte viajan como assets separados (`objects.h`/sheet/masks), los lógicos como `MapLogicObjectView` y las shapes como `CollisionShapeView`; `eng::Level` abre, liga y consume todo, y `LevelPresenter` conecta nivel+XYLimited con `App::add_level`.
+
+La sombra `bitplane` se materializa con `cook-shadow.mjs` (máscara keep 1bpp) y `eng::map::ShadowMaskLayer` (`LogicBlit` sustractivo); `LevelPresenter::bind_shadow` la aplica al bitmap una vez, no por frame.
 
 El `WorldMap` actual (versión 1, una capa, un banco/paleta) se conserva para los mapas y capas que usan un **banco único residente** y para no romper a los consumidores existentes. Las capas que usan catálogo/páginas necesitan una variante con el mismo directorio y celdas pero referencias a `TileCatalog`/`TilePages`: `MapLayerCells` (o `WorldMap` v2, decisión de T3). Un `MapBundle` añade los chunks que faltan para describir un proyecto Tiled soportado. Los tipos nuevos se añaden a `eng::assets::ChunkType` cuando se implementen; los números concretos se fijan en T3 y no pueden colisionar con los existentes.
 
@@ -264,7 +266,7 @@ La separación de módulos se cierra con contratos pequeños. Los nombres son ob
 | `TilePageProvider` | Residencia y pin de páginas Chip | Caché LRU con slots fijos, residente | Solo se entrega DMA de páginas listas y pinneadas; pin por frame/plan |
 | `TileLayerSink` | Dibujar una capa en una banda destino | XYLimited, strip scroller, canvas, iso | Escribe solo la ventana/clip; respeta máscara y alineación; no conoce la cámara |
 | `LayerCompositor` | Ordenar y combinar capas de un campo | Base + overlays + occluders | Un solo base opaco; overlays de abajo arriba; oclusores tras actores |
-| `ObjectSource` | Entregar objetos tipados y propiedades | Bundle residente/streaming | Sin XML; posiciones y anclajes ya resueltos |
+| `ObjectSource` | Entregar objetos tipados y propiedades | `MapObjectsView`/`MapLogicObjectsView` | Sin XML; posiciones y anclajes ya resueltos |
 | `CollisionQuery` | Responder consultas de gameplay | Bitset/material + shapes | O(1) por celda; independiente del tile visual |
 | `TileAnimationSource` | Resolver frames por tick | Tabla de animaciones | Determinista; duración en ticks; sin asignación por frame |
 | `MapPresenter` | Conducir el dibujo de un nivel en un backend | XYLimited, iso room, strip | No conoce Tiled; recibe cámara, tick y presupuesto; expone vistas de banda |
@@ -313,39 +315,39 @@ Reglas de contrato:
 
 ## 7. API de intenciones: `eng::Level`
 
-`eng::Level` es la **puerta principal** para un juego. Agrupa la carga, la consulta y la gestión del mapa; el juego no nombra `WorldView`, `TileCatalog`, `TilePageCache`, `BlitJob` ni geometrías de anillo. Por debajo compone `map::Runtime` (contenido) y un `MapPresenter` (render), que son los módulos internos normalizados de §6. Estado actual: `eng::Level` no es plantilla; `open(Span<const u8>, LevelOpenOptions)` valida v1/v2, expone `camera`, `base`, `layer`, `find_layer`, `objects`, `TileCollisionView`, `stats` y helpers de presentación; `App::add_level`/presenter automático siguen pendientes.
+`eng::Level` es la **puerta principal** para un juego. Agrupa la carga, la consulta y la gestión del mapa; el juego no nombra `WorldView`, `TileCatalog`, `TilePageCache`, `BlitJob` ni geometrías de anillo. Por debajo compone `map::Runtime` (contenido) y un `MapPresenter` (render), que son los módulos internos normalizados de §6. Estado actual: `eng::Level` no es plantilla; `open(Span<const u8>, LevelOpenOptions)` valida v1/v2, expone `camera`, `base`, `layer`, `find_layer`, `objects`, `logic_objects`, `collision`, `animation`, `pages`, `stats` y helpers de presentación. `LevelPresenter<SC, Backend>` posee `Level`+`XlimitedScene`+adaptador y `App::add_level(LevelPresenter&)` lo arranca y conduce; el juego aporta bundle, banco, paleta y bancos Chip de animación.
 
 ### 7.1 Ejemplo de uso
 
 ```cpp
-eng::Level level;
+eng::playfield::LevelPresenter<kScrollConsts, eng::amiga::AmigaBackend> presenter;
 
 void Game::init(eng::App& app) {
-    const auto opened = level.open({kMapBundle, sizeof(kMapBundle)}, {
+    if (!presenter.open({kMapBundle, sizeof(kMapBundle)}, {
         .viewport_w = 320u,
         .viewport_h = 256u,
-    });
-    if (!opened) {
-        return; // el juego consulta opened.error() para diagnóstico
+    })) {
+        return; // presenter.level().error() da el diagnóstico
     }
 
-    level.camera().reset({0, 0, 640, 640}, {320u, 256u});
-    const auto rocks = level.find_layer("RockSlopes");
-    if (rocks) level.set_layer_visible(rocks, false);
-    level.animations().set_enabled(true);
-    app.add_level(level); // objetivo: arranca y conduce frame + pase after_actors
+    presenter.config().blocks_prebuilt = g_tiled_bank;
+    presenter.config().blocks_prebuilt_size = g_tiled_bank_size;
+    presenter.config().palette = g_palette;
+    (void)presenter.configure_animator(
+        eng::as_chip(eng::Pattern {g_anim_sheet, kAnimSheetBytes}),
+        eng::as_chip(eng::MaskBytes {g_anim_masks, kAnimMaskBytes}));
+    app.add_level(presenter); // arranca y conduce el frame del nivel
 }
 
 void Game::update(eng::App& app, eng::u32 now) { // `now` = tick de juego acumulado
-    level.camera().move_by(input.dx(), input.dy());
-    level.update(now);
-    if (level.solid_at(player_cell_x, player_cell_y)) {
+    presenter.level().camera().move_by(input.dx(), input.dy());
+    if (presenter.level().solid_at(player_cell_x, player_cell_y)) {
         // consulta de gameplay; no mira el tile visual
     }
 }
 ```
 
-La versión actual de la fachada ofrece `App::add_scroll_layer`; `App::add_level` es el nombre objetivo para el mismo contrato, con el pase de oclusión y la animación incluidos. Mientras no exista, un nivel puede registrarse como `ScrollLayer` y el juego conduce la cámara igual.
+La fachada ofrece `App::add_scroll_layer` para una capa suelta y `App::add_level(LevelPresenter&)` para un nivel con su escena, cámara y tablas EANM. El `App` no posee el presenter ni los assets externos; ambos deben sobrevivir al `App`.
 
 ### 7.2 Superficie de intención
 

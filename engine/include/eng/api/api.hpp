@@ -41,6 +41,9 @@
 #include <eng/level.hpp>
 #include <eng/field/draw_target.hpp>
 #include <eng/field/raster.hpp>
+#include <eng/field/level_presenter.hpp>
+#include <eng/map/static_object_layer.hpp>
+#include <eng/map/shadow_layer.hpp>
 #include <eng/field/strip_scroller.hpp>
 #include <eng/field/surface.hpp>
 #include <eng/graphics/blitter_state.hpp>

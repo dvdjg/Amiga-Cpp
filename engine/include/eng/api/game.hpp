@@ -39,6 +39,7 @@
 #include <eng/engine.hpp>
 #include <eng/field/strip_layer.hpp>
 #include <eng/field/scroll_ladder.hpp>
+#include <eng/field/level_presenter.hpp>
 #include <eng/field/draw_target.hpp>
 #include <eng/graphics/blitter_state.hpp>
 #include <eng/graphics/composition/compose.hpp>
@@ -596,6 +597,16 @@ public:
 	/// \return `false` si no cabe en la tabla fija de capas.
 	[[nodiscard]] bool add_level(eng::playfield::ScrollLayer<Backend>& layer) noexcept {
 		return add_scroll_layer(layer);
+	}
+	/// Registra un `LevelPresenter` propietario de `Level`+`XlimitedScene`. El
+	/// `App` solo conduce la capa; el presenter y sus assets deben sobrevivir al
+	/// `App`.
+	/// \tparam SC constantes de geometría del scroll.
+	/// \param presenter presenter ya abierto y configurado.
+	/// \return `false` si no cabe o el arranque falla.
+	template <eng::playfield::ScrollConsts SC>
+	[[nodiscard]] bool add_level(eng::playfield::LevelPresenter<SC, Backend>& presenter) noexcept {
+		return add_scroll_layer(presenter);
 	}
 
 	[[nodiscard]] u8 scroll_layer_count() const noexcept { return m_scroll_count; }
