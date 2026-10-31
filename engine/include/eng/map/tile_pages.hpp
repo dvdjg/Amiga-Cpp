@@ -16,6 +16,9 @@
 
 namespace eng::map {
 
+/// Estado lógico de una página residente.
+enum class TilePageState : u8 { Missing = 0u, Pending = 1u, Ready = 2u };
+
 /// Vista de páginas residentes: pura aritmética sobre el índice global de tile.
 class TilePageCache {
 public:
@@ -35,6 +38,13 @@ public:
 		m_page_count = static_cast<u16>((tile_count + m_page_tiles - 1u) / m_page_tiles);
 		if (m_page_count > kMaxPages) m_page_count = kMaxPages;
 		m_pins.fill(0u);
+		m_states.fill(TilePageState::Missing);
+		m_stamps.fill(0u);
+		m_clock = 0u;
+		for (u16 p = 0u; p < m_page_count; ++p) {
+			m_states[p] = TilePageState::Ready;
+			m_stamps[p] = ++m_clock;
+		}
 	}
 
 	[[nodiscard]] constexpr bool valid() const noexcept { return m_tile_count != 0u && m_page_tiles != 0u; }
@@ -53,8 +63,54 @@ public:
 		const u32 tile = static_cast<u32>(page) * m_page_tiles + slot;
 		return tile < m_tile_count ? static_cast<u16>(tile) : 0xffffu;
 	}
-	/// Una página residente siempre está lista; el flag reserva el contrato de streaming.
-	[[nodiscard]] constexpr bool ready(u16 page) const noexcept { return page < m_page_count; }
+	/// Estado actual de una página; `Missing` si el índice no existe.
+	[[nodiscard]] constexpr TilePageState state(u16 page) const noexcept {
+		return page < m_page_count ? m_states[page] : TilePageState::Missing;
+	}
+	/// `true` si la página está lista para DMA.
+	[[nodiscard]] constexpr bool ready(u16 page) const noexcept {
+		return state(page) == TilePageState::Ready;
+	}
+	/// Marca una página como pendiente de carga; no bloquea.
+	/// \param page índice de página.
+	/// \return `false` si la página no existe.
+	constexpr bool request(u16 page) noexcept {
+		if (page >= m_page_count) return false;
+		if (m_states[page] == TilePageState::Missing) m_states[page] = TilePageState::Pending;
+		return true;
+	}
+	/// Completa una carga pendiente y actualiza el sello LRU.
+	/// \param page índice de página.
+	constexpr void complete(u16 page) noexcept {
+		if (page >= m_page_count) return;
+		m_states[page] = TilePageState::Ready;
+		m_stamps[page] = ++m_clock;
+	}
+	/// Marca uso reciente de una página lista.
+	/// \param page índice de página.
+	constexpr void touch(u16 page) noexcept {
+		if (page < m_page_count && m_states[page] == TilePageState::Ready) m_stamps[page] = ++m_clock;
+	}
+	/// Desaloja una página si no está pinneada.
+	/// \param page índice de página.
+	/// \return `true` si quedó `Missing`.
+	constexpr bool evict(u16 page) noexcept {
+		if (page >= m_page_count || pinned(page)) return false;
+		m_states[page] = TilePageState::Missing;
+		return true;
+	}
+	/// Desaloja la página lista y no pinneada con sello LRU más antiguo.
+	/// \return página desalojada o `kMaxPages` si no hay candidata.
+	constexpr u16 evict_lru() noexcept {
+		u16 victim = kMaxPages;
+		u32 oldest = 0xffffffffu;
+		for (u16 p = 0u; p < m_page_count; ++p) {
+			if (m_states[p] != TilePageState::Ready || pinned(p)) continue;
+			if (m_stamps[p] < oldest) { oldest = m_stamps[p]; victim = p; }
+		}
+		if (victim != kMaxPages) (void)evict(victim);
+		return victim;
+	}
 
 	/// Incrementa el pin lógico de una página.
 	/// \return `false` si la página no existe.
@@ -84,6 +140,9 @@ private:
 	u16 m_page_tiles = kDefaultPageTiles; ///< tiles por página; nunca 0.
 	u16 m_page_count = 0u; ///< páginas válidas calculadas en `configure`.
 	eng::util::Array<u8, kMaxPages> m_pins {}; ///< pins por página; satura en 255, nunca negativo.
+	eng::util::Array<TilePageState, kMaxPages> m_states {}; ///< Missing/Pending/Ready por página.
+	eng::util::Array<u32, kMaxPages> m_stamps {}; ///< sello LRU incremental por página.
+	u32 m_clock = 0u; ///< contador monotónico para `m_stamps`.
 };
 
 } // namespace eng::map

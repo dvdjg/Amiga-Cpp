@@ -128,6 +128,15 @@ int main() {
 	ok &= check(level.pin_page(0u) && level.pages().pinned(0u), "pin de p?gina");
 	level.unpin_page(0u);
 	ok &= check(!level.pages().pinned(0u), "unpin de p?gina");
+	ok &= check(level.pages().state(0u) == eng::map::TilePageState::Ready, "p?gina ready");
+	ok &= check(level.pages().evict(0u), "evict p?gina no pinneada");
+	ok &= check(level.pages().request(0u), "request p?gina");
+	ok &= check(level.pages().state(0u) == eng::map::TilePageState::Pending, "p?gina pending");
+	level.pages().complete(0u);
+	ok &= check(level.pages().state(0u) == eng::map::TilePageState::Ready, "p?gina completa");
+	ok &= check(level.pin_page(0u) && !level.pages().evict(0u), "pin bloquea evict");
+	level.unpin_page(0u);
+	ok &= check(level.pages().evict_lru() == 0u, "LRU elige la ?nica p?gina");
 
 	eng::u8 solid[] = {0u, 1u, 1u, 0u};
 	TileCollisionView collision;
