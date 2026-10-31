@@ -87,14 +87,22 @@ void build_palette(const eng::Level& level) {
 	for (eng::u16 i = 0u; i < count; ++i) g_palette[i] = map.palette_word(i);
 }
 
+using DemoScene = playfield::LevelPresenter<kScrollConsts, eng::amiga::AmigaBackend>::Scene;
+
+/// 206 no tiene actores; el pase vacío valida el camino del presenter con
+/// `LevelFramePass` (scroll → actores → compose → install).
+struct DemoPass final : playfield::LevelFramePass<DemoScene> {
+	bool draw_actors(eng::graphics::FramePlan&, eng::Level&, DemoScene&) override {
+		return true;
+	}
+};
+
 struct DemoGame {
-	eng::Level m_level {};
-	eng::Level::LayerView m_layer {};
-	playfield::XlimitedScene<kScrollConsts, eng::Level::LayerView> scene {};
-	playfield::XlimitedSceneConfigT<eng::Level::LayerView> scene_cfg {};
-	eng::graphics::FramePlan plan {};
+	playfield::LevelPresenter<kScrollConsts, eng::amiga::AmigaBackend> presenter {};
+	DemoPass pass {};
 	eng::debug::HostHud host_hud {};
 	eng::s16 direction = 1;
+	eng::s32 camera_x = 0;
 	eng::u32 frame_of_day = 0u;
 	bool ready = false;
 
@@ -104,46 +112,31 @@ struct DemoGame {
 			eng::debug::mark_failed(g_eng_run_status, Fail::Memory);
 			return;
 		}
-		if (!m_level.open({kMapBundle, sizeof(kMapBundle)})) {
+		if (!presenter.open({kMapBundle, sizeof(kMapBundle)})) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::MapAsset);
 			return;
 		}
-		if (m_level.asset().planes() != kPlanes || !m_level.asset().palette_count()) {
+		if (presenter.level().asset().planes() != kPlanes || !presenter.level().asset().palette_count()) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::MapAsset);
 			return;
 		}
-		m_layer = m_level.base();
-		build_palette(m_level);
+		build_palette(presenter.level());
 
-		scene_cfg.viewport_w = kViewportW;
-		scene_cfg.viewport_h = kViewportH;
-		scene_cfg.tile_width = kTile;
-		scene_cfg.tile_height = kTile;
-		scene_cfg.planes = m_level.asset().planes();
-		scene_cfg.fetch_mode = 0u;
-		scene_cfg.y_mode = playfield::AxisPolicy::Off;
-		scene_cfg.direction = playfield::DirectionPolicy::Bidirectional;
-		scene_cfg.display_height = kViewportH;
-		scene_cfg.max_step = 4u;
-		scene_cfg.map = m_layer;
-		scene_cfg.tileset_count = m_level.asset().tile_count();
-		scene_cfg.blocks_prebuilt = g_tiled_bank;
-		scene_cfg.blocks_prebuilt_size = g_tiled_bank_size;
-		scene_cfg.palette = g_palette;
-
-		if (!scene.begin(backend.memory_manager(), scene_cfg)) {
+		playfield::XlimitedSceneConfigT<eng::Level::LayerView>& cfg = presenter.config();
+		cfg.fetch_mode = 0u;
+		cfg.y_mode = playfield::AxisPolicy::Off;
+		cfg.direction = playfield::DirectionPolicy::Bidirectional;
+		cfg.display_height = kViewportH;
+		cfg.max_step = 4u;
+		cfg.blocks_prebuilt = g_tiled_bank;
+		cfg.blocks_prebuilt_size = g_tiled_bank_size;
+		cfg.palette = g_palette;
+		presenter.set_frame_pass(pass);
+		presenter.track_camera(&camera_x);
+		if (!presenter.begin(backend.memory_manager(), backend)) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::SceneBegin);
 			return;
 		}
-		if (!scene.fill(backend, plan)) {
-			eng::debug::mark_failed(g_eng_run_status, Fail::Fill);
-			return;
-		}
-		if (!scene.compose()) {
-			eng::debug::mark_failed(g_eng_run_status, Fail::ComposeInit);
-			return;
-		}
-		scene.takeover(backend);
 		ready = true;
 		eng::debug::mark_ready(g_eng_run_status, kReadyDetail);
 	}
@@ -153,29 +146,17 @@ struct DemoGame {
 		// Cambia de sentido cada 400 frames para que la secuencia de visión vea
 		// ambos recorridos sin que la cámara salga del mundo toroidal.
 		if ((context.frame.frame_index % 400u) == 0u && context.frame.frame_index != 0u) direction = static_cast<eng::s16>(-direction);
-		plan.clear();
-		plan.set_blit_budget_limits({8192, 16384, 6, 120});
-		const eng::s32 dx = static_cast<eng::s32>(direction) * 2;
-		scene.update(plan, dx, 0, context.frame.frame_index);
-		if (!backend.execute_frame_plan(plan)) {
-			ready = false;
-			eng::debug::mark_failed(g_eng_run_status, Fail::Blitter);
-			return;
-		}
-		if (!scene.compose()) {
-			ready = false;
-			eng::debug::mark_failed(g_eng_run_status, Fail::ComposeFrame);
-			return;
-		}
+		camera_x += static_cast<eng::s32>(direction) * 2;
+		presenter.frame(backend);
 		++frame_of_day;
 		eng::util::TextLine<64> stats;
-		stats << "X=" << scene.bg().mapposx() << " T=" << m_level.asset().tile_count() << " P=" << eng::u16(kPlanes);
+		stats << "X=" << presenter.scene().bg().mapposx() << " T=" << presenter.level().asset().tile_count() << " P=" << eng::u16(kPlanes);
 		host_hud.draw(backend.debug(), "206 TILED BAKED", kVersion, context.frame.frame_index,
 			      eng::debug::prof_clock(), stats.c_str());
 	}
 
 	void render(eng::amiga::AmigaBackend& backend, eng::GameContext& context) {
-		if (ready) scene.install(backend);
+		// El presenter compone e instala en `frame`; render solo dibuja el HUD.
 		eng::debug::probe_when_ready(g_eng_run_status, context.frame.frame_index);
 	}
 };
