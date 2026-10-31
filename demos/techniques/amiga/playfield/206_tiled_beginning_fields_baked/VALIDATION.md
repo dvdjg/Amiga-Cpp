@@ -2,7 +2,7 @@
 
 ## Alcance
 
-- Mapa `Beginning Fields` (40×40, 16×16) compuesto en host con `tools/tiled/compose-map.mjs` y cocido a EHB con `tools/tiled/cook-map.mjs` (perfil `ehb`, 1183 tiles, banco interleaved de 225 KB).
+- Mapa `Beginning Fields` (40×40, 16×16) compuesto en host con `tools/tiled/compose-map.mjs` y cocido a EHB con `tools/tiled/cook-map.mjs` (perfil `ehb`, 1241 tiles, banco interleaved de 236 KB; `MapBundle` v2 abierto por `eng::Level`).
 - Scroll **solo horizontal** (`AxisPolicy::Off` en Y), mapa toroidal en X, cámara 2 px/frame con inversión cada 400 frames.
 - Verificado en `A500_debug` con WinUAE. **No** cubre overlays, animación de tiles en runtime, objetos como actores ni mapa vertical; eso queda para 207/208.
 
@@ -21,7 +21,7 @@ Regresión con flicker:
 Regression OK.
 ```
 
-El banco Chip medido es 230 400 B (225 KB) y el display EHB 320×256×6 = 61 440 B; la arena configurada es 176 KB. El render entra en 1 campo/frame y no se observaron frames de 2 campos en la ventana medida.
+El banco Chip medido es 241 920 B (236 KB) y el display EHB 320×256×6 = 61 440 B; la arena configurada es 176 KB. El render entra en 1 campo/frame y no se observaron frames de 2 campos en la ventana medida.
 
 ## Visión (prompt canónico)
 
@@ -33,4 +33,4 @@ La respuesta cruda completa está en [`src/VISION.md`](src/VISION.md). Resumen: 
 
 ## Conclusión
 
-En el alcance probado, el bake Tiled se ve coherente, el scroll horizontal es continuo y el coste es 49,97 fps con 1,0007 campos/frame. Sin verificar: overlays/animación runtime, Y, oclusión de actores e isométrico. La selección EHB está justificada por la capa de sombras y el informe `proposal.md`; el usuario puede imponer otra paleta/profundidad con `cook-map --palette/--planes`.
+En el alcance probado, el bake Tiled v2 abierto por `eng::Level` se ve coherente, el scroll horizontal es continuo y el coste release es 49,95 fps con 1,001 campos/frame. Sin verificar: overlays/animación runtime, Y, oclusión de actores e isométrico. La selección EHB está justificada por la capa de sombras y el informe `proposal.md`; el usuario puede imponer otra paleta/profundidad con `cook-map --palette/--planes`.

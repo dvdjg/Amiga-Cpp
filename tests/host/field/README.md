@@ -46,3 +46,4 @@ Categoría `field` de la batería host (L1). El índice de categorías está en 
 | HOST-499 | [tile_layer_stack](499_tile_layer_stack/README.md) | `eng/field/tile_layer_stack.hpp`: modos `Baked`/`Overlay`/`AnimatedOverlay`/`Occluder`, `live_count`, `is_live`, `baked_through` y prioridad de degradación. |
 | HOST-500 | [tile_animation_edge](500_tile_animation_edge/README.md) | `TileAnimator::draw_group`: última palabra de una fila de 352 px, cruce vertical del anillo, segmentación y jobs por plano. |
 | HOST-501 | [object_sprite](501_object_sprite/README.md) | `eng::map::map_object_sprite` y `object_frame_at_tick`: frames de un tile object animado y sprite planar con stride. |
+| HOST-507 | [level](507_level/README.md) | `eng/map/asset.hpp` v2 + `eng/level.hpp`: catálogo VisualId, nombres/modos de capa, cámara, stats, `TileCollisionView` y objetos ligados al nivel. |

@@ -29,7 +29,6 @@
 #include <eng/graphics/bob.hpp>
 #include <eng/graphics/map_sprite.hpp>
 #include <eng/graphics/sprite_asset.hpp>
-#include <eng/map/asset.hpp>
 #include <eng/map/objects.hpp>
 #include <eng/platform/amiga/backend.hpp>
 
@@ -150,7 +149,8 @@ eng::u16 g_palette[32] {};
 eng::u16 g_hud_palette[16] {};
 eng::u8 g_actor_colors[7] {};
 
-void build_palette(const eng::map::MapAssetView& map) {
+void build_palette(const eng::Level& level) {
+	const eng::Level::AssetView& map = level.asset();
 	const eng::u16 count = map.palette_count() < kPaletteCount ? map.palette_count() : kPaletteCount;
 	for (eng::u16 i = 0u; i < count; ++i) g_palette[i] = map.palette_word(i);
 	// Colores deseados del explorador, resueltos por cercanía contra la paleta
@@ -331,13 +331,13 @@ struct ActorArt {
 };
 
 struct DemoGame {
-	eng::map::MapAssetView m_map {eng::Span<const eng::u8> {kMapBundle, sizeof(kMapBundle)}};
-	eng::map::LayerView m_layer {};
+	eng::Level m_level {};
+	eng::Level::LayerView m_layer {};
 	eng::map::MapObjectsView m_objects {};
 	const eng::map::MapObjectView* m_sign = nullptr;
 
-	playfield::XlimitedScene<kScrollConsts, eng::map::LayerView> scene {};
-	playfield::XlimitedSceneConfigT<eng::map::LayerView> scene_cfg {};
+	playfield::XlimitedScene<kScrollConsts, eng::Level::LayerView> scene {};
+	playfield::XlimitedSceneConfigT<eng::Level::LayerView> scene_cfg {};
 	eng::graphics::FramePlan plan {};
 	eng::debug::HostHud host_hud {};
 
@@ -627,15 +627,15 @@ struct DemoGame {
 			eng::debug::mark_failed(g_eng_run_status, Fail::Memory);
 			return;
 		}
-		if (!m_map.valid() || m_map.planes() != kPlanes || !m_map.palette_count()) {
+		if (!m_level.open({kMapBundle, sizeof(kMapBundle)})) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::MapAsset);
 			return;
 		}
-		m_layer = eng::map::LayerView {m_map, 0u};
-		if (!m_layer.has_data()) {
+		if (m_level.asset().planes() != kPlanes || !m_level.asset().palette_count()) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::MapAsset);
 			return;
 		}
+		m_layer = m_level.base();
 		m_objects = eng::map::MapObjectsView {
 			eng::Span<const eng::map::MapObjectView> {kMapObjects, TILED_MAP_OBJECT_COUNT},
 			eng::Span<const eng::map::MapObjectImageView> {kMapObjectImages, TILED_MAP_OBJECT_IMAGE_COUNT},
@@ -644,10 +644,11 @@ struct DemoGame {
 			eng::debug::mark_failed(g_eng_run_status, Fail::MapAsset);
 			return;
 		}
+		m_level.bind_objects(m_objects);
 		for (eng::u16 i = 0u; i < m_objects.count(); ++i) {
 			if (m_objects.object(i).id == 89u) m_sign = &m_objects.object(i);
 		}
-		build_palette(m_map);
+		build_palette(m_level);
 		if (!upload_actor_art(backend) || !build_actor_pair_sprites(backend) ||
 		    !init_actor_cache(backend) || !build_prop_sprites()) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::ActorArt);
@@ -661,14 +662,14 @@ struct DemoGame {
 		scene_cfg.hud.palette = g_hud_palette;
 		scene_cfg.tile_width = kTile;
 		scene_cfg.tile_height = kTile;
-		scene_cfg.planes = m_map.planes();
+		scene_cfg.planes = m_level.asset().planes();
 		scene_cfg.fetch_mode = 0u;
 		scene_cfg.y_mode = playfield::AxisPolicy::Ring;
 		scene_cfg.direction = playfield::DirectionPolicy::Bidirectional;
 		scene_cfg.display_height = kDisplayH;
 		scene_cfg.max_step = 1u;
 		scene_cfg.map = m_layer;
-		scene_cfg.tileset_count = m_map.tile_count();
+		scene_cfg.tileset_count = m_level.asset().tile_count();
 		scene_cfg.blocks_prebuilt = g_tiled_bank;
 		scene_cfg.blocks_prebuilt_size = g_tiled_bank_size;
 		scene_cfg.palette = g_palette;

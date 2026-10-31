@@ -24,6 +24,22 @@ Plan de adopción para convertir proyectos de Tiled (`.tmx`/`.tsx` e imágenes) 
 - `TileScroll`/`StripScrollLayer` cubren scroll de tiras con un `TilemapView`; `WorldTileMapView` adapta una capa de `scene::World` al contrato `TileMap`.
 - No existe todavía `eng::Level` ni un catálogo runtime `VisualId` → página/tile con caché de páginas separada del `ChunkCache` lógico.
 
+### 2.1 Estado contrastado con el código
+
+- **Host**: `parse-tmx.mjs` (T1) está hecho y conserva IR completo; `compose-map.mjs`/`cook-map.mjs` cubren bake, perfiles **8c/16c/32c/EHB**, tilebank, animaciones y objetos parciales. El parser no es el cuello de botella.
+- **Runtime de mapa**: `eng::map::MapAssetView`/`LayerView` aceptan `MapBundle` v1/v2; v2 tiene capas con nombre/modo, celdas `VisualId`, catálogo identidad y nombres. `MapObjectsView` solo expone `Foreground`/`Occluder`; `TileAnimator`/`TileLayerStack` consumen tablas cocinadas, no un catálogo Tiled completo.
+- **Presentación**: `XlimitedScene` compone una o dos capas de playfield con `TileLayerStack`, animación y pase `after_actors`; no hay una fachada de nivel que una mapa, cámara, capas, objetos, colisión y presupuesto.
+- **Perfiles**: `cook-map.mjs` declara **8c/16c/32c/EHB**; el perfil 8c/3bpp ya se cuece y se prueba en `test-cook`. Falta reserva de índices de paleta para capas vivas y un golden de paridad Tiled en 3 planos; 209 sigue usando una tubería ad hoc.
+- **Formato**: `MapBundle` v2 incluye capa nombrada, modo, celdas `VisualId` y catálogo identidad; no incluye `MapManifest`/`MapLayers` separadas, catálogo no identidad, `TilePages`, animaciones, objetos tipados ni colisión dentro del bundle. Los chunks objetivo están en `TILED_MAP_RUNTIME.md` §4; T3/T4 siguen parciales.
+- **API de juego**: existe `eng::Level` de contenido (v1/v2, cámara, base, `find_layer`, objetos, `TileCollisionView`, stats y helpers de presentación); 206/207/208 ya lo usan. Faltan `App::add_level`, presenter automático y la integración total de animación/colisión en el bucle del juego.
+
+### 2.2 Foco de implementación actual
+
+1. **Perfil 8c/3bpp** en el cooker (3 planos, 8 colores, índices reservados, máscaras, alineación y paridad con Tiled).
+2. **MapBundle v2**: manifiesto, capas tipadas, catálogo `VisualId`, celdas por capa y metadatos que el runtime pueda validar sin heap.
+3. **`eng::Level` mínimo**: abrir/validar bundle, cámara, capa base, consultas y `stats`; migrar 206 como consumidor de referencia.
+4. **Integración de presentación**: `TileLayerStack`/`after_actors` en `Level`, objetos tipados y una primera capa de colisión consultable. Páginas/streaming (T8) e isométrico (T7) quedan fuera de este corte.
+
 ## 3. Decisiones de arquitectura
 
 Las decisiones canónicas y su justificación están en [`TILED_MAP_RUNTIME.md`](../../engine/architecture/TILED_MAP_RUNTIME.md) §2. Resumen operativo para este roadmap:
@@ -78,9 +94,9 @@ Cada fase termina con un gate reproducible. Las fases no se solapan en implement
 - Validar conteos, longitudes, índices y rutas; emitir `diagnostics` con severidad y localización.
 - **Gate**: IR equivalente a Tiled en los fixtures; ningún atributo soportado se pierde en silencio; los rechazos son accionables.
 
-### T2 — Cooker de tilesets, paleta y páginas — **PARCIAL (bake)**
+### T2 - Cooker de tilesets, paleta y páginas - **PARCIAL (bake + 8c)**
 
-- Entregado: `compose-map.mjs` compone capas/grupos/objetos/opacidad en host; `cook-map.mjs` prueba 16c/32c/EHB, escribe `proposal.json`/`proposal.md`, permite `--palette`/`--planes`, usa `--dither checker` (optimal-checker portado de `amiga-tiles`) y promueve `selected/`. `slice-tiles.mjs` acepta `--dither checker`; `emit-xlimited-bank.mjs` acepta 1..6 planos. Medido en `Beginning Fields`: 16c 25,17 dB, 32c 28,16 dB, EHB 28,53 dB; banco 153/188/225 KB.
+- Entregado: `compose-map.mjs` compone capas/grupos/objetos/opacidad en host; `cook-map.mjs` prueba 8c/16c/32c/EHB, escribe `proposal.json`/`proposal.md`, permite `--palette`/`--planes`, usa `--dither checker` (optimal-checker portado de `amiga-tiles`) y promueve `selected/`. `test-cook.mjs` cubre el perfil 8c/3bpp. Medido en Beginning Fields: 8c = 3 planos, 1173 tiles, 111 KB de banco y PSNR 24,03; 16c = 28,72; 32c = 36,49; EHB = 37,58. `slice-tiles.mjs` acepta `--dither checker`; `emit-xlimited-bank.mjs` acepta 1..6 planos. Medido en `Beginning Fields`: 16c 25,17 dB, 32c 28,16 dB, EHB 28,53 dB; banco 153/188/225 KB.
 - Entregado: `cook-objects.mjs` cuece objetos `foreground`/`occluder` como planar 6bpp + máscara 1bpp con guarda por fila (`object_sheet.bin`, `object_masks.bin`, `objects.h`), y `map-objects.mjs` resuelve `cook`/`sort_y`/`occluder` por objeto y emite `MapObject` con `foot_y`. La sombra viva usa `shadow_mode: baked|dither` con cobertura por alfa y `shadow_color`; `bitplane` se rechaza en EHB.
 - Pendiente para el gate completo: páginas de tiles con catálogo, máscara 1bpp para overlays y agrupación explícita de frames de animación; el bake actual usa una imagen compuesta y un banco único.
 - Recolectar solo los tiles referenciados (capas + objetos + frames + flips usados).
@@ -90,10 +106,10 @@ Cada fase termina con un gate reproducible. Las fases no se solapan en implement
 - Producir el informe de bytes Chip/Fast y el preview de reconstrucción.
 - **Gate**: reconstrucción índice a índice al 100 %; preview de contenido equivalente a Tiled con las diferencias de paleta documentadas; informe de página/paleta; sin tiles huérfanos ni duplicados.
 
-### T3 — Cooker de mapa y `MapBundle` — **PARCIAL (bake + assets C)**
+### T3 - Cooker de mapa y `MapBundle` - **PARCIAL (bake + v2 identidad)**
 
-- Entregado: capas estáticas fundidas en una imagen bake 640×640 respetando orden, offsets, opacidad de grupo, tile objects e image layers; salida `composed.png` + `compose.json` + `proposal.*` + `selected/tiled_map.h`/`tilebank_indexed.h`/`tilebank.xlimited.bin`. La demo 206 consume esos assets con 1183 tiles y 40×40 celdas.
-- Pendiente para el gate completo: `MapBundle` UAF-R con `MapManifest`/`MapLayers`/`TileCatalog`/`TilePages`/`TileAnimations`/`MapObjects`/`Collision`, `VisualId` estables y round-trip multicapa. El perfil actual es un **bake opaco**; las capas vivas/overlay no viajan como capas separadas.
+- Entregado: capas estáticas fundidas en una imagen bake 640×640 respetando orden, offsets, opacidad de grupo, tile objects e image layers; salida `composed.png` + `compose.json` + `proposal.*` + `selected/tiled_map.h`/`tilebank_indexed.h`/`tilebank.xlimited.bin` y `MapBundle` v2 con capa nombrada, modo y catálogo identidad `VisualId`→tile. La demo 206 consume v2 a través de `eng::Level`; 207/208 abren su mapa por `Level`; HOST-507 y `test-cook` cubren formato, perfiles y colisión.
+- Pendiente para el gate completo: catálogo no identidad, `TilePages`/residencia, `TileAnimations`/`MapObjects`/`Collision` dentro del bundle y round-trip multicapa. El perfil actual sigue siendo un **bake opaco**; las capas vivas/overlay no viajan separadas.
 - Clasificar capas (`Baked`/`Base`/`Overlay`/`Occluder`/`Parallax`/`CollisionOnly`) desde propiedades + `cook-plan`.
 - Fundir las capas estáticas en el fondo base respetando orden, offsets, opacidad horneada y paleta.
 - Emitir `WorldMap` v1 para capas de banco único y `MapLayerCells` (o `WorldMap` v2) para capas con catálogo/páginas, más los chunks nuevos: `MapManifest`, `MapLayers`, `TileCatalog`, `TilePages`, `TileAnimations`, `MapObjects`, `Collision` (nombres; tipos/números se fijan al implementar).
@@ -101,16 +117,16 @@ Cada fase termina con un gate reproducible. Las fases no se solapan en implement
 - Validar el bundle y el presupuesto; fallar si una capa `Occluder` se intenta hornear o si la paleta no encaja.
 - **Gate**: bundle determinista (hash), round-trip de mapa/capas/objetos, presupuesto declarado, preview por capa.
 
-### T4 — Runtime de contenido y catálogo — **PENDIENTE**
+### T4 - Runtime de contenido y catálogo - **PARCIAL (v2 + Level)**
 
-- No implementado: la demo 206 usa la API existente (`XlimitedSceneConfig` + `kTileIndexedMap`) sobre los arrays cocinados. Falta `MapBundle` antes de poder cerrar `AssetView`/`TileCatalog`.
-- Añadir `eng::map::AssetView` (validación del bundle), `TileCatalog`/`TileResolver`, `LayerCellSource` residente y `MapRuntime`.
+- Implementado: `MapAssetView` v1/v2, catálogo identidad, `LayerView` con `visual_id_at`/resolución y `eng::Level` de contenido (cámara, capas, objetos, `TileCollisionView`, stats, helpers de presentación); demos 206/207/208 migradas.
+- Pendiente: catálogo no identidad, `TileResolver`/`LayerCellSource`, páginas Chip/pin y `MapRuntime` completo.
 - Adaptar `WorldLayerSource`/`WorldMapChunkLoader` para capas del bundle sin romper `WorldView`.
 - Añadir `TilePageCache` residente (sin LRU todavía) con pin por frame y vistas Chip tipadas.
 - Exponer consultas de celda/colisión y un `LevelStats` mínimo.
 - **Gate**: host tests de validación, catálogo, resolución de página, capas y pin; un mapa residente se monta sin heap ni XML.
 
-### T5 – Presenter XYLimited extendido – **PARCIAL (demos 206/207)**
+### T5 - Presenter XYLimited extendido - **PARCIAL (demos 206/207/208 + Level)**
 
 - Entregado: `206_tiled_beginning_fields_baked` usa la familia XYLimited existente (single EHB, X-only/toroidal) con banco prehecho; 49,93 fps en debug, 142 070 ciclos/frame, flicker OK y visión de secuencia sin artefactos.
 - Entregado: `207_tiled_live_layers_animation` (T5a) con `TileAnimator` cocinado (73 grupos, 224 frames, 224 celdas), overlay en la columna de mundo `wx` (no `sx`), `MapCellSaveCacheSet` de save-under por celda (arenas pequeña/grande, captura única, restore antes del frame, release al salir) y parche por capas con tope de 24 jobs; 28,06 fps de media y mínimo 22,19 en release (1,782 campos/frame); la parada de agua con HUD cada 4 frames alcanza 25,50. El cooker fusiona automáticamente la fogata 2×2 en un sprite 32×32 (una regla general de clusters rectangulares con cadencia común y gids únicos por defecto, ampliable con presupuesto de bytes); el 50 Hz sigue pendiente.
@@ -118,13 +134,14 @@ Cada fase termina con un gate reproducible. Las fases no se solapan en implement
 - Entregado: demo `208_tiled_occlusion_objects` (casa cocida + árbol foreground id 43 + farola occluder id 143 + explorador móvil + guardia horneado) sobre `MapObjectsView`. Props y actor usan hoja par interleaved de un blit; el actor móvil añade save-under por Blitter. Visión confirma árbol detrás/delante y farola encima, sin estelas ni huecos; flicker OK. Rendimiento **24,94 fps (2 campos)**, excepción documentada por 6 planos EHB + props + save-under.
 - El ghosting de los frames transparentes queda resuelto en 207 con el save-under por celda; las celdas que entran capturan su fondo real y las que cambian restauran antes de pintar. Las celdas no visibles se liberan y el scroll repinta su columna al volver.
 - X+Y simultáneo baja a ~25 fps; el recorrido entregado es Y-only.
-- Integración con `ScrollLayer`/`App`: un nivel se registra y el `App` lo conduce; visibilidad/modo validados contra el bundle.
+- Integraci?n con `ScrollLayer`/`App`: `Level` expone `configure_layers`, `layer_stack`, `present_live_layers` y `after_actors`; 207 usa `present_live_layers`. Faltan el presenter automático y que `App` cree/conduzca el nivel sin que el juego monte la escena.
 - DPF/paralaje: un segundo campo cuando la paleta y la prioridad lo permitan; sin prometer N campos.
 - **Gate**: demos 206/207/208; 50 fps sin tirones en el alcance medido; flicker; visión de secuencia; no regresión de 201–205.
-### T6 — Objetos, colisión y gameplay
+### T6 - Objetos, colisión y gameplay - **PARCIAL (objetos + solidez)**
 
 - Entregado: roles por objeto (`cook`, `sort_y`, `occluder`) en el cook-plan, `MapObject` con `foot_y`/`sort_key`, orden estable foreground/occluder y `eng::map::MapObjectsView::upper_bound_foreground`; el cooker rechaza objetos escalados/rotados/sin `gid`. La demo 208 consume la tabla y valida la oclusión visual; su rendimiento queda como excepción documentada (25 fps).
-- Emitir `MapObjects` tipados: spawn, trigger, collider, path, camera, door, mechanism, decor; propiedades y clases.
+- Entregado: `cook-collision.mjs` emite `collision.bin`/`collision.h` desde tiles con `objectgroup` de colisión o propiedad `solid`; `Level` liga `MapObjectsView` y `TileCollisionView`; HOST-507/test-cook validan solidez, formato y conteo de objetos.
+- Emitir `MapObjects` tipados: spawn, trigger, collider, path, camera, door, mechanism, decor; el cooker ya emite solidez por tile, pero no una tabla de colliders/shapes tipados.
 - Resolver *tile objects* con `objectalignment`, `tileoffset`, flips y tamaño variable; convertirlos a `ActorDesc`/BOB o a decor cocido.
 - Extraer colisión de tiles y de objetos (polígonos de TSX) a bitsets/materials/shapes; consultas O(1).
 - Integrar con `scene::World`/`ActorStore` y con el planner de actores; el mapa no posee los actores.
@@ -146,9 +163,9 @@ Cada fase termina con un gate reproducible. Las fases no se solapan en implement
 - Invalidación por tile editado, animación, recarga de tileset y cambio de paleta.
 - **Gate**: tests de residencia, pin durante Blit, eviction/reload en otro slot, page miss no bloqueante y recuperación de error; demo 210 con mapa grande.
 
-### T9 — Cierre de API y endurecimiento
+### T9 - Cierre de API y endurecimiento - **PARCIAL (`Level` de contenido)**
 
-- Consolidar `eng::Level` como fachada única: carga, cámara, capas, animación, objetos, colisión, presupuesto y stats.
+- Consolidar `eng::Level`: ya cubre carga/validación, cámara, capa base, nombres, objetos, colisión, stats y helpers de presentación; faltan animación/`after_actors` automáticos, presupuesto y `App::add_level`.
 - Retirar el parser regex o declararlo legacy; actualizar `TILED.md` y los índices.
 - Completar `VALIDATION.md` de 206–210 con medidas, flicker y visión; registrar deuda restante.
 - **Gate**: un juego de ejemplo carga un mapa Tiled y usa `Level` sin nombrar tipos internos; demos verificadas; documentación enlazada.

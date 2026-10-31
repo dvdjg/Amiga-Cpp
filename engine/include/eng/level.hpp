@@ -1,0 +1,259 @@
+#pragma once
+
+/// \file level.hpp
+/// **Fachada mínima de un nivel Tiled** (`eng::Level`): abre el `MapBundle`,
+/// valida su contenido, expone la capa base, la cámara y las consultas de
+/// objetos/colisión sin que el juego nombre `MapAssetView`, `LayerView` ni
+/// registros. Es el primer corte de `TILED_MAP_RUNTIME.md` §7; la presentación
+/// (`XlimitedScene`) sigue siendo un consumidor explícito hasta que el presenter
+/// se integre en una fase posterior.
+///
+/// ```cpp
+/// eng::Level level;
+/// if (!level.open({kMapBundle, sizeof(kMapBundle)})) return;
+/// const auto& base = level.base();
+/// level.camera().move_by(2, 0);
+/// if (level.solid_at(cell_x, cell_y)) { ... }
+/// ```
+///
+/// No reserva memoria ni parsea XML; el bundle y las tablas de objetos/colisión
+/// deben sobrevivir al nivel. No incluye el backend ni crea un display.
+
+#include <eng/core/types/span.hpp>
+#include <eng/core/types/types.hpp>
+#include <eng/core/util/string_view.hpp>
+#include <eng/map/asset.hpp>
+#include <eng/map/collision.hpp>
+#include <eng/map/objects.hpp>
+#include <eng/field/tile_layer_stack.hpp>
+#include <eng/scene/virtual_scene.hpp>
+
+namespace eng {
+
+/// Causa del fallo de `Level::open`.
+enum class LevelError : u8 {
+	None = 0,
+	InvalidBundle = 1,
+	UnsupportedVersion = 2,
+	NoLayers = 3,
+	InvalidGeometry = 4,
+};
+
+/// Opciones de apertura para la cámara/capa base.
+struct LevelOpenOptions {
+	u16 viewport_w = 320u;
+	u16 viewport_h = 256u;
+	/// Periodo del mundo en X; 0 = cámara acotada al ancho del mapa.
+	bool camera_wrap_x = false;
+	/// Periodo del mundo en Y; 0 = cámara acotada al alto del mapa.
+	bool camera_wrap_y = false;
+};
+
+/// Estadísticas de composición de un nivel residente.
+struct LevelStats {
+	u16 layers = 0u;
+	u16 tiles = 0u;
+	u16 visual_ids = 0u;
+	u16 palette_colors = 0u;
+	u8 planes = 0u;
+	u32 bundle_bytes = 0u;
+	u16 objects = 0u;
+	u16 collision_width = 0u;
+	u16 collision_height = 0u;
+};
+
+/// Nivel de contenido Tiled: bundle + capa base + cámara + consultas.
+///
+/// La capa base es la primera capa del bundle. Las capas adicionales se pueden
+/// consultar con `layer(i)`/`find_layer(name)`; el render decide cómo
+/// materializarlas. `objects` y `collision` son vistas no propietarias.
+class Level {
+public:
+	using LayerView = eng::map::LayerView;
+	using AssetView = eng::map::MapAssetView;
+
+	constexpr Level() noexcept = default;
+
+	/// Abre y valida un `MapBundle` v1 o v2.
+	/// \param bytes   bundle completo; debe sobrevivir al nivel.
+	/// \param options geometría de cámara/viewport y política de wrap.
+	/// \return `false` si el bundle es inválido o no tiene capas; ver `error()`.
+	[[nodiscard]] bool open(eng::Span<const eng::u8> bytes,
+				LevelOpenOptions options = {}) noexcept {
+		m_asset = eng::map::MapAssetView {bytes};
+		m_asset_bundle_size = bytes.size();
+		m_error = LevelError::InvalidBundle;
+		if (!m_asset.valid()) return false;
+		if (m_asset.version() != eng::map::kMapBundleVersion &&
+		    m_asset.version() != eng::map::kMapBundleVersionV2) {
+			m_error = LevelError::UnsupportedVersion;
+			return false;
+		}
+		if (m_asset.layer_count() == 0u) {
+			m_error = LevelError::NoLayers;
+			return false;
+		}
+		m_base = eng::map::LayerView {m_asset, 0u};
+		if (!m_base.has_data() || m_base.width == 0u || m_base.height == 0u) {
+			m_error = LevelError::InvalidGeometry;
+			return false;
+		}
+		const u32 world_w = static_cast<u32>(m_base.width) * m_asset.tile_width();
+		const u32 world_h = static_cast<u32>(m_base.height) * m_asset.tile_height();
+		if (world_w == 0u || world_h == 0u || world_w > 0xffffu || world_h > 0xffffu) {
+			m_error = LevelError::InvalidGeometry;
+			return false;
+		}
+		const eng::Size2u viewport {options.viewport_w, options.viewport_h};
+		if (options.camera_wrap_x || options.camera_wrap_y) {
+			m_camera.reset_ring(static_cast<u16>(world_w),
+					    options.camera_wrap_y ? static_cast<u16>(world_h) : 0u,
+					    viewport);
+		} else {
+			m_camera.reset(eng::scene::WorldRect {0u, 0u, static_cast<u16>(world_w),
+							      static_cast<u16>(world_h)},
+				       viewport);
+		}
+		m_options = options;
+		m_objects = {};
+		m_collision = {};
+		m_layer_stack = {};
+		m_error = LevelError::None;
+		refresh_stats();
+		return true;
+	}
+
+	[[nodiscard]] constexpr bool valid() const noexcept {
+		return m_error == LevelError::None && m_base.has_data();
+	}
+	[[nodiscard]] constexpr LevelError error() const noexcept { return m_error; }
+
+	/// Bundle validado del nivel (no propietario).
+	[[nodiscard]] constexpr const eng::map::MapAssetView& asset() const noexcept {
+		return m_asset;
+	}
+	/// Primera capa del bundle, la base por convención.
+	[[nodiscard]] constexpr const eng::map::LayerView& base() const noexcept {
+		return m_base;
+	}
+	/// Vista de una capa por índice; vacía si no existe.
+	[[nodiscard]] constexpr eng::map::LayerView layer(u16 index) const noexcept {
+		return eng::map::LayerView {m_asset, index};
+	}
+	/// Busca una capa por nombre estable (v2). En v1 no hay nombres y devuelve
+	/// `kInvalidMapLayer`.
+	[[nodiscard]] eng::u16 find_layer(eng::util::StringView name) const noexcept {
+		if (m_asset.version() != eng::map::kMapBundleVersionV2) return eng::map::kInvalidMapLayer;
+		for (u16 i = 0u; i < m_asset.layer_count(); ++i) {
+			if (eng::util::StringView {m_asset.layer_name(i)} == name) return i;
+		}
+		return eng::map::kInvalidMapLayer;
+	}
+
+	[[nodiscard]] constexpr eng::scene::Camera2D& camera() noexcept { return m_camera; }
+	[[nodiscard]] constexpr const eng::scene::Camera2D& camera() const noexcept {
+		return m_camera;
+	}
+
+	/// Liga la tabla de objetos de runtime (no propietaria).
+	void bind_objects(const eng::map::MapObjectsView& objects) noexcept {
+		m_objects = objects;
+		if (m_error == LevelError::None) refresh_stats();
+	}
+	[[nodiscard]] constexpr bool has_objects() const noexcept {
+		return m_objects.valid() && m_objects.count() != 0u;
+	}
+	[[nodiscard]] constexpr const eng::map::MapObjectsView& objects() const noexcept {
+		return m_objects;
+	}
+
+	/// Configura la pila de capas vivas (`Base`/`Overlay`/`Occluder`). El nivel
+	/// conserva solo las bindings (deben sobrevivir al nivel); el `XlimitedScene`
+	/// las usa para componer y para el pase `after_actors` con su `TileAnimator`.
+	void configure_layers(eng::Span<const eng::playfield::TileLayerBinding> layers,
+			      eng::u8 baked_through = 0xffu) noexcept {
+		m_layer_stack.configure(layers, baked_through);
+	}
+	[[nodiscard]] constexpr const eng::playfield::TileLayerStack& layer_stack() const noexcept {
+		return m_layer_stack;
+	}
+	[[nodiscard]] constexpr bool has_occluders() const noexcept {
+		return m_layer_stack.has_occluders();
+	}
+	[[nodiscard]] constexpr eng::u16 live_layer_count() const noexcept {
+		return m_layer_stack.live_count();
+	}
+	/// Ejecuta la pasada inicial de capas vivas sobre la escena/presenter
+	/// (p. ej. `XlimitedScene`) con el save-under del llamador.
+	/// \tparam Backend backend del presenter.
+	/// \tparam Scene presenter con `draw_animation_stack(Backend&, FramePlan&, const TileLayerStack&, Saver&)`.
+	/// \tparam Saver cache de save-under por celda.
+	/// \param backend backend ya inicializado.
+	/// \param scene presenter ya configurado.
+	/// \param plan plan de frame reutilizable.
+	/// \param saver cache de save-under por celda (puede ser el no-op del presenter).
+	/// \return `false` si el presenter rechaza un trabajo.
+	template <class Backend, class Scene, class Saver>
+	bool present_live_layers(Backend& backend, Scene& scene,
+				 eng::graphics::FramePlan& plan, Saver& saver) const {
+		return scene.draw_animation_stack(backend, plan, m_layer_stack, saver);
+	}
+	/// Pase `after_actors`: redibuja solo los occluders de la pila del nivel que
+	/// intersectan las zonas sucias. El presenter sigue siendo responsable de
+	/// ejecutar el plan y de ordenar actores antes/después.
+	template <class Scene, class Backend>
+	bool after_actors(Scene& scene, Backend& backend, eng::graphics::FramePlan& plan,
+			  eng::Span<const eng::graphics::DirtyRect> dirty) const {
+		return scene.draw_animation_occluders(backend, plan, m_layer_stack, dirty);
+	}
+
+	/// Liga la máscara de colisión por celda (no propietaria).
+	void bind_collision(const eng::map::TileCollisionView& collision) noexcept {
+		m_collision = collision;
+		if (m_error == LevelError::None) refresh_stats();
+	}
+	/// Consulta de gameplay por celda; no mira el tile visual.
+	[[nodiscard]] constexpr bool solid_at(eng::s32 x, eng::s32 y) const noexcept {
+		return m_collision.solid_at(x, y);
+	}
+	[[nodiscard]] constexpr const eng::map::TileCollisionView& collision() const noexcept {
+		return m_collision;
+	}
+
+	[[nodiscard]] constexpr const LevelStats& stats() const noexcept { return m_stats; }
+	[[nodiscard]] constexpr const LevelOpenOptions& options() const noexcept {
+		return m_options;
+	}
+
+private:
+	void refresh_stats() noexcept {
+		m_stats.layers = m_asset.layer_count();
+		m_stats.tiles = m_asset.tile_count();
+		m_stats.visual_ids = m_asset.visual_count();
+		m_stats.palette_colors = m_asset.palette_count();
+		m_stats.planes = m_asset.planes();
+		m_stats.bundle_bytes = static_cast<u32>(m_asset_bundle_size);
+		m_stats.objects = m_objects.valid() ? m_objects.count() : 0u;
+		m_stats.collision_width = m_collision.width();
+		m_stats.collision_height = m_collision.height();
+	}
+
+	/// `MapAssetView` no expone el tamaño del span original; se conserva aparte
+	/// para telemetría sin obligar a un puntero extra en el consumidor.
+	[[nodiscard]] constexpr eng::usize m_asset_bytes_size() const noexcept {
+		return m_asset_bundle_size;
+	}
+
+	eng::map::MapAssetView m_asset {};
+	eng::map::LayerView m_base {};
+	eng::map::MapObjectsView m_objects {};
+	eng::map::TileCollisionView m_collision {};
+	eng::playfield::TileLayerStack m_layer_stack {};
+	eng::scene::Camera2D m_camera {};
+	LevelOpenOptions m_options {};
+	LevelStats m_stats {};
+	LevelError m_error = LevelError::InvalidBundle;
+	eng::usize m_asset_bundle_size = 0u;
+};
+
+} // namespace eng

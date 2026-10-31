@@ -123,7 +123,7 @@ Todo se escribe en `out/assets/tiled/<proyecto>/` (generado, fuera de git); el r
 
 ## 4. Formato cocinado: MapBundle
 
-Estado: `MapBundle` v1 **baked** implementado (`tools/tiled/map_bundle.mjs`, `eng::map::MapAssetView`/`LayerView`, HOST-498): cabecera BE, una o más capas de celdas `u16`, paleta y banco externo. Catálogo `TileRef`, páginas y objetos siguen siendo objetivo de T4/T5.
+Estado: `MapBundle` **v2** implementado (`tools/tiled/map_bundle.mjs`, `eng::map::MapAssetView`/`LayerView`, HOST-498/507): cabecera BE, capas con nombre/modo, celdas `VisualId`, catálogo identidad, paleta y banco externo. v1 sigue aceptado. El catálogo no identidad, las páginas y la carga de objetos/colisión dentro del bundle siguen siendo objetivo de T4/T5; `eng::Level` ya cubre apertura, capa base, cámara, objetos y `TileCollisionView`.
 
 El `WorldMap` actual (versión 1, una capa, un banco/paleta) se conserva para los mapas y capas que usan un **banco único residente** y para no romper a los consumidores existentes. Las capas que usan catálogo/páginas necesitan una variante con el mismo directorio y celdas pero referencias a `TileCatalog`/`TilePages`: `MapLayerCells` (o `WorldMap` v2, decisión de T3). Un `MapBundle` añade los chunks que faltan para describir un proyecto Tiled soportado. Los tipos nuevos se añaden a `eng::assets::ChunkType` cuando se implementen; los números concretos se fijan en T3 y no pueden colisionar con los existentes.
 
@@ -313,21 +313,17 @@ Reglas de contrato:
 
 ## 7. API de intenciones: `eng::Level`
 
-`eng::Level` es la **puerta principal** para un juego. Agrupa la carga, la consulta y la gestión del mapa; el juego no nombra `WorldView`, `TileCatalog`, `TilePageCache`, `BlitJob` ni geometrías de anillo. Por debajo compone `map::Runtime` (contenido) y un `MapPresenter` (render), que son los módulos internos normalizados de §6.
+`eng::Level` es la **puerta principal** para un juego. Agrupa la carga, la consulta y la gestión del mapa; el juego no nombra `WorldView`, `TileCatalog`, `TilePageCache`, `BlitJob` ni geometrías de anillo. Por debajo compone `map::Runtime` (contenido) y un `MapPresenter` (render), que son los módulos internos normalizados de §6. Estado actual: `eng::Level` no es plantilla; `open(Span<const u8>, LevelOpenOptions)` valida v1/v2, expone `camera`, `base`, `layer`, `find_layer`, `objects`, `TileCollisionView`, `stats` y helpers de presentación; `App::add_level`/presenter automático siguen pendientes.
 
 ### 7.1 Ejemplo de uso
 
 ```cpp
-using Level = eng::Level<eng::amiga::AmigaBackend, 320u, 256u, 4u>;
-
-Level level;
+eng::Level level;
 
 void Game::init(eng::App& app) {
-    const auto map = app.assets().map("beginning_fields_32c");
-    const auto opened = level.open(map, {
-        .animated_cells = 48u,
-        .objects = eng::ObjectPolicy::Spawn,
-        .prefetch = true,
+    const auto opened = level.open({kMapBundle, sizeof(kMapBundle)}, {
+        .viewport_w = 320u,
+        .viewport_h = 256u,
     });
     if (!opened) {
         return; // el juego consulta opened.error() para diagnóstico

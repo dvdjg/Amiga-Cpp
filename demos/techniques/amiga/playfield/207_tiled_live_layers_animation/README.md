@@ -110,3 +110,5 @@ bash tools/run/run-demo.sh <demo> --config A500_eng_metrics1_release \
   --telemetry-samples 8 --telemetry-interval-ms 100
 node tools/debug/metrics-report.mjs <demo> A500_eng_metrics1_release
 ```
+
+La demo abre el `MapBundle` v2 con `eng::Level`, configura su `TileLayerStack` y usa `present_live_layers` para la pasada inicial; el animador y el save-under siguen siendo expl?citos.

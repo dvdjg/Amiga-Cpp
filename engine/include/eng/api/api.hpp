@@ -38,6 +38,7 @@
 #include <eng/debug/metrics.hpp>
 #include <eng/debug/run_status.hpp>
 #include <eng/engine.hpp>
+#include <eng/level.hpp>
 #include <eng/field/draw_target.hpp>
 #include <eng/field/raster.hpp>
 #include <eng/field/strip_scroller.hpp>

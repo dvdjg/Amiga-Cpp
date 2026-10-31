@@ -19,7 +19,6 @@
 #include <eng/debug/prof.hpp>
 #include <eng/debug/version.hpp>
 #include <eng/field/xlimited_scene.hpp>
-#include <eng/map/asset.hpp>
 #include <eng/platform/amiga/backend.hpp>
 
 #include <proto/exec.h>
@@ -80,7 +79,8 @@ enum class Fail : eng::u32 {
 
 eng::u16 g_palette[32] {};
 
-void build_palette(const eng::map::MapAssetView& map) {
+void build_palette(const eng::Level& level) {
+	const eng::Level::AssetView& map = level.asset();
 	// El bundle ya trae palabras Amiga 0x0RGB; en EHB solo se cargan las 32 bases
 	// y el hardware deriva los half (COLOR32..63).
 	const eng::u16 count = map.palette_count() < kPaletteCount ? map.palette_count() : kPaletteCount;
@@ -88,10 +88,10 @@ void build_palette(const eng::map::MapAssetView& map) {
 }
 
 struct DemoGame {
-	eng::map::MapAssetView m_map {eng::Span<const eng::u8> {kMapBundle, sizeof(kMapBundle)}};
-	eng::map::LayerView m_layer {};
-	playfield::XlimitedScene<kScrollConsts, eng::map::LayerView> scene {};
-	playfield::XlimitedSceneConfigT<eng::map::LayerView> scene_cfg {};
+	eng::Level m_level {};
+	eng::Level::LayerView m_layer {};
+	playfield::XlimitedScene<kScrollConsts, eng::Level::LayerView> scene {};
+	playfield::XlimitedSceneConfigT<eng::Level::LayerView> scene_cfg {};
 	eng::graphics::FramePlan plan {};
 	eng::debug::HostHud host_hud {};
 	eng::s16 direction = 1;
@@ -104,29 +104,29 @@ struct DemoGame {
 			eng::debug::mark_failed(g_eng_run_status, Fail::Memory);
 			return;
 		}
-		if (!m_map.valid() || m_map.planes() != kPlanes || !m_map.palette_count()) {
+		if (!m_level.open({kMapBundle, sizeof(kMapBundle)})) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::MapAsset);
 			return;
 		}
-		m_layer = eng::map::LayerView {m_map, 0u};
-		if (!m_layer.has_data()) {
+		if (m_level.asset().planes() != kPlanes || !m_level.asset().palette_count()) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::MapAsset);
 			return;
 		}
-		build_palette(m_map);
+		m_layer = m_level.base();
+		build_palette(m_level);
 
 		scene_cfg.viewport_w = kViewportW;
 		scene_cfg.viewport_h = kViewportH;
 		scene_cfg.tile_width = kTile;
 		scene_cfg.tile_height = kTile;
-		scene_cfg.planes = m_map.planes();
+		scene_cfg.planes = m_level.asset().planes();
 		scene_cfg.fetch_mode = 0u;
 		scene_cfg.y_mode = playfield::AxisPolicy::Off;
 		scene_cfg.direction = playfield::DirectionPolicy::Bidirectional;
 		scene_cfg.display_height = kViewportH;
 		scene_cfg.max_step = 4u;
 		scene_cfg.map = m_layer;
-		scene_cfg.tileset_count = m_map.tile_count();
+		scene_cfg.tileset_count = m_level.asset().tile_count();
 		scene_cfg.blocks_prebuilt = g_tiled_bank;
 		scene_cfg.blocks_prebuilt_size = g_tiled_bank_size;
 		scene_cfg.palette = g_palette;
@@ -169,7 +169,7 @@ struct DemoGame {
 		}
 		++frame_of_day;
 		eng::util::TextLine<64> stats;
-		stats << "X=" << scene.bg().mapposx() << " T=" << m_map.tile_count() << " P=" << eng::u16(kPlanes);
+		stats << "X=" << scene.bg().mapposx() << " T=" << m_level.asset().tile_count() << " P=" << eng::u16(kPlanes);
 		host_hud.draw(backend.debug(), "206 TILED BAKED", kVersion, context.frame.frame_index,
 			      eng::debug::prof_clock(), stats.c_str());
 	}

@@ -204,6 +204,7 @@ composición) puede ser lento; lo resoluble en compilación se resuelve con C++2
    acotados). ⏳ falta el **planner** que elija el motor **solo** (sin que el juego nombre
    `Strip`/`Xlimited`) y una **cámara toroidal** (la `Camera2D` recorta a un mundo acotado); y que el
    **pipeline** (§4) genere el banco ya empaquetado + el mapa como asset tipado (`app.assets().tilemap("n")`).
+- **Tiled/Level**: `MapAssetView` v1 y `XlimitedScene` cubren un mapa bakeado, pero no hay `eng::Level` ni un asset de mapa en la fachada; la demo 206 monta el mapa y la escena a mano. El objetivo es que `Level` abra el bundle, conduzca cámara/capas/animación/objetos/colisión y exponga `stats`, sin que el juego nombre `MapAssetView`, `LayerView` ni `TileLayerStack`. Ver el estado y las brechas en [`ROADMAP_TILED_WORLD_SUPPORT.md`](ROADMAP_TILED_WORLD_SUPPORT.md) §2.1.
 
 ### Plan del planner de capas de mundo (F4)
 

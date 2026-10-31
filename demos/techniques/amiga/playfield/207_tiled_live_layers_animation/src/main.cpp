@@ -19,7 +19,6 @@
 #include <eng/debug/version.hpp>
 #include <eng/field/tile_animation.hpp>
 #include <eng/field/xlimited_scene.hpp>
-#include <eng/map/asset.hpp>
 #include <eng/platform/amiga/backend.hpp>
 
 #include <proto/exec.h>
@@ -227,19 +226,19 @@ volatile eng::u32 g_work_max = 0u;    // peor frame medido (presupuesto real)
 eng::u16 g_palette[32] {};
 eng::u16 g_hud_palette[16] {};
 
-void build_palette(const eng::map::MapAssetView& map) {
+void build_palette(const eng::Level& level) {
+	const eng::Level::AssetView& map = level.asset();
 	const eng::u16 count = map.palette_count() < kPaletteCount ? map.palette_count() : kPaletteCount;
 	for (eng::u16 i = 0u; i < count; ++i) g_palette[i] = map.palette_word(i);
 }
 
 struct DemoGame {
-	eng::map::MapAssetView m_map {eng::Span<const eng::u8> {kMapBundle, sizeof(kMapBundle)}};
-	eng::map::LayerView m_layer {};
+	eng::Level m_level {};
+	eng::Level::LayerView m_layer {};
 	playfield::TileAnimator animator {};
 
-	playfield::TileLayerStack layer_stack {};
-	playfield::XlimitedScene<kScrollConsts, eng::map::LayerView> scene {};
-	playfield::XlimitedSceneConfigT<eng::map::LayerView> scene_cfg {};
+	playfield::XlimitedScene<kScrollConsts, eng::Level::LayerView> scene {};
+	playfield::XlimitedSceneConfigT<eng::Level::LayerView> scene_cfg {};
 	eng::graphics::FramePlan plan {};
 	eng::debug::HostHud host_hud {};
 	eng::playfield::TilePatchStats m_patch_stats {};      // acumulado para ENG_METRICS
@@ -391,16 +390,16 @@ struct DemoGame {
 			eng::debug::mark_failed(g_eng_run_status, Fail::Memory);
 			return;
 		}
-		if (!m_map.valid() || m_map.planes() != kPlanes || !m_map.palette_count()) {
+		if (!m_level.open({kMapBundle, sizeof(kMapBundle)})) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::MapAsset);
 			return;
 		}
-		m_layer = eng::map::LayerView {m_map, 0u};
-		if (!m_layer.has_data()) {
+		if (m_level.asset().planes() != kPlanes || !m_level.asset().palette_count()) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::MapAsset);
 			return;
 		}
-		build_palette(m_map);
+		m_layer = m_level.base();
+		build_palette(m_level);
 
 		animator.configure(
 			eng::Span<const playfield::TileAnimationGroupView> {
@@ -458,7 +457,7 @@ struct DemoGame {
 		m_pause_frames = 0xffffu;
 		m_pause_warmup = 2u;
 #endif
-		layer_stack.configure(eng::Span<const playfield::TileLayerBinding> {kLiveLayers, 3u});
+		m_level.configure_layers(eng::Span<const playfield::TileLayerBinding> {kLiveLayers, 3u});
 
 		scene_cfg.viewport_w = kViewportW;
 		scene_cfg.viewport_h = kViewportH;
@@ -467,14 +466,14 @@ struct DemoGame {
 		scene_cfg.hud.palette = g_hud_palette;
 		scene_cfg.tile_width = kTile;
 		scene_cfg.tile_height = kTile;
-		scene_cfg.planes = m_map.planes();
+		scene_cfg.planes = m_level.asset().planes();
 		scene_cfg.fetch_mode = 0u;
 		scene_cfg.y_mode = playfield::AxisPolicy::Ring;
 		scene_cfg.direction = playfield::DirectionPolicy::Bidirectional;
 		scene_cfg.display_height = 288u;
 		scene_cfg.max_step = 1u;
 		scene_cfg.map = m_layer;
-		scene_cfg.tileset_count = m_map.tile_count();
+		scene_cfg.tileset_count = m_level.asset().tile_count();
 		scene_cfg.blocks_prebuilt = g_tiled_bank;
 		scene_cfg.blocks_prebuilt_size = g_tiled_bank_size;
 		scene_cfg.palette = g_palette;
@@ -510,7 +509,7 @@ struct DemoGame {
 					    animator.tile() * animator.plane_count() / 8u; // 192 B (16×16×6)
 		m_cell_save.configure(backend.memory_manager().chip(), cell_bytes,
 				      cell_bytes * 8u); // 8 celdas = hasta 2×4 tiles por sprite grande
-		if (!scene.draw_animation_stack(backend, plan, layer_stack, m_cell_save)) {
+		if (!m_level.present_live_layers(backend, scene, plan, m_cell_save)) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::AnimationDraw);
 			return;
 		}
