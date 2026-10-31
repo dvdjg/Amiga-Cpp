@@ -52,15 +52,15 @@ struct LevelOpenOptions {
 
 /// Estadísticas de composición de un nivel residente.
 struct LevelStats {
-	u16 layers = 0u;
-	u16 tiles = 0u;
-	u16 visual_ids = 0u;
-	u16 palette_colors = 0u;
-	u8 planes = 0u;
-	u32 bundle_bytes = 0u;
-	u16 objects = 0u;
-	u16 collision_width = 0u;
-	u16 collision_height = 0u;
+	u16 layers = 0u; ///< capas declaradas en el bundle.
+	u16 tiles = 0u; ///< tiles del banco.
+	u16 visual_ids = 0u; ///< entradas del catálogo VisualId.
+	u16 palette_colors = 0u; ///< colores físicos del bundle.
+	u8 planes = 0u; ///< planos del display.
+	u32 bundle_bytes = 0u; ///< bytes totales del bundle.
+	u16 objects = 0u; ///< objetos ligados.
+	u16 collision_width = 0u; ///< celdas X de la máscara de colisión.
+	u16 collision_height = 0u; ///< celdas Y de la máscara de colisión.
 };
 
 /// Nivel de contenido Tiled: bundle + capa base + cámara + consultas.
@@ -125,6 +125,7 @@ public:
 		return true;
 	}
 
+	/// `true` si el bundle está abierto y la capa base es válida.
 	[[nodiscard]] constexpr bool valid() const noexcept {
 		return m_error == LevelError::None && m_base.has_data();
 	}
@@ -139,15 +140,27 @@ public:
 		return m_base;
 	}
 	/// Vista de una capa por índice; vacía si no existe.
+	/// Devuelve la vista de una capa por índice.
+	/// \param index índice de capa (0..layer_count-1).
+	/// \return vista vacía si el índice no existe.
 	[[nodiscard]] constexpr eng::map::LayerView layer(u16 index) const noexcept {
 		return eng::map::LayerView {m_asset, index};
 	}
 	/// Busca una capa por nombre estable (v2). En v1 no hay nombres y devuelve
 	/// `kInvalidMapLayer`.
+	/// Busca una capa por nombre estable de v2.
+	/// \param name nombre UTF-8 sin terminador.
+	/// \return índice de capa o `kInvalidMapLayer` en v1/si no existe.
 	[[nodiscard]] eng::u16 find_layer(eng::util::StringView name) const noexcept {
 		if (m_asset.version() != eng::map::kMapBundleVersionV2) return eng::map::kInvalidMapLayer;
 		for (u16 i = 0u; i < m_asset.layer_count(); ++i) {
-			if (eng::util::StringView {m_asset.layer_name(i)} == name) return i;
+			const eng::Span<const eng::u8> layer_name = m_asset.layer_name(i);
+			if (layer_name.size() != name.size()) continue;
+			bool same = true;
+			for (eng::usize j = 0u; j < layer_name.size(); ++j) {
+				if (layer_name[j] != static_cast<eng::u8>(name[j])) { same = false; break; }
+			}
+			if (same) return i;
 		}
 		return eng::map::kInvalidMapLayer;
 	}
@@ -156,15 +169,23 @@ public:
 	/// `TilePageCache` con desalojo/streaming.
 	[[nodiscard]] constexpr eng::map::TilePageCache& pages() noexcept { return m_pages; }
 	[[nodiscard]] constexpr const eng::map::TilePageCache& pages() const noexcept { return m_pages; }
+	/// Incrementa el pin de una página residente.
+	/// \param page índice de página.
+	/// \return `false` si la página no existe.
 	[[nodiscard]] constexpr bool pin_page(eng::u16 page) noexcept { return m_pages.pin(page); }
+	/// Decrementa el pin de una página.
+	/// \param page índice de página; fuera de rango no hace nada.
 	void unpin_page(eng::u16 page) noexcept { m_pages.unpin(page); }
 
+	/// Cámara mutable del nivel (mundo en píxeles).
 	[[nodiscard]] constexpr eng::scene::Camera2D& camera() noexcept { return m_camera; }
+	/// Cámara de solo lectura.
 	[[nodiscard]] constexpr const eng::scene::Camera2D& camera() const noexcept {
 		return m_camera;
 	}
 
 	/// Liga la tabla de objetos de runtime (no propietaria).
+	/// \param objects vista no propietaria que debe sobrevivir al nivel.
 	void bind_objects(const eng::map::MapObjectsView& objects) noexcept {
 		m_objects = objects;
 		if (m_error == LevelError::None) refresh_stats();
@@ -179,6 +200,9 @@ public:
 	/// Configura la pila de capas vivas (`Base`/`Overlay`/`Occluder`). El nivel
 	/// conserva solo las bindings (deben sobrevivir al nivel); el `XlimitedScene`
 	/// las usa para componer y para el pase `after_actors` con su `TileAnimator`.
+	/// Configura la pila de capas vivas.
+	/// \param layers bindings no propietarias; deben sobrevivir al nivel.
+	/// \param baked_through índice de la última capa horneada; `0xff` = ninguna.
 	void configure_layers(eng::Span<const eng::playfield::TileLayerBinding> layers,
 			      eng::u8 baked_through = 0xffu) noexcept {
 		m_layer_stack.configure(layers, baked_through);
@@ -210,6 +234,13 @@ public:
 	/// Pase `after_actors`: redibuja solo los occluders de la pila del nivel que
 	/// intersectan las zonas sucias. El presenter sigue siendo responsable de
 	/// ejecutar el plan y de ordenar actores antes/después.
+	/// \tparam Scene presenter con `draw_animation_occluders`.
+	/// \tparam Backend backend concreto del presenter.
+	/// \param scene presenter configurado.
+	/// \param backend backend ya inicializado.
+	/// \param plan plan de frame reutilizable.
+	/// \param dirty zonas sucias en coordenadas de pantalla.
+	/// \return `false` si el presenter rechaza un trabajo.
 	template <class Scene, class Backend>
 	bool after_actors(Scene& scene, Backend& backend, eng::graphics::FramePlan& plan,
 			  eng::Span<const eng::graphics::DirtyRect> dirty) const {
@@ -217,15 +248,22 @@ public:
 	}
 
 	/// Liga la máscara de colisión por celda (no propietaria).
+	/// \param collision vista no propietaria que debe sobrevivir al nivel.
 	void bind_collision(const eng::map::TileCollisionView& collision) noexcept {
 		m_collision = eng::map::CollisionView {collision};
 		if (m_error == LevelError::None) refresh_stats();
 	}
 	/// Liga formas rectangulares de colisión (objetos/puertas) sobre la máscara.
+	/// Liga formas rectangulares de colisión.
+	/// \param shapes vista no propietaria que debe sobrevivir al nivel.
 	void bind_shapes(eng::Span<const eng::map::CollisionShapeView> shapes) noexcept {
 		m_collision = eng::map::CollisionView {m_collision.tiles(), shapes};
 	}
 	/// Consulta de gameplay por celda; no mira el tile visual.
+	/// Consulta de solidez por celda.
+	/// \param x celda X (puede ser negativa si el mapa envuelve).
+	/// \param y celda Y (puede ser negativa si el mapa envuelve).
+	/// \return `true` si la celda o una shape en coordenadas de mundo es sólida.
 	[[nodiscard]] constexpr bool solid_at(eng::s32 x, eng::s32 y) const noexcept {
 		return m_collision.solid_at(x, y);
 	}
@@ -238,11 +276,13 @@ public:
 	}
 
 	[[nodiscard]] constexpr const LevelStats& stats() const noexcept { return m_stats; }
+	/// Opciones de apertura usadas por `open`.
 	[[nodiscard]] constexpr const LevelOpenOptions& options() const noexcept {
 		return m_options;
 	}
 
 private:
+	/// Recalcula `LevelStats` a partir de las vistas ligadas.
 	void refresh_stats() noexcept {
 		m_stats.layers = m_asset.layer_count();
 		m_stats.tiles = m_asset.tile_count();
@@ -271,7 +311,7 @@ private:
 	LevelOpenOptions m_options {};
 	LevelStats m_stats {};
 	LevelError m_error = LevelError::InvalidBundle;
-	eng::usize m_asset_bundle_size = 0u;
+	eng::usize m_asset_bundle_size = 0u; ///< bytes del span abierto; para stats.
 };
 
 } // namespace eng

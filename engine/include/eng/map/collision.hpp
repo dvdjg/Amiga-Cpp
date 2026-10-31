@@ -58,6 +58,9 @@ public:
 	}
 
 	/// Valor de la celda (material/flag) o 0 fuera de rango.
+	/// \param x celda X.
+	/// \param y celda Y.
+	/// \return valor 0..255; 0 si no hay máscara o está fuera.
 	[[nodiscard]] constexpr eng::u8 value_at(eng::s32 x, eng::s32 y) const noexcept {
 		if (!valid()) return 0u;
 		if (!eng::playfield::resolve_tile_coord(x, y, m_width, m_height,
@@ -67,7 +70,9 @@ public:
 		return m_cells[static_cast<eng::u32>(y) * m_width + static_cast<eng::u32>(x)];
 	}
 
+	/// Ancho de la máscara en celdas.
 	[[nodiscard]] constexpr eng::u16 width() const noexcept { return m_width; }
+	/// Alto de la máscara en celdas.
 	[[nodiscard]] constexpr eng::u16 height() const noexcept { return m_height; }
 
 private:
@@ -78,28 +83,39 @@ private:
 	eng::u16 m_wrap_y = 0u;
 };
 
-/// Forma rectangular de colisi?n en p?xeles de mundo (objetos/puertas).
+/// Forma rectangular de colisión en píxeles de mundo (objetos/puertas).
 struct CollisionShapeView {
-	s16 x = 0;      ///< borde izquierdo en p?xeles de mundo.
-	s16 y = 0;      ///< borde superior en p?xeles de mundo.
-	u16 w = 0u;     ///< ancho en p?xeles.
-	u16 h = 0u;     ///< alto en p?xeles.
+	s16 x = 0;      ///< borde izquierdo en píxeles de mundo.
+	s16 y = 0;      ///< borde superior en píxeles de mundo.
+	u16 w = 0u;     ///< ancho en píxeles.
+	u16 h = 0u;     ///< alto en píxeles.
 	u8 material = 1u; ///< material/flags de gameplay (0 = libre).
-	u8 reserved = 0u;
+	u8 reserved = 0u; ///< reservado; debe ser 0 en el formato actual.
 };
 
 /// Consulta combinada de celdas + formas rectangulares.
 class CollisionView {
 public:
 	constexpr CollisionView() noexcept = default;
+	/// Construye la consulta combinada.
+	/// \param tiles máscara por celda.
+	/// \param shapes formas no propietarias; deben sobrevivir a la vista.
 	constexpr CollisionView(TileCollisionView tiles, eng::Span<const CollisionShapeView> shapes = {}) noexcept
 		: m_tiles(tiles), m_shapes(shapes) {}
 
+	/// Reemplaza las vistas de la consulta.
+	/// \param tiles máscara por celda.
+	/// \param shapes formas no propietarias.
 	void bind(TileCollisionView tiles, eng::Span<const CollisionShapeView> shapes = {}) noexcept {
 		m_tiles = tiles;
 		m_shapes = shapes;
 	}
-	/// Consulta por celda y por rect?ngulo de mundo.
+	/// Consulta combinada por celda y por punto de mundo.
+	/// \param cell_x celda X (puede ser negativa si el mapa envuelve).
+	/// \param cell_y celda Y (puede ser negativa si el mapa envuelve).
+	/// \param world_x píxel X de mundo; `-1` desactiva la consulta de shapes.
+	/// \param world_y píxel Y de mundo; `-1` desactiva la consulta de shapes.
+	/// \return `true` si la celda o una shape con material != 0 contiene el punto.
 	[[nodiscard]] constexpr bool solid_at(s32 cell_x, s32 cell_y, s32 world_x = -1, s32 world_y = -1) const noexcept {
 		if (m_tiles.solid_at(cell_x, cell_y)) return true;
 		if (world_x >= 0 && world_y >= 0) {
@@ -111,7 +127,9 @@ public:
 		}
 		return false;
 	}
+	/// Máscara de celdas subyacente.
 	[[nodiscard]] constexpr const TileCollisionView& tiles() const noexcept { return m_tiles; }
+	/// Formas rectangulares activas.
 	[[nodiscard]] constexpr eng::Span<const CollisionShapeView> shapes() const noexcept { return m_shapes; }
 	[[nodiscard]] constexpr u16 width() const noexcept { return m_tiles.width(); }
 	[[nodiscard]] constexpr u16 height() const noexcept { return m_tiles.height(); }

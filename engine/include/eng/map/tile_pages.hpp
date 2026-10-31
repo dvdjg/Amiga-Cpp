@@ -12,6 +12,7 @@
 /// No reserva memoria ni hace E/S.
 
 #include <eng/core/types/types.hpp>
+#include <eng/core/util/array.hpp>
 
 namespace eng::map {
 
@@ -33,7 +34,7 @@ public:
 		m_tile_count = tile_count;
 		m_page_count = static_cast<u16>((tile_count + m_page_tiles - 1u) / m_page_tiles);
 		if (m_page_count > kMaxPages) m_page_count = kMaxPages;
-		for (u16 i = 0u; i < kMaxPages; ++i) m_pins[i] = 0u;
+		m_pins.fill(0u);
 	}
 
 	[[nodiscard]] constexpr bool valid() const noexcept { return m_tile_count != 0u && m_page_tiles != 0u; }
@@ -79,10 +80,10 @@ public:
 	}
 
 private:
-	u16 m_tile_count = 0u;
-	u16 m_page_tiles = kDefaultPageTiles;
-	u16 m_page_count = 0u;
-	u8 m_pins[kMaxPages] {};
+	u16 m_tile_count = 0u; ///< tiles del banco; 0 = caché vacía.
+	u16 m_page_tiles = kDefaultPageTiles; ///< tiles por página; nunca 0.
+	u16 m_page_count = 0u; ///< páginas válidas calculadas en `configure`.
+	eng::util::Array<u8, kMaxPages> m_pins {}; ///< pins por página; satura en 255, nunca negativo.
 };
 
 } // namespace eng::map

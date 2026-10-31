@@ -67,7 +67,7 @@ public:
 		u16 height = 0u;
 		s16 origin_x = 0;
 		s16 origin_y = 0;
-		u32 name_offset = 0u;
+		u32 name_offset = 0u; ///< offset dentro del blob de nombres v2; 0 en v1.
 		u16 wrap_x = 0u;
 		u16 wrap_y = 0u;
 		u16 empty_tile = 0xffffu;
@@ -106,6 +106,7 @@ public:
 	}
 
 	[[nodiscard]] constexpr u16 version() const noexcept { return read_be16(m_data, 4); }
+	/// N?mero de `VisualId` del cat?logo (en v1 coincide con `tile_count`).
 	[[nodiscard]] constexpr u16 visual_count() const noexcept {
 		return version() == kMapBundleVersionV2 ? read_be16(m_data, 18) : tile_count();
 	}
@@ -117,7 +118,9 @@ public:
 	[[nodiscard]] constexpr u16 layer_count() const noexcept { return read_be16(m_data, 12); }
 	[[nodiscard]] constexpr u16 palette_count() const noexcept { return read_be16(m_data, 14); }
 	[[nodiscard]] constexpr u16 tile_count() const noexcept { return read_be16(m_data, 16); }
-	/// Traduce un `VisualId` logico al indice fisico del banco. En v1 es identidad.
+	/// Traduce un `VisualId` lógico al índice físico del banco. En v1 es identidad.
+	/// \param visual id lógico de celda.
+	/// \return tile físico; el mismo valor si está fuera del catálogo o es v1.
 	[[nodiscard]] constexpr u16 resolve_visual(u16 visual) const noexcept {
 		if (version() != kMapBundleVersionV2 || visual >= visual_count()) return visual;
 		return read_be16(m_data, read_be32(m_data, 36) + static_cast<u32>(visual) * 2u);
@@ -130,16 +133,19 @@ public:
 	}
 
 	/// Nombre estable de la capa en v2; vacío en v1 o si el offset no cae en el blob.
-	[[nodiscard]] constexpr Span<const char> layer_name(u16 index) const noexcept {
+	/// Nombre estable de la capa en v2, como bytes UTF-8 sin terminador.
+	/// \param index índice de capa (`0..layer_count-1`).
+	/// \return subvista no propietaria; vacía en v1 o si el offset no cae en el blob.
+	[[nodiscard]] constexpr Span<const u8> layer_name(u16 index) const noexcept {
 		if (version() != kMapBundleVersionV2) return {};
 		const Layer l = layer(index);
 		const u32 names_offset = read_be32(m_data, 40);
 		const u32 names_bytes = read_be32(m_data, 44);
 		if (l.name_offset >= names_bytes) return {};
-		const char* base = reinterpret_cast<const char*>(m_data.data() + names_offset + l.name_offset);
+		const u32 start = names_offset + l.name_offset;
 		usize length = 0u;
-		while (l.name_offset + length < names_bytes && base[length] != '\0') ++length;
-		return Span<const char> {base, length};
+		while (l.name_offset + length < names_bytes && m_data[start + length] != '\0') ++length;
+		return m_data.subspan(start, length);
 	}
 
 	/// Capa `index`; si el bundle no es válido o el índice no cabe, devuelve una capa vacía.
