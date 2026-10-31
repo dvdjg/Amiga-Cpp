@@ -937,6 +937,14 @@ public:
         m_cam_y = y;
     }
 
+    /// Fija la posición de referencia de la cámara sin emitir scroll. Se usa
+    /// cuando la escena ya está pre-posicionada y el primer `advance_layer` no
+    /// debe aplicar el delta desde cero.
+    void sync_camera() noexcept {
+        m_prev_x = (m_cam_x != nullptr) ? *m_cam_x : 0;
+        m_prev_y = (m_cam_y != nullptr) ? *m_cam_y : 0;
+    }
+
     /// **Conduce la escena un frame** siguiendo la cámara registrada: `update` (delta) → blit →
     /// `compose` → `install`. Lo usa `App::add_scroll_layer`; el juego no lo llama.
     /// **Avanza el scroll sin componer ni instalar** (modo compuesto por el `App`): `update` +

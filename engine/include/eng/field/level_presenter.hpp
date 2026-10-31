@@ -144,6 +144,7 @@ public:
 		m_shadow = mask;
 		m_shadow_x = src_x;
 		m_shadow_y = src_y;
+		m_level->bind_shadow(mask, src_x, src_y, eng::map::ShadowMaskRoute::Cpu);
 	}
 
 	/// Si la escena externa ya tiene cámara/ring fijos, evita `advance_layer`
@@ -159,6 +160,7 @@ public:
 	/// \param y puntero a la coordenada Y (puede ser null).
 	void track_camera(const eng::s32* x, const eng::s32* y = nullptr) noexcept {
 		m_scene->track_camera(x, y);
+		if (m_external) m_scene->sync_camera();
 	}
 
 	/// Arranca escena y display; lo invoca `App::add_level`.
@@ -170,12 +172,11 @@ public:
 		m_scene->set_config(m_config);
 		if (!m_driver.begin(memory, backend)) return false;
 		if (m_shadow.valid()) {
-			m_actor_plan.clear();
-			if (!eng::map::ShadowMaskLayer::paint(m_actor_plan,
+			// La sombra se materializa una vez: `paint_cpu` admite cualquier
+			// recorte horizontal; la ruta Blitter solo cubre src_x alineado.
+			if (!eng::map::ShadowMaskLayer::paint_cpu(
 					m_scene->sprite_context().targets[0], m_shadow, m_shadow_x,
 					m_shadow_y)) return false;
-			if (m_actor_plan.blit_job_count() != 0u &&
-			    !backend.execute_frame_plan(m_actor_plan)) return false;
 		}
 		return true;
 	}
@@ -184,9 +185,13 @@ public:
 	/// avanza el scroll, ejecuta actores, `after_actors`, compone e instala.
 	/// \param backend backend del `App`.
 	void frame(Backend& backend) noexcept override {
+		m_frame_ok = false;
 		if (m_external) {
 			if (!m_static_display && !m_scene->advance_layer(backend)) return;
-			if (!m_pass.valid()) return;
+			if (!m_pass.valid()) {
+				m_frame_ok = true;
+				return;
+			}
 			m_actor_plan.clear();
 			if (!m_pass->draw_actors(m_actor_plan, *m_level, *m_scene)) return;
 			if (m_actor_plan.blit_job_count() != 0u &&
@@ -199,10 +204,12 @@ public:
 				if (!m_scene->compose()) return;
 				m_scene->install(backend);
 			}
+			m_frame_ok = true;
 			return;
 		}
 		if (!m_pass.valid()) {
 			m_driver.frame(backend);
+			m_frame_ok = true;
 			return;
 		}
 		if (!m_scene->advance_layer(backend)) return;
@@ -214,7 +221,21 @@ public:
 		if (m_actor_plan.blit_job_count() != 0u && !backend.execute_frame_plan(m_actor_plan)) return;
 		if (!m_scene->compose()) return;
 		m_scene->install(backend);
+		m_frame_ok = true;
 	}
+
+	/// Compone e instala bajo demanda cuando `frame` no compone cada frame.
+	/// \param backend backend del `App`.
+	/// \return `false` si la Copperlist no se pudo recomponer.
+	[[nodiscard]] bool compose(Backend& backend) noexcept {
+		if (!m_scene->compose()) return false;
+		m_scene->install(backend);
+		return true;
+	}
+
+	/// Resultado del último `frame`.
+	/// \return `false` si el scroll, un pase o el Blitter falló.
+	[[nodiscard]] bool last_frame_ok() const noexcept { return m_frame_ok; }
 
 	/// Número de vistas de banda que el presenter aporta al `App` (1 o 2).
 	/// \return 1 en single, 2 en dual playfield.
@@ -248,6 +269,7 @@ private:
 	bool m_external = false;
 	bool m_static_display = false;
 	bool m_compose_each_frame = true;
+	bool m_frame_ok = true; ///< resultado del último `frame`.
 };
 
 } // namespace eng::playfield
