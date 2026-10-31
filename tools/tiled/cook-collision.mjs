@@ -65,7 +65,7 @@ export function cookCollision({ ir, layerNames = null, plan = null }) {
 			w: Math.max(1, Math.round(object.w)), h: Math.max(1, Math.round(object.h)),
 			material: 1,
 		}));
-	return { width, height, cells, solid, shapes };
+	return { width, height, cells, solid, shapes, logic: logic.objects };
 }
 
 export function collisionHeader(name, collision) {

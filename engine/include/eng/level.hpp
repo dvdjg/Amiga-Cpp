@@ -26,6 +26,7 @@
 #include <eng/map/animation_asset.hpp>
 #include <eng/map/collision.hpp>
 #include <eng/map/objects.hpp>
+#include <eng/map/gameplay.hpp>
 #include <eng/map/shadow_layer.hpp>
 #include <eng/map/tile_pages.hpp>
 #include <eng/field/tile_layer_stack.hpp>
@@ -67,6 +68,8 @@ struct LevelStats {
 	u16 animation_layers = 0u; ///< capas animadas del bundle.
 	u16 collision_width = 0u; ///< celdas X de la máscara de colisión.
 	u16 collision_height = 0u; ///< celdas Y de la máscara de colisión.
+	u32 gameplay_bytes = 0u; ///< bytes del chunk de gameplay v3 (0 = sin chunk).
+	u16 gameplay_shapes = 0u; ///< shapes rectangulares incluidas en el bundle.
 	u16 shadow_width = 0u; ///< ancho de la máscara de sombra en píxeles.
 	u16 shadow_height = 0u; ///< alto de la máscara de sombra en píxeles.
 	u32 shadow_bytes = 0u; ///< bytes de la máscara de sombra.
@@ -87,7 +90,7 @@ public:
 
 	constexpr Level() noexcept = default;
 
-	/// Abre y valida un `MapBundle` v1 o v2.
+	/// Abre y valida un `MapBundle` v1, v2 o v3.
 	/// \param bytes   bundle completo; debe sobrevivir al nivel.
 	/// \param options geometría de cámara/viewport y política de wrap.
 	/// \return `false` si el bundle es inválido o no tiene capas; ver `error()`.
@@ -98,7 +101,8 @@ public:
 		m_error = LevelError::InvalidBundle;
 		if (!m_asset.valid()) return false;
 		if (m_asset.version() != eng::map::kMapBundleVersion &&
-		    m_asset.version() != eng::map::kMapBundleVersionV2) {
+		    m_asset.version() != eng::map::kMapBundleVersionV2 &&
+		    m_asset.version() != eng::map::kMapBundleVersionV3) {
 			m_error = LevelError::UnsupportedVersion;
 			return false;
 		}
@@ -134,7 +138,15 @@ public:
 		}
 		m_objects = {};
 		m_logic_objects = {};
-		m_collision = {};
+		const eng::Span<const eng::u8> gameplay_chunk = m_asset.gameplay_chunk();
+		m_gameplay = eng::map::MapGameplayView {gameplay_chunk};
+		if (!gameplay_chunk.empty() && !m_gameplay.valid()) {
+			m_error = LevelError::InvalidBundle;
+			return false;
+		}
+		m_collision = m_gameplay.valid()
+			? eng::map::CollisionView {m_gameplay.collision()}
+			: eng::map::CollisionView {};
 		m_layer_stack = {};
 		m_animator = {};
 		m_pages.configure(m_asset.tile_count());
@@ -152,6 +164,12 @@ public:
 	/// Bundle validado del nivel (no propietario).
 	[[nodiscard]] constexpr const eng::map::MapAssetView& asset() const noexcept {
 		return m_asset;
+	}
+	/// `true` si el bundle v3 trae chunk `EGMP` de gameplay.
+	[[nodiscard]] constexpr bool has_gameplay() const noexcept { return m_gameplay.valid(); }
+	/// Vista de gameplay del bundle (vacía si no hay chunk v3).
+	[[nodiscard]] constexpr const eng::map::MapGameplayView& gameplay() const noexcept {
+		return m_gameplay;
 	}
 	/// Primera capa del bundle, la base por convención.
 	[[nodiscard]] constexpr const eng::map::LayerView& base() const noexcept {
@@ -328,7 +346,8 @@ public:
 	}
 	[[nodiscard]] constexpr bool solid_at(eng::s32 x, eng::s32 y, eng::s32 world_x,
 					 eng::s32 world_y) const noexcept {
-		return m_collision.solid_at(x, y, world_x, world_y);
+		if (m_collision.solid_at(x, y, world_x, world_y)) return true;
+		return m_gameplay.valid() && m_gameplay.shape_solid_at(world_x, world_y);
 	}
 	[[nodiscard]] constexpr const eng::map::CollisionView& collision() const noexcept {
 		return m_collision;
@@ -344,7 +363,9 @@ public:
 	/// \param step separación de muestras en píxeles (>0).
 	/// \return `true` si no hay colisión ligada o si todas las muestras están libres.
 	[[nodiscard]] constexpr bool rect_free(s32 x, s32 y, u16 w, u16 h, u16 step = 16u) const noexcept {
-		if (w == 0u || h == 0u || (!m_collision.tiles().valid() && m_collision.shapes().empty())) return true;
+		if (w == 0u || h == 0u ||
+		    (!m_collision.tiles().valid() && m_collision.shapes().empty() &&
+		     (!m_gameplay.valid() || m_gameplay.shape_count() == 0u))) return true;
 		if (step == 0u) step = 16u;
 		const s32 tile_w = m_asset.tile_width() != 0u ? m_asset.tile_width() : 16u;
 		const s32 tile_h = m_asset.tile_height() != 0u ? m_asset.tile_height() : 16u;
@@ -354,7 +375,8 @@ public:
 			const s32 sample_y = py < bottom && py + step > bottom ? bottom : py;
 			for (s32 px = x; px <= right; px += step) {
 				const s32 sample_x = px < right && px + step > right ? right : px;
-				if (m_collision.solid_at(sample_x / tile_w, sample_y / tile_h, sample_x, sample_y)) return false;
+				if (m_collision.solid_at(sample_x / tile_w, sample_y / tile_h, sample_x, sample_y) ||
+				    (m_gameplay.valid() && m_gameplay.shape_solid_at(sample_x, sample_y))) return false;
 			}
 		}
 		return true;
@@ -395,11 +417,14 @@ private:
 		m_stats.planes = m_asset.planes();
 		m_stats.bundle_bytes = m_asset_bundle_size;
 		m_stats.objects = m_objects.valid() ? m_objects.count() : 0u;
-		m_stats.logic_objects = m_logic_objects.valid() ? m_logic_objects.count() : 0u;
+		m_stats.logic_objects = m_logic_objects.valid() ? m_logic_objects.count() :
+			(m_gameplay.valid() ? m_gameplay.logic_count() : 0u);
 		m_stats.animation_groups = m_animation.valid() ? m_animation.group_count() : 0u;
 		m_stats.animation_layers = m_animation.valid() ? m_animation.layer_count() : 0u;
 		m_stats.collision_width = m_collision.width();
 		m_stats.collision_height = m_collision.height();
+		m_stats.gameplay_bytes = m_gameplay.valid() ? u32(m_asset.gameplay_chunk().size()) : 0u;
+		m_stats.gameplay_shapes = m_gameplay.valid() ? m_gameplay.shape_count() : 0u;
 		refresh_shadow_stats();
 	}
 
@@ -422,6 +447,7 @@ private:
 	}
 
 	eng::map::MapAssetView m_asset {};
+	eng::map::MapGameplayView m_gameplay {};
 	eng::map::LayerView m_base {};
 	eng::map::AnimationAssetView m_animation {};
 	eng::map::MapObjectsView m_objects {};

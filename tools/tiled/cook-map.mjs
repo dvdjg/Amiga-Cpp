@@ -192,6 +192,7 @@ function writeSelected(outDir, profile, ir, plan) {
 		planes: profile.planes,
 		outDir: selectedDir,
 	});
+	const collision = cookCollision({ ir, plan });
 	const bundle = packMapBundleV2({
 		tileWidth: tiles.tile,
 		tileHeight: tiles.tile,
@@ -204,6 +205,10 @@ function writeSelected(outDir, profile, ir, plan) {
 		palette: tiles.palette.slice(0, 1 << profile.planes),
 		catalog: visual.catalog,
 		animations: animations?.tables ?? null,
+		gameplay: collision == null ? null : {
+			logic: collision.logic ?? [],
+			collision,
+		},
 		layers: [{
 			id: 0,
 			name: 'baked',
@@ -232,7 +237,6 @@ function writeSelected(outDir, profile, ir, plan) {
 		fs.writeFileSync(path.join(selectedDir, 'shadow_mask.bin'), shadow.bytes);
 		fs.writeFileSync(path.join(selectedDir, 'shadow_mask.h'), shadowHeader('kShadowMask', shadow), 'utf8');
 	}
-	const collision = cookCollision({ ir, plan });
 	if (collision != null) {
 		fs.writeFileSync(path.join(selectedDir, 'collision.bin'), Buffer.from(collision.cells));
 		fs.writeFileSync(path.join(selectedDir, 'collision.h'), collisionHeader('kTileCollision', collision), 'utf8');

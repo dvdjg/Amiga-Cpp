@@ -1,9 +1,9 @@
 #pragma once
 
 /// \file asset.hpp
-/// **Vista de un `MapBundle` v1/v2** (`eng::map`): valida y expone el mapa cocinado
-/// big-endian sin poseer memoria ni parsear XML. Es la primera capa del runtime de
-/// contenido Tiled: banco externo + una o más capas de celdas `u16` + paleta.
+/// **Vista de un `MapBundle` v1/v2/v3** (`eng::map`): valida y expone el mapa
+/// cocinado big-endian sin poseer memoria ni parsear XML. v3 añade el chunk
+/// `EGMP` de gameplay (objetos lógicos, colisión y shapes) al v2 de contenido.
 ///
 /// ```text
 /// MapBundle (bytes, .rodata/INCBIN)
@@ -26,6 +26,7 @@
 #include <eng/core/types/span.hpp>
 #include <eng/core/types/types.hpp>
 #include <eng/field/tile_source.hpp>
+#include <eng/map/gameplay.hpp>
 
 namespace eng::map {
 
@@ -42,8 +43,12 @@ enum class LayerMode : u8 {
 
 inline constexpr u16 kMapBundleVersion = 1u;
 inline constexpr u16 kMapBundleVersionV2 = 2u;
+inline constexpr u16 kMapBundleVersionV3 = 3u;
 inline constexpr u32 kMapBundleHeaderSize = 40u;
 inline constexpr u32 kMapBundleHeaderSizeV2 = 56u;
+inline constexpr u32 kMapBundleHeaderSizeV3 = 64u;
+inline constexpr u32 kMapBundleGameplayOffset = 56u;
+inline constexpr u32 kMapBundleGameplayBytes = 60u;
 inline constexpr u32 kMapLayerDescSize = 32u;
 inline constexpr u16 kInvalidMapLayer = 0xffffu;
 
@@ -87,20 +92,28 @@ public:
 		if (m_data.size() < kMapBundleHeaderSize) return false;
 		if (m_data[0] != 'E' || m_data[1] != 'M' || m_data[2] != 'A' || m_data[3] != 'P') return false;
 		const u16 version = read_be16(m_data, 4);
-		if (version != kMapBundleVersion && version != kMapBundleVersionV2) return false;
-		const u32 header_size = version == kMapBundleVersionV2 ? kMapBundleHeaderSizeV2 : kMapBundleHeaderSize;
+		if (version != kMapBundleVersion && version != kMapBundleVersionV2 && version != kMapBundleVersionV3) return false;
+		const u32 header_size = version == kMapBundleVersionV3 ? kMapBundleHeaderSizeV3 :
+			(version == kMapBundleVersionV2 ? kMapBundleHeaderSizeV2 : kMapBundleHeaderSize);
 		if (m_data.size() < header_size) return false;
 		const u32 layers_offset = read_be32(m_data, 24);
 		const u32 palette_offset = read_be32(m_data, 28);
 		if (layers_offset < header_size || !has(layers_offset, static_cast<u32>(layer_count()) * kMapLayerDescSize)) return false;
 		if (!has(palette_offset, static_cast<u32>(palette_count()) * 2u)) return false;
-		if (version == kMapBundleVersionV2) {
+		if (version == kMapBundleVersionV2 || version == kMapBundleVersionV3) {
 			if (!has(read_be32(m_data, 36), static_cast<u32>(visual_count()) * 2u)) return false;
 			if (!has(read_be32(m_data, 40), read_be32(m_data, 44))) return false;
 			const u32 anim_at = read_be32(m_data, 48);
 			const u32 anim_bytes = read_be32(m_data, 52);
 			if (anim_at != 0u || anim_bytes != 0u) {
 				if (!has(anim_at, anim_bytes) || anim_bytes < 4u) return false;
+			}
+		}
+		if (version == kMapBundleVersionV3) {
+			const u32 at = read_be32(m_data, kMapBundleGameplayOffset);
+			const u32 bytes = read_be32(m_data, kMapBundleGameplayBytes);
+			if (at != 0u || bytes != 0u) {
+				if (!has(at, bytes) || bytes < kGameplayHeaderSize) return false;
 			}
 		}
 		for (u16 i = 0u; i < layer_count(); ++i) {
@@ -113,7 +126,8 @@ public:
 	[[nodiscard]] constexpr u16 version() const noexcept { return read_be16(m_data, 4); }
 	/// Número de `VisualId` del catálogo (en v1 coincide con `tile_count`).
 	[[nodiscard]] constexpr u16 visual_count() const noexcept {
-		return version() == kMapBundleVersionV2 ? read_be16(m_data, 18) : tile_count();
+		return (version() == kMapBundleVersionV2 || version() == kMapBundleVersionV3)
+			? read_be16(m_data, 18) : tile_count();
 	}
 	[[nodiscard]] constexpr u16 flags() const noexcept { return read_be16(m_data, 6); }
 	[[nodiscard]] constexpr u8 tile_width() const noexcept { return m_data[8]; }
@@ -127,15 +141,24 @@ public:
 	/// \param visual id lógico de celda.
 	/// \return tile físico; el mismo valor si está fuera del catálogo o es v1.
 	[[nodiscard]] constexpr u16 resolve_visual(u16 visual) const noexcept {
-		if (version() != kMapBundleVersionV2 || visual >= visual_count()) return visual;
+		if ((version() != kMapBundleVersionV2 && version() != kMapBundleVersionV3) ||
+		    visual >= visual_count()) return visual;
 		return read_be16(m_data, read_be32(m_data, 36) + visual * 2u);
 	}
 	[[nodiscard]] constexpr u32 bank_bytes() const noexcept { return read_be32(m_data, 20); }
 	/// Chunk opcional de tablas de animación; vacío en v1 o si no existe.
 	[[nodiscard]] constexpr Span<const u8> animation_chunk() const noexcept {
-		if (version() != kMapBundleVersionV2) return {};
+		if (version() != kMapBundleVersionV2 && version() != kMapBundleVersionV3) return {};
 		const u32 at = read_be32(m_data, 48);
 		const u32 bytes = read_be32(m_data, 52);
+		if (at == 0u || bytes == 0u || !has(at, bytes)) return {};
+		return m_data.subspan(at, bytes);
+	}
+	/// Chunk opcional `EGMP` de gameplay; vacío en v1/v2 o si no existe.
+	[[nodiscard]] constexpr Span<const u8> gameplay_chunk() const noexcept {
+		if (version() != kMapBundleVersionV3) return {};
+		const u32 at = read_be32(m_data, kMapBundleGameplayOffset);
+		const u32 bytes = read_be32(m_data, kMapBundleGameplayBytes);
 		if (at == 0u || bytes == 0u || !has(at, bytes)) return {};
 		return m_data.subspan(at, bytes);
 	}
@@ -150,7 +173,7 @@ public:
 	/// \param index índice de capa (`0..layer_count-1`).
 	/// \return subvista no propietaria; vacía en v1 o si el offset no cae en el blob.
 	[[nodiscard]] constexpr Span<const u8> layer_name(u16 index) const noexcept {
-		if (version() != kMapBundleVersionV2) return {};
+		if (version() != kMapBundleVersionV2 && version() != kMapBundleVersionV3) return {};
 		const Layer l = layer(index);
 		const u32 names_offset = read_be32(m_data, 40);
 		const u32 names_bytes = read_be32(m_data, 44);
@@ -178,7 +201,8 @@ public:
 		out.height = read_be16(m_data, at + 6u);
 		out.origin_x = static_cast<s16>(read_be16(m_data, at + 8u));
 		out.origin_y = static_cast<s16>(read_be16(m_data, at + 10u));
-		out.name_offset = version() == kMapBundleVersionV2 ? read_be32(m_data, at + 28u) : 0u;
+		out.name_offset = (version() == kMapBundleVersionV2 || version() == kMapBundleVersionV3)
+			? read_be32(m_data, at + 28u) : 0u;
 		out.wrap_x = read_be16(m_data, at + 12u);
 		out.wrap_y = read_be16(m_data, at + 14u);
 		out.empty_tile = read_be16(m_data, at + 16u);

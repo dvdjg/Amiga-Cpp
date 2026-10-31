@@ -137,7 +137,11 @@ try {
 		const bundleHeader = fs.readFileSync(path.join(out, 'selected', 'map_bundle.h'), 'utf8');
 		assert.match(bundleHeader, /TILED_MAP_PLANES 3u/);
 		const bundle = fs.readFileSync(path.join(out, 'selected', 'map.bundle'));
-		assert.equal(bundle.readUInt16BE(4), 2);
+		assert.equal(bundle.readUInt16BE(4), 3);
+		const gameplayOffset = bundle.readUInt32BE(56);
+		assert.ok(gameplayOffset > 0);
+		assert.equal(bundle.subarray(gameplayOffset, gameplayOffset + 4).toString('ascii'), 'EGMP');
+		assert.equal(bundle.readUInt32BE(60), bundle.length - gameplayOffset);
 		assert.equal(bundle.readUInt16BE(16), tiles.stats.unique);
 		assert.equal(bundle.readUInt16BE(18), tiles.stats.unique);
 		const catalogOffset = bundle.readUInt32BE(36);

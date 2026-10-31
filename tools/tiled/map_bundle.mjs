@@ -119,6 +119,17 @@ export function bundleHeader(name, buffer) {
 
 export const MAP_BUNDLE_VERSION_V2 = 2;
 export const MAP_BUNDLE_HEADER_SIZE_V2 = 56;
+export const MAP_BUNDLE_VERSION_V3 = 3;
+export const MAP_BUNDLE_HEADER_SIZE_V3 = 64;
+export const MAP_BUNDLE_GAMEPLAY_OFFSET = 56;
+export const MAP_BUNDLE_GAMEPLAY_BYTES = 60;
+export const GAMEPLAY_CHUNK_VERSION = 1;
+export const GAMEPLAY_HEADER_SIZE = 40;
+export const GAMEPLAY_LOGIC_SIZE = 16;
+export const GAMEPLAY_SHAPE_SIZE = 10;
+const LOGIC_KIND = Object.freeze({
+	Spawn: 2, Trigger: 3, Collider: 4, Door: 5, Mechanism: 6, Decor: 7,
+});
 export const MAP_BUNDLE_ANIM_OFFSET = 48;
 export const MAP_BUNDLE_ANIM_BYTES = 52;
 export const ANIM_CHUNK_HEADER_SIZE = 48;
@@ -200,11 +211,74 @@ export function packAnimationChunk(tables) {
 	return buf;
 }
 
-/// Empaqueta un MapBundle v2: cabecera de 56 B, capas con nombre/modo,
+/// Empaqueta el chunk `EGMP` de gameplay: objetos lógicos, máscara de colisión
+/// por celda y shapes rectangulares. Todo va en BE para que `MapGameplayView`
+/// lo lea sin heap tanto en host como en 68000.
+/// \param {object} gameplay `{ logic, collision }`; `collision` lo emite
+///        `cook-collision.mjs` con `cells`, `width`, `height`, `shapes`.
+/// \returns {Buffer} chunk completo.
+export function packGameplayChunk(gameplay) {
+	if (gameplay == null) return null;
+	const collision = gameplay.collision ?? null;
+	const logic = gameplay.logic ?? [];
+	const shapes = collision?.shapes ?? [];
+	const width = collision?.width ?? 0;
+	const height = collision?.height ?? 0;
+	const cells = collision?.cells ?? new Uint8Array(0);
+	if (width > 0xffff || height > 0xffff || logic.length > 0xffff || shapes.length > 0xffff) {
+		throw new Error('GameplayChunk: conteos > 65535');
+	}
+	if (width > 0 && cells.length < width * height) throw new Error('GameplayChunk: celdas incompletas');
+	const logicAt = GAMEPLAY_HEADER_SIZE;
+	const cellsAt = logicAt + logic.length * GAMEPLAY_LOGIC_SIZE;
+	const shapesAt = cellsAt + width * height;
+	let total = shapesAt + shapes.length * GAMEPLAY_SHAPE_SIZE;
+	if (total & 1) ++total; // palabra para el siguiente chunk
+	const buf = Buffer.alloc(total, 0);
+	buf.write('EGMP', 0, 'ascii');
+	buf.writeUInt16BE(GAMEPLAY_CHUNK_VERSION, 4);
+	buf.writeUInt16BE(logic.length, 6);
+	buf.writeUInt16BE(width, 8);
+	buf.writeUInt16BE(height, 10);
+	buf.writeUInt16BE(shapes.length, 12);
+	buf.writeUInt16BE(gameplay.wrapX ?? width, 14);
+	buf.writeUInt16BE(gameplay.wrapY ?? height, 16);
+	buf.writeUInt32BE(logicAt, 20);
+	buf.writeUInt32BE(cellsAt, 24);
+	buf.writeUInt32BE(shapesAt, 28);
+	for (let i = 0; i < logic.length; ++i) {
+		const o = logic[i];
+		const at = logicAt + i * GAMEPLAY_LOGIC_SIZE;
+		buf.writeInt16BE(Math.round(o.x ?? 0), at + 0);
+		buf.writeInt16BE(Math.round(o.y ?? 0), at + 2);
+		buf.writeUInt16BE(Math.max(1, Math.round(o.w ?? 1)), at + 4);
+		buf.writeUInt16BE(Math.max(1, Math.round(o.h ?? 1)), at + 6);
+		buf.writeUInt16BE(o.id ?? 0, at + 8);
+		buf[at + 10] = o.layer ?? 0;
+		buf[at + 11] = o.kindNumeric ?? LOGIC_KIND[o.kind] ?? 2;
+		buf[at + 12] = o.flags ?? 0;
+		buf.writeUInt16BE(0, at + 14);
+	}
+	buf.set(cells.subarray(0, width * height), cellsAt);
+	for (let i = 0; i < shapes.length; ++i) {
+		const s = shapes[i];
+		const at = shapesAt + i * GAMEPLAY_SHAPE_SIZE;
+		buf.writeInt16BE(Math.round(s.x ?? 0), at + 0);
+		buf.writeInt16BE(Math.round(s.y ?? 0), at + 2);
+		buf.writeUInt16BE(Math.max(1, Math.round(s.w ?? 1)), at + 4);
+		buf.writeUInt16BE(Math.max(1, Math.round(s.h ?? 1)), at + 6);
+		buf[at + 8] = s.material ?? 1;
+		buf[at + 9] = 0;
+	}
+	return buf;
+}
+
+/// Empaqueta un MapBundle v2/v3: cabecera de 56/64 B, capas con nombre/modo,
 /// catalogo VisualId -> tile del banco y blob de nombres UTF-8. Las celdas
 /// guardan VisualId, no indices de banco; con un catalogo identidad el
 /// resultado es equivalente al v1, pero el runtime ya no confunde ambas cosas.
-export function packMapBundleV2({ tileWidth, tileHeight, planes, tileCount, bankBytes, palette, layers, catalog, names, animations = null }) {
+/// Con `gameplay` emite v3 y añade el chunk `EGMP` al final.
+export function packMapBundleV2({ tileWidth, tileHeight, planes, tileCount, bankBytes, palette, layers, catalog, names, animations = null, gameplay = null }) {
 	if (tileWidth <= 0 || tileHeight <= 0 || planes < 1 || planes > 6) throw new Error('MapBundle v2: geometria invalida');
 	if (!Array.isArray(palette) || palette.length !== 1 << planes) throw new Error('MapBundle v2: palette_count debe ser 2^planes');
 	if (!Array.isArray(layers) || layers.length === 0 || layers.length > 0xffff) throw new Error('MapBundle v2: layer_count invalido');
@@ -218,7 +292,10 @@ export function packMapBundleV2({ tileWidth, tileHeight, planes, tileCount, bank
 	let nameCursor = 0;
 	for (const name of encodedNames) { nameOffsets.push(nameCursor); nameCursor += name.length + 1; }
 
-	const layersOffset = MAP_BUNDLE_HEADER_SIZE_V2;
+	const gameplayChunk = packGameplayChunk(gameplay);
+	const version = gameplayChunk == null ? MAP_BUNDLE_VERSION_V2 : MAP_BUNDLE_VERSION_V3;
+	const headerSize = gameplayChunk == null ? MAP_BUNDLE_HEADER_SIZE_V2 : MAP_BUNDLE_HEADER_SIZE_V3;
+	const layersOffset = headerSize;
 	const paletteOffset = layersOffset + layers.length * MAP_LAYER_DESC_SIZE;
 	const cellsStart = paletteOffset + palette.length * 2;
 	let cellsOffset = cellsStart;
@@ -232,10 +309,13 @@ export function packMapBundleV2({ tileWidth, tileHeight, planes, tileCount, bank
 	const namesOffset = catalogOffset + visualCount * 2;
 	const animation = packAnimationChunk(animations);
 	const animationOffset = animation == null ? 0 : namesOffset + namesBlob.length;
-	const total = namesOffset + namesBlob.length + (animation?.length ?? 0);
+	const gameplayOffset = gameplayChunk == null ? 0 :
+		(namesOffset + namesBlob.length + (animation?.length ?? 0));
+	const total = namesOffset + namesBlob.length + (animation?.length ?? 0) +
+		(gameplayChunk?.length ?? 0);
 	const buf = Buffer.alloc(total, 0);
 	buf.write(MAP_BUNDLE_MAGIC, 0, 'ascii');
-	buf.writeUInt16BE(MAP_BUNDLE_VERSION_V2, 4);
+	buf.writeUInt16BE(version, 4);
 	buf.writeUInt16BE(0, 6);
 	buf[8] = tileWidth;
 	buf[9] = tileHeight;
@@ -254,6 +334,10 @@ export function packMapBundleV2({ tileWidth, tileHeight, planes, tileCount, bank
 	buf.writeUInt32BE(namesBlob.length, 44);
 	buf.writeUInt32BE(animationOffset, MAP_BUNDLE_ANIM_OFFSET);
 	buf.writeUInt32BE(animation?.length ?? 0, MAP_BUNDLE_ANIM_BYTES);
+	if (version === MAP_BUNDLE_VERSION_V3) {
+		buf.writeUInt32BE(gameplayOffset, MAP_BUNDLE_GAMEPLAY_OFFSET);
+		buf.writeUInt32BE(gameplayChunk?.length ?? 0, MAP_BUNDLE_GAMEPLAY_BYTES);
+	}
 	cellsOffset = cellsStart;
 	for (let i = 0; i < layers.length; ++i) {
 		const layer = layers[i];
@@ -278,5 +362,6 @@ export function packMapBundleV2({ tileWidth, tileHeight, planes, tileCount, bank
 	for (let i = 0; i < visualCount; ++i) buf.writeUInt16BE((catalog?.[i] ?? i) & 0xffff, catalogOffset + i * 2);
 	namesBlob.copy(buf, namesOffset);
 	if (animation != null) animation.copy(buf, animationOffset);
+	if (gameplayChunk != null) gameplayChunk.copy(buf, gameplayOffset);
 	return buf;
 }
