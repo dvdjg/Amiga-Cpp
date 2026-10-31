@@ -2,9 +2,9 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-10-29T22:27:08.582Z
+- Fecha: 2026-10-31T08:18:40.290Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
-- Frames: frame_000_f0029.png, frame_002_f0031.png, frame_004_f0033.png, frame_007_f0036.png, frame_009_f0038.png, frame_011_f0040.png (6)
+- Frames: frame_000_f0030.png, frame_003_f0033.png, frame_006_f0036.png, frame_008_f0038.png, frame_011_f0041.png (5)
 - Secuencia: `out/run/209_tiled_beginning_fields_3bpp/A500_release/sequence`
 
 ## Prompt (canónico, tools/analyze/vision-prompt.txt)
@@ -17,21 +17,26 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 
 **Análisis de las imágenes:**
 
-Las tres imágenes muestran una escena de videojuego en estilo pixel art, vista desde arriba, con una casa central y un entorno rural. El contenido visual es idéntico en todas las imágenes, sin cambios en los elementos gráficos, su posición o su estado. No hay movimiento, animación ni transición entre ellas.
+Las tres imágenes muestran una escena de un videojuego en estilo pixel art, vista desde arriba. La escena es estática y no hay movimiento de objetos ni personajes. El fondo es un paisaje con tierra marrón, vegetación verde y edificios de madera y piedra.
 
-**Elementos gráficos observados:**
+**Elementos gráficos observables:**
 
-*   **Casa central:** Una estructura de dos niveles con paredes de madera y piedra, un tejado de tejas, ventanas y una puerta. Está ubicada en el centro de la escena.
-*   **Entorno:** El suelo es de tierra marrón. Alrededor de la casa hay césped verde, árboles (uno grande a la derecha, otro más pequeño a la izquierda), y un pequeño banco de madera en la parte inferior izquierda.
-*   **Fondo:** En la parte superior, se ven montañas y un cielo azul. A la derecha, se ve una pared de roca.
-*   **Texto en la parte superior:** Una barra de información del programa de renderizado que muestra datos como "209 TILED 3BPP v1.0.7553", "F29 0.0FPS", "X=160 Y=0 S=0 T=120", etc. Estos datos cambian ligeramente entre las imágenes (por ejemplo, el valor de "X" aumenta de 160 a 220), pero no afectan la imagen visual.
+*   **Edificio principal (centro):** Una casa de dos pisos con techo de madera, paredes de piedra y una puerta central. Tiene ventanas y macetas en el primer piso.
+*   **Árbol (derecha):** Un árbol grande con follaje verde, situado a la derecha del edificio principal.
+*   **Edificio secundario (derecha):** Una estructura más pequeña, de madera, a la derecha del árbol.
+*   **Árbol (izquierda):** Un árbol más pequeño, a la izquierda del edificio principal.
+*   **Árbol (abajo):** Un árbol de forma piramidal, en la parte inferior central de la imagen.
+*   **Elementos de entorno:** Tierra, hierba, un pequeño muro o banco en la parte inferior izquierda, y un pequeño puente o estructura en la parte inferior derecha.
 
-**Observaciones:**
+**Cambios entre imágenes:**
 
-*   **No hay cambios entre imágenes:** Todos los elementos gráficos permanecen en la misma posición y con el mismo aspecto en las tres imágenes.
-*   **No hay artefactos visibles:** No se observan bandas, halos, píxeles cortados, recortes ni elementos superpuestos.
-*   **No hay movimiento:** La escena está completamente estática. No hay ningún objeto que se mueva o cambie de posición.
+*   **Posición del cursor o punto de vista:** El cursor o el punto de vista se desplaza ligeramente hacia la derecha y hacia abajo en cada imagen, como se puede ver por los valores de `X` y `Y` en la barra superior (X=267, Y=0 en la primera; X=266, Y=0 en la segunda; X=277, Y=0 en la tercera). Esto indica un desplazamiento horizontal y vertical muy pequeño, pero constante.
+*   **Fondo:** El fondo permanece exactamente igual en todas las imágenes. No hay cambios en la posición de los objetos ni en el entorno.
+
+**Elementos extraños o defectuosos:**
+
+*   **No hay elementos extraños o defectuosos.** Todos los objetos están completamente visibles, sin píxeles cortados ni artefactos. Los contornos de los objetos son limpios y no presentan halos ni bandas rectangulares. El fondo alrededor de los objetos permanece igual, sin cambios visibles.
 
 **Conclusión:**
 
-Las tres imágenes son capturas de pantalla de una escena fija de un videojuego. No hay variaciones visibles entre ellas, lo que sugiere que se trata de una sola captura o que las imágenes fueron tomadas en momentos muy cercanos sin cambios en la escena. El contenido visual es coherente y no presenta artefactos visibles.
+Las imágenes muestran una escena estática de un videojuego, con un desplazamiento muy pequeño del punto de vista hacia la derecha y abajo en cada imagen. No hay movimiento de objetos ni personajes, y todos los elementos gráficos están completamente visibles y sin artefactos.
