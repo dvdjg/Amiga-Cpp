@@ -16,11 +16,13 @@ import { parseTmxFile } from './parse-tmx.mjs';
 import { composeMap } from './compose-map.mjs';
 import { findFusedClusters } from './cook-animations.mjs';
 import { packAnimationChunk, ANIM_GROUP_SIZE } from './map_bundle.mjs';
+import { cookShadowMask } from './cook-shadow.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const FIXTURE = path.join(ROOT, 'tools/tiled/fixtures/ortho.tmx');
 const ANIM_OBJECTS = path.join(ROOT, 'tools/tiled/fixtures/animated-objects.tmx');
 const FUSED_TILES = path.join(ROOT, 'tools/tiled/fixtures/fused-tiles.tmx');
+const SHADOW_FIXTURE = path.join(ROOT, 'tools/tiled/fixtures/shadow.tmx');
 const COMPOSE = path.join(ROOT, 'tools/tiled/compose-map.mjs');
 const COOK = path.join(ROOT, 'tools/tiled/cook-map.mjs');
 
@@ -106,6 +108,16 @@ try {
 		assert.equal(chunk.readUInt16BE(48 + 0), 2);
 		assert.equal(chunk.readUInt8(48 + 2), 1);
 		assert.equal(chunk.readUInt8(48 + 8), 3);
+	});
+
+	test('cook: máscara de sombra bitplane', () => {
+		const mask = cookShadowMask(parseTmxFile(SHADOW_FIXTURE), {});
+		assert.ok(mask != null);
+		assert.equal(mask.width, 32);
+		assert.equal(mask.height, 16);
+		assert.equal(mask.rowBytes, 4);
+		assert.equal(mask.bytes.length, 64);
+		assert.ok(mask.bytes.some((value) => value !== 0xff));
 	});
 
 	test('cook: perfil 8c/3bpp', () => {

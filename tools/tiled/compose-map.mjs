@@ -304,9 +304,14 @@ function applyPlan(ir, plan) {
 /// Compone la imagen baked. Devuelve `{png, bounds, warnings, errors, stats}`.
 export function composeMap(ir, plan = null, { layerPreview = false, palette = false } = {}) {
 	const flat = applyPlan(ir, plan);
+	// El canvas conserva los límites de todas las capas visibles, aunque una
+	// política las omita del bake (p. ej. sombra bitplane). Si se calculara solo
+	// con `flat`, omitir sombras desplazaría el origen y las celdas del bundle.
+	const allFlat = [];
+	flattenLayers(ir.layers, { visible: true, opacity: 1, offsetx: 0, offsety: 0 }, allFlat);
 	const bakeAnimatedFirstFrame = plan?.render?.bake_animated_first_frame === true;
 	const cache = new ImageCache();
-	const bounds = collectPixelBounds(ir, flat);
+	const bounds = collectPixelBounds(ir, allFlat);
 	const align16 = (v) => Math.floor(v / 16) * 16;
 	const align16Up = (v) => Math.ceil(v / 16) * 16;
 	const minX = align16(Math.min(0, bounds.minX));

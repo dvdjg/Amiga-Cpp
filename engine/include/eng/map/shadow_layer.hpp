@@ -12,6 +12,7 @@
 /// deben sobrevivir a la llamada. Una máscara por frame no es necesaria; el
 /// llamador la aplica tras el fill y antes de instalar la Copperlist.
 
+#include <eng/core/data/byte_order.hpp>
 #include <eng/core/types/domains.hpp>
 #include <eng/core/types/typed.hpp>
 #include <eng/core/types/types.hpp>
@@ -88,6 +89,46 @@ public:
 			job.minterm = 0xc0u; // D = A & D: conserva fuera de la sombra y limpia dentro.
 			job.descending = false;
 			if (!plan.commit_blit_job()) return false;
+		}
+		return true;
+	}
+
+	/// Aplica la misma máscara por CPU, escribiendo directamente en los planos
+	/// del destino. Es una ruta de arranque para mapas estáticos o cuando el
+	/// backend no ofrece `LogicBlit`; solo se ejecuta una vez.
+	/// \param target bitmap destino ya pintado.
+	/// \param mask máscara keep 1bpp.
+	/// \param src_x columna de la máscara.
+	/// \param src_y fila superior de la máscara.
+	/// \return `false` si la geometría no es válida.
+	[[nodiscard]] static bool paint_cpu(const graphics::BobTarget& target,
+					   const ShadowMaskView& mask,
+					   s16 src_x = 0, s16 src_y = 0) noexcept {
+		if (!target.valid() || !mask.valid() || src_x < 0 || src_y < 0 ||
+		    (target.width & 15u) != 0u || src_x + target.width > mask.width ||
+		    src_y + target.height > mask.height) return false;
+		const u16 words = u16(target.width / 16u);
+		const u16 shift = u16(src_x & 15);
+		const u16 source_word_x = u16(src_x >> 4u);
+		const u32 row_step = target.bitmap_row_bytes();
+		const u8* source = mask.bytes.data();
+		for (u16 p = 0u; p < target.plane_count; ++p) {
+			u8* plane = target.plane_address(p).ptr();
+			for (u16 y = 0u; y < target.height; ++y) {
+				const u8* source_row = source + u32(src_y + y) * mask.stride();
+				u8* destination = plane + u32(y) * row_step;
+				for (u16 w = 0u; w < words; ++w) {
+					const u32 at = u32(source_word_x + w) * 2u;
+					const u16 first = eng::read_be16(source_row + at);
+					const u16 next = (shift != 0u && at + 2u < mask.stride())
+						? eng::read_be16(source_row + at + 2u) : 0u;
+					const u16 keep = u16((first << shift) |
+						(shift != 0u ? (next >> (16u - shift)) : 0u));
+					const u32 dest_at = u32(w) * 2u;
+					eng::write_be16(destination + dest_at,
+						u16(eng::read_be16(destination + dest_at) & keep));
+				}
+			}
 		}
 		return true;
 	}

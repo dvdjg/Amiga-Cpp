@@ -42,6 +42,7 @@
 #include "../../../../../../out/assets/tiled/beginning-fields-objects/selected/collision.h"
 #include "../../../../../../out/assets/tiled/beginning-fields-objects/selected/collision_shapes.h"
 #include "../../../../../../out/assets/tiled/beginning-fields-objects/selected/logic_objects.h"
+#include "../../../../../../out/assets/tiled/beginning-fields-objects/selected/shadow_mask.h"
 
 struct ExecBase* SysBase = nullptr;
 
@@ -67,6 +68,16 @@ __asm__(".section tiles.MEMF_CHIP, \"aw\"\n"
 	".long . - g_tiled_bank");
 extern "C" const unsigned char g_tiled_bank[];
 extern "C" const unsigned int g_tiled_bank_size;
+
+// Máscara keep de sombra 1bpp en Chip: pase sustractivo único.
+__asm__(".section shadow_mask.MEMF_CHIP, \"aw\"\n"
+	".globl g_shadow_mask\ng_shadow_mask:\n"
+	".align 2\n"
+	".incbin \"out/assets/tiled/beginning-fields-objects/selected/shadow_mask.bin\"\n"
+	".globl g_shadow_mask_size\ng_shadow_mask_size:\n"
+	".long . - g_shadow_mask");
+extern "C" const unsigned char g_shadow_mask[];
+extern "C" const unsigned int g_shadow_mask_size;
 
 // Arte de los props en hoja par interleaved (imagen+máscara+guardas), 6 planos.
 __asm__(".section object_pair.MEMF_CHIP, \"aw\"\n"
@@ -681,6 +692,17 @@ struct DemoGame {
 			return;
 		}
 		scene.bg().set_camera(kCameraX, kCameraY);
+		if (g_shadow_mask_size != TILED_SHADOW_BYTES) {
+			eng::debug::mark_failed(g_eng_run_status, Fail::MapAsset);
+			return;
+		}
+		const eng::map::ShadowMaskView shadow {
+			eng::as_chip(eng::MaskBytes {g_shadow_mask, TILED_SHADOW_BYTES}),
+			TILED_SHADOW_W, TILED_SHADOW_H, TILED_SHADOW_ROW_BYTES};
+		if (!eng::map::ShadowMaskLayer::paint_cpu(m_bob_target, shadow, kCameraX, kCameraY)) {
+			eng::debug::mark_failed(g_eng_run_status, Fail::ObjectDraw);
+			return;
+		}
 		// Todos los props estáticos (incluido el cartel) se pintan una sola vez.
 		// El actor solo paga su save-under; los props no se reblitean por frame.
 		plan.clear();

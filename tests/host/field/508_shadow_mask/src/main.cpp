@@ -44,6 +44,21 @@ int main() {
 			    "minterm sustractivo");
 	}
 
+	// La ruta CPU debe limpiar los planos dentro de la sombra (keep=0).
+	eng::u8 cpu_planes[32 * 16 / 8 * 2] {};
+	for (eng::u16 i = 0u; i < sizeof(cpu_planes); ++i) cpu_planes[i] = 0xffu;
+	eng::u8 cpu_mask[32 * 16 / 8] {};
+	const eng::ChipView<eng::PlaneTag> cpu_planes_chip =
+		eng::as_chip(eng::PlaneViewBytes {cpu_planes, sizeof(cpu_planes)});
+	const eng::ChipView<eng::MaskTag> cpu_mask_chip =
+		eng::as_chip(eng::MaskBytes {cpu_mask, sizeof(cpu_mask)});
+	eng::graphics::BobTarget cpu_target = target;
+	cpu_target.planes = cpu_planes_chip;
+	ok &= check(eng::map::ShadowMaskLayer::paint_cpu(
+			    cpu_target, eng::map::ShadowMaskView {cpu_mask_chip, 32u, 16u, 4u}),
+		    "aplicar sombra por CPU");
+	ok &= check(cpu_planes[0] == 0u && cpu_planes[16u] == 0u, "planos limpiados");
+
 	const eng::map::ShadowMaskView wrong {mask, 16u, 16u, 2u};
 	eng::graphics::FramePlan bad_plan;
 	ok &= check(!eng::map::ShadowMaskLayer::paint(bad_plan, target, wrong),

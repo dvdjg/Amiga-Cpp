@@ -33,7 +33,8 @@
       "Shadows",
       "Water"
     ],
-    "occluders": []
+    "occluders": [],
+    "shadow_mode": "bitplane"
   },
   "layers": {
     "Ground": "baked",
