@@ -27,6 +27,7 @@
 #include <eng/map/objects.hpp>
 #include <eng/map/tile_pages.hpp>
 #include <eng/field/tile_layer_stack.hpp>
+#include <eng/field/tile_animation.hpp>
 #include <eng/scene/virtual_scene.hpp>
 
 namespace eng {
@@ -99,26 +100,25 @@ public:
 			m_error = LevelError::InvalidGeometry;
 			return false;
 		}
-		const u32 world_w = static_cast<u32>(m_base.width) * m_asset.tile_width();
-		const u32 world_h = static_cast<u32>(m_base.height) * m_asset.tile_height();
+		const u32 world_w = m_base.width * m_asset.tile_width();
+		const u32 world_h = m_base.height * m_asset.tile_height();
 		if (world_w == 0u || world_h == 0u || world_w > 0xffffu || world_h > 0xffffu) {
 			m_error = LevelError::InvalidGeometry;
 			return false;
 		}
 		const eng::Size2u viewport {options.viewport_w, options.viewport_h};
+		const u16 world_w16 = world_w; const u16 world_h16 = world_h;
 		if (options.camera_wrap_x || options.camera_wrap_y) {
-			m_camera.reset_ring(static_cast<u16>(world_w),
-					    options.camera_wrap_y ? static_cast<u16>(world_h) : 0u,
-					    viewport);
+			m_camera.reset_ring(world_w16, options.camera_wrap_y ? world_h16 : 0u, viewport);
 		} else {
-			m_camera.reset(eng::scene::WorldRect {0u, 0u, static_cast<u16>(world_w),
-							      static_cast<u16>(world_h)},
+			m_camera.reset(eng::scene::WorldRect {0u, 0u, world_w16, world_h16},
 				       viewport);
 		}
 		m_options = options;
 		m_objects = {};
 		m_collision = {};
 		m_layer_stack = {};
+		m_animator = {};
 		m_pages.configure(m_asset.tile_count());
 		m_error = LevelError::None;
 		refresh_stats();
@@ -158,7 +158,7 @@ public:
 			if (layer_name.size() != name.size()) continue;
 			bool same = true;
 			for (eng::usize j = 0u; j < layer_name.size(); ++j) {
-				if (layer_name[j] != static_cast<eng::u8>(name[j])) { same = false; break; }
+				if (layer_name[j] != name[j]) { same = false; break; }
 			}
 			if (same) return i;
 		}
@@ -183,6 +183,16 @@ public:
 	[[nodiscard]] constexpr const eng::scene::Camera2D& camera() const noexcept {
 		return m_camera;
 	}
+	/// Liga el animador externo de capas vivas (no propietario).
+	/// \param animator animador configurado; debe sobrevivir al nivel.
+	void bind_animator(const eng::playfield::TileAnimator& animator) noexcept {
+		m_animator = animator;
+	}
+	[[nodiscard]] constexpr bool has_animator() const noexcept { return m_animator.valid(); }
+	[[nodiscard]] constexpr eng::Ref<const eng::playfield::TileAnimator> animator() const noexcept {
+		return m_animator;
+	}
+
 
 	/// Liga la tabla de objetos de runtime (no propietaria).
 	/// \param objects vista no propietaria que debe sobrevivir al nivel.
@@ -289,7 +299,7 @@ private:
 		m_stats.visual_ids = m_asset.visual_count();
 		m_stats.palette_colors = m_asset.palette_count();
 		m_stats.planes = m_asset.planes();
-		m_stats.bundle_bytes = static_cast<u32>(m_asset_bundle_size);
+		m_stats.bundle_bytes = m_asset_bundle_size;
 		m_stats.objects = m_objects.valid() ? m_objects.count() : 0u;
 		m_stats.collision_width = m_collision.width();
 		m_stats.collision_height = m_collision.height();
@@ -307,6 +317,7 @@ private:
 	eng::map::CollisionView m_collision {};
 	eng::playfield::TileLayerStack m_layer_stack {};
 	eng::map::TilePageCache m_pages {};
+	eng::Ref<const eng::playfield::TileAnimator> m_animator {}; ///< animador externo opcional.
 	eng::scene::Camera2D m_camera {};
 	LevelOpenOptions m_options {};
 	LevelStats m_stats {};

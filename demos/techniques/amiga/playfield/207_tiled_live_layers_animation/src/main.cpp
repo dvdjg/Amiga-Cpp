@@ -457,6 +457,7 @@ struct DemoGame {
 		m_pause_frames = 0xffffu;
 		m_pause_warmup = 2u;
 #endif
+		m_level.bind_animator(animator);
 		m_level.configure_layers(eng::Span<const playfield::TileLayerBinding> {kLiveLayers, 3u});
 
 		scene_cfg.viewport_w = kViewportW;

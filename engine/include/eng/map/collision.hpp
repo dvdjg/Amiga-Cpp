@@ -44,7 +44,7 @@ public:
 	/// `true` si la máscara cubre al menos una celda y las dimensiones cuadran.
 	[[nodiscard]] constexpr bool valid() const noexcept {
 		return !m_cells.empty() && m_width != 0u && m_height != 0u &&
-		       m_cells.size() >= static_cast<eng::usize>(m_width) * m_height;
+		       m_cells.size() / m_width >= m_height;
 	}
 
 	/// `true` si la celda es sólida. Fuera de un eje acotado devuelve `false`.
@@ -54,7 +54,7 @@ public:
 							m_wrap_x, m_wrap_y)) {
 			return false;
 		}
-		return m_cells[static_cast<eng::u32>(y) * m_width + static_cast<eng::u32>(x)] != 0u;
+		return m_cells[y * m_width + x] != 0u;
 	}
 
 	/// Valor de la celda (material/flag) o 0 fuera de rango.
@@ -67,7 +67,7 @@ public:
 							m_wrap_x, m_wrap_y)) {
 			return 0u;
 		}
-		return m_cells[static_cast<eng::u32>(y) * m_width + static_cast<eng::u32>(x)];
+		return m_cells[y * m_width + x];
 	}
 
 	/// Ancho de la máscara en celdas.
@@ -121,8 +121,8 @@ public:
 		if (world_x >= 0 && world_y >= 0) {
 			for (const CollisionShapeView& shape : m_shapes) {
 				if (shape.material == 0u) continue;
-				if (world_x >= shape.x && world_x < static_cast<s32>(shape.x) + shape.w &&
-				    world_y >= shape.y && world_y < static_cast<s32>(shape.y) + shape.h) return true;
+				if (world_x >= shape.x && world_x < shape.x + shape.w &&
+				    world_y >= shape.y && world_y < shape.y + shape.h) return true;
 			}
 		}
 		return false;

@@ -123,13 +123,13 @@ public:
 	/// \return tile físico; el mismo valor si está fuera del catálogo o es v1.
 	[[nodiscard]] constexpr u16 resolve_visual(u16 visual) const noexcept {
 		if (version() != kMapBundleVersionV2 || visual >= visual_count()) return visual;
-		return read_be16(m_data, read_be32(m_data, 36) + static_cast<u32>(visual) * 2u);
+		return read_be16(m_data, read_be32(m_data, 36) + visual * 2u);
 	}
 	[[nodiscard]] constexpr u32 bank_bytes() const noexcept { return read_be32(m_data, 20); }
 
 	/// Paleta en palabras Amiga `0x0RGB` (BE en el bundle).
 	[[nodiscard]] constexpr u16 palette_word(u16 index) const noexcept {
-		return index < palette_count() ? read_be16(m_data, read_be32(m_data, 28) + static_cast<u32>(index) * 2u) : 0u;
+		return index < palette_count() ? read_be16(m_data, read_be32(m_data, 28) + index * 2u) : 0u;
 	}
 
 	/// Nombre estable de la capa en v2; vacío en v1 o si el offset no cae en el blob.
@@ -154,7 +154,7 @@ public:
 		const u32 layers_offset = read_be32(m_data, 24);
 		if (layers_offset < kMapBundleHeaderSize ||
 		    !has(layers_offset, (static_cast<u32>(index) + 1u) * kMapLayerDescSize)) return {};
-		const u32 at = layers_offset + static_cast<u32>(index) * kMapLayerDescSize;
+		const u32 at = layers_offset + index * kMapLayerDescSize;
 		const u32 cells_offset = read_be32(m_data, at + 20u);
 		const u32 cells_bytes = read_be32(m_data, at + 24u);
 		Layer out {};

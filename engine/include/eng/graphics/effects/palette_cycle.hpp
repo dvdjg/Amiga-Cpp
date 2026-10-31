@@ -121,7 +121,7 @@ public:
 			++m_sequence_count;
 		}
 		m_sequences[slot].speed_frames = speed_frames;
-		m_sequences[slot].steps = static_cast<u8>(source_indices.size());
+		m_sequences[slot].steps = source_indices.size();
 		for (u8 i = 0u; i < m_sequences[slot].steps; ++i) {
 			m_sequences[slot].source[i] = source_indices[i];
 		}
@@ -191,7 +191,7 @@ public:
 				if (destination > last) last = destination;
 			}
 			plan.add_base_palette_patch(m_runtime, first,
-						    static_cast<u8>(last - first + 1u));
+						    last - first + 1u);
 		} else {
 			plan.add_base_palette_patch(m_runtime, m_range.first, m_range.count);
 		}

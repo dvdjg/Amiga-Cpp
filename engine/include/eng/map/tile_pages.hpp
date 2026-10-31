@@ -35,7 +35,7 @@ public:
 	constexpr void configure(u16 tile_count, u16 page_tiles = kDefaultPageTiles) noexcept {
 		m_page_tiles = page_tiles == 0u ? kDefaultPageTiles : page_tiles;
 		m_tile_count = tile_count;
-		m_page_count = static_cast<u16>((tile_count + m_page_tiles - 1u) / m_page_tiles);
+		m_page_count = (tile_count + m_page_tiles - 1u) / m_page_tiles;
 		if (m_page_count > kMaxPages) m_page_count = kMaxPages;
 		m_pins.fill(0u);
 		m_states.fill(TilePageState::Missing);
@@ -55,13 +55,13 @@ public:
 	/// Página de un tile global; `kMaxPages` si no está cubierto.
 	[[nodiscard]] constexpr u16 page_of(u16 tile) const noexcept {
 		if (!valid() || tile >= m_tile_count) return kMaxPages;
-		return static_cast<u16>(tile / m_page_tiles);
+		return tile / m_page_tiles;
 	}
 	/// Tile global de `slot` dentro de `page`; `0xffff` si no existe.
 	[[nodiscard]] constexpr u16 tile_at(u16 page, u16 slot) const noexcept {
 		if (page >= m_page_count || slot >= m_page_tiles) return 0xffffu;
-		const u32 tile = static_cast<u32>(page) * m_page_tiles + slot;
-		return tile < m_tile_count ? static_cast<u16>(tile) : 0xffffu;
+		const u32 tile = page * m_page_tiles + slot;
+		return tile < m_tile_count ? tile : 0xffffu;
 	}
 	/// Estado actual de una página; `Missing` si el índice no existe.
 	[[nodiscard]] constexpr TilePageState state(u16 page) const noexcept {

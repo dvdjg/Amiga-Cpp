@@ -589,6 +589,15 @@ public:
 		m_scroll_layers[m_scroll_count++] = layer;
 		return true;
 	}
+	/// Registra una capa de scroll que representa un nivel ya abierto. El
+	/// presenter/nivel debe implementar `playfield::ScrollLayer<Backend>`; este
+	/// alias mantiene el vocabulario de nivel sin duplicar el registro.
+	/// \param layer capa de nivel que sobrevive al `App`.
+	/// \return `false` si no cabe en la tabla fija de capas.
+	[[nodiscard]] bool add_level(eng::playfield::ScrollLayer<Backend>& layer) noexcept {
+		return add_scroll_layer(layer);
+	}
+
 	[[nodiscard]] u8 scroll_layer_count() const noexcept { return m_scroll_count; }
 
 	/// **Registra una pasada de sprites** (`SpritePass<Backend>`, p. ej.
