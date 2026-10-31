@@ -97,7 +97,7 @@ Cada fase termina con un gate reproducible. Las fases no se solapan en implement
 ### T2 - Cooker de tilesets, paleta y páginas - **PARCIAL (bake + 8c)**
 
 - Entregado: `compose-map.mjs` compone capas/grupos/objetos/opacidad en host; `cook-map.mjs` prueba presets 8c/16c/32c/EHB y la vía genérica `--planes 1..6`, escribe `proposal.json`/`proposal.md`, permite `--palette`/`--planes`, usa `--dither checker` (optimal-checker portado de `amiga-tiles`) y promueve `selected/`. `test-cook.mjs` cubre el perfil 8c/3bpp. Medido en Beginning Fields: 8c = 3 planos, 1173 tiles, 111 KB de banco y PSNR 24,03; 16c = 28,72; 32c = 36,49; EHB = 37,58. `slice-tiles.mjs` acepta `--dither checker`; `emit-xlimited-bank.mjs` acepta 1..6 planos. Medido en `Beginning Fields`: 16c 25,17 dB, 32c 28,16 dB, EHB 28,53 dB; banco 153/188/225 KB.
-- Entregado: `cook-objects.mjs` cuece objetos `foreground`/`occluder` como planar 6bpp + máscara 1bpp con guarda por fila (`object_sheet.bin`, `object_masks.bin`, `objects.h`), y `map-objects.mjs` resuelve `cook`/`sort_y`/`occluder` por objeto y emite `MapObject` con `foot_y`. La sombra viva usa `shadow_mode: baked|dither|bitplane`; `bitplane` omite la capa de sombra del bake para que el presenter la materialice como plano, y `shadow_color` controla el dither.
+- Entregado: `cook-objects.mjs` cuece objetos `foreground`/`occluder` como planar 6bpp + máscara 1bpp con guarda por fila (`object_sheet.bin`, `object_masks.bin`, `objects.h`), y `map-objects.mjs` resuelve `cook`/`sort_y`/`occluder` por objeto y emite `MapObject` con `foot_y`. La sombra viva usa `shadow_mode: baked|dither|bitplane`; `bitplane` omite la capa de sombra del bake para que el presenter la materialice como plano, y `shadow_color` controla el dither. La materialización oficial es `ShadowMaskLayer::paint_cpu` (cualquier recorte); `paint` por Blitter queda limitado a `src_x` múltiplo de 16 y L1-008 lo verifica contra CPU. `Level::bind_shadow` publica ruta/geometría/bytes en `LevelStats` para el HUD.
 - Pendiente para el gate completo: páginas de tiles con catálogo, máscara 1bpp para overlays y agrupación explícita de frames de animación; el bake actual usa una imagen compuesta y un banco único.
 - Recolectar solo los tiles referenciados (capas + objetos + frames + flips usados).
 - Cuantizar contra una paleta global por campo (16/32/EHB/DPF) y medir la calidad con `compare-palettes.mjs` + visión.
@@ -130,26 +130,28 @@ Cada fase termina con un gate reproducible. Las fases no se solapan en implement
 
 - Entregado: `206_tiled_beginning_fields_baked` usa la familia XYLimited existente (single EHB, X-only/toroidal) con banco prehecho; 49,93 fps en debug, 142 070 ciclos/frame, flicker OK y visión de secuencia sin artefactos.
 - Entregado: `207_tiled_live_layers_animation` (T5a) con `TileAnimator` cocinado (73 grupos, 224 frames, 224 celdas), overlay en la columna de mundo `wx` (no `sx`), `MapCellSaveCacheSet` de save-under por celda (arenas pequeña/grande, captura única, restore antes del frame, release al salir) y parche por capas con tope de 24 jobs; 28,06 fps de media y mínimo 22,19 en release (1,782 campos/frame); la parada de agua con HUD cada 4 frames alcanza 25,50. El cooker fusiona automáticamente la fogata 2×2 en un sprite 32×32 (una regla general de clusters rectangulares con cadencia común y gids únicos por defecto, ampliable con presupuesto de bytes); el 50 Hz sigue pendiente.
+- Entregado: 207 conduce scroll, parche y presentación a través de `LevelPresenter` externo + `LevelFramePass`; el `after_actors` queda como pase no-op explícito y la Copperlist solo se recompone si la cámara cambia. La fogata se precompone como BOB opaco (frames sobre el fondo estático, copia solo al cambiar de arte) y agua/flores se recuperan juntas en cada parada con presupuesto 3. `A500_release` mide **49,45 fps**, 143.442 ciclos/frame y 1,011 campos; scroll puro **49,94 fps**.
 - Entregado parcial: `TileLayerStack` con modos/prefijos/prioridad, cook-plan validado y demo 207 con base limpia + overlays de `Flowers`/`Water`/fogata. Pendiente: overlays estáticos por encima de capas vivas no-sufijo, cruce por detrás del cartel, `after_actors` completo y el mínimo de fps.
-- Entregado: demo `208_tiled_occlusion_objects` (casa cocida + árbol foreground id 43 + farola occluder id 143 + explorador móvil + guardia horneado) sobre `MapObjectsView`. Props estáticos pre-renderizados, actor con save-under, overlays solo cuando quedan delante; bucle por VBlank IRQ. Visión confirma movimiento, oclusión y ausencia de artefactos; **49,87 fps**, 142.242 ciclos/frame, 1,003 campos.
+- Entregado: demo `208_tiled_occlusion_objects` (casa cocida + árbol foreground id 43 + farola occluder id 143 + explorador móvil + guardia horneado) sobre `MapObjectsView`. Props estáticos pre-renderizados, actor con save-under, overlays solo cuando quedan delante; bucle por VBlank IRQ. Visión confirma movimiento, oclusión y ausencia de artefactos; **49,95 fps**, 142.014 ciclos/frame, 1,001 campos.
 - El ghosting de los frames transparentes queda resuelto en 207 con el save-under por celda; las celdas que entran capturan su fondo real y las que cambian restauran antes de pintar. Las celdas no visibles se liberan y el scroll repinta su columna al volver.
 - X+Y simultáneo baja a ~25 fps; el recorrido entregado es Y-only.
-- Integración con `ScrollLayer`/`App`: `Level` expone `configure_layers`, `layer_stack`, `present_live_layers` y `after_actors`; 207 usa `present_live_layers`, 206 usa `LevelPresenter` y `App::add_level` está disponible. Faltan los hooks automáticos de actores/`after_actors` dentro del presenter.
+- Integración con `ScrollLayer`/`App`: `Level` expone `configure_layers`, `layer_stack`, `present_live_layers` y `after_actors`; 206/207/208 usan `LevelPresenter` con `LevelFramePass` (208 actores + occluders, 207 parche de animación) y `App::add_level` está disponible.
 - DPF/paralaje: un segundo campo cuando la paleta y la prioridad lo permitan; sin prometer N campos.
 - **Gate**: demos 206/207/208; 50 fps sin tirones en el alcance medido; flicker; visión de secuencia; no regresión de 201–205.
-### T6 - Objetos, colisión y gameplay - **PARCIAL (objetos + solidez)**
+### T6 - Objetos, colisión y gameplay - **HECHO (rectangular; polígonos de TSX en deuda)**
 
-- Entregado: roles por objeto (`cook`, `sort_y`, `occluder`) en el cook-plan, `MapObject` con `foot_y`/`sort_key`, orden estable foreground/occluder, `eng::map::MapObjectsView::upper_bound_foreground` y `MapLogicObjectsView`; el cooker rechaza objetos escalados/rotados/sin `gid`. La demo 208 consume la tabla y valida la oclusión visual a **49,87 fps**.
-- Entregado: `cook-collision.mjs` emite `collision.bin`/`collision.h` desde tiles con `objectgroup` de colisión o propiedad `solid`; `Level` liga `MapObjectsView` y `TileCollisionView`; HOST-507/test-cook validan solidez, formato y conteo de objetos.
-- Emitir `MapObjects` tipados: spawn, trigger, collider, path, camera, door, mechanism, decor; el cooker ya emite solidez por tile, pero no una tabla de colliders/shapes tipados.
-- Resolver *tile objects* con `objectalignment`, `tileoffset`, flips y tamaño variable; convertirlos a `ActorDesc`/BOB o a decor cocido.
-- Extraer colisión de tiles y de objetos (polígonos de TSX) a bitsets/materials/shapes; consultas O(1).
-- Integrar con `scene::World`/`ActorStore` y con el planner de actores; el mapa no posee los actores.
-- **Gate**: host tests de anclaje/colisión; demo 208 con personaje que pasa por debajo de un occluder y colisiona con el escenario.
+- Entregado: roles por objeto (`cook`, `sort_y`, `occluder`) en el cook-plan, `MapObject` con `foot_y`/`sort_key`, orden estable foreground/occluder, `eng::map::MapObjectsView::upper_bound_foreground` y `MapLogicObjectsView`; el cooker rechaza objetos escalados/rotados/sin `gid`. La demo 208 consume la tabla y valida la oclusión visual a **49,95 fps**.
+- Entregado: `cook-collision.mjs` emite `collision.bin`/`collision.h` desde tiles con `objectgroup` de colisión o propiedad `solid`; `Level` liga `MapObjectsView`, `MapLogicObjectsView`, `TileCollisionView` y `CollisionShapeView`; HOST-507/test-cook validan solidez, formato, shapes y conteo de objetos.
+- Gate cerrado: 208 comprueba en `init` que la tabla lógica trae un `Collider`, que su shape está ligada y que el rectángulo del actor que cruza el collider no es libre; el movimiento usa `Level::rect_free` con celdas + shapes. La demo mantiene **49,94 fps** con la telemetría de sombra en el HUD.
+- Entregado: `MapObjects` tipados (`spawn`, `trigger`, `collider`, `door`, `mechanism`, `decor`) en `MapLogicObjectsView`; `cook-objects` aplica `tileoffset`/`objectalignment` y flips H/V/D al arte de colección, y `map-objects` conserva el ancla y `foot_y`.
+- Entregado: colisión por celda + `CollisionShapeView` rectangular, consulta O(1) de la shape y `Level::rect_free` que muestrea el rect del actor contra celdas y formas; el mapa no posee actores (208 los conduce).
+- Deuda explícita: colliders poligonales de TSX; `CollisionShapeView` solo expresa rectángulos. Los polígonos se resolverán en T9 sin cambiar la consulta de gameplay.
+- **Gate**: HOST-507 valida anclaje/colisión/shapes; 208 comprueba en `init` el `Collider` y el bloqueo de su rect, y recorre el escenario con `rect_free`.
 
-### T7 — Isométrico
+### T7 — Isométrico - **PARCIAL (utilidades + HOST-510; falta demo 209)**
 
-- Implementar `IsoProjection` (forward/inverse), picking de rombo y `DepthKey` (`u+v`, elevación, sublayer, tie-break).
+- Entregado: `engine/include/eng/map/iso.hpp` con `IsoProjection` (forward/inverse, elevación), picking de rombo y `IsoDepthKey` (`u+v`, sublayer, tie-break); HOST-510 lo instancia con `s32` y `float`.
+- Pendiente: cocer la sala iso, presentador de actores/occluders y demo 209; el gate no se cierra sin esa demo.
 - Cocer salas iso estáticas a bitmaps/bandas con la paleta elegida; actores ordenados por foot point; occluders como BOBs de primer plano.
 - Soportar `tileoffset`, `objectalignment` y flips/rotaciones precocinadas; informar del coste de variantes.
 - Dejar N3b (scroll iso continuo) como presenter separado con presupuesto medido; no forzarlo en XYLimited.
@@ -165,7 +167,7 @@ Cada fase termina con un gate reproducible. Las fases no se solapan en implement
 
 ### T9 - Cierre de API y endurecimiento - **PARCIAL (`Level` de contenido)**
 
-- Consolidar `eng::Level`: cubre carga/validación, cámara, capa base, nombres, objetos, colisión, stats y helpers; la animación EANM se consume desde el bundle y `LevelPresenter` cubre el presenter base; faltan presupuesto y hooks de actores/`after_actors` automáticos.
+- Consolidar `eng::Level`: cubre carga/validación, cámara, capa base, nombres, objetos, colisión, stats/telemetría de sombra y helpers; la animación EANM se consume desde el bundle y `LevelPresenter` cubre el presenter base con `LevelFramePass` (206/207/208). Falta presupuesto declarativo en `Level`.
 - Retirar el parser regex o declararlo legacy; actualizar `TILED.md` y los índices.
 - Completar `VALIDATION.md` de 206–210 con medidas, flicker y visión; registrar deuda restante.
 - **Gate**: un juego de ejemplo carga un mapa Tiled y usa `Level` sin nombrar tipos internos; demos verificadas; documentación enlazada.
