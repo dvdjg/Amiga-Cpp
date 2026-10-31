@@ -23,6 +23,7 @@
 #include <eng/core/types/types.hpp>
 #include <eng/core/util/string_view.hpp>
 #include <eng/map/asset.hpp>
+#include <eng/map/animation_asset.hpp>
 #include <eng/map/collision.hpp>
 #include <eng/map/objects.hpp>
 #include <eng/map/tile_pages.hpp>
@@ -60,6 +61,9 @@ struct LevelStats {
 	u8 planes = 0u; ///< planos del display.
 	u32 bundle_bytes = 0u; ///< bytes totales del bundle.
 	u16 objects = 0u; ///< objetos ligados.
+	u16 logic_objects = 0u; ///< objetos lógicos ligados.
+	u16 animation_groups = 0u; ///< grupos de animación del bundle.
+	u16 animation_layers = 0u; ///< capas animadas del bundle.
 	u16 collision_width = 0u; ///< celdas X de la máscara de colisión.
 	u16 collision_height = 0u; ///< celdas Y de la máscara de colisión.
 };
@@ -115,7 +119,14 @@ public:
 				       viewport);
 		}
 		m_options = options;
+		const eng::Span<const eng::u8> animation_chunk = m_asset.animation_chunk();
+		m_animation = eng::map::AnimationAssetView {animation_chunk};
+		if (!animation_chunk.empty() && !m_animation.valid()) {
+			m_error = LevelError::InvalidBundle;
+			return false;
+		}
 		m_objects = {};
+		m_logic_objects = {};
 		m_collision = {};
 		m_layer_stack = {};
 		m_animator = {};
@@ -183,6 +194,28 @@ public:
 	[[nodiscard]] constexpr const eng::scene::Camera2D& camera() const noexcept {
 		return m_camera;
 	}
+	/// Tablas de animación opcionales del bundle (no propietarias).
+	[[nodiscard]] constexpr bool has_animations() const noexcept { return m_animation.valid(); }
+	[[nodiscard]] constexpr const eng::map::AnimationAssetView& animation() const noexcept {
+		return m_animation;
+	}
+	/// Configura un `TileAnimator` desde el chunk de animación del bundle y lo
+	/// liga al nivel. Los bancos de frames/máscaras son DMA Chip y los aporta el
+	/// llamador; el bundle solo contiene las tablas BE.
+	/// \param animator animador a configurar; debe sobrevivir al nivel.
+	/// \param sheet banco planar de frames en Chip.
+	/// \param masks banco de máscaras en Chip.
+	/// \return `false` si el bundle no trae animaciones o el animador rechaza
+	///         las tablas/geometría.
+	bool configure_animator(eng::playfield::TileAnimator& animator,
+				eng::ChipView<eng::PatternTag> sheet,
+				eng::ChipView<eng::MaskTag> masks) noexcept {
+		if (!m_animation.valid() || !animator.configure_asset(m_animation, sheet, masks)) return false;
+		bind_animator(animator);
+		refresh_stats();
+		return true;
+	}
+
 	/// Liga el animador externo de capas vivas (no propietario).
 	/// \param animator animador configurado; debe sobrevivir al nivel.
 	void bind_animator(const eng::playfield::TileAnimator& animator) noexcept {
@@ -205,6 +238,15 @@ public:
 	}
 	[[nodiscard]] constexpr const eng::map::MapObjectsView& objects() const noexcept {
 		return m_objects;
+	}
+	/// Liga objetos lógicos tipados (spawn/trigger/collider/...).
+	/// \param objects vista no propietaria; debe sobrevivir al nivel.
+	void bind_logic_objects(const eng::map::MapLogicObjectsView& objects) noexcept {
+		m_logic_objects = objects;
+		if (m_error == LevelError::None) refresh_stats();
+	}
+	[[nodiscard]] constexpr const eng::map::MapLogicObjectsView& logic_objects() const noexcept {
+		return m_logic_objects;
 	}
 
 	/// Configura la pila de capas vivas (`Base`/`Overlay`/`Occluder`). El nivel
@@ -284,6 +326,32 @@ public:
 	[[nodiscard]] constexpr const eng::map::CollisionView& collision() const noexcept {
 		return m_collision;
 	}
+	/// Consulta si un rectángulo de mundo está libre para un actor. Muestrea
+	/// esquinas y puntos intermedios cada `step` píxeles (16 por defecto) contra
+	/// celdas + shapes; no resuelve deslizamiento ni penetración, solo decide si
+	/// la posición candidata es válida.
+	/// \param x borde izquierdo en píxeles de mundo.
+	/// \param y borde superior en píxeles de mundo.
+	/// \param w ancho del actor en píxeles (>0).
+	/// \param h alto del actor en píxeles (>0).
+	/// \param step separación de muestras en píxeles (>0).
+	/// \return `true` si no hay colisión ligada o si todas las muestras están libres.
+	[[nodiscard]] constexpr bool rect_free(s32 x, s32 y, u16 w, u16 h, u16 step = 16u) const noexcept {
+		if (w == 0u || h == 0u || (!m_collision.tiles().valid() && m_collision.shapes().empty())) return true;
+		if (step == 0u) step = 16u;
+		const s32 tile_w = m_asset.tile_width() != 0u ? m_asset.tile_width() : 16u;
+		const s32 tile_h = m_asset.tile_height() != 0u ? m_asset.tile_height() : 16u;
+		const s32 right = x + w - 1;
+		const s32 bottom = y + h - 1;
+		for (s32 py = y; py <= bottom; py += step) {
+			const s32 sample_y = py < bottom && py + step > bottom ? bottom : py;
+			for (s32 px = x; px <= right; px += step) {
+				const s32 sample_x = px < right && px + step > right ? right : px;
+				if (m_collision.solid_at(sample_x / tile_w, sample_y / tile_h, sample_x, sample_y)) return false;
+			}
+		}
+		return true;
+	}
 
 	[[nodiscard]] constexpr const LevelStats& stats() const noexcept { return m_stats; }
 	/// Opciones de apertura usadas por `open`.
@@ -301,6 +369,9 @@ private:
 		m_stats.planes = m_asset.planes();
 		m_stats.bundle_bytes = m_asset_bundle_size;
 		m_stats.objects = m_objects.valid() ? m_objects.count() : 0u;
+		m_stats.logic_objects = m_logic_objects.valid() ? m_logic_objects.count() : 0u;
+		m_stats.animation_groups = m_animation.valid() ? m_animation.group_count() : 0u;
+		m_stats.animation_layers = m_animation.valid() ? m_animation.layer_count() : 0u;
 		m_stats.collision_width = m_collision.width();
 		m_stats.collision_height = m_collision.height();
 	}
@@ -313,7 +384,9 @@ private:
 
 	eng::map::MapAssetView m_asset {};
 	eng::map::LayerView m_base {};
+	eng::map::AnimationAssetView m_animation {};
 	eng::map::MapObjectsView m_objects {};
+	eng::map::MapLogicObjectsView m_logic_objects {};
 	eng::map::CollisionView m_collision {};
 	eng::playfield::TileLayerStack m_layer_stack {};
 	eng::map::TilePageCache m_pages {};

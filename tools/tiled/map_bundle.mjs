@@ -2,7 +2,7 @@
 // Formato `MapBundle` v1/v2 (host) y emisión de la cabecera C para el runtime.
 //
 // Formato big-endian (m68k), pensado para leerse sin heap en `eng::map::MapAssetView`.
-// v2 a?ade cat?logo `VisualId` y nombres/modos de capa; es la primera versión **baked**: un banco de tiles compartido + una o más capas de
+// v2 añade catálogo `VisualId` y nombres/modos de capa; es la primera versión **baked**: un banco de tiles compartido + una o más capas de
 // celdas u16 (índice de banco) + una paleta de palabras Amiga. Los IDs estables,
 // catálogo de páginas y objetos llegarán en versiones posteriores; el header ya
 // reserva flags y versión para evolucionar.
@@ -119,12 +119,92 @@ export function bundleHeader(name, buffer) {
 
 export const MAP_BUNDLE_VERSION_V2 = 2;
 export const MAP_BUNDLE_HEADER_SIZE_V2 = 56;
+export const MAP_BUNDLE_ANIM_OFFSET = 48;
+export const MAP_BUNDLE_ANIM_BYTES = 52;
+export const ANIM_CHUNK_HEADER_SIZE = 48;
+export const ANIM_CHUNK_VERSION = 1;
+export const ANIM_GROUP_SIZE = 40;
+export const ANIM_LAYER_SIZE = 12;
+export const ANIM_CELL_SIZE = 6;
+
+/// Empaqueta las tablas de animacion BE. Los frames/mascaras NO van aqui:
+/// son bancos Chip externos (DMA); el chunk solo contiene grupos, mapas de
+/// celdas y la lista dispersa.
+/// \param {object|null} tables `{groups,cells,layers,frame_stride,mask_stride,tile,planes,frame_count}`.
+/// \returns {Buffer} chunk `EANM` v1.
+export function packAnimationChunk(tables) {
+	if (tables == null) return null;
+	const groups = tables.groups ?? [];
+	const cells = tables.cells ?? [];
+	const layers = tables.layers ?? [];
+	if (groups.length > 0xffff || cells.length > 0xffff || layers.length > 0xffff) throw new Error('AnimationChunk: conteos > 65535');
+	const groupsAt = ANIM_CHUNK_HEADER_SIZE;
+	const layersAt = groupsAt + groups.length * ANIM_GROUP_SIZE;
+	const cellsAt = layersAt + layers.length * ANIM_LAYER_SIZE;
+	let cursor = cellsAt + cells.length * ANIM_CELL_SIZE;
+	const layerOffsets = layers.map((layer) => {
+		const at = cursor;
+		cursor += layer.width * layer.height * 2;
+		return at;
+	});
+	const buf = Buffer.alloc(cursor, 0);
+	buf.write('EANM', 0, 'ascii');
+	buf.writeUInt16BE(ANIM_CHUNK_VERSION, 4);
+	buf.writeUInt16BE(groups.length, 6);
+	buf.writeUInt16BE(layers.length, 8);
+	buf.writeUInt16BE(cells.length, 10);
+	buf.writeUInt32BE(tables.frame_stride >>> 0, 12);
+	buf.writeUInt32BE(tables.mask_stride >>> 0, 16);
+	buf.writeUInt16BE(tables.tile >>> 0, 20);
+	buf[22] = tables.planes >>> 0;
+	buf[23] = 0;
+	buf.writeUInt32BE(groupsAt, 24);
+	buf.writeUInt32BE(layersAt, 28);
+	buf.writeUInt32BE(cellsAt, 32);
+	buf.writeUInt32BE(cursor - (cellsAt + cells.length * ANIM_CELL_SIZE), 36);
+	buf.writeUInt32BE(tables.frame_count >>> 0, 40);
+	for (let i = 0; i < groups.length; ++i) {
+		const g = groups[i];
+		const at = groupsAt + i * ANIM_GROUP_SIZE;
+		buf.writeUInt16BE(g.first_frame ?? 0, at + 0);
+		buf[at + 2] = g.frame_count ?? 0;
+		buf[at + 3] = g.flags ?? 0;
+		buf.writeUInt16BE(g.first_cell ?? 0, at + 4);
+		buf.writeUInt16BE(g.cell_count ?? 0, at + 6);
+		for (let f = 0; f < 8; ++f) buf[at + 8 + f] = g.durations?.[f] ?? 0;
+		buf.writeUInt16BE(g.pixel_width ?? 0, at + 16);
+		buf.writeUInt16BE(g.pixel_height ?? 0, at + 18);
+		buf.writeUInt32BE(g.sheet_offset ?? 0, at + 20);
+		buf.writeUInt32BE(g.frame_stride ?? 0, at + 24);
+		buf.writeUInt32BE(g.mask_offset ?? 0, at + 28);
+		buf.writeUInt32BE(g.mask_stride ?? 0, at + 32);
+		buf[at + 36] = g.opaque_mask ?? 0;
+	}
+	for (let i = 0; i < layers.length; ++i) {
+		const layer = layers[i];
+		const at = layersAt + i * ANIM_LAYER_SIZE;
+		buf.writeUInt32BE(layerOffsets[i], at + 0);
+		buf.writeUInt16BE(layer.width, at + 4);
+		buf.writeUInt16BE(layer.height, at + 6);
+		buf.writeUInt16BE(layer.wrap_x ?? layer.width, at + 8);
+		buf.writeUInt16BE(layer.wrap_y ?? layer.height, at + 10);
+		for (let k = 0; k < layer.cells.length; ++k) buf.writeUInt16BE(layer.cells[k] & 0xffff, layerOffsets[i] + k * 2);
+	}
+	for (let i = 0; i < cells.length; ++i) {
+		const c = cells[i];
+		const at = cellsAt + i * ANIM_CELL_SIZE;
+		buf.writeUInt16BE(c.x, at + 0);
+		buf.writeUInt16BE(c.y, at + 2);
+		buf[at + 4] = c.layer;
+	}
+	return buf;
+}
 
 /// Empaqueta un MapBundle v2: cabecera de 56 B, capas con nombre/modo,
 /// catalogo VisualId -> tile del banco y blob de nombres UTF-8. Las celdas
 /// guardan VisualId, no indices de banco; con un catalogo identidad el
 /// resultado es equivalente al v1, pero el runtime ya no confunde ambas cosas.
-export function packMapBundleV2({ tileWidth, tileHeight, planes, tileCount, bankBytes, palette, layers, catalog, names }) {
+export function packMapBundleV2({ tileWidth, tileHeight, planes, tileCount, bankBytes, palette, layers, catalog, names, animations = null }) {
 	if (tileWidth <= 0 || tileHeight <= 0 || planes < 1 || planes > 6) throw new Error('MapBundle v2: geometria invalida');
 	if (!Array.isArray(palette) || palette.length !== 1 << planes) throw new Error('MapBundle v2: palette_count debe ser 2^planes');
 	if (!Array.isArray(layers) || layers.length === 0 || layers.length > 0xffff) throw new Error('MapBundle v2: layer_count invalido');
@@ -150,7 +230,9 @@ export function packMapBundleV2({ tileWidth, tileHeight, planes, tileCount, bank
 	}
 	const catalogOffset = cellsOffset;
 	const namesOffset = catalogOffset + visualCount * 2;
-	const total = namesOffset + namesBlob.length;
+	const animation = packAnimationChunk(animations);
+	const animationOffset = animation == null ? 0 : namesOffset + namesBlob.length;
+	const total = namesOffset + namesBlob.length + (animation?.length ?? 0);
 	const buf = Buffer.alloc(total, 0);
 	buf.write(MAP_BUNDLE_MAGIC, 0, 'ascii');
 	buf.writeUInt16BE(MAP_BUNDLE_VERSION_V2, 4);
@@ -170,6 +252,8 @@ export function packMapBundleV2({ tileWidth, tileHeight, planes, tileCount, bank
 	buf.writeUInt32BE(catalogOffset, 36);
 	buf.writeUInt32BE(namesOffset, 40);
 	buf.writeUInt32BE(namesBlob.length, 44);
+	buf.writeUInt32BE(animationOffset, MAP_BUNDLE_ANIM_OFFSET);
+	buf.writeUInt32BE(animation?.length ?? 0, MAP_BUNDLE_ANIM_BYTES);
 	cellsOffset = cellsStart;
 	for (let i = 0; i < layers.length; ++i) {
 		const layer = layers[i];
@@ -193,5 +277,6 @@ export function packMapBundleV2({ tileWidth, tileHeight, planes, tileCount, bank
 	for (let i = 0; i < palette.length; ++i) buf.writeUInt16BE(toWord(palette[i]), paletteOffset + i * 2);
 	for (let i = 0; i < visualCount; ++i) buf.writeUInt16BE((catalog?.[i] ?? i) & 0xffff, catalogOffset + i * 2);
 	namesBlob.copy(buf, namesOffset);
+	if (animation != null) animation.copy(buf, animationOffset);
 	return buf;
 }

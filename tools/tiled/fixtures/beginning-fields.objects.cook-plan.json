@@ -1,12 +1,21 @@
 {
   "profile": "a500-ocs",
-  "palette": { "mode": "global", "colors": 32 },
-  "tile": { "w": 16, "h": 16, "page_tiles": 128, "mask": "auto" },
-  "chunk": { "cells": 16 },
+  "palette": {
+    "mode": "global",
+    "colors": 32
+  },
+  "tile": {
+    "w": 16,
+    "h": 16,
+    "page_tiles": 128,
+    "mask": "auto"
+  },
+  "chunk": {
+    "cells": 16
+  },
   "render": {
     "schema": 1,
     "baked_through": "Object Layer 1",
-    "shadow_mode": "baked",
     "modes": {
       "Ground": "baked",
       "Flowers": "baked",
@@ -18,7 +27,12 @@
       "Water": "baked",
       "Object Layer 1": "baked"
     },
-    "opaque": ["Ground", "Road", "Shadows", "Water"],
+    "opaque": [
+      "Ground",
+      "Road",
+      "Shadows",
+      "Water"
+    ],
     "occluders": []
   },
   "layers": {
@@ -35,9 +49,26 @@
       "default": "baked",
       "sort_y": "base",
       "rules": [
-        { "id": [43], "cook": "foreground", "sort_y": "base" },
-        { "id": [89], "cook": "occluder" },
-        { "id": [143], "cook": "occluder" }
+        {
+          "id": [
+            43
+          ],
+          "cook": "foreground",
+          "sort_y": "base",
+          "collider": true
+        },
+        {
+          "id": [
+            89
+          ],
+          "cook": "occluder"
+        },
+        {
+          "id": [
+            143
+          ],
+          "cook": "occluder"
+        }
       ]
     }
   },

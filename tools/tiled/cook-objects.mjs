@@ -21,7 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeGid, parseTmxFile } from './parse-tmx.mjs';
-import { collectMapObjects } from './map-objects.mjs';
+import { collectLogicObjects, collectMapObjects } from './map-objects.mjs';
 import { nearest, paletteColors } from './palette.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -157,7 +157,8 @@ export function cookObjects({ ir, plan, paletteFile, planes, outDir }) {
 	if (collected.errors.length > 0) {
 		throw new Error(`objetos: ${collected.errors.join(' | ')}`);
 	}
-	if (collected.objects.length === 0) return null;
+	const logic = collectLogicObjects(ir, plan);
+	if (collected.objects.length === 0 && logic.objects.length === 0) return null;
 	const palette = JSON.parse(fs.readFileSync(paletteFile, 'utf8'));
 	const p = planes ?? palette.planes ?? 6;
 	if (p < 1 || p > 6) throw new Error(`planos inválidos: ${p}`);
@@ -254,10 +255,28 @@ export function cookObjects({ ir, plan, paletteFile, planes, outDir }) {
 	lines.push('};');
 	lines.push('');
 	fs.writeFileSync(path.join(outDir, 'objects.h'), lines.join('\n'), 'utf8');
+
+	const logicLines = [];
+	logicLines.push('// Objetos lógicos cocinados: spawn/trigger/collider/door/mechanism/decor.');
+	logicLines.push(`// ${logic.objects.length} objetos, sin arte propio.`);
+	logicLines.push('#pragma once');
+	logicLines.push('#include <eng/map/objects.hpp>');
+	logicLines.push('');
+	logicLines.push(`#define TILED_MAP_LOGIC_COUNT ${logic.objects.length}u`);
+	logicLines.push('');
+	logicLines.push('static const eng::map::MapLogicObjectView kMapLogicObjects[TILED_MAP_LOGIC_COUNT] = {');
+	for (const object of logic.objects) {
+		logicLines.push(`  {${Math.round(object.x)}, ${Math.round(object.y)}, ${Math.round(object.w)}u, ${Math.round(object.h)}u, ${object.id}u, ${object.layer}u, eng::map::MapObjectKind::${object.kind}, 0u, 0u},`);
+	}
+	logicLines.push('};');
+	logicLines.push('');
+	fs.writeFileSync(path.join(outDir, 'logic_objects.h'), logicLines.join('\n'), 'utf8');
 	const report = {
 		planes: p,
 		foreground: collected.foreground_count,
 		occluders: collected.occluder_count,
+		logic: logic.objects.length,
+		logic_kinds: logic.stats,
 		images: imageMeta.map((image, index) => ({
 			...image,
 			animated: (collected.images[index].frames?.length ?? 1) > 1,
@@ -285,6 +304,8 @@ export function cookObjects({ ir, plan, paletteFile, planes, outDir }) {
 	return {
 		foreground: collected.foreground_count,
 		occluders: collected.occluder_count,
+		logic: logic.objects.length,
+		logic_kinds: logic.stats,
 		images: imageMeta.length,
 		sheetBytes: sheet.length,
 		maskBytes: masks.length,

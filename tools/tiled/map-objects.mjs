@@ -300,3 +300,82 @@ export function collectMapObjects(ir, plan = {}, { cache = new ImageCache() } = 
 		errors,
 	};
 }
+
+
+/// Traduce el texto de clase/tipo/nombre a un `MapObjectKind` lógico.
+/// \param {object} object objeto del IR.
+/// \returns {string|null} nombre del enum o null si no es un objeto lógico.
+function logicKindName(object) {
+	const text = `${object.class ?? ''} ${object.type ?? ''} ${object.name ?? ''}`.toLowerCase();
+	if (text.includes('spawn') || text.includes('playerstart')) return 'Spawn';
+	if (text.includes('trigger') || text.includes('zone')) return 'Trigger';
+	if (text.includes('door') || text.includes('portal')) return 'Door';
+	if (text.includes('mechanism') || text.includes('lever') || text.includes('switch')) return 'Mechanism';
+	if (text.includes('decor')) return 'Decor';
+	if (text.includes('collider') || text.includes('collision') || text.includes('solid')) return 'Collider';
+	return null;
+}
+
+/// Recoge objetos lógicos sin arte (spawn/trigger/collider/door/mechanism/decor)
+/// a partir de las capas de objetos visibles y del cook-plan.
+/// \param {object} ir IR de `parse-tmx`.
+/// \param {object} plan cook-plan.
+/// \param {object} [options] `{ cache }` para reutilizar imágenes.
+/// \returns {{objects:object[], stats:object}}
+export function collectLogicObjects(ir, plan = {}, { cache = new ImageCache() } = {}) {
+	const objects = [];
+	const stats = { spawn: 0, trigger: 0, collider: 0, door: 0, mechanism: 0, decor: 0 };
+	let layerIndex = 0;
+	for (const layer of flattenObjectLayers(ir.layers)) {
+		const config = objectLayerConfig(plan, layerName(layer));
+		for (const object of layer.objects ?? []) {
+			if (object.visible === false) continue;
+			const role = objectRole(object, config);
+			let rule = null;
+			for (const candidate of config.rules) {
+				if (objectMatchesRule(candidate, object)) { rule = candidate; break; }
+			}
+			const propertyCollider = propertyValue(object, 'collider') === true;
+			const ruleCollider = rule?.collider === true;
+			let kind = role.mode === 'collision' || propertyCollider || ruleCollider
+				? 'Collider' : logicKindName(object);
+			if (kind == null) continue;
+			if (role.mode === 'baked' || role.mode === 'foreground' || role.mode === 'occluder' ||
+			    role.mode === 'animated') {
+				// Un objeto dibujable solo entra en la tabla lógica si declara
+				// explícitamente un collider; así el arte no se duplica.
+				if (!(propertyCollider || ruleCollider)) continue;
+			}
+			let rect = {
+				x: Number(object.x) || 0,
+				y: Number(object.y) || 0,
+				w: Math.max(1, Number(object.width) || 16),
+				h: Math.max(1, Number(object.height) || 16),
+			};
+			if (object.gid != null) {
+				const image = resolveTileImage(ir, object.gid, cache, { useFirstFrame: true });
+				if (image.error == null) {
+					rect = objectRect(ir, object, image.sw, image.sh);
+					const offset = image.tileoffset ?? { x: 0, y: 0 };
+					rect.x += Number(offset.x) || 0;
+					rect.y += Number(offset.y) || 0;
+				}
+			}
+			const key = kind.toLowerCase();
+			++stats[key];
+			objects.push({
+				id: object.id,
+				layer: layerIndex,
+				x: rect.x,
+				y: rect.y,
+				w: rect.w,
+				h: rect.h,
+				kind,
+				source: propertyCollider ? 'property' : (ruleCollider ? 'rule' : 'derived'),
+			});
+		}
+		++layerIndex;
+	}
+	objects.sort((a, b) => (a.layer - b.layer) || (a.id - b.id));
+	return { objects, stats };
+}

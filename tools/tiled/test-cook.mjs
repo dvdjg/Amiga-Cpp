@@ -15,6 +15,7 @@ import { PNG } from 'pngjs';
 import { parseTmxFile } from './parse-tmx.mjs';
 import { composeMap } from './compose-map.mjs';
 import { findFusedClusters } from './cook-animations.mjs';
+import { packAnimationChunk, ANIM_GROUP_SIZE } from './map_bundle.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const FIXTURE = path.join(ROOT, 'tools/tiled/fixtures/ortho.tmx');
@@ -86,6 +87,27 @@ try {
 		assert.ok(fs.statSync(path.join(out, 'selected', 'map.bundle')).size > 88);
 	});
 
+	test('bundle: chunk EANM de animación big-endian', () => {
+		const chunk = packAnimationChunk({
+			groups: [{ first_frame: 2, frame_count: 1, flags: 0, first_cell: 0, cell_count: 1,
+				durations: [3], pixel_width: 0, pixel_height: 0, sheet_offset: 0,
+				frame_stride: 0, mask_offset: 0, mask_stride: 0, opaque_mask: 1 }],
+			cells: [{ x: 4, y: 5, layer: 0 }],
+			layers: [{ width: 2, height: 1, wrap_x: 2, wrap_y: 1, cells: [1, 0] }],
+			frame_stride: 384, mask_stride: 32, tile: 16, planes: 6, frame_count: 7,
+		});
+		assert.equal(chunk.subarray(0, 4).toString('ascii'), 'EANM');
+		assert.equal(chunk.readUInt16BE(4), 1);
+		assert.equal(chunk.readUInt16BE(6), 1);
+		assert.equal(chunk.readUInt16BE(8), 1);
+		assert.equal(chunk.readUInt16BE(10), 1);
+		assert.equal(chunk.readUInt32BE(24), 48);
+		assert.equal(chunk.readUInt32BE(28), 48 + ANIM_GROUP_SIZE);
+		assert.equal(chunk.readUInt16BE(48 + 0), 2);
+		assert.equal(chunk.readUInt8(48 + 2), 1);
+		assert.equal(chunk.readUInt8(48 + 8), 3);
+	});
+
 	test('cook: perfil 8c/3bpp', () => {
 		const out = path.join(temp, '3bpp');
 		run(COOK, [FIXTURE, '--out', out, '--profiles', '8c', '--dither', 'checker', '--select', '8c']);
@@ -136,6 +158,37 @@ try {
 		assert.equal(fnv1a(reconstruct), 0x015ac823);
 	});
 
+	test('cook: 3bpp con y sin sombra en bitplane', () => {
+		const planFile = path.join(temp, '3bpp-shadow-plan.json');
+		fs.writeFileSync(planFile, JSON.stringify({ render: { shadow_mode: 'bitplane' } }), 'utf8');
+		for (const [tag, extra] of [['baked', []], ['bitplane', ['--plan', planFile]]]) {
+			const out = path.join(temp, `3bpp-shadow-${tag}`);
+			run(COOK, [FIXTURE, ...extra, '--out', out, '--profiles', '8c', '--select', '8c']);
+			const header = fs.readFileSync(path.join(out, 'selected', 'tiled_map.h'), 'utf8');
+			assert.match(header, /TILED_MAP_PLANES 3u/);
+			const bundle = fs.readFileSync(path.join(out, 'selected', 'map.bundle'));
+			assert.equal(bundle.readUInt8(10), 3);
+			assert.equal(bundle.readUInt16BE(14), 8);
+			assert.ok(fs.existsSync(path.join(out, 'selected', 'tilebank.xlimited.bin')));
+		}
+	});
+
+	test('cook: 5bpp con y sin sombra en bitplane', () => {
+		const planFile = path.join(temp, '5bpp-shadow-plan.json');
+		fs.writeFileSync(planFile, JSON.stringify({ render: { shadow_mode: 'bitplane' } }), 'utf8');
+		for (const [tag, extra] of [['baked', []], ['bitplane', ['--plan', planFile]]]) {
+			const out = path.join(temp, `5bpp-shadow-${tag}`);
+			run(COOK, [FIXTURE, ...extra, '--out', out, '--profiles', '32c', '--select', '32c']);
+			const header = fs.readFileSync(path.join(out, 'selected', 'tiled_map.h'), 'utf8');
+			assert.match(header, /TILED_MAP_PLANES 5u/);
+			const bundle = fs.readFileSync(path.join(out, 'selected', 'map.bundle'));
+			assert.equal(bundle.readUInt8(10), 5);
+			assert.equal(bundle.readUInt16BE(14), 32);
+			const raw = fs.readFileSync(path.join(out, 'profiles', '32c', 'tilebank.raw.bin'));
+			assert.ok(Math.max(...raw) < 32);
+		}
+	});
+
 	test('compose: objetos foreground no se hornean', () => {
 		const ir = parseTmxFile(FIXTURE);
 		const plan = {
@@ -153,16 +206,21 @@ try {
 		const planFile = path.join(temp, 'objects-plan.json');
 		fs.writeFileSync(planFile, JSON.stringify({
 			render: { modes: { Objects: 'foreground' } },
-			objects: { Objects: { default: 'skip', rules: [{ name: 'icon', cook: 'foreground', sort_y: 'base' }] } },
+			objects: { Objects: { default: 'skip', rules: [{ name: 'icon', cook: 'foreground', sort_y: 'base', collider: true }] } },
 		}), 'utf8');
 		run(COOK, [FIXTURE, '--plan', planFile, '--out', out, '--profiles', '16c', '--select', '16c']);
-		for (const file of ['objects.h', 'object_sheet.bin', 'object_masks.bin', 'object_pair.bin', 'objects.json']) {
+		for (const file of ['objects.h', 'object_sheet.bin', 'object_masks.bin', 'object_pair.bin', 'objects.json', 'logic_objects.h', 'collision_shapes.h']) {
 			assert.ok(fs.existsSync(path.join(out, 'selected', file)), `selected/${file}`);
 		}
 		const objects = JSON.parse(fs.readFileSync(path.join(out, 'selected', 'objects.json'), 'utf8'));
 		assert.equal(objects.foreground, 1);
 		assert.equal(objects.occluders, 0);
 		assert.equal(objects.images.length, 1);
+		assert.ok(objects.logic >= 1);
+		const logic = fs.readFileSync(path.join(out, 'selected', 'logic_objects.h'), 'utf8');
+		assert.match(logic, /MapObjectKind::Collider/);
+		const shapes = fs.readFileSync(path.join(out, 'selected', 'collision_shapes.h'), 'utf8');
+		assert.match(shapes, /TILED_COLLISION_SHAPE_COUNT 1u/);
 		assert.ok(objects.bytes.sheet > 0);
 		assert.equal(objects.bytes.pair, objects.images[0].pair_bytes);
 		const compose = JSON.parse(fs.readFileSync(path.join(out, 'compose.json'), 'utf8'));
@@ -209,6 +267,11 @@ try {
 		assert.equal(animations.fused[0].height, 32);
 		assert.ok(animations.fused[0].bytes > 0);
 		assert.ok(animations.fused[0].origin.includes('32x32'));
+		const bundle = fs.readFileSync(path.join(out, 'selected', 'map.bundle'));
+		const animOffset = bundle.readUInt32BE(48);
+		assert.ok(animOffset > 0);
+		assert.equal(bundle.subarray(animOffset, animOffset + 4).toString('ascii'), 'EANM');
+		assert.ok(bundle.readUInt16BE(animOffset + 6) >= 1);
 	});
 
 	test('cook: paleta impuesta (custom)', () => {

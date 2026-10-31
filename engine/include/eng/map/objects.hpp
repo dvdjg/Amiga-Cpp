@@ -27,6 +27,7 @@
 /// vista (`.rodata`/Chip, según el asset).
 
 #include <eng/core/types/domains.hpp>
+#include <eng/core/types/ptr.hpp>
 #include <eng/core/types/span.hpp>
 #include <eng/core/types/types.hpp>
 #include <eng/graphics/sprite_asset.hpp>
@@ -166,6 +167,58 @@ static_assert(sizeof(MapObjectAnimationView) == 12u, "MapObjectAnimationView emp
 /// Vista validada de la tabla de objetos y su catálogo. Los `objects` deben
 /// llegar **ordenados**: primero los `Foreground` por `sort_key` ascendente y,
 /// a igualdad, por `id`; después los `Occluder` con la misma regla.
+/// Objeto lógico sin arte (spawn, trigger, collider, puerta o mecanismo).
+/// `x/y/w/h` están en píxeles de mundo y describen el rectángulo de gameplay;
+/// `layer` es el índice de la capa de objetos dentro del bundle cocinado.
+struct MapLogicObjectView {
+	s16 x = 0;          ///< borde izquierdo en píxeles de mundo.
+	s16 y = 0;          ///< borde superior en píxeles de mundo.
+	u16 w = 0u;         ///< ancho en píxeles.
+	u16 h = 0u;         ///< alto en píxeles.
+	u16 id = 0u;        ///< id estable de Tiled.
+	u8 layer = 0u;      ///< índice de la capa de objetos.
+	MapObjectKind kind = MapObjectKind::Spawn; ///< tipo lógico.
+	u8 flags = 0u;      ///< reservado; 0 en el formato actual.
+	u16 reserved = 0u;  ///< reservado; 0 en el formato actual.
+};
+
+static_assert(sizeof(MapLogicObjectView) == 16u, "MapLogicObjectView empaquetado para el bundle");
+
+/// Vista no propietaria de la tabla de objetos lógicos.
+class MapLogicObjectsView {
+public:
+	constexpr MapLogicObjectsView() noexcept = default;
+	/// \param objects registros generados (`kMapLogicObjects`).
+	constexpr explicit MapLogicObjectsView(Span<const MapLogicObjectView> objects) noexcept
+		: m_objects(objects) {}
+
+	[[nodiscard]] constexpr bool valid() const noexcept { return !m_objects.empty(); }
+	[[nodiscard]] constexpr u16 count() const noexcept { return u16(m_objects.size()); }
+	/// Objeto `index`; sin comprobación de rango.
+	[[nodiscard]] constexpr const MapLogicObjectView& object(u16 index) const noexcept {
+		return m_objects[index];
+	}
+	/// Cuenta objetos de un tipo lógico; O(n).
+	/// \param kind tipo a contar.
+	/// \return número de coincidencias.
+	[[nodiscard]] constexpr u16 count_of(MapObjectKind kind) const noexcept {
+		u16 n = 0u;
+		for (const MapLogicObjectView& object : m_objects) if (object.kind == kind) ++n;
+		return n;
+	}
+	/// Busca por id estable de Tiled; vacía si no existe.
+	/// \param id id del objeto.
+	/// \return referencia no propietaria al registro o vacía.
+	[[nodiscard]] constexpr eng::Ref<const MapLogicObjectView> find(u16 id) const noexcept {
+		for (const MapLogicObjectView& object : m_objects) if (object.id == id) return object;
+		return {};
+	}
+
+private:
+	Span<const MapLogicObjectView> m_objects {};
+};
+
+/// Vista validada de la tabla de objetos y su catálogo.
 class MapObjectsView {
 public:
 	constexpr MapObjectsView() noexcept = default;
@@ -186,7 +239,7 @@ public:
 		       (m_animations.empty() || m_animations.size() == m_objects.size());
 	}
 	[[nodiscard]] constexpr u16 count() const noexcept {
-		return static_cast<u16>(m_objects.size());
+		return u16(m_objects.size());
 	}
 	[[nodiscard]] constexpr u16 foreground_count() const noexcept { return m_foreground; }
 	[[nodiscard]] constexpr u16 occluder_count() const noexcept {
@@ -220,14 +273,9 @@ public:
 		return static_cast<u16>(m_animations.size());
 	}
 
-	/// Primer índice de `foreground` con `sort_key() > key`.
-	///
-	/// El juego dibuja `[0, split)` antes de un actor y `[split, foreground_count)`
-	/// después; a igualdad de clave el actor queda delante del prop, que es la
-	/// lectura habitual de un sprite que se apoya en el mismo pie.
-	/// \param key `foot_y` (o clave equivalente) del actor.
-	/// \returns índice en `[0, foreground_count]`.
 	/// Cuenta objetos de un tipo lógico; O(n), para setup/consulta.
+	/// \param kind tipo a contar.
+	/// \returns número de coincidencias.
 	[[nodiscard]] constexpr u16 count_of(MapObjectKind kind) const noexcept {
 		u16 n = 0u;
 		for (u16 i = 0u; i < count(); ++i) if (m_objects[i].kind == kind) ++n;

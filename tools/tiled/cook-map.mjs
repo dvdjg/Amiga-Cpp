@@ -23,7 +23,8 @@ import { composeMap } from './compose-map.mjs';
 import { packMapBundleV2, bundleHeader } from './map_bundle.mjs';
 import { cookAnimations } from './cook-animations.mjs';
 import { cookObjects } from './cook-objects.mjs';
-import { cookCollision, collisionHeader } from './cook-collision.mjs';
+import { cookCollision, collisionHeader, collisionShapesHeader } from './cook-collision.mjs';
+import { cookShadowMask, shadowHeader } from './cook-shadow.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const QUANTIZE = path.join(ROOT, 'tools/ehb/quantize-ehb.mjs');
@@ -184,14 +185,25 @@ function writeSelected(outDir, profile, ir, plan) {
 	// El catalogo es identidad para el bake actual; el formato ya separa la
 	// identidad logica de la celda del indice fisico del banco.
 	const visual = buildVisualCatalog(profileDir, tiles);
+	const animations = cookAnimations({
+		ir,
+		plan,
+		paletteFile: path.join(profileDir, 'quant', 'palette.json'),
+		planes: profile.planes,
+		outDir: selectedDir,
+	});
 	const bundle = packMapBundleV2({
 		tileWidth: tiles.tile,
 		tileHeight: tiles.tile,
 		planes: profile.planes,
 		tileCount: tiles.stats.unique,
 		bankBytes: fs.statSync(path.join(profileDir, 'tilebank.xlimited.bin')).size,
-		palette: tiles.palette,
+		// EHB exporta 128 entradas (base+half); el registro COLORxx del chipset
+		// solo usa las 2^planes primeras. El bundle debe declarar exactamente
+		// palette_count = 2^planes.
+		palette: tiles.palette.slice(0, 1 << profile.planes),
 		catalog: visual.catalog,
+		animations: animations?.tables ?? null,
 		layers: [{
 			id: 0,
 			name: 'baked',
@@ -208,13 +220,6 @@ function writeSelected(outDir, profile, ir, plan) {
 	});
 	fs.writeFileSync(path.join(selectedDir, 'map.bundle'), bundle);
 	fs.writeFileSync(path.join(selectedDir, 'map_bundle.h'), bundleHeader('kMapBundle', bundle), 'utf8');
-	const animations = cookAnimations({
-		ir,
-		plan,
-		paletteFile: path.join(profileDir, 'quant', 'palette.json'),
-		planes: profile.planes,
-		outDir: selectedDir,
-	});
 	const objects = cookObjects({
 		ir,
 		plan,
@@ -222,10 +227,16 @@ function writeSelected(outDir, profile, ir, plan) {
 		planes: profile.planes,
 		outDir: selectedDir,
 	});
-	const collision = cookCollision({ ir });
+	const shadow = plan?.render?.shadow_mode === 'bitplane' ? cookShadowMask(ir, plan) : null;
+	if (shadow != null) {
+		fs.writeFileSync(path.join(selectedDir, 'shadow_mask.bin'), shadow.bytes);
+		fs.writeFileSync(path.join(selectedDir, 'shadow_mask.h'), shadowHeader('kShadowMask', shadow), 'utf8');
+	}
+	const collision = cookCollision({ ir, plan });
 	if (collision != null) {
 		fs.writeFileSync(path.join(selectedDir, 'collision.bin'), Buffer.from(collision.cells));
 		fs.writeFileSync(path.join(selectedDir, 'collision.h'), collisionHeader('kTileCollision', collision), 'utf8');
+		fs.writeFileSync(path.join(selectedDir, 'collision_shapes.h'), collisionShapesHeader('kTileCollisionShapes', collision), 'utf8');
 	}
 	const selected = {
 		profile: profile.name,
@@ -245,13 +256,20 @@ function writeSelected(outDir, profile, ir, plan) {
 			masks: path.relative(ROOT, path.join(selectedDir, 'anim_masks.bin')),
 			report: path.relative(ROOT, path.join(selectedDir, 'animations.json')),
 		},
+		shadow: shadow == null ? null : {
+			header: path.relative(ROOT, path.join(selectedDir, 'shadow_mask.h')),
+			data: path.relative(ROOT, path.join(selectedDir, 'shadow_mask.bin')),
+		},
 		collision: collision == null ? null : {
 			header: path.relative(ROOT, path.join(selectedDir, 'collision.h')),
+			shapes: path.relative(ROOT, path.join(selectedDir, 'collision_shapes.h')),
 			data: path.relative(ROOT, path.join(selectedDir, 'collision.bin')),
 			solid: collision.solid,
+			shape_count: collision.shapes.length,
 		},
 		objects: objects == null ? null : {
 			header: path.relative(ROOT, path.join(selectedDir, 'objects.h')),
+			logic: path.relative(ROOT, path.join(selectedDir, 'logic_objects.h')),
 			sheet: path.relative(ROOT, path.join(selectedDir, 'object_sheet.bin')),
 			masks: path.relative(ROOT, path.join(selectedDir, 'object_masks.bin')),
 			report: path.relative(ROOT, path.join(selectedDir, 'objects.json')),

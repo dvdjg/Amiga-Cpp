@@ -401,21 +401,16 @@ struct DemoGame {
 		m_layer = m_level.base();
 		build_palette(m_level);
 
-		animator.configure(
-			eng::Span<const playfield::TileAnimationGroupView> {
-				kTiledAnimGroups, TILED_ANIM_GROUP_COUNT},
-			eng::Span<const playfield::TileAnimationLayerView> {
-				kTiledAnimLayers, TILED_ANIM_LAYER_COUNT},
-			eng::Span<const playfield::TileAnimationCellView> {
-				kTiledAnimCells, TILED_ANIM_CELL_COUNT},
-			// Los incbin viven en la sección `.MEMF_CHIP` del asset; `as_chip`
-			// certifica esa procedencia y `configured()` valida tamaños/planos.
-			eng::as_chip(eng::Pattern {g_anim_sheet, TILED_ANIM_SHEET_BYTES}),
-			eng::as_chip(eng::MaskBytes {g_anim_masks, TILED_ANIM_MASK_BYTES}),
-			TILED_ANIM_FRAME_STRIDE, TILED_ANIM_MASK_STRIDE,
-			TILED_ANIM_PLANES, TILED_ANIM_TILE);
-		if (!animator.configured() || g_anim_sheet_size != TILED_ANIM_SHEET_BYTES ||
-		    g_anim_masks_size != TILED_ANIM_MASK_BYTES) {
+		// Las tablas de grupos/capas/celdas viven en el chunk EANM del bundle;
+		// el animador las decodifica y copia a su almacenamiento fijo. Los frames
+		// y máscaras siguen siendo bancos Chip externos (DMA).
+		if (!m_level.configure_animator(
+			    animator,
+			    eng::as_chip(eng::Pattern {g_anim_sheet, TILED_ANIM_SHEET_BYTES}),
+			    eng::as_chip(eng::MaskBytes {g_anim_masks, TILED_ANIM_MASK_BYTES})) ||
+		    !animator.configured() || g_anim_sheet_size != TILED_ANIM_SHEET_BYTES ||
+		    g_anim_masks_size != TILED_ANIM_MASK_BYTES ||
+		    animator.group_count() != TILED_ANIM_GROUP_COUNT) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::Animation);
 			return;
 		}

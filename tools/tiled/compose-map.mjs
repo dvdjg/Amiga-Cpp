@@ -287,7 +287,9 @@ function applyPlan(ir, plan) {
 	for (const item of flat) {
 		const name = layerName(item.layer);
 		const policy = item.layer.kind === 'object' ? objectPolicy[name] : layerPolicy[name];
-		// Con sombra en bitplane la capa no se hornea: queda para el pase de presentaci?n del runtime.
+		// En modo bitplane la sombra se materializa en un pase runtime aparte;
+		// no debe quedar también horneada en el fondo.
+		if (shadowBitplane && /shadow|sombra/i.test(name)) continue;
 		if (policy === 'skip' || policy === 'collision' || policy === 'collisiononly' || policy === 'actors' || policy === 'live') continue;
 		if (policy === 'parallax' && item.layer.kind !== 'image') {
 			// Se hornea en su posición base; el parallax real necesita un campo propio.

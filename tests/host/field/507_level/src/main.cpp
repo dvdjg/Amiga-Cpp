@@ -22,9 +22,10 @@ void put32(eng::u8* data, eng::u32 at, eng::u32 value) {
 	data[at + 3u] = static_cast<eng::u8>(value & 0xffu);
 }
 
-// Header 56 B + LayerDesc 32 + palette 8 + cells 8 + catalog 8 + names 6.
+// Header 56 B + LayerDesc 32 + palette 8 + cells 8 + catalog 8 + names 6
+// + chunk de animación EANM.
 void make_bundle(eng::u8* data) {
-	for (eng::u16 i = 0u; i < 128u; ++i) data[i] = 0u;
+	for (eng::u16 i = 0u; i < 256u; ++i) data[i] = 0u;
 	data[0] = 'E'; data[1] = 'M'; data[2] = 'A'; data[3] = 'P';
 	put16(data, 4u, 2u);
 	data[8] = 16u;
@@ -37,7 +38,7 @@ void make_bundle(eng::u8* data) {
 	put32(data, 20u, 100u);
 	put32(data, 24u, 56u);
 	put32(data, 28u, 88u);
-	put32(data, 32u, 118u);
+	put32(data, 32u, 232u);
 	put32(data, 36u, 104u);
 	put32(data, 40u, 112u);
 	put32(data, 44u, 6u);
@@ -69,6 +70,45 @@ void make_bundle(eng::u8* data) {
 	put16(data, 110u, 0u);      // visual 3 -> tile 0
 	data[112] = 'b'; data[113] = 'a'; data[114] = 'k';
 	data[115] = 'e'; data[116] = 'd'; data[117] = 0u;
+
+	// Chunk EANM en 118: 1 grupo, 1 capa de 2x2, 1 celda, tabla de celdas BE.
+	data[118] = 'E'; data[119] = 'A'; data[120] = 'N'; data[121] = 'M';
+	put16(data, 122u, 1u);      // versión
+	put16(data, 124u, 1u);      // grupos
+	put16(data, 126u, 1u);      // capas
+	put16(data, 128u, 1u);      // celdas
+	put32(data, 130u, 64u);     // frame_stride
+	put32(data, 134u, 32u);     // mask_stride
+	put16(data, 138u, 16u);     // tile
+	data[140] = 2u;            // planos
+	put32(data, 142u, 48u);     // grupos offset relativo
+	put32(data, 146u, 88u);     // capas offset relativo
+	put32(data, 150u, 100u);    // celdas offset relativo
+	put32(data, 154u, 8u);      // bytes de mapas de capa
+	put32(data, 158u, 1u);      // frame_count
+	// Grupo en 166.
+	put16(data, 166u, 0u);
+	data[168] = 1u;
+	put16(data, 170u, 0u);
+	put16(data, 172u, 1u);
+	data[174] = 1u;
+	// Capa en 206: offset 224, 2x2, wrap 2x2.
+	put32(data, 206u, 106u);
+	put16(data, 210u, 2u);
+	put16(data, 212u, 2u);
+	put16(data, 214u, 2u);
+	put16(data, 216u, 2u);
+	// Celda en 218.
+	put16(data, 218u, 0u);
+	put16(data, 220u, 0u);
+	data[222] = 0u;
+	// Mapa BE en 224: grupo 1 en (0,0).
+	put16(data, 224u, 1u);
+	put16(data, 226u, 0u);
+	put16(data, 228u, 0u);
+	put16(data, 230u, 0u);
+	put32(data, 48u, 118u);
+	put32(data, 52u, 114u);
 }
 
 bool check(bool condition, const char* what) {
@@ -93,11 +133,13 @@ struct MockSaver {};
 int main() {
 	using eng::Level;
 	using eng::LevelError;
+	using eng::map::MapLogicObjectView;
+	using eng::map::MapLogicObjectsView;
 	using eng::map::MapObjectView;
 	using eng::map::MapObjectsView;
 	using eng::map::TileCollisionView;
 
-	eng::u8 bundle[128] {};
+	eng::u8 bundle[256] {};
 	make_bundle(bundle);
 	bool ok = true;
 
@@ -109,6 +151,23 @@ int main() {
 	ok &= check(level.asset().visual_count() == 4u, "visual_count");
 	ok &= check(level.find_layer("baked") == 0u, "find_layer v2");
 	ok &= check(level.find_layer("missing") == eng::map::kInvalidMapLayer, "capa ausente");
+	ok &= check(level.has_animations() && level.animation().group_count() == 1u,
+		    "chunk de animación");
+	ok &= check(level.animation().layer(0u).cells_be.size() == 8u,
+		    "mapa de celdas BE");
+	ok &= check(level.stats().animation_groups == 1u && level.stats().animation_layers == 1u,
+		    "stats de animación");
+	eng::u8 anim_sheet[64] {};
+	eng::u8 anim_masks[32] {};
+	eng::playfield::TileAnimator animator;
+	ok &= check(level.configure_animator(animator,
+			eng::as_chip(eng::Pattern {anim_sheet, sizeof(anim_sheet)}),
+			eng::as_chip(eng::MaskBytes {anim_masks, sizeof(anim_masks)})),
+		    "configure_animator desde bundle");
+	ok &= check(animator.configured() && animator.group_count() == 1u,
+		    "animator configurado");
+	ok &= check(eng::playfield::TileAnimator::cell_group(animator.layer(0u), 0, 0) == 1u,
+		    "celda animada BE");
 
 	const auto base = level.base();
 	ok &= check(base.width == 2u && base.height == 2u, "geometría base");
@@ -119,24 +178,34 @@ int main() {
 	ok &= check(base.tile_at(2, 0) == 2u, "wrap x del TileMap");
 	const eng::map::CollisionShapeView shapes[] = {{0, 0, 2u, 2u, 1u, 0u}};
 	level.bind_shapes({shapes, 1u});
-	ok &= check(level.solid_at(20, 20, 1, 1), "colisi?n por shape");
+	ok &= check(level.solid_at(20, 20, 1, 1), "colisión por shape");
 	ok &= check(!level.solid_at(20, 20, 9, 9), "shape fuera");
+	ok &= check(!level.rect_free(0, 0, 2u, 2u, 1u), "rect bloqueado por shape");
+	ok &= check(level.rect_free(20, 20, 2u, 2u, 1u), "rect libre");
+	const MapLogicObjectView logic_objects[] = {
+		{4, 5, 8u, 6u, 77u, 0u, eng::map::MapObjectKind::Collider, 0u, 0u}};
+	const MapLogicObjectsView logic_view {{logic_objects, 1u}};
+	level.bind_logic_objects(logic_view);
+	ok &= check(level.stats().logic_objects == 1u &&
+		    level.logic_objects().count_of(eng::map::MapObjectKind::Collider) == 1u,
+		    "objetos lógicos");
+	ok &= check(level.logic_objects().find(77u).valid(), "búsqueda de objeto lógico");
 	ok &= check(level.stats().layers == 1u && level.stats().visual_ids == 4u,
 		    "stats de bundle");
 	ok &= check(level.camera().viewport().width == 320u, "cámara/viewport");
-	ok &= check(level.pages().page_count() == 1u, "p?ginas residentes");
-	ok &= check(level.pin_page(0u) && level.pages().pinned(0u), "pin de p?gina");
+	ok &= check(level.pages().page_count() == 1u, "páginas residentes");
+	ok &= check(level.pin_page(0u) && level.pages().pinned(0u), "pin de página");
 	level.unpin_page(0u);
-	ok &= check(!level.pages().pinned(0u), "unpin de p?gina");
-	ok &= check(level.pages().state(0u) == eng::map::TilePageState::Ready, "p?gina ready");
-	ok &= check(level.pages().evict(0u), "evict p?gina no pinneada");
-	ok &= check(level.pages().request(0u), "request p?gina");
-	ok &= check(level.pages().state(0u) == eng::map::TilePageState::Pending, "p?gina pending");
+	ok &= check(!level.pages().pinned(0u), "unpin de página");
+	ok &= check(level.pages().state(0u) == eng::map::TilePageState::Ready, "página ready");
+	ok &= check(level.pages().evict(0u), "evict página no pinneada");
+	ok &= check(level.pages().request(0u), "request página");
+	ok &= check(level.pages().state(0u) == eng::map::TilePageState::Pending, "página pending");
 	level.pages().complete(0u);
-	ok &= check(level.pages().state(0u) == eng::map::TilePageState::Ready, "p?gina completa");
+	ok &= check(level.pages().state(0u) == eng::map::TilePageState::Ready, "página completa");
 	ok &= check(level.pin_page(0u) && !level.pages().evict(0u), "pin bloquea evict");
 	level.unpin_page(0u);
-	ok &= check(level.pages().evict_lru() == 0u, "LRU elige la ?nica p?gina");
+	ok &= check(level.pages().evict_lru() == 0u, "LRU elige la única página");
 
 	eng::u8 solid[] = {0u, 1u, 1u, 0u};
 	TileCollisionView collision;
@@ -179,7 +248,7 @@ int main() {
 	ok &= check(level.after_actors(presenter, mock_backend, frame_plan, {}),
 		    "after_actors");
 
-	eng::u8 bad[128] {};
+	eng::u8 bad[256] {};
 	make_bundle(bad);
 	bad[0] = 'X';
 	Level invalid;

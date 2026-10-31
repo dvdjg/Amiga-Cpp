@@ -9,6 +9,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tileNode, tileSetFor } from './compose-map.mjs';
+import { collectLogicObjects } from './map-objects.mjs';
 
 function flattenLayers(layers, visible, out) {
 	for (const layer of layers ?? []) {
@@ -31,7 +32,9 @@ function tileIsSolid(ir, gid) {
 
 /// \param ir IR `eng.tiled-ir` con capas de tile y tilesets.
 /// \param layerNames opcional; si se omite, combina todas las capas visibles.
-export function cookCollision({ ir, layerNames = null }) {
+/// \param plan cook-plan opcional; sus reglas `collider: true` y los objetos de
+///        tipo collider/door generan shapes rectangulares además de la máscara.
+export function cookCollision({ ir, layerNames = null, plan = null }) {
 	const width = ir.map.width | 0;
 	const height = ir.map.height | 0;
 	if (width <= 0 || height <= 0) return null;
@@ -54,7 +57,15 @@ export function cookCollision({ ir, layerNames = null }) {
 			}
 		}
 	}
-	return { width, height, cells, solid };
+	const logic = collectLogicObjects(ir, plan ?? {});
+	const shapes = logic.objects
+		.filter((object) => object.kind === 'Collider' || object.kind === 'Door')
+		.map((object) => ({
+			x: Math.round(object.x), y: Math.round(object.y),
+			w: Math.max(1, Math.round(object.w)), h: Math.max(1, Math.round(object.h)),
+			material: 1,
+		}));
+	return { width, height, cells, solid, shapes };
 }
 
 export function collisionHeader(name, collision) {
@@ -68,6 +79,27 @@ export function collisionHeader(name, collision) {
 	for (let i = 0; i < collision.cells.length; i += 16) {
 		const row = [...collision.cells.subarray(i, i + 16)].map((v) => String(v)).join(', ');
 		lines.push(`\t${row},`);
+	}
+	lines.push('};');
+	lines.push('');
+	return lines.join('\n');
+}
+
+/// Cabecera C de shapes rectangulares de colisión (coordenadas de mundo).
+/// \param name nombre del array generado.
+/// \param collision salida de `cookCollision`.
+/// \returns {string} contenido de `collision_shapes.h`.
+export function collisionShapesHeader(name, collision) {
+	const shapes = collision.shapes ?? [];
+	const lines = [
+		'// Shapes de colisión de objetos generadas por tools/tiled/cook-collision.mjs.',
+		'#pragma once',
+		'#include <eng/map/collision.hpp>',
+		`#define TILED_COLLISION_SHAPE_COUNT ${shapes.length}u`,
+		`static const eng::map::CollisionShapeView ${name}[TILED_COLLISION_SHAPE_COUNT] = {`,
+	];
+	for (const shape of shapes) {
+		lines.push(`\t{${shape.x}, ${shape.y}, ${shape.w}u, ${shape.h}u, ${shape.material}u, 0u},`);
 	}
 	lines.push('};');
 	lines.push('');

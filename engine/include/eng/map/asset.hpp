@@ -97,6 +97,11 @@ public:
 		if (version == kMapBundleVersionV2) {
 			if (!has(read_be32(m_data, 36), static_cast<u32>(visual_count()) * 2u)) return false;
 			if (!has(read_be32(m_data, 40), read_be32(m_data, 44))) return false;
+			const u32 anim_at = read_be32(m_data, 48);
+			const u32 anim_bytes = read_be32(m_data, 52);
+			if (anim_at != 0u || anim_bytes != 0u) {
+				if (!has(anim_at, anim_bytes) || anim_bytes < 4u) return false;
+			}
 		}
 		for (u16 i = 0u; i < layer_count(); ++i) {
 			const u32 at = layers_offset + static_cast<u32>(i) * kMapLayerDescSize;
@@ -106,7 +111,7 @@ public:
 	}
 
 	[[nodiscard]] constexpr u16 version() const noexcept { return read_be16(m_data, 4); }
-	/// N?mero de `VisualId` del cat?logo (en v1 coincide con `tile_count`).
+	/// Número de `VisualId` del catálogo (en v1 coincide con `tile_count`).
 	[[nodiscard]] constexpr u16 visual_count() const noexcept {
 		return version() == kMapBundleVersionV2 ? read_be16(m_data, 18) : tile_count();
 	}
@@ -126,6 +131,14 @@ public:
 		return read_be16(m_data, read_be32(m_data, 36) + visual * 2u);
 	}
 	[[nodiscard]] constexpr u32 bank_bytes() const noexcept { return read_be32(m_data, 20); }
+	/// Chunk opcional de tablas de animación; vacío en v1 o si no existe.
+	[[nodiscard]] constexpr Span<const u8> animation_chunk() const noexcept {
+		if (version() != kMapBundleVersionV2) return {};
+		const u32 at = read_be32(m_data, 48);
+		const u32 bytes = read_be32(m_data, 52);
+		if (at == 0u || bytes == 0u || !has(at, bytes)) return {};
+		return m_data.subspan(at, bytes);
+	}
 
 	/// Paleta en palabras Amiga `0x0RGB` (BE en el bundle).
 	[[nodiscard]] constexpr u16 palette_word(u16 index) const noexcept {

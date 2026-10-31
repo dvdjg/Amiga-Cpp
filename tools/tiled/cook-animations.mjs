@@ -611,7 +611,7 @@ export function cookAnimations({ ir, plan, paletteFile, planes, tile: requestedT
 				throw new Error(`${layerName(layer)}: capa ${layer.width}x${layer.height}, mapa ${width}x${height}`);
 			}
 			const occluders = occludersAbove(li);
-			const out = { name: layerName(layer), cells: new Array(width * height).fill(null) };
+			const out = { name: layerName(layer), width, height, cells: new Array(width * height).fill(null) };
 			for (let y = 0; y < height; ++y) {
 				for (let x = 0; x < width; ++x) {
 					const gid = layer.data?.cells?.[y * width + x] ?? 0;
@@ -643,7 +643,7 @@ export function cookAnimations({ ir, plan, paletteFile, planes, tile: requestedT
 			const policy = objectPolicy[layerName(layer)];
 			if (policy !== 'overlay' && policy !== 'animated' && policy !== 'live' && !animObjects.has(layerName(layer))) continue;
 			const suppressed = staticOverlapCells(li);
-			const out = { name: layerName(layer), cells: new Array(width * height).fill(null) };
+			const out = { name: layerName(layer), width, height, cells: new Array(width * height).fill(null) };
 			for (const object of layer.objects ?? []) {
 				if (object.gid == null) continue;
 				if (policy !== 'live' && !tileHasAnimation(ir, object.gid) && !animObjects.has(layerName(layer))) continue;
@@ -713,7 +713,7 @@ export function cookAnimations({ ir, plan, paletteFile, planes, tile: requestedT
 	// no la trate como un cluster de animación.
 	let coverLayerIndex = 0xffff;
 	if (coverCells.length !== 0) {
-		const coverLayer = { name: 'Covers', cells: new Array(width * height).fill(null) };
+		const coverLayer = { name: 'Covers', width, height, cells: new Array(width * height).fill(null) };
 		for (const cover of coverCells) {
 			const key = `cover:${cover.x},${cover.y}`;
 			const frames = [{ gid: 0, ticks: 0 }];
@@ -1027,6 +1027,20 @@ export function cookAnimations({ ir, plan, paletteFile, planes, tile: requestedT
 		sheetBytes: sheet.length,
 		maskBytes: masks.length,
 		fused: groupMeta.filter((group) => group.pixel_width !== 0).length,
+		tables: {
+			groups: groupMeta,
+			cells: sparse,
+			layers: layers.map((l) => ({
+				width: l.width, height: l.height, wrap_x: l.width, wrap_y: l.height,
+				cells: l.cells.map((c) => (c == null ? 0 : c.group + 1)),
+			})),
+			frame_stride: frameStride,
+			mask_stride: maskStride,
+			tile,
+			planes: p,
+			frame_count: frameCursor,
+		},
+		tableBytes: 0,
 	};
 }
 

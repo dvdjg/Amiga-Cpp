@@ -21,6 +21,8 @@
 #include <eng/graphics/bob.hpp>
 
 #include <eng/graphics/frame_plan.hpp>
+#include <eng/core/data/byte_order.hpp>
+#include <eng/core/util/array.hpp>
 
 namespace eng::playfield {
 
@@ -88,11 +90,13 @@ struct TileAnimationCellView {
 /// Capa de overlay animada: celdas `group + 1` (0 = vacío). `wrap_x/y` en
 /// celdas; 0 = borde acotado (se usa clamp al dibujar).
 struct TileAnimationLayerView {
-	const u16* cells = nullptr;
+	const u16* cells = nullptr; ///< mapa nativo; null si `cells_be` es la fuente.
 	u16 width = 0u;
 	u16 height = 0u;
 	u16 wrap_x = 0u;
 	u16 wrap_y = 0u;
+	/// Mapa BE del bundle (`width*height*2`); si no está vacío tiene prioridad.
+	eng::Span<const eng::u8> cells_be {};
 };
 
 /// Resultado de un parche de animación, para telemetría y diagnóstico de carga.
@@ -170,6 +174,37 @@ public:
 		clear_schedule();
 		m_tick = 0u;
 		m_primed = false;
+	}
+
+	/// Configura el animador desde las tablas BE de un `MapBundle` v2. Copia
+	/// grupos/capas/celdas a almacenamiento interno; los mapas de celdas BE y
+	/// los bancos Chip permanecen como vistas no propietarias.
+	/// \tparam Asset vista con `valid()`, `group_count()`, `layer_count()`,
+	///         `cell_count()`, `group(i)`, `layer(i)`, `cell(i)`, `frame_stride()`,
+	///         `mask_stride()`, `planes()` y `tile()`.
+	/// \param asset tablas de animación; debe sobrevivir al animador.
+	/// \param sheet banco planar de frames en Chip.
+	/// \param masks banco de máscaras en Chip.
+	/// \return `true` si las tablas caben y `configured()` valida el resultado.
+	template <class Asset>
+	bool configure_asset(const Asset& asset,
+			     eng::ChipView<eng::PatternTag> sheet,
+			     eng::ChipView<eng::MaskTag> masks) noexcept {
+		if (!asset.valid() || asset.group_count() > kTileAnimationMaxGroups ||
+		    asset.layer_count() > kTileAnimationMaxLayers ||
+		    asset.cell_count() > kTileAnimationMaxCells ||
+		    asset.frame_stride() > 0xffffu || asset.mask_stride() > 0xffffu) {
+			return false;
+		}
+		for (u16 i = 0u; i < asset.group_count(); ++i) m_group_storage[i] = asset.group(i);
+		for (u16 i = 0u; i < asset.layer_count(); ++i) m_layer_storage[i] = asset.layer(i);
+		for (u16 i = 0u; i < asset.cell_count(); ++i) m_cell_storage[i] = asset.cell(i);
+		configure(eng::Span<const TileAnimationGroupView> {m_group_storage.data(), asset.group_count()},
+			  eng::Span<const TileAnimationLayerView> {m_layer_storage.data(), asset.layer_count()},
+			  eng::Span<const TileAnimationCellView> {m_cell_storage.data(), asset.cell_count()},
+			  sheet, masks, u16(asset.frame_stride()),
+			  u16(asset.mask_stride()), asset.planes(), asset.tile());
+		return configured();
 	}
 
 	[[nodiscard]] constexpr bool configured() const noexcept {
@@ -472,13 +507,13 @@ public:
 		u16 remaining = gh;   // filas que faltan por dibujar
 		s16 ry = static_cast<s16>(ring_y); // línea del anillo del segmento
 		while (remaining > 0u) {
-			const u16 seg = static_cast<u16>(static_cast<u32>(ry) + remaining > ring_height
+			const u16 seg = static_cast<u16>(u32(ry) + remaining > ring_height
 				? ring_height - static_cast<u16>(ry) : remaining); // filas hasta la costura o el final
 			// Offsets en bytes (sin aritmética de punteros): frame + fila del
 			// segmento; `BlitPtr` los aplica sobre la vista Chip del sheet/máscara.
-			const u32 sheet_off = frame_base + static_cast<u32>(first_row) * source_row_bytes;
-			const u32 mask_off = mask_base + static_cast<u32>(first_row) * source_row_bytes;
-			const u32 dest_off = static_cast<u32>(ry) * planes * target.row_bytes + (x >> 3u);
+			const u32 sheet_off = frame_base + u32(first_row) * source_row_bytes;
+			const u32 mask_off = mask_base + u32(first_row) * source_row_bytes;
+			const u32 dest_off = u32(ry) * planes * target.row_bytes + (x >> 3u);
 			const graphics::BlitPtr source_ptr {m_sheet, static_cast<s32>(sheet_off)};
 			const graphics::BlitPtr mask_ptr {m_masks, static_cast<s32>(mask_off)};
 			const graphics::BlitPtr dest_ptr {target.planes, static_cast<s32>(dest_off)};
@@ -496,8 +531,8 @@ public:
 					static_cast<u8>(planes), target.row_bytes, 0u);
 				mark_bob_screen(job, ry, first_row, seg, ring_height, target.height);
 				if (!plan.commit_blit_job()) return false;
-				remaining = static_cast<u16>(remaining - seg);
-				first_row = static_cast<u16>(first_row + seg);
+				remaining = u16(remaining - seg);
+				first_row = u16(first_row + seg);
 				ry = 0;
 				continue;
 			}
@@ -531,8 +566,8 @@ public:
 			job.descending = false;
 			mark_bob_screen(job, ry, first_row, seg, ring_height, target.height);
 			if (!plan.commit_blit_job()) return false;
-			remaining = static_cast<u16>(remaining - seg);
-			first_row = static_cast<u16>(first_row + seg);
+			remaining = u16(remaining - seg);
+			first_row = u16(first_row + seg);
 			ry = 0;
 		}
 		return true;
@@ -554,7 +589,7 @@ public:
 	/// Grupo de una celda (`0` = vacío), con wrap o clamp según la capa.
 	[[nodiscard]] static u16 cell_group(const TileAnimationLayerView& layer,
 					    s32 x, s32 y) noexcept {
-		if (layer.cells == nullptr || layer.width == 0u || layer.height == 0u) return 0u;
+		if ((layer.cells == nullptr && layer.cells_be.empty()) || layer.width == 0u || layer.height == 0u) return 0u;
 		if (layer.wrap_x != 0u) {
 			const s32 w = static_cast<s32>(layer.wrap_x);
 			while (x >= w) x -= w;
@@ -565,6 +600,11 @@ public:
 			while (y >= h) y -= h;
 			while (y < 0) y += h;
 		} else if (y < 0 || y >= static_cast<s32>(layer.height)) return 0u;
+		const u32 at = (u32(y) * layer.width + u32(x)) * 2u;
+		if (!layer.cells_be.empty()) {
+			if (at + 2u > layer.cells_be.size()) return 0u;
+			return u16((u16(layer.cells_be[at]) << 8u) | layer.cells_be[at + 1u]);
+		}
 		return layer.cells[static_cast<u32>(y) * layer.width + static_cast<u32>(x)];
 	}
 
@@ -589,6 +629,9 @@ private:
 		const s32 bottom = y + rows;
 		job.bob_bottom = bottom < target_height ? static_cast<u16>(bottom) : target_height;
 	}
+	eng::util::Array<TileAnimationGroupView, kTileAnimationMaxGroups> m_group_storage {};
+	eng::util::Array<TileAnimationCellView, kTileAnimationMaxCells> m_cell_storage {};
+	eng::util::Array<TileAnimationLayerView, kTileAnimationMaxLayers> m_layer_storage {};
 	eng::Span<const TileAnimationGroupView> m_groups {};
 	eng::Span<const TileAnimationLayerView> m_layers {};
 	eng::Span<const TileAnimationCellView> m_cells {};
