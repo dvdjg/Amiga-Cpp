@@ -14,7 +14,7 @@ Efectos de escena **sin asignaciones dinámicas**: escriben en el `FramePlan` o 
 
 | Efecto | Qué hace |
 |---|---|
-| `PaletteCycleEffect` (`effects/palette_cycle.hpp:43`) | Rota un **tramo** de color: `configure(PaletteCycleRange)` (`:50`), `update(frame_index)` (`:70`) avanza la fase, `apply(source, destination)` (`:79`) copia aplicando la rotación (sin modificar la paleta original — el motor es *retained-mode*), `bind_source(source)` (`:100`) liga la fuente y produce su propia paleta runtime (aportada al plan en `apply_into`). |
+| `PaletteCycleEffect` (`effects/palette_cycle.hpp:56`) | Ciclo de color en dos modos: **tramo circular** con `configure(PaletteCycleRange)`, o **secuencias por índice** con `set_sequence(destination, source_indices, speed_frames)` (`:98`), donde cada registro tiene sus índices fuente, ritmo y número de pasos independientes. `update(frame_index)` avanza el estado, `apply(source, destination)` (`:152`) copia aplicando el modo activo (sin modificar la paleta original — el motor es *retained-mode*), `clear_sequences()` vuelve al tramo, `bind_source(source)` liga la fuente y produce la paleta runtime aportada al `FramePlan` en `apply_into`. |
 | `PaletteTransitionEffect` (`effects/palette_transition.hpp:45`) | Fundido **`from` → `to`**: `configure(range)` (`:51`), `bind(from, to)` (`:72`), `update(frame_index)` (`:80`) calcula `num/den` (triangular si `ping_pong`, o `0..den` y se queda). `runtime_palette()` (`:98`) da la paleta derivada. |
 
 Volver al [índice de `graphics/`](README.md) · [Referencia](../README.md) · [manual](../../README.md).

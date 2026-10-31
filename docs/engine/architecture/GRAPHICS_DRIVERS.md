@@ -56,11 +56,7 @@ El coste por linea empieza en `engine/include/eng/graphics/copper/timeline.hpp`.
 `CopperTimeline` cuenta waits y moves por linea, marca las lineas visibles que
 superan un presupuesto conservador de H-BLANK y alimenta `ScheduleReport`.
 
-El primer efecto reusable esta en
-`engine/include/eng/graphics/effects/palette_cycle.hpp`. `PaletteCycleEffect`
-rota un tramo de paleta fisica sin tocar bitplanes; la demo
-`demos/techniques/amiga/effects/040_palette_cycle_effect` lo valida con captura y `runStatus.detail`.
-Su hermano `PaletteTransitionEffect` (`effects/palette_transition.hpp`) hace un
+El primer efecto reusable esta en `engine/include/eng/graphics/effects/palette_cycle.hpp`. `PaletteCycleEffect` rota un tramo de paleta fisica sin tocar bitplanes o, con `set_sequence`, da a cada registro su propia secuencia de indices fuente, velocidad y numero de pasos (agua, fuego y flores independientes con un unico efecto); la demo `demos/techniques/amiga/effects/040_palette_cycle_effect` lo valida con captura y `runStatus.detail`.Su hermano `PaletteTransitionEffect` (`effects/palette_transition.hpp`) hace un
 **fundido/transicion** entre dos paletas cocinadas (fundir a negro = transicion a una
 paleta de ceros) reutilizando `eng::util::palette_lerp`/`palette_scale`; la misma demo lo
 compone con el ciclo (parches `COLOR01..07` y `COLOR16..31` en el mismo plan). Para
