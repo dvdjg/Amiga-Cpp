@@ -1,6 +1,6 @@
 # 207 - Beginning Fields con capas vivas animadas
 
-> **Estado vigente 2026-10-31:** visita completa **49,45 fps** con `LevelPresenter` externo + `LevelFramePass`; 143.442 ciclos/frame y 1,011 campos. La fogata se precompone como BOB opaco y se anima también durante el scroll; agua y flores se recuperan juntas en cada parada con presupuesto 3. El scroll puro mide **49,94 fps**. Las cifras 39,90/44,09 de las secciones siguientes son históricas.
+> **Estado vigente 2026-10-31:** visita completa **49,51 fps** con `LevelPresenter` externo + `LevelFramePass`; 143.290 ciclos/frame y 1,010 campos. La fogata se precompone como BOB opaco y se anima también durante el scroll; agua y flores se recuperan juntas en cada parada con presupuesto 3. El scroll puro mide **49,94 fps**. Las cifras 39,90/44,09 de las secciones siguientes son históricas.
 
 Demo T5: la base se cuece sin las celdas de `Flowers`, `Water` y `Object Layer 1`. Agua y flores se parchean por Blitter en las paradas; la fogata se precompone como BOB opaco para animarse también durante el scroll. La cámara recorre todo el mapa con paradas de 3 s. El contrato completo está en [`TILED_COOK_PLAN.md`](../../../../../docs/engine/architecture/TILED_COOK_PLAN.md).
 
@@ -53,11 +53,11 @@ La política de capas cambió para eliminar el parpadeo y el coste del parche:
 
 | Caso | fps | Ciclos/frame | Campos/frame |
 |---|---:|---:|---:|
-| Visita completa (BOB + paradas) | **49,45** | 143.442 | 1,011 |
+| Visita completa (BOB + paradas) | **49,45** | 143.290 | 1,011 |
 | Scroll puro (`DEMO_SCROLL_NOW=1`) | **49,94** | 142.058 | 1,001 |
 | Base sin capas vivas (`DEMO_NO_LIVE=1`) | 49,87 | 142.243 | 1,003 |
 
-La secuencia de 30 frames no muestra bandas ni parpadeo; la fogata cambia de frame (diff en la zona central). La visita completa se queda a 1,011 campos: le faltan ~1,4k ciclos para el campo exacto, no hay un defecto visual.
+La secuencia de 30 frames no muestra bandas ni parpadeo; la fogata cambia de frame (diff en la zona central). La visita completa se queda a 1,010 campos: le faltan ~1,4k ciclos para el campo exacto, no hay un defecto visual.
 - Perfil final: `rebuild_anim_visible` llega a **189k ciclos** una vez al entrar en una parada; la lista de candidatos cuesta 13–17k por pase y el grupo de la fogata (32×32, una celda) solo ~4,4k en `patch_exec`. El pico grande no es el cookie-cut por celda; el A/B de granularidad queda descartado.
 
 ## Medidas
