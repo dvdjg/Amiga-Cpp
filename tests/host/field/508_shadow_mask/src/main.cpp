@@ -3,6 +3,7 @@
 // No necesita backend: valida que una máscara keep cubre el destino y que
 // `ShadowMaskLayer::paint` encola un job por plano con el minterm sustractivo.
 
+#include <eng/level.hpp>
 #include <eng/map/shadow_layer.hpp>
 
 #include <cstdio>
@@ -63,6 +64,17 @@ int main() {
 	eng::graphics::FramePlan bad_plan;
 	ok &= check(!eng::map::ShadowMaskLayer::paint(bad_plan, target, wrong),
 		    "rechaza tamaño distinto");
+	eng::graphics::FramePlan shifted_plan;
+	ok &= check(!eng::map::ShadowMaskLayer::paint(shifted_plan, target, view, 4, 0),
+		    "rechaza src_x no alineado (usar paint_cpu)");
+
+	eng::Level level;
+	level.bind_shadow(view, 0, 0, eng::map::ShadowMaskRoute::Cpu);
+	const eng::LevelStats& stats = level.stats();
+	ok &= check(stats.shadow_route == eng::map::ShadowMaskRoute::Cpu &&
+			    stats.shadow_width == 32u && stats.shadow_height == 16u &&
+			    stats.shadow_bytes == 64u,
+		    "telemetría de sombra en LevelStats");
 
 	if (!ok) {
 		std::printf("HOST-508 FALLO\n");
