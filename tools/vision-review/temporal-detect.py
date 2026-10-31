@@ -73,6 +73,37 @@ def _is_motion(prev, curr, x, y, bs, search):
     return best < 0.10
 
 
+def _profile_shift(previous, current, max_shift):
+    """Desplazamiento vertical de `current` respecto a `previous` por perfiles de fila.
+
+    La correlación de fase falla con imágenes muy tramadas (dither/strips): el perfil
+    de medias por fila conserva la estructura vertical y permite estimar un paneo de
+    varias decenas de píxeles. Devuelve `(dy, score, zero_score)`; `dy` sigue el
+    convenio de `phaseCorrelate` (desplazamiento del contenido de `current`).
+    """
+    h, w = previous.shape
+    x0, x1 = w // 4, 3 * w // 4
+    a = previous[:, x0:x1].mean(axis=1)
+    b = current[:, x0:x1].mean(axis=1)
+    zero = float(np.mean(np.abs(a - b)))
+    best_shift, best_score = 0, zero
+    for shift in range(-max_shift, max_shift + 1):
+        if shift > 0:
+            av, bv = a[:h - shift], b[shift:]
+        elif shift < 0:
+            av, bv = a[-shift:], b[:h + shift]
+        else:
+            continue
+        if len(av) < h // 2:
+            continue
+        score = float(np.mean(np.abs(av - bv)))
+        if score < best_score:
+            best_shift, best_score = shift, score
+    if best_shift != 0 and best_score < zero * 0.95:
+        return best_shift, best_score, zero
+    return 0, best_score, zero
+
+
 def align_global_motion(frames, min_response=0.15):
     """Compensa paneos globales coherentes antes de buscar cambios locales.
 
@@ -88,13 +119,26 @@ def align_global_motion(frames, min_response=0.15):
     h, w = gray[0].shape
     pairs = []
     offsets = [(0.0, 0.0)]
+    method = "phase_correlation_translation"
     for previous, current in zip(gray, gray[1:]):
         (dx, dy), response = cv2.phaseCorrelate(previous, current)
-        pairs.append({"dx": round(float(dx), 3), "dy": round(float(dy), 3),
-                      "response": round(float(response), 4)})
-        if (not np.isfinite(dx) or not np.isfinite(dy) or not np.isfinite(response) or
-                response < min_response or abs(dx) > w / 4 or abs(dy) > h / 4):
-            return frames, {"applied": False, "reason": "unreliable_pair", "pairs": pairs}
+        reliable = (np.isfinite(dx) and np.isfinite(dy) and np.isfinite(response) and
+                    response >= min_response and abs(dx) <= w / 4 and abs(dy) <= h / 4)
+        pair = {"dx": round(float(dx), 3), "dy": round(float(dy), 3),
+                "response": round(float(response), 4)}
+        if not reliable:
+            shift, score, zero = _profile_shift(previous, current, max(8, h // 8))
+            pair.update({"profile_dy": int(shift), "profile_score": round(score, 4),
+                         "profile_zero": round(zero, 4)})
+            if shift == 0:
+                pairs.append(pair)
+                return frames, {"applied": False, "reason": "unreliable_pair", "pairs": pairs}
+            dx, dy = 0.0, float(shift)
+            pair["method"] = "profile_scan"
+            method = "profile_scan_translation"
+        else:
+            pair["method"] = "phase_correlation"
+        pairs.append(pair)
         ox, oy = offsets[-1]
         offsets.append((ox + float(dx), oy + float(dy)))
 
@@ -119,7 +163,7 @@ def align_global_motion(frames, min_response=0.15):
     aligned = [frame[y0:y1, x0:x1] for frame in aligned]
     return aligned, {
         "applied": True,
-        "method": "phase_correlation_translation",
+        "method": method,
         "pairs": pairs,
         "cumulative": [{"dx": round(x, 3), "dy": round(y, 3)} for x, y in offsets],
         "common_roi": {"x": x0, "y": y0, "w": x1 - x0, "h": y1 - y0},

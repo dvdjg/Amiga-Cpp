@@ -1,0 +1,8 @@
+{
+  "max_candidates": 0,
+  "max_blocks_low": 64,
+  "ignore_rois": [
+    { "x": 0, "y": 0, "w": 1024, "h": 32 }
+  ],
+  "note": "Demo 212: fondo DPF con scroll vertical de 1 linea/frame. El detector compensa la traslacion global (fase; dy~-1.6 px en la captura por paso) y deja 0 candidatos; los bloques SSIM bajos (46-49 medidos, tope 64) son el residuo del dither/strips del asset y del borde de la ventana tras la compensacion, no flicker. Captura de referencia: --sequence-step-frames 6. La ROI superior ignora el overlay del host (nombre/version/fps), que no forma parte del render Amiga."
+}

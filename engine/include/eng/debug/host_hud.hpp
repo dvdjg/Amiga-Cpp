@@ -5,6 +5,14 @@
 /// contador de frames renderizados y fps. Lo compone WinUAE en el lado host
 /// (`app.debug().text`) y no consume bitplanes ni DMA del Amiga.
 ///
+/// El coste **guest** de `tick` es una resta y una comparación por frame (~10-15
+/// ciclos; la división solo al cerrar la ventana de 1 s). `draw` cruza a la UaeLib
+/// del host (`support/gcc8_c_support.c:231`, `debug_cmd`) y esa llamada puede
+/// hacer perder un VBlank: no es coste de CPU emulada, es latencia del host. El
+/// camino recomendado es `tick` cada frame y `draw` a baja cadencia. `clear=false`
+/// no borra el texto anterior (la capa de texto del host no tiene fondo): úsalo
+/// solo si el overlay ya se limpia por otra vía.
+///
 /// Es la vía recomendada por `AGENTS.md` §0 y `API_ERGONOMICS.md` §6; las demos no
 /// duplican el formato ni el cálculo de fps.
 
@@ -39,8 +47,9 @@ public:
 	/// \param cycle_now reloj de ciclos PAL (`prof_clock()`); `0` desactiva el cálculo
 	///                  de fps y deja el último valor.
 	/// \param stats     línea opcional de telemetría propia; `nullptr`/vacío = sin línea.
-	/// \param clear     `true` limpia el overlay antes de escribir; `false` respeta el
-	///                  contenido previo (útil para añadir el HUD después de otra telemetría).
+	/// \param clear     `true` limpia el overlay antes de escribir; `false` no limpia
+	///                  (respeta otra telemetría, pero el texto anterior no se borra:
+	///                  la capa de texto del host no tiene fondo).
 	template <class DebugOverlay>
 	void draw(DebugOverlay& dbg, const char* name, const Version& version, eng::u32 frame,
 		  eng::u32 cycle_now, const char* stats = nullptr, bool clear = true) noexcept {
