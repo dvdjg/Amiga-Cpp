@@ -17,8 +17,10 @@
 #include <eng/debug/prof.hpp>
 #include <eng/debug/run_status.hpp>
 #include <eng/debug/version.hpp>
+#include <eng/field/level_presenter.hpp>
 #include <eng/field/tile_animation.hpp>
 #include <eng/field/xlimited_scene.hpp>
+#include <eng/graphics/map_sprite.hpp>
 #include <eng/platform/amiga/backend.hpp>
 
 #include <proto/exec.h>
@@ -219,6 +221,7 @@ enum class Fail : eng::u32 {
 	Scroll = 0x00020712u,
 	Blitter = 0x00020710u,
 	ComposeFrame = 0x00020711u,
+	Presenter = 0x00020717u,
 };
 
 volatile eng::u32 g_work_cycles = 0u; // CPU real del frame, sin espera de VBlank
@@ -237,8 +240,20 @@ struct DemoGame {
 	eng::Level::LayerView m_layer {};
 	playfield::TileAnimator animator {};
 
-	playfield::XlimitedScene<kScrollConsts, eng::Level::LayerView> scene {};
+	using Scene = playfield::XlimitedScene<kScrollConsts, eng::Level::LayerView>;
+	using Presenter = playfield::LevelPresenter<kScrollConsts, eng::amiga::AmigaBackend>;
+	struct FramePass final : playfield::LevelFramePass<Scene> {
+		DemoGame* game = nullptr;
+		explicit FramePass(DemoGame& owner) noexcept : game(&owner) {}
+		bool draw_actors(eng::graphics::FramePlan& plan, eng::Level&, Scene&) override;
+		bool after_actors(eng::graphics::FramePlan& plan, eng::Level&, Scene&,
+				  eng::Span<const eng::graphics::DirtyRect>) override;
+	};
+
+	Scene scene {};
 	playfield::XlimitedSceneConfigT<eng::Level::LayerView> scene_cfg {};
+	Presenter presenter {m_level, scene};
+	FramePass frame_pass {*this};
 	eng::graphics::FramePlan plan {};
 	eng::debug::HostHud host_hud {};
 	eng::playfield::TilePatchStats m_patch_stats {};      // acumulado para ENG_METRICS
@@ -249,6 +264,17 @@ struct DemoGame {
 	// (~91 celdas en la parada de la fogata). Dos arenas: 96 × 192 B = 18 KB
 	// para celdas de tile y 8 × 1,5 KB = 12 KB para sprites fusionados de hasta 8 celdas.
 	eng::graphics::MapCellSaveCacheSet<96u, 8u> m_cell_save {};
+	// La fogata se pinta como BOB opaco durante el scroll: cada frame se
+	// precompone una vez con el fondo estático de su celda y se copia con un
+	// solo blit, sin restore/recaptura por frame.
+	eng::Block<eng::BobTag, eng::MemoryKind::Chip> m_fire_frames {};
+	eng::graphics::Sprite m_fire_sprite {};
+	eng::graphics::MapSprite m_fire_map {};
+	eng::u16 m_fire_group = 0xffffu;
+	eng::u16 m_fire_cell_x = 0u;
+	eng::u16 m_fire_cell_y = 0u;
+	eng::u16 m_fire_w = 0u;
+	eng::u16 m_fire_h = 0u;
 	struct CameraStop {
 		eng::s16 x = 0;
 		eng::s16 y = 0;
@@ -270,7 +296,9 @@ struct DemoGame {
 	bool m_patch_busy = false;
 	eng::u8 m_hud_busy_frames = 0u; // frames seguidos con parche pendiente (tope de refresco del HUD)
 	eng::u16 m_hud_anim_group = 0u; // grupo que muestra el HUD en A= (fogata fusionada si existe)
-	bool m_install_dirty = true;
+	eng::u32 m_frame_index = 0u; ///< frame que ve el pase (tick de animación y cadencia del parche).
+	bool m_tour_paused = false; ///< cámara detenida en una parada; habilita el parche.
+	bool m_pass_failed = false; ///< el pase no pudo encolar el parche.
 
 	static constexpr eng::s16 wrap_camera(eng::s32 value, eng::s32 span) {
 		value %= span;
@@ -382,8 +410,8 @@ struct DemoGame {
 		constexpr eng::u32 kChipBytes = 256u * 1024u;
 #else
 		// 128K chip: anillo 69K + HUD 11,5K + save-under 30K (arena pequeña
-		// 96×192 B + arena grande 8×1,5 KB). Con 104K la reserva del save-under
-		// fallaba y las flores/agua no se parcheaban.
+		// 96×192 B + arena grande 8×1,5 KB) + frames precompuestos del BOB de
+		// la fogata (9 KB). Con 104K la reserva del save-under fallaba.
 		constexpr eng::u32 kChipBytes = 128u * 1024u;
 #endif
 		if (!backend.configure_memory({kChipBytes, 16u * 1024u, 0u})) {
@@ -422,19 +450,25 @@ struct DemoGame {
 			animator.set_layer_animation_enabled(layer, false);
 		}
 #endif
-		// A= del HUD: el grupo 0 puede ser una cobertura (1 frame). Mostrar el
-		// primer grupo con caja mayor que un tile, que es la fogata fusionada.
-		for (eng::u16 g = 0u; g < animator.group_count(); ++g) {
-			if (animator.group_pixel_width(g) > animator.tile()) {
-				m_hud_anim_group = g;
-				break;
-			}
+		// La fogata va como BOB (save-under propio): se excluye del parche de
+		// tiles y se localiza el grupo fusionado 32x32 de la capa 2.
+		if (!setup_fire_bob(backend)) {
+			eng::debug::mark_failed(g_eng_run_status, Fail::Animation);
+			return;
 		}
+#if defined(DEMO_NO_LIVE)
+		m_fire_group = 0xffffu;
+#else
+		animator.set_layer_animation_enabled(2u, false);
+#endif
 
 #if defined(DEMO_DEBUG_ONE_CELL)
 		animator.set_test_cell(kDebugCell);
 #endif
 		build_tour();
+#if defined(DEMO_SCROLL_NOW)
+		m_pause_frames = 0u; // diagnóstico: medir solo el tramo de scroll
+#endif
 #if defined(DEMO_DEBUG_ONE_CELL)
 		m_stop_index = 0u;
 		m_camera_x = m_stops[0].x;
@@ -510,6 +544,21 @@ struct DemoGame {
 			return;
 		}
 		animator.clear_changes();
+		// La fogata es un BOB opaco precompuesto: se pinta sobre la base ya
+		// compuesta, no la incluye `present_live_layers`.
+		if (!prepare_fire_frames(backend)) {
+			eng::debug::mark_failed(g_eng_run_status, Fail::Animation);
+			return;
+		}
+		plan.clear();
+		if (!draw_fire(plan)) {
+			eng::debug::mark_failed(g_eng_run_status, Fail::AnimationDraw);
+			return;
+		}
+		if (plan.blit_job_count() != 0u && !backend.execute_frame_plan(plan)) {
+			eng::debug::mark_failed(g_eng_run_status, Fail::Blitter);
+			return;
+		}
 #if defined(DEMO_DOUBLE_BUFFER)
 		// El fill/pre_scroll y el pase inicial de animaciones se hicieron en el
 		// ring de render; volcar el frame completo al display antes de presentar.
@@ -526,6 +575,11 @@ struct DemoGame {
 		}
 		m_compose_dirty = false;
 		scene.takeover(backend);
+		presenter.set_frame_pass(frame_pass);
+		presenter.track_camera(&m_camera_x, &m_camera_y);
+		// El parche y el scroll los conduce el presenter; la Copperlist solo se
+		// recompone cuando la cámara cambia o tras un flip.
+		presenter.set_compose_each_frame(false);
 		ready = true;
 		eng::debug::mark_ready(g_eng_run_status, kReadyDetail);
 	}
@@ -545,9 +599,10 @@ struct DemoGame {
 		return 0xFFu;
 	}
 
-	/// Política de presupuesto: durante el scroll no se parchea; en una parada
-	/// solo se anima la capa protagonista. El scroll queda a 50 fps y la fogata
-	/// conserva su animación a ~49 fps sin pagar flores/agua.
+	/// Política de presupuesto: durante el scroll no se parchea el bitmap (el
+	/// desplazamiento queda fluido y sin carrera con el haz); en una parada se
+	/// anima la capa protagonista. El parche durante scroll medía 43-47 fps con
+	/// picos de dos campos, por eso se excluye del camino caliente.
 	void apply_animation_budget(bool paused) {
 #if defined(DEMO_NO_LIVE)
 		(void)paused;
@@ -557,13 +612,164 @@ struct DemoGame {
 		animator.set_layer_animation_enabled(1u, false);
 		animator.set_layer_animation_enabled(2u, false);
 		if (paused) {
-			const eng::u8 focus = focused_layer();
-			if (focus < 3u) animator.set_layer_animation_enabled(focus, true);
+			// En una parada se recuperan TODAS las capas de tiles vivas; la
+			// fogata (2) va como BOB y no entra en este parche.
+			animator.set_layer_animation_enabled(0u, true);
+			animator.set_layer_animation_enabled(1u, true);
 		}
 #if defined(DEMO_DISABLE_LAYER)
 		animator.set_layer_animation_enabled(DEMO_DISABLE_LAYER, false);
 #endif
 #endif
+	}
+
+	/// Localiza el grupo de la fogata (capa 2, mayor que un tile) y prepara su
+	/// save-under. El grupo se pinta como BOB, fuera del parche de tiles.
+	bool setup_fire_bob(eng::amiga::AmigaBackend& backend) {
+		for (eng::u16 g = 0u; g < animator.group_count(); ++g) {
+			if (animator.group_layer(g) != 2u) continue;
+			if (animator.group_pixel_width(g) <= animator.tile() ||
+			    animator.group_pixel_height(g) <= animator.tile()) continue;
+			m_fire_group = g;
+			break;
+		}
+		if (m_fire_group == 0xffffu) return false;
+		const playfield::TileAnimationGroupView& grp = animator.group(m_fire_group);
+		if (grp.first_cell >= animator.cell_count()) return false;
+		const playfield::TileAnimationCellView& cell = animator.cell(grp.first_cell);
+		m_fire_cell_x = cell.x;
+		m_fire_cell_y = cell.y;
+		m_fire_w = animator.group_pixel_width(m_fire_group);
+		m_fire_h = animator.group_pixel_height(m_fire_group);
+		if (m_fire_w < 16u || (m_fire_w & 15u) != 0u || m_fire_h == 0u) return false;
+		m_hud_anim_group = m_fire_group;
+		// Reservar antes de que la escena fragmente el pool Chip.
+		const eng::u16 pre_words = static_cast<eng::u16>(m_fire_w / 16u + 1u);
+		const eng::u16 pre_row_bytes = static_cast<eng::u16>(pre_words * 2u);
+		const eng::u32 frame_bytes = static_cast<eng::u32>(pre_row_bytes) *
+					     m_fire_h * animator.plane_count();
+		m_fire_frames = backend.memory_manager().chip().reserve<eng::BobTag>(
+			frame_bytes * grp.frame_count, 16u);
+		return m_fire_frames.valid();
+	}
+
+	/// Resuelve la posición del BOB de la fogata en el anillo actual.
+	[[nodiscard]] bool fire_target(eng::u16& target_x, eng::u16& ring_y) const noexcept {
+		const eng::s32 wx = static_cast<eng::s32>(m_fire_cell_x) * kTile;
+		const eng::s32 wy = static_cast<eng::s32>(m_fire_cell_y) * kTile;
+		eng::s32 camx = scene.bg().mapposx() % kMapW;
+		if (camx < 0) camx += kMapW;
+		eng::s32 camy = scene.bg().mapposy() % kMapH;
+		if (camy < 0) camy += kMapH;
+		eng::s32 sx = wx - camx;
+		if (sx < 0) sx += kMapW;
+		if (sx + static_cast<eng::s32>(m_fire_w) > kViewportW) return false;
+		eng::s32 sy = wy - camy - static_cast<eng::s32>(kTile);
+		if (sy < 0) sy += kMapH;
+		if (sy + static_cast<eng::s32>(m_fire_h) > kFieldH) return false;
+		const eng::s32 dh = static_cast<eng::s32>(scene.bg().display_height());
+		eng::s32 ry = static_cast<eng::s32>(scene.bg().display_offset()) + sy;
+		if (ry >= dh) ry -= dh;
+		target_x = static_cast<eng::u16>(wx);
+		ring_y = static_cast<eng::u16>(ry);
+		return true;
+	}
+
+	/// Precompone cada frame de la fogata sobre el fondo estático de su celda.
+	/// El resultado es un BOB opaco: en runtime solo se copia, sin restore ni
+	/// recaptura, y el scroll mueve sus píxeles junto con el anillo.
+	bool prepare_fire_frames(eng::amiga::AmigaBackend& backend) {
+		if (m_fire_group == 0xffffu) return true;
+		const playfield::TileAnimationGroupView& grp = animator.group(m_fire_group);
+		if (grp.frame_stride == 0u || grp.mask_stride == 0u ||
+		    (grp.flags & playfield::kTileAnimationFlagInterleaved) != 0u ||
+		    grp.frame_count == 0u) {
+			return false;
+		}
+		eng::u16 tx = 0u, ry = 0u;
+		if (!fire_target(tx, ry)) {
+			m_fire_group = 0xffffu; // parada de diagnóstico fuera del fuego
+			return true;
+		}
+		const auto context = scene.sprite_context();
+		const auto& target = context.targets[0];
+		const eng::u16 planes = animator.plane_count();
+		const eng::u16 source_row_bytes = static_cast<eng::u16>((m_fire_w / 16u) * 2u);
+		const eng::u32 source_plane_stride = static_cast<eng::u32>(source_row_bytes) * m_fire_h;
+		const eng::u16 pre_words = static_cast<eng::u16>(m_fire_w / 16u + 1u);
+		const eng::u16 pre_row_bytes = static_cast<eng::u16>(pre_words * 2u);
+		const eng::u32 frame_bytes =
+			static_cast<eng::u32>(pre_row_bytes) * m_fire_h * planes;
+		const eng::u32 total = frame_bytes * grp.frame_count;
+		if (!m_fire_frames.valid() || m_fire_frames.size() < total) return false;
+		const auto out = m_fire_frames.view;
+		for (eng::u32 i = 0u; i < total; ++i) out[i] = 0u;
+		const eng::u32 target_row = target.bitmap_row_bytes();
+		const eng::u32 source_row = grp.sheet_offset;
+		const eng::u32 mask_row = grp.mask_offset;
+		for (eng::u8 f = 0u; f < grp.frame_count; ++f) {
+			const eng::u32 frame_base = source_row + eng::u32(f) * grp.frame_stride;
+			const eng::u32 mask_base = mask_row + eng::u32(f) * grp.mask_stride;
+			const eng::u32 out_base = eng::u32(f) * frame_bytes;
+			for (eng::u16 p = 0u; p < planes; ++p) {
+				const eng::u8* plane = target.plane_address(p).ptr();
+				const eng::u8* source = g_anim_sheet + frame_base +
+							static_cast<eng::u32>(p) * source_plane_stride;
+				const eng::u8* mask = g_anim_masks + mask_base;
+				for (eng::u16 y = 0u; y < m_fire_h; ++y) {
+					const eng::u8* bg_row = plane +
+						eng::u32((ry + y) % target.height) * target_row;
+					const eng::u8* src_row = source + eng::u32(y) * source_row_bytes;
+					const eng::u8* mask_src = mask + eng::u32(y) * source_row_bytes;
+					for (eng::u16 x = 0u; x < m_fire_w; ++x) {
+						const eng::u32 sx = (eng::u32(tx) + x) % target.width;
+						const bool bg = ((bg_row[sx >> 3u] >> (7u - (sx & 7u))) & 1u) != 0u;
+						const bool m = ((mask_src[x >> 3u] >> (7u - (x & 7u))) & 1u) != 0u;
+						const bool s = ((src_row[x >> 3u] >> (7u - (x & 7u))) & 1u) != 0u;
+						if (!(m ? s : bg)) continue;
+						const eng::u32 at = out_base +
+								    (eng::u32(y) * planes + p) * pre_row_bytes +
+								    (x >> 3u);
+						out[at] = static_cast<eng::u8>(out[at] | (0x80u >> (x & 7u)));
+					}
+				}
+			}
+		}
+		eng::graphics::Bob bob {};
+		bob.sheet = m_fire_frames.mem_view();
+		bob.width = m_fire_w;
+		bob.height = m_fire_h;
+		bob.planes = static_cast<eng::u8>(planes);
+		bob.frame_count = grp.frame_count;
+		bob.frame_stride = frame_bytes;
+		bob.layout = eng::graphics::BobLayout::Interleaved;
+		bob.draw = eng::graphics::BobDraw::Opaque;
+		bob.sheet_row_bytes = pre_row_bytes;
+		m_fire_sprite = eng::graphics::Sprite {bob, total, 0u};
+		m_fire_map.sprite = m_fire_sprite;
+		m_fire_map.world_x = static_cast<eng::s16>(m_fire_cell_x * kTile);
+		m_fire_map.world_y = static_cast<eng::s16>(m_fire_cell_y * kTile);
+		m_fire_map.footprint_w = m_fire_w;
+		m_fire_map.footprint_h = m_fire_h;
+		return true;
+	}
+
+	/// Copia el frame actual del BOB opaco de la fogata en el plan del pase.
+	bool draw_fire(eng::graphics::FramePlan& frame_plan) {
+		if (m_fire_group == 0xffffu) return true;
+		// En paradas de agua/flores/recorrido el presupuesto va al parche; la
+		// fogata conserva su último frame. En scroll y en su parada sí anima.
+		if (m_tour_paused && focused_layer() != 2u) return true;
+		eng::u16 tx = 0u, ry = 0u;
+		if (!fire_target(tx, ry)) return true;
+		const auto context = scene.sprite_context();
+		const auto& target = context.targets[0];
+		const auto view = scene.map_sprite_view(target.width, target.height);
+		m_fire_map.frame = animator.frame_of(m_fire_group);
+		// El scroll mueve el bloque opaco con el anillo; solo hay que
+		// reescribirlo cuando cambia el frame de arte. Sin force, el BOB no
+		// paga una copia por píxel desplazado.
+		return m_fire_map.draw(frame_plan, target, view, false);
 	}
 
 #if defined(DEMO_DEBUG_ONE_CELL)
@@ -687,23 +893,123 @@ struct DemoGame {
 	}
 #endif
 
+	/// Pase de capas vivas: restaura/captura save-under y encola solo los
+	/// cambios del tick actual. El presenter ejecuta el plan después del pase.
+	bool draw_patch_pass(eng::graphics::FramePlan& frame_plan) {
+		DEMO_PROF_BEGIN(1u);
+		// El parche anota la caja de pantalla de los BOBs con el origen del
+		// anillo ya desplazado por `advance_layer`.
+		animator.set_display_offset(static_cast<eng::u16>(scene.bg().display_offset()));
+		m_patch_busy = false;
+		frame_plan.clear();
+		// Tope del parche: 8 jobs por frame = el grupo mayor (4 celdas con máscara
+		// variable × restore+frame; la captura inicial sustituye al restore, no
+		// suma). Las celdas de silueta fija (agua) cuestan un blit. Con 6 el
+		// grupo de 4 no cabe nunca y `pass_deferred` no termina; con 12 medido
+		// peor: más jobs por frame suben el pico sin reducir el trabajo total.
+		frame_plan.set_blit_budget_limits({16384, 65536, static_cast<eng::u16>(m_tour_paused ? 3u : 2u), static_cast<eng::u16>(m_tour_paused ? 3u : 2u)});
+		// La fogata (BOB) se captura y pinta cada frame; el parche de tiles solo
+		// actúa en parada. El límite 12 deja sitio a sus 2-3 jobs.
+		if (!draw_fire(frame_plan)) {
+			m_pass_failed = true;
+			DEMO_PROF_END(1u);
+			return false;
+		}
+		// Parche solo en parada: durante el scroll los picos del parche rompen la
+		// cadencia (43-47 fps) y compiten con el haz en buffer único.
+		const bool patch_now = m_tour_paused &&
+			((m_frame_index % kScrollPatchPeriod) == 0u);
+		if (patch_now) {
+#if defined(DEMO_BLIT_STATS) || defined(ENG_METRICS)
+			m_patch_stats = {};
+#if defined(DEMO_NO_PATCH)
+			const bool patch_ok = true;
+#else
+			const bool patch_ok = scene.patch_animations(
+				frame_plan, 0u, m_cell_save, &m_patch_stats);
+#endif
+#else
+#if defined(DEMO_NO_PATCH)
+			const bool patch_ok = true;
+#else
+			const bool patch_ok = scene.patch_animations(frame_plan, 0u, m_cell_save);
+#endif
+#endif
+			if (!patch_ok) {
+				m_pass_failed = true;
+				DEMO_PROF_END(1u);
+				return false;
+			}
+			if (frame_plan.blit_job_count() != 0u) m_last_patch_stats = m_patch_stats;
+			if constexpr (eng::debug::metrics_enabled) {
+				eng::debug::metrics.set(
+					eng::debug::Metric::TiledGroupsScanned, m_patch_stats.groups_scanned);
+				eng::debug::metrics.set(
+					eng::debug::Metric::TiledGroupsPatched, m_patch_stats.groups_patched);
+				eng::debug::metrics.set(
+					eng::debug::Metric::TiledGroupsDeferred, m_patch_stats.groups_deferred);
+				eng::debug::metrics.set(
+					eng::debug::Metric::TiledCellsPatched, m_patch_stats.cells_patched);
+				eng::debug::metrics.set(
+					eng::debug::Metric::TiledCellsCulled, m_patch_stats.cells_culled);
+				eng::debug::metrics.set(
+					eng::debug::Metric::TiledBaseRestores, m_patch_stats.base_restores);
+				if (m_patch_stats.groups_deferred != 0u) {
+					eng::debug::metrics.event(
+						eng::debug::Metric::TiledGroupsDeferred,
+						m_patch_stats.groups_deferred);
+				}
+			}
+		}
+#if defined(DEMO_DEBUG_ONE_CELL)
+		capture_debug_jobs(frame_plan);
+#endif
+		DEMO_PROF_END(1u);
+		if constexpr (eng::debug::metrics_enabled) {
+			frame_plan.finalize();
+			const eng::graphics::BlitBudget& b = frame_plan.blit_budget();
+			eng::debug::metrics.set(eng::debug::Metric::BlitJobs, b.jobs);
+			eng::debug::metrics.set(eng::debug::Metric::BlitWords, b.words);
+			eng::debug::metrics.set(eng::debug::Metric::BlitMaskedJobs, b.masked_jobs);
+			eng::debug::metrics.set(eng::debug::Metric::BlitCopyJobs, b.copy_jobs);
+		}
+#if defined(DEMO_BLIT_STATS)
+		frame_plan.finalize();
+		const eng::graphics::BlitBudget& budget = frame_plan.blit_budget();
+		DEMO_STAT_VALUE(0u, budget.jobs);
+		DEMO_STAT_VALUE(1u, budget.words);
+		DEMO_STAT_VALUE(2u, budget.masked_jobs);
+		DEMO_STAT_VALUE(3u, budget.copy_jobs);
+		DEMO_STAT_VALUE(4u, animator.group_count());
+		DEMO_STAT_VALUE(5u, animator.tick());
+		g_eng_frame_telemetry.frame = m_frame_index;
+		g_eng_frame_telemetry.blit_jobs = budget.jobs;
+		g_eng_frame_telemetry.blit_words = static_cast<eng::u16>(
+			budget.words > 0xffffu ? 0xffffu : budget.words);
+#endif
+		m_patch_busy = frame_plan.blit_job_count() != 0u;
+		return true;
+	}
+
 	void update(eng::amiga::AmigaBackend& backend, eng::GameContext& context) {
 		if (!ready) return;
 		m_update_start = eng::debug::DebugPeripheral::cycle_counter();
 		DEMO_PROF_FRAME();
 		eng::debug::metrics.begin_frame(context.frame.frame_index);
 		DEMO_PROF_BEGIN(0u);
-		plan.clear();
-		plan.set_blit_budget_limits({16384, 65536, 120, 512});
 		eng::s16 tour_dx = 0, tour_dy = 0;
 		update_tour(tour_dx, tour_dy);
-		const bool tour_paused = m_pause_frames != 0u;
-		apply_animation_budget(tour_paused);
+#if defined(DEMO_SCROLL_NOW)
+		m_pause_frames = 0u;
+#endif
+		m_tour_paused = m_pause_frames != 0u;
+		m_frame_index = context.frame.frame_index;
+		apply_animation_budget(m_tour_paused);
 		animator.set_tick(context.frame.frame_index);
 		// M de régimen: el primer frame de la parada incluye la pasada completa
 		// de llegada. Se mide, y desde el segundo frame se reinicia para que M
 		// describa el coste estable de la animación, no la transición.
-		if (tour_paused) {
+		if (m_tour_paused) {
 			if (m_pause_warmup == 2u) {
 				m_pause_warmup = 1u;
 			} else if (m_pause_warmup == 1u) {
@@ -713,136 +1019,34 @@ struct DemoGame {
 		} else {
 			m_pause_warmup = 0u;
 		}
-		if (!scene.update(plan, tour_dx, tour_dy, context.frame.frame_index)) {
+		m_pass_failed = false;
+		m_patch_busy = false;
+		presenter.frame(backend);
+		if (!presenter.last_frame_ok()) {
 			ready = false;
-			eng::debug::mark_failed(g_eng_run_status, Fail::Scroll);
+			eng::debug::mark_failed(g_eng_run_status,
+				m_pass_failed ? Fail::AnimationDraw : Fail::Presenter);
 			return;
 		}
-		if (plan.blit_job_count() != 0u && !backend.execute_frame_plan(plan)) {
-			ready = false;
-			eng::debug::mark_failed(g_eng_run_status, Fail::Blitter);
-			return;
-		}
-#if defined(DEMO_DOUBLE_BUFFER)
-		if (!scene.replicate_to_display(backend, plan)) {
-			ready = false;
-			eng::debug::mark_failed(g_eng_run_status, Fail::Blitter);
-			return;
-		}
-#endif
-		// Origen del anillo para que el parche anote la caja de pantalla de los
-		// BOBs; el ejecutor beam-safe espera a que el haz no la lea.
-		animator.set_display_offset(static_cast<eng::u16>(scene.bg().display_offset()));
-		DEMO_PROF_END(0u);
-		DEMO_PROF_BEGIN(1u);
-		plan.clear();
-		// Tope del parche: 8 jobs por frame = el grupo mayor (4 celdas con máscara
-		// variable × restore+frame; la captura inicial sustituye al restore, no
-		// suma). Las celdas de silueta fija (agua) cuestan un blit. Con 6 el
-		// grupo de 4 no cabe nunca y `pass_deferred` no termina; con 12 medido
-		// peor: más jobs por frame suben el pico sin reducir el trabajo total.
-		// El parche se ejecuta también durante el scroll: la política de capas
-		// deja activa solo la fogata (las flores/agua se quedan en su último
-		// frame) y el pase se repite cada `kScrollPatchPeriod` frames para que
-		// el fuego siga sin pagar la tabla de visibilidad en cada frame.
-		plan.set_blit_budget_limits({16384, 65536, 8, 8});
-		const bool patch_now = tour_paused &&
-			((context.frame.frame_index % kScrollPatchPeriod) == 0u);
-		if (patch_now) {
-#if defined(DEMO_BLIT_STATS) || defined(ENG_METRICS)
-			m_patch_stats = {};
-#if defined(DEMO_NO_PATCH)
-			const bool patch_ok = true;
-#else
-			const bool patch_ok = scene.patch_animations(plan, 0u, m_cell_save, &m_patch_stats);
-#endif
-#else
-#if defined(DEMO_NO_PATCH)
-			const bool patch_ok = true;
-#else
-			const bool patch_ok = scene.patch_animations(plan, 0u, m_cell_save);
-#endif
-#endif
-			if (!patch_ok) {
-				ready = false;
-				eng::debug::mark_failed(g_eng_run_status, Fail::AnimationDraw);
-				return;
-			}
-			// El HUD conserva las últimas estadísticas de un frame con trabajo:
-			// si este frame no cambió ninguna celda, B0/B1/B2 no debe parecer
-			// que el parche dejó de pintar.
-			if (plan.blit_job_count() != 0u) m_last_patch_stats = m_patch_stats;
-			if constexpr (eng::debug::metrics_enabled) {
-				eng::debug::metrics.set(eng::debug::Metric::TiledGroupsScanned, m_patch_stats.groups_scanned);
-				eng::debug::metrics.set(eng::debug::Metric::TiledGroupsPatched, m_patch_stats.groups_patched);
-				eng::debug::metrics.set(eng::debug::Metric::TiledGroupsDeferred, m_patch_stats.groups_deferred);
-				eng::debug::metrics.set(eng::debug::Metric::TiledCellsPatched, m_patch_stats.cells_patched);
-				eng::debug::metrics.set(eng::debug::Metric::TiledCellsCulled, m_patch_stats.cells_culled);
-				eng::debug::metrics.set(eng::debug::Metric::TiledBaseRestores, m_patch_stats.base_restores);
-				if (m_patch_stats.groups_deferred != 0u) {
-					eng::debug::metrics.event(
-						eng::debug::Metric::TiledGroupsDeferred, m_patch_stats.groups_deferred);
-				}
-			}
-		}
-
-#if defined(DEMO_DEBUG_ONE_CELL)
-		capture_debug_jobs(plan);
-#endif
-		DEMO_PROF_END(1u);
-		if constexpr (eng::debug::metrics_enabled) {
-			plan.finalize();
-			const eng::graphics::BlitBudget& b = plan.blit_budget();
-			eng::debug::metrics.set(eng::debug::Metric::BlitJobs, b.jobs);
-			eng::debug::metrics.set(eng::debug::Metric::BlitWords, b.words);
-			eng::debug::metrics.set(eng::debug::Metric::BlitMaskedJobs, b.masked_jobs);
-			eng::debug::metrics.set(eng::debug::Metric::BlitCopyJobs, b.copy_jobs);
-		}
-#if defined(DEMO_BLIT_STATS)
-		plan.finalize();
-		const eng::graphics::BlitBudget& budget = plan.blit_budget();
-		DEMO_STAT_VALUE(0u, budget.jobs);
-		DEMO_STAT_VALUE(1u, budget.words);
-		DEMO_STAT_VALUE(2u, budget.masked_jobs);
-		DEMO_STAT_VALUE(3u, budget.copy_jobs);
-		DEMO_STAT_VALUE(4u, animator.group_count());
-		DEMO_STAT_VALUE(5u, animator.tick());
-		g_eng_frame_telemetry.frame = context.frame.frame_index;
-		g_eng_frame_telemetry.blit_jobs = budget.jobs;
-		g_eng_frame_telemetry.blit_words = static_cast<eng::u16>(budget.words > 0xffffu ? 0xffffu : budget.words);
-#endif
-		m_patch_busy = plan.blit_job_count() != 0u;
-		DEMO_PROF_BEGIN(2u);
-		if (plan.blit_job_count() != 0u && !backend.execute_frame_plan(plan)) {
-			ready = false;
-			eng::debug::mark_failed(g_eng_run_status, Fail::Blitter);
-			return;
-		}
-#if defined(DEMO_DOUBLE_BUFFER)
-		if (!scene.replicate_to_display(backend, plan)) {
-			ready = false;
-			eng::debug::mark_failed(g_eng_run_status, Fail::Blitter);
-			return;
-		}
-		scene.flip();
-		m_compose_dirty = true;
-#endif
 #if defined(DEMO_DEBUG_ONE_CELL)
 		verify_debug_jobs();
 #endif
-		DEMO_PROF_END(2u);
+		DEMO_PROF_END(0u);
+#if defined(DEMO_BLIT_STATS)
+		const eng::graphics::BlitBudget& budget =
+			presenter.actor_plan().blit_budget();
+#endif
 		DEMO_PROF_BEGIN(3u);
 		// Con la cámara quieta y sin flip, la copperlist no cambia: el parche
 		// escribe en el bitmap, no en los registros de scroll. Recomponer cada
 		// frame era ~51k ciclos de CPU sin ningún trabajo visible.
 		if (m_compose_dirty || tour_dx != 0 || tour_dy != 0) {
-			if (!scene.compose()) {
+			if (!presenter.compose(backend)) {
 				ready = false;
 				eng::debug::mark_failed(g_eng_run_status, Fail::ComposeFrame);
 				return;
 			}
 			m_compose_dirty = false;
-			m_install_dirty = true;
 		}
 		DEMO_PROF_END(3u);
 		DEMO_PROF_BEGIN(4u);
@@ -853,6 +1057,9 @@ struct DemoGame {
 		// contador de frames/fps no quede congelado.
 		constexpr eng::u8 kHudMaxBusyFrames = 8u;
 		if ((context.frame.frame_index & 7u) == 0u) m_hud_pending = true;
+		// Durante el scroll el BOB de la fogata no deja margen para rehacer el
+		// texto del HUD; se refresca en las paradas, donde sí cabe.
+		if (!m_tour_paused) m_hud_pending = false;
 		if (m_patch_busy) {
 			if (m_hud_busy_frames < kHudMaxBusyFrames) ++m_hud_busy_frames;
 		} else {
@@ -897,16 +1104,22 @@ struct DemoGame {
 	}
 	void render(eng::amiga::AmigaBackend& backend, eng::GameContext& context) {
 		m_render_start = eng::debug::DebugPeripheral::cycle_counter();
-		if (ready && m_install_dirty) {
-			scene.install(backend);
-			m_install_dirty = false;
-		}
 		m_render_cycles = eng::debug::DebugPeripheral::cycle_counter() - m_render_start;
 		g_work_cycles = m_update_cycles + m_render_cycles;
 		if (g_work_cycles > g_work_max) g_work_max = g_work_cycles;
 		eng::debug::probe_when_ready(g_eng_run_status, context.frame.frame_index);
 	}
 };
+
+bool DemoGame::FramePass::draw_actors(eng::graphics::FramePlan& plan, eng::Level&, Scene&) {
+	return game->draw_patch_pass(plan);
+}
+
+bool DemoGame::FramePass::after_actors(eng::graphics::FramePlan& plan, eng::Level&, Scene&,
+				       eng::Span<const eng::graphics::DirtyRect>) {
+	(void)plan;
+	return true;
+}
 
 } // namespace
 

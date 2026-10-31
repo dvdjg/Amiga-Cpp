@@ -1,14 +1,14 @@
 # 207 - Beginning Fields con capas vivas animadas
 
-> **Estado vigente 2026-10-31:** visita completa 49,67 fps; parada de la fogata 49,92 fps. Las cifras 39,90/44,09 de las secciones siguientes son históricas; ver «Cierre 2026-10-31».
+> **Estado vigente 2026-10-31:** visita completa **49,45 fps** con `LevelPresenter` externo + `LevelFramePass`; 143.442 ciclos/frame y 1,011 campos. La fogata se precompone como BOB opaco y se anima también durante el scroll; agua y flores se recuperan juntas en cada parada con presupuesto 3. El scroll puro mide **49,94 fps**. Las cifras 39,90/44,09 de las secciones siguientes son históricas.
 
-Demo T5: la base se cuece sin las celdas de `Flowers`, `Water` y `Object Layer 1`; un `TileLayerStack` compone el frame actual de las tres capas vivas. La cámara recorre todo el mapa con paradas de 3 s y las celdas que cambian se parchean por Blitter en cada parada. El contrato completo está en [`TILED_COOK_PLAN.md`](../../../../../docs/engine/architecture/TILED_COOK_PLAN.md).
+Demo T5: la base se cuece sin las celdas de `Flowers`, `Water` y `Object Layer 1`. Agua y flores se parchean por Blitter en las paradas; la fogata se precompone como BOB opaco para animarse también durante el scroll. La cámara recorre todo el mapa con paradas de 3 s. El contrato completo está en [`TILED_COOK_PLAN.md`](../../../../../docs/engine/architecture/TILED_COOK_PLAN.md).
 
 ## Qué demuestra
 
 - Cook-plan validado: `Ground` es la base cocida; `Flowers`, `Water` y la fogata se emiten como overlays animados. `Road`, `Shadows`, `Object Shadows` y `RockSlopes_Auto` siguen cocidos por encima de las flores; el validador lo declara como aviso, no como error.
 - **Ninguna celda animada visible queda congelada.** Las 61 celdas de `Flowers` y las 155 de `Water` se animan. Cuando un **objeto opaco** de una capa superior (la banca junto a la fogata) cubre píxeles de una celda viva, el cooker emite una **capa de cobertura** con esos píxeles; el runtime la reestampa justo después de repintar la celda, así que el objeto sigue por encima del overlay. Las **sombras** cuentan para decidir si la celda se cuece (si la tapan casi entera, se conserva la sombra horneada) pero **no se reestampan**: reestampar el sprite de la sombra la convertía en un bloque sólido (la cuña oscura junto al tocón). El solape de borde ≤2 px se tolera. Las 7 celdas que quedan casi totalmente tapadas (<25 % de su silueta visible) se cuecen: su animación no se vería y ahorran celda viva, cobertura y jobs.
-- La visita empieza centrada en la fogata, pasa por agua y flores, recorre las cuatro esquinas y el centro, y vuelve a la fogata. Durante el desplazamiento no se parchean las capas vivas; en cada parada de 3 s sí se actualizan.
+- La visita empieza centrada en la fogata, pasa por agua y flores, recorre las cuatro esquinas y el centro, y vuelve a la fogata. Durante el desplazamiento la fogata se mueve y anima como BOB opaco; en cada parada de 3 s se recuperan **agua y flores juntas** mediante el parche de tiles.
 - `TileLayerStack` compone las celdas vivas y `XLimitedPlayfield::patch_animations` redibuja solo los grupos cuyo frame cambia. El overlay se coloca en la **columna de mundo** (`wx`) de su bloque base, no en la columna visible, y la visibilidad se decide con `sx`/`sy`.
 - `MapCellSaveCacheSet` guarda el fondo real: arena pequeña de 96 × 192 B (18 KB) para tiles y arena grande de 8 × 1,5 KB (12 KB) para sprites fusionados. Captura una vez, restaura antes del frame nuevo y libera la entrada al salir de la ventana. **El agua no la usa**: sus grupos tienen la misma máscara en todos los frames (`kTileAnimationFlagStableMask`), el cookie-cut conserva el fondo por sí solo y se repinta con un solo blit. Flores y fogata, con máscara variable, mantienen save-under.
 - **Fusión automática**: el cooker detecta clusters rectangulares de celdas contiguas con la misma cadencia y gids de un solo uso, y los emite como **un grupo de un sprite** (la fogata 2×2 pasa a 32×32). El runtime dibuja un blit enmascarado por segmento y un único save-under. La decisión no conoce la fogata: cualquier mapa que cumpla las reglas entra solo.
@@ -47,17 +47,17 @@ La paleta la genera el cooker a partir de la composición completa del mapa (inc
 
 La política de capas cambió para eliminar el parpadeo y el coste del parche:
 
-- **Scroll:** no se parchea ninguna capa viva; el movimiento es hardware y el frame vuelve a ~50 fps.
-- **Parada:** solo se anima la capa protagonista (fogata, agua o flores). Las demás conservan su último frame; no se repintan.
+- **Scroll:** la fogata es un BOB opaco precompuesto; el scroll mueve sus píxeles con el anillo y solo se reescribe cuando cambia el frame de arte. El scroll puro mide 49,94 fps.
+- **Parada:** se habilitan agua y flores a la vez; el parche reparte 3 jobs por frame y ambas capas recuperan su animación, incluida la 3.ª parada (flores).
 - El parche de la capa protagonista se ejecuta cada 5 frames y el HUD cada 8.
 
 | Caso | fps | Ciclos/frame | Campos/frame |
 |---|---:|---:|---:|
-| Visita completa | **49,67** | 142.808 | 1,010 |
-| Parada de la fogata (`DEMO_TOUR_STOP=0`) | **49,92** | 141.965 | 1,001 |
+| Visita completa (BOB + paradas) | **49,45** | 143.442 | 1,011 |
+| Scroll puro (`DEMO_SCROLL_NOW=1`) | **49,94** | 142.058 | 1,001 |
 | Base sin capas vivas (`DEMO_NO_LIVE=1`) | 49,87 | 142.243 | 1,003 |
 
-La secuencia de 30 frames no muestra bandas ni parpadeo; la fogata cambia de frame (diff en la zona central). La visita completa se queda a 1,010 campos: le faltan ~1,4k ciclos para el campo exacto, no hay un defecto visual.
+La secuencia de 30 frames no muestra bandas ni parpadeo; la fogata cambia de frame (diff en la zona central). La visita completa se queda a 1,011 campos: le faltan ~1,4k ciclos para el campo exacto, no hay un defecto visual.
 - Perfil final: `rebuild_anim_visible` llega a **189k ciclos** una vez al entrar en una parada; la lista de candidatos cuesta 13–17k por pase y el grupo de la fogata (32×32, una celda) solo ~4,4k en `patch_exec`. El pico grande no es el cookie-cut por celda; el A/B de granularidad queda descartado.
 
 ## Medidas
@@ -69,7 +69,7 @@ Medidas con `measure-fps.mjs` sobre `A500_release`, build del árbol de trabajo 
 - Parada de agua (`DEMO_TOUR_STOP=1`): **48,58 fps**, 146.009 ciclos/frame, 1,029 campos/frame.
 - Parada de flores (`DEMO_TOUR_STOP=2`): **48,32 fps**, 146.819 ciclos/frame, 1,035 campos/frame.
 - El objetivo de 50 Hz queda abierto en la fogata y en la peor ventana de la visita (**35,4**); agua y flores están a ~48,5. En la fogata el HUD de régimen lee `W=120.004` y `M=206.970`; el pico sigue siendo la llegada con el redraw completo, no el régimen.
-- **Fogata durante el scroll**: la capa 2 se parchea cada 5 frames (su arte cambia cada 5 ticks, ~10 fps) y las capas 0/1 se desactivan; la secuencia final de Ollama confirma que la fogata cambia de llama mientras el agua y las flores permanecen quietas, sin huecos ni bloques oscuros. La carrera con el haz en buffer único es el siguiente frente: ver [`beam-safe-bobs.md`](../../../../../docs/reference/amiga/techniques/beam-safe-bobs.md).
+- **Fogata durante el scroll**: sus frames se precomponen una vez sobre el fondo estático de la celda (incluida la banca) y se dibujan como BOB opaco solo cuando cambia el frame de arte; el scroll mueve el bloque con el anillo. En las paradas, agua y flores se habilitan juntas y el parche reparte 3 jobs/frame; la recuperación de ambas capas se validó con `DEMO_TOUR_STOP=2` y frame-diff.
 - **Interleaved de un solo blit (experimento)**: el banco mixto (agua planar, flores/fogata/coberturas interleaved) dio 43,48 fps en la fogata y 47,60 en la visita, sin mejora frente al planar (44,09/47,60) y con 32,8 KB más de hoja; el interleaved completo (104 KB) no deja contiguos los 104 KB de pool en el A500 de 512K. Queda como opción explícita `animations.interleaved` en el plan de cocina, por defecto apagada.
 - **Opacidad por frame y clusters**: el campo `opaque_mask` está implementado (frame opaco = copia sin restore), pero en este arte los frames opacos pertenecen a grupos ya opacos; no hay ganancia medible. Los clusters de restore no aplican: el agua es de silueta fija (sin restore) y las flores vivas no son adyacentes.
 

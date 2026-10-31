@@ -8,13 +8,20 @@
 
 Medición final con `A500_release`, commit `17d9a174` + cambios de política:
 
-- Visita completa: **49,67 fps**, 142.808 ciclos/frame, 1,010 campos/frame; ventanas 48,35–50,32.
-- Parada de la fogata: **49,92 fps**, 141.965 ciclos/frame, 1,001 campos; ventanas 49,73–50,32.
-- Scroll/base viva congelada (`DEMO_NO_LIVE=1`): 49,87 fps.
-- Política: sin parche durante scroll; en cada parada solo se anima la capa protagonista; parche cada 5 frames; HUD cada 8.
+- Visita completa: **49,45 fps**, 143.442 ciclos/frame, 1,011 campos/frame; ventanas 48,74–49,92. Scroll puro (`DEMO_SCROLL_NOW=1`): **49,94 fps**, 142.058 ciclos/frame, 1,001 campos.
+- Fogata: BOB opaco precompuesto; el scroll mueve sus píxeles con el anillo y solo se reescribe cuando cambia el frame de arte.
+- Política: en scroll solo la fogata (BOB); en cada parada se habilitan **agua y flores juntas** y el parche reparte 3 jobs/frame; el HUD se refresca en parada.
 - Secuencia de 30 frames: sin banda inferior, sin parpadeo; la fogata cambia (diff en la zona central). La visita completa pierde ~1,4k ciclos frente al campo exacto, sin defecto visual.
 - Esto sustituye las medidas antiguas de 39,90/44,09/35,4 como estado vigente.
 - Perfil: `rebuild_anim_visible` max **189.024** ciclos (una vez por entrada), candidatos 13–17k por pase, fogata 32×32 de una celda ~4,4k en `patch_exec`, HUD max 72.926. El pico no es granularidad por celda.
+
+## Migración a LevelPresenter (2026-10-31)
+
+- El scroll, el parche de animaciones y el `after_actors` se conducen por `playfield::LevelPresenter` externo con un `LevelFramePass` propio; `presenter.frame` ejecuta el plan del parche y la Copperlist solo se recompone cuando la cámara cambia.
+- `A500_release`: **49,45 fps**, 143.442 ciclos/frame, 1,011 campos (ventanas 48,74-49,92); scroll puro 49,94. Sin regresión en la secuencia: no hay huecos, tiles cortados ni capas desalineadas.
+- La fogata se sacó del parche de tiles: sus frames se precomponen sobre el fondo estático de la celda (incluida la banca) y se copian como BOB opaco cuando cambia el arte; el scroll mueve el bloque con el anillo.
+- En paradas se habilitan agua y flores juntas; `DEMO_TOUR_STOP=2` + frame-diff confirma cambios en las flores y el agua visible (3.ª parada ya no deja una capa congelada). El parche usa 3 jobs/frame en parada y 2 en scroll.
+- El `DEMO_DEBUG_ONE_CELL` conserva la verificación de cookie-cut; el `after_actors` es un no-op explícito.
 
 ## Medidas
 
