@@ -255,6 +255,12 @@ El objetivo es que el usuario pueda **revisar** el trabajo antes de que se conso
 - **Si detectas un problema de arquitectura, usabilidad o funcionalidad, actúa:** si la corrección es clara, aplícala directamente y explica el cambio; si hay una disyuntiva de diseño o un coste relevante, plantéala antes de seguir. No dejes el problema oculto en un número o en un comentario.
 - **Gate de no reincidencia:** `demo-ergonomics` (`hex-mark`, baseline histórico) y `magic-fail` (conteo por fichero) impiden añadir nuevos `mark_failed(..., 0x...)`; los códigos nuevos se declaran como enum/constante documentado.
 
+### 1.19 Sugerencias y cambios: engine y pipeline de assets primero
+
+- **Las propuestas de próximos pasos deben ser mejoras reutilizables del engine o de su pipeline de assets**, no ajustes cosméticos o de contenido de una demo. Dominios prioritarios: importador Tiled (mapas, tilesets, capas, objetos, colisión), scripts de adaptación al hardware (planos, paletas, tiles/atlas, profundidad, tamaños, alineación, DMA/Copper/Blitter, memoria), formatos de salida y validadores.
+- **Cualquier cambio debe reducir el trabajo manual y las decisiones de hardware en el importador o script**, de forma que los assets entren ya adaptados al Amiga (número de planos, paleta, tileset, bit depth, límites de scroll, presupuesto, etc.). Si una demo revela una carencia, la corrección va al módulo, importador, script o abstracción del engine que la resuelve para todas las demos; un parche local en la demo se acepta solo como sonda temporal y debe declarar la deuda.
+- **Cada propuesta debe nombrar el módulo o herramienta concreta, la restricción de hardware que resuelve y un gate medible** (test host, validador de assets, demo de referencia o presupuesto de ciclos/DMA). No proponer cambios de arte o de comportamiento de una demo sin impacto reutilizable.
+
 ---
 
 ## 2. El repositorio
