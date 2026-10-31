@@ -2,9 +2,9 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-10-31T15:49:25.908Z
+- Fecha: 2026-10-31T15:53:52.490Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
-- Frames: frame_000.png, frame_001.png, frame_002.png, frame_003.png, frame_004.png (5)
+- Frames: frame_000.png, frame_002.png, frame_004.png, frame_005.png, frame_007.png (5)
 - Secuencia: `out/run/208_tiled_occlusion_objects/A500_release/sequence`
 
 ## Prompt (canónico, tools/analyze/vision-prompt.txt)
@@ -17,30 +17,24 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 
 **Análisis de las imágenes:**
 
-Las tres imágenes muestran exactamente el mismo contenido gráfico, sin cambios en la composición, los elementos visibles ni su posición relativa. No hay movimiento, animación ni transición entre ellas.
+Las tres imágenes muestran exactamente la misma escena de un entorno pixelado, con un personaje pequeño en el centro izquierdo y una casa de piedra en el fondo. No hay cambios en la composición, los objetos ni la posición del personaje entre las imágenes.
 
-**Descripción de los elementos gráficos observables:**
+**Elementos gráficos observables:**
 
-*   **Escena general:** Es una vista isométrica de un entorno pixelado, estilo videojuego retro. El fondo es un paisaje con césped verde, caminos de tierra marrón y elementos arquitectónicos.
-*   **Personaje:** Un personaje pequeño, de color rojo y azul, está ubicado en el lado izquierdo de la imagen, cerca de un objeto que parece un horno o una mesa de piedra.
-*   **Elementos fijos:**
-    *   A la izquierda: Un horno de piedra con una puerta de madera. A su izquierda, un pequeño objeto rojo.
-    *   En el centro: Un camino de tierra que cruza la escena.
-    *   A la derecha: Una casa de piedra con una ventana y una puerta de madera. Al lado, hay un árbol grande, un montón de heno y un pequeño arbusto con flores blancas.
-    *   En la parte inferior: Un arbusto verde con forma de cono.
-*   **Superposición:** La imagen está cubierta por una red de formas oscuras, irregulares y de contorno borroso, que parecen recortes o máscaras de ocultación. Estas formas no cambian entre las imágenes.
-*   **Texto en la parte superior:** Una barra de información técnica que indica "200 TILED OCCLUSION v1.0.7740" y otros datos como "FPS", "SPLIT", "A0", "A1", "C", "L". El valor de FPS cambia entre las imágenes (0.0FPS, 69.0FPS, 49.0FPS), lo que sugiere que las imágenes fueron capturadas en momentos distintos, pero el contenido visual permanece igual.
+*   **Personaje:** Un pequeño personaje de pixel art, con un sombrero rojo y una camisa roja, está parado sobre un camino de tierra. Está situado a la izquierda del centro de la imagen, frente a un banco de madera.
+*   **Casa:** Una casa de piedra con techo de paja y ventanas con flores, ubicada en la parte superior central.
+*   **Entorno:** El escenario incluye césped, caminos de tierra, árboles (uno grande a la derecha y un pino más pequeño en el centro inferior), un montón de heno, un banco de madera, y varios arbustos y flores dispersos.
+*   **Interfaz de usuario (UI):** En la parte superior de la imagen, hay una barra de texto que muestra información técnica del programa "208 TILED OCCLUSION v1.0.7751", incluyendo FPS, F, SPLIT, AO, A1, C y L. Los valores de FPS cambian entre las imágenes, pero el resto de los datos permanecen constantes.
 
-**Elementos que cambian entre imágenes:**
+**Cambios entre imágenes:**
 
-*   **No hay ningún elemento que cambie.** Las tres imágenes son idénticas en cuanto a la posición y apariencia de todos los objetos y personajes.
+*   **FPS:** El valor de FPS cambia de 0.0FPS en la primera imagen a 49.8FPS en la segunda y tercera. Esto indica que el programa está en ejecución y que el personaje o la cámara están en movimiento, aunque no se observa ningún cambio visual en la escena.
+*   **Valores F y A1:** El valor de F cambia de 46 a 96 y luego a 112. El valor de A1 cambia de 214 a 201. Estos cambios son consistentes con el aumento del FPS y sugieren que el programa está procesando más datos o realizando más cálculos en las imágenes posteriores.
 
-**Elementos extraños, defectuosos o incoherentes:**
+**Elementos extraños o incoherentes:**
 
-*   **No hay artefactos visibles.** Los contornos de los objetos son limpios y no presentan halos, bandas rectangulares ni píxeles cortados.
-*   **No hay elementos superpuestos o incompletos.** Todos los objetos están completamente visibles dentro de sus límites.
-*   **La superposición oscura:** Las formas oscuras que cubren partes de la imagen parecen un artefacto del programa de ocultación ("TILED OCCLUSION"), no un elemento del juego. Su presencia es consistente en todas las imágenes.
+*   **No hay elementos extraños o defectuosos.** Todos los objetos tienen contornos limpios y no hay artefactos visibles como bandas, halos o píxeles cortados. El fondo permanece igual en todas las imágenes, sin evidencia de que el personaje lo haya tapado con un rectángulo de color uniforme.
 
 **Conclusión:**
 
-Las tres imágenes son capturas de pantalla de un mismo momento en un entorno de juego, probablemente tomadas en diferentes instantes (como se indica por el cambio en el FPS), pero que muestran exactamente la misma escena sin ningún cambio en la acción o la composición visual. No hay movimiento ni animación observable. La superposición oscura es un artefacto del software de captura o de ocultación, no parte del juego.
+Las tres imágenes son capturas de pantalla consecutivas de un programa de renderizado de occlusiones por mosaicos. La escena es estática, pero el programa está en ejecución, lo que se evidencia por el cambio en los valores de FPS y otros parámetros técnicos. No hay cambios visibles en la escena, lo que sugiere que el personaje o la cámara están en una posición fija durante estas capturas.
