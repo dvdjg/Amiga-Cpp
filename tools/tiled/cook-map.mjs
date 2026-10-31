@@ -5,7 +5,7 @@
 //
 // Uso:
 //   node tools/tiled/cook-map.mjs <mapa.tmx> --plan cook-plan.json --out out/assets/tiled/<mapa>
-//        [--profiles auto|8c,16c,32c,ehb] [--reserve 6,7] [--dither checker|none] [--select <perfil>]
+//        [--profiles auto|8c,16c,32c,ehb | --planes N] [--reserve 6,7] [--dither checker|none] [--select <perfil>]
 //        [--palette paleta.json --planes N]   (perfil `custom`)
 //
 // Perfiles automáticos: 16c (4 planos), 32c (5 planos), ehb (6 planos EHB).
@@ -330,7 +330,22 @@ function main() {
 	const names = flattenNames(ir.layers);
 	const hasShadow = names.some((name) => /shadow|sombra/i.test(name));
 	const selectedProfiles = [];
-	if (paletteFile != null) {
+	if (planes != null && paletteFile == null) {
+		if (!Number.isInteger(planes) || planes < 1 || planes > 6) {
+			console.error(`[cook] --planes debe ser 1..6 (recibido ${planes})`);
+			process.exit(2);
+		}
+		const name = `p${planes}`;
+		const dir = path.join(out, 'profiles', name);
+		const quantDir = path.join(dir, 'quant');
+		fs.mkdirSync(quantDir, { recursive: true });
+		const quantArgs = [paletteSourcePath, '--force', String(planes), '--out', quantDir];
+		if (reserve !== '') quantArgs.push('--reserve', reserve);
+		const quantOut = runNode(QUANTIZE, quantArgs);
+		const sliceOut = runNode(SLICE, [composedPath, '--palette', path.join(quantDir, 'palette.json'), '--out', dir, '--dither', dither]);
+		runNode(EMIT, ['--planes', String(planes), '--in', path.join(dir, 'tilebank.raw.bin'), '--out-bin', path.join(dir, 'tilebank.xlimited.bin'), '--out-h', path.join(dir, 'tilebank.xlimited.h')]);
+		selectedProfiles.push(profileReport(name, planes, dir, quantOut + sliceOut, composedPath));
+	} else if (paletteFile != null) {
 		const palettePath = path.resolve(paletteFile);
 		const palette = JSON.parse(fs.readFileSync(palettePath, 'utf8'));
 		const bases = Array.isArray(palette) ? palette : palette.bases;

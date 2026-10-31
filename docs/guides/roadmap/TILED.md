@@ -61,7 +61,7 @@ Tiled es **formato de autoría**, no de runtime. La estrategia es un **cooker ho
 
 - `tools/tiled/parse-tmx.mjs` — parser estructural → `eng.tiled-ir` v1 (T1, implementado); `xml.mjs` y fixtures/autotest en la misma carpeta.
 - `tools/tiled/compose-map.mjs` — compone capas/grupos/objetos/imágenes en una PNG bake (T2/T3, implementado).
-- `tools/tiled/cook-map.mjs` — cuantiza perfiles **8c/16c/32c/EHB**, emite propuesta, `MapBundle` v2 con catálogo estable por hash de contenido y promueve `selected/` (T2/T3/T4 parcial; `--palette`/`--planes` para imponer una paleta final).
+- `tools/tiled/cook-map.mjs` — cuantiza perfiles preset **8c/16c/32c/EHB** o `--planes N` (1..6), emite propuesta, `MapBundle` v2 con catálogo estable por hash de contenido y promueve `selected/` (T2/T3/T4 parcial; `--palette`/`--planes` para imponer una paleta final).
 - `tools/ehb/quantize-ehb.mjs` y `slice-tiles.mjs` — paleta y corte/dedupe; `slice-tiles --dither checker` implementa el optimal-checker para transiciones.
 - `tools/ehb/emit-xlimited-bank.mjs` — banco interleaved prehecho para 1..6 planos.
 - `tools/ehb/parse-tmx.mjs` — extractor legacy (regex). Compatibilidad hasta T9; el pipeline nuevo no depende de él.

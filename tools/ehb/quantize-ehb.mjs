@@ -42,16 +42,17 @@ const reserveArg = argV('--reserve', '');
 const reserved = reserveArg === '' ? [] : reserveArg.split(',').map((v) => Number.parseInt(v, 10)).filter((v) => Number.isInteger(v));
 const reservedSet = new Set(reserved);
 let planes = 6, K = 32, useEHB = true, modeNote = '';
-try {
-  const mi = Number.parseInt(force, 10);
-  if (force !== '') {
-    if (mi === 3) { planes = 3; K = 8; useEHB = false; modeNote = `(forzado 3 planos / 8 colores)`; }
-    else if (mi === 4) { planes = 4; K = 16; useEHB = false; modeNote = `(forzado 4 planes / 16 colores)`; }
-    else if (mi === 5) { planes = 5; K = 32; useEHB = false; modeNote = `(forzado 5 planes / 32 colores)`; }
-    else throw 0;
+if (force !== '') {
+  if (force === 'ehb') {
+    planes = 6; K = 32; useEHB = true; modeNote = '(forzado EHB)';
+  } else {
+    const mi = Number.parseInt(force, 10);
+    if (!Number.isInteger(mi) || mi < 1 || mi > 6) {
+      console.error(`[ehb] --force debe ser 1..6 o ehb (recibido ${force})`);
+      process.exit(2);
+    }
+    planes = mi; K = 1 << mi; useEHB = false; modeNote = `(forzado ${planes} planos / ${K} colores)`;
   }
-} catch {
-  if (force === 'ehb') { planes = 6; K = 32; useEHB = true; modeNote = '(forzado EHB)'; }
 }
 if (force === '') {
   if (uid <= 16) { planes = 4; K = 16; useEHB = false; modeNote = '(<=16 colores: 4 planes, sin EHB)'; }

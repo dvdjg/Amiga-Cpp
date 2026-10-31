@@ -169,16 +169,15 @@ if (ehbMerge === 1 && pct < 100) { console.error('[slice] FALLO: sin fusión la 
 // (equivale a e=(u>>1)|((u&1)<<5) tras restar el slot transparente).
 // La construcción vive en tools/ehb/ehb-export-map.mjs (compartida con el test).
 const { expPalette, expIndex } = buildExport(paletteI, hasAlphaSrc, planes >= 6);
-const bits = palSize <= 16 ? 4 : palSize <= 32 ? 5 : 6;
-const perByte = bits === 6 ? 1 : 8 / bits; // 16col->2 px/byte, 32col->1 px/byte (5b) ó 6b->1
+const bits = planes; // tilebank de 1 B/p?xel para cualquier 1..6 planos.
+const perByte = 1;
 const bankBytes = Math.ceil((bank.length * tile * tile) / perByte);
 const bankPacked = new Uint8Array(bankBytes);
 for (let i = 0; i < bank.length; i++) {
   for (let p = 0; p < tile * tile; p++) {
     const v = expIndex(bank[i].pix[p]);
     const idx = i * tile * tile + p;
-    if (perByte === 2) { const b = idx >> 1; bankPacked[b] = (idx & 1) ? ((bankPacked[b] & 0xf0) | (v & 0x0f)) : ((bankPacked[b] & 0x0f) | (((v & 0x0f) << 4))); }
-    else bankPacked[idx] = v;
+    bankPacked[idx] = v;
   }
 }
 const bankInd = bank.map((b) => ({ x: b.x, y: b.y }));

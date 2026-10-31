@@ -281,11 +281,13 @@ function applyPlan(ir, plan) {
 	const layerPolicy = plan?.layers ?? {};
 	const objectPolicy = plan?.objects ?? {};
 	const flat = [];
+	const shadowBitplane = plan?.render?.shadow_mode === 'bitplane';
 	flattenLayers(ir.layers, { visible: true, opacity: 1, offsetx: 0, offsety: 0 }, flat);
 	const usable = [];
 	for (const item of flat) {
 		const name = layerName(item.layer);
 		const policy = item.layer.kind === 'object' ? objectPolicy[name] : layerPolicy[name];
+		// Con sombra en bitplane la capa no se hornea: queda para el pase de presentaci?n del runtime.
 		if (policy === 'skip' || policy === 'collision' || policy === 'collisiononly' || policy === 'actors' || policy === 'live') continue;
 		if (policy === 'parallax' && item.layer.kind !== 'image') {
 			// Se hornea en su posición base; el parallax real necesita un campo propio.

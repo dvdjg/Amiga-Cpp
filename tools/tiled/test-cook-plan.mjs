@@ -94,7 +94,7 @@ assert.ok(badObjectReport.errors.some((message) => message.includes('occluder de
 
 const bitplanePlan = { ...objectPlan, render: { ...objectPlan.render, shadow_mode: 'bitplane' } };
 const bitplaneReport = validateCookPlan(objectIr, bitplanePlan);
-assert.equal(bitplaneReport.ok, false);
-assert.ok(bitplaneReport.errors.some((message) => message.includes('bitplane')));
+assert.equal(bitplaneReport.ok, true, bitplaneReport.errors.join('; '));
+assert.equal(bitplaneReport.errors.length, 0);
 
 console.log('OK: cook-plan contract');

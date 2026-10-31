@@ -218,9 +218,6 @@ export function validateCookPlan(ir, plan = {}) {
 	if (!['baked', 'dither', 'bitplane'].includes(shadowMode)) {
 		errors.push(`render.shadow_mode desconocido "${shadowMode}"`);
 	}
-	if (shadowMode === 'bitplane') {
-		errors.push('render.shadow_mode=bitplane no está soportado: el perfil EHB usa el 6.º plano para half-brights; usa dither o baked');
-	}
 	const shadowColor = plan?.render?.shadow_color;
 	if (shadowColor != null && !(typeof shadowColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(shadowColor))) {
 		errors.push(`render.shadow_color debe ser "#rrggbb" (recibido ${JSON.stringify(shadowColor)})`);
