@@ -80,6 +80,34 @@ try {
 		assert.ok(fs.statSync(path.join(out, 'selected', 'map.bundle')).size > 88);
 	});
 
+	test('cook: perfil 8c/3bpp', () => {
+		const out = path.join(temp, '3bpp');
+		run(COOK, [FIXTURE, '--out', out, '--profiles', '8c', '--dither', 'checker', '--select', '8c']);
+		const proposal = JSON.parse(fs.readFileSync(path.join(out, 'proposal.json'), 'utf8'));
+		assert.equal(proposal.profiles.length, 1);
+		assert.equal(proposal.profiles[0].name, '8c');
+		assert.equal(proposal.profiles[0].planes, 3);
+		assert.equal(proposal.profiles[0].colors, 8);
+		const selected = JSON.parse(fs.readFileSync(path.join(out, 'selected.json'), 'utf8'));
+		assert.equal(selected.planes, 3);
+		const tiles = JSON.parse(fs.readFileSync(path.join(out, 'profiles', '8c', 'tiles.json'), 'utf8'));
+		assert.equal(tiles.palette.length, 8);
+		const header = fs.readFileSync(path.join(out, 'selected', 'tiled_map.h'), 'utf8');
+		assert.match(header, /TILED_MAP_PLANES 3u/);
+		const bundleHeader = fs.readFileSync(path.join(out, 'selected', 'map_bundle.h'), 'utf8');
+		assert.match(bundleHeader, /TILED_MAP_PLANES 3u/);
+		const bundle = fs.readFileSync(path.join(out, 'selected', 'map.bundle'));
+		assert.equal(bundle.readUInt16BE(4), 2);
+		assert.equal(bundle.readUInt16BE(16), tiles.stats.unique);
+		assert.equal(bundle.readUInt16BE(18), tiles.stats.unique);
+		const collision = fs.readFileSync(path.join(out, 'selected', 'collision.bin'));
+		assert.equal(collision.length, 4 * 3);
+		assert.ok(collision.some((value) => value !== 0));
+		const collisionHeader = fs.readFileSync(path.join(out, 'selected', 'collision.h'), 'utf8');
+		assert.match(collisionHeader, /TILED_COLLISION_W 4u/);
+		assert.match(collisionHeader, /TILED_COLLISION_H 3u/);
+	});
+
 	test('compose: objetos foreground no se hornean', () => {
 		const ir = parseTmxFile(FIXTURE);
 		const plan = {

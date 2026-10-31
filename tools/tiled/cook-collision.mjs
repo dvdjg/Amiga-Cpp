@@ -1,0 +1,96 @@
+#!/usr/bin/env node
+// Cocina una mascara de solidez por celda desde Tiled.
+//
+// La mascara es independiente del render: una celda es solida si el tile
+// referenciado declara `objectgroup` de colision o la propiedad booleana
+// `solid`. Es la primera salida de gameplay del pipeline; las shapes finas y
+// los materiales se añadirán en T6.
+
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { tileNode, tileSetFor } from './compose-map.mjs';
+
+function flattenLayers(layers, visible, out) {
+	for (const layer of layers ?? []) {
+		const nextVisible = visible && layer.visible !== false;
+		if (!nextVisible) continue;
+		if (layer.kind === 'group') flattenLayers(layer.layers, nextVisible, out);
+		else if (layer.kind === 'tile') out.push(layer);
+	}
+}
+
+function tileIsSolid(ir, gid) {
+	if (!gid) return false;
+	const match = tileSetFor(ir, gid);
+	if (match == null) return false;
+	const tile = tileNode(match.tileset, match.local);
+	if (tile == null) return false;
+	if (tile.objectgroup?.objects?.length > 0) return true;
+	return tile.properties?.some((p) => p.name === 'solid' && (p.value === true || p.value === 1)) === true;
+}
+
+/// \param ir IR `eng.tiled-ir` con capas de tile y tilesets.
+/// \param layerNames opcional; si se omite, combina todas las capas visibles.
+export function cookCollision({ ir, layerNames = null }) {
+	const width = ir.map.width | 0;
+	const height = ir.map.height | 0;
+	if (width <= 0 || height <= 0) return null;
+	const allowed = layerNames == null ? null : new Set(layerNames);
+	const layers = [];
+	flattenLayers(ir.layers, true, layers);
+	const cells = new Uint8Array(width * height);
+	let solid = 0;
+	for (const layer of layers) {
+		if (allowed != null && !allowed.has(layer.name)) continue;
+		const values = layer.data?.cells ?? layer.cells;
+		if (!Array.isArray(values) || values.length < width * height) continue;
+		for (let y = 0; y < height; ++y) {
+			for (let x = 0; x < width; ++x) {
+				const gid = values[y * width + x];
+				if (tileIsSolid(ir, gid)) {
+					cells[y * width + x] = 1;
+					++solid;
+				}
+			}
+		}
+	}
+	return { width, height, cells, solid };
+}
+
+export function collisionHeader(name, collision) {
+	const lines = [
+		'// Mascara de colision por celda generada por tools/tiled/cook-collision.mjs.',
+		'#pragma once',
+		`#define TILED_COLLISION_W ${collision.width}u`,
+		`#define TILED_COLLISION_H ${collision.height}u`,
+		`static const unsigned char ${name}[] = {`,
+	];
+	for (let i = 0; i < collision.cells.length; i += 16) {
+		const row = [...collision.cells.subarray(i, i + 16)].map((v) => String(v)).join(', ');
+		lines.push(`\t${row},`);
+	}
+	lines.push('};');
+	lines.push('');
+	return lines.join('\n');
+}
+
+if (process.argv[1] != null && path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1])) {
+	const fs = await import('node:fs');
+	const { parseTmxFile } = await import('./parse-tmx.mjs');
+	const input = process.argv[2];
+	if (!input) {
+		console.error('Uso: node tools/tiled/cook-collision.mjs <mapa.tmx> [--out dir]');
+		process.exit(2);
+	}
+	const ir = parseTmxFile(input);
+	const collision = cookCollision({ ir });
+	if (collision == null) {
+		console.error('[collision] el mapa no es finito o no tiene celdas');
+		process.exit(1);
+	}
+	const out = process.argv.includes('--out') ? process.argv[process.argv.indexOf('--out') + 1] : 'out/assets/tiled/collision';
+	fs.mkdirSync(out, { recursive: true });
+	fs.writeFileSync(path.join(out, 'collision.bin'), Buffer.from(collision.cells));
+	fs.writeFileSync(path.join(out, 'collision.h'), collisionHeader('kTileCollision', collision), 'utf8');
+	console.log(`[collision] ${collision.width}x${collision.height}, ${collision.solid} celdas solidas -> ${out}`);
+}

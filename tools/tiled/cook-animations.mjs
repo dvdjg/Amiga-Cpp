@@ -805,7 +805,7 @@ export function cookAnimations({ ir, plan, paletteFile, planes, tile: requestedT
 					maskCursor += frame.mask.length;
 				}
 			}
-			layout = { first, maskOffset, maskStride: packed[0].mask.length, flags };
+			layout = { first, maskOffset, maskStride: packed[0].mask.length, flags, opaque_mask: opaqueMask(packed) };
 			layoutByKey.set(group.key, layout);
 		}
 		groupMeta[i] = {
@@ -824,7 +824,7 @@ export function cookAnimations({ ir, plan, paletteFile, planes, tile: requestedT
 			frame_stride: 0,
 			mask_offset: layout.maskOffset,
 			mask_stride: layout.maskStride,
-			opaque_mask: opaqueMask(packed),
+			opaque_mask: layout.opaque_mask ?? 0,
 		};
 	}
 	for (let i = 0; i < groupList.length; ++i) {

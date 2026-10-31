@@ -83,7 +83,7 @@ node tools/tiled/compose-map.mjs "ruta/Beginning Fields.tmx" \
   --plan tools/tiled/fixtures/beginning-fields.cook-plan.json \
   --out out/assets/tiled/beginning-fields
 
-# 2) Cocinar 16c/32c/EHB, escribir propuesta y promover EHB
+# 2) Cocinar 8c/16c/32c/EHB, escribir propuesta y promover EHB
 node tools/tiled/cook-map.mjs "ruta/Beginning Fields.tmx" \
   --plan tools/tiled/fixtures/beginning-fields.cook-plan.json \
   --out out/assets/tiled/beginning-fields \

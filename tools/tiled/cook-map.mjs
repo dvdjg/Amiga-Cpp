@@ -5,7 +5,7 @@
 //
 // Uso:
 //   node tools/tiled/cook-map.mjs <mapa.tmx> --plan cook-plan.json --out out/assets/tiled/<mapa>
-//        [--profiles auto|16c,32c,ehb] [--dither checker|none] [--select <perfil>]
+//        [--profiles auto|8c,16c,32c,ehb] [--dither checker|none] [--select <perfil>]
 //        [--palette paleta.json --planes N]   (perfil `custom`)
 //
 // Perfiles automáticos: 16c (4 planos), 32c (5 planos), ehb (6 planos EHB).
@@ -20,15 +20,17 @@ import { PNG } from 'pngjs';
 import { parseTmxFile } from './parse-tmx.mjs';
 import { validateCookPlan } from './validate-cook-plan.mjs';
 import { composeMap } from './compose-map.mjs';
-import { packMapBundle, bundleHeader } from './map_bundle.mjs';
+import { packMapBundleV2, bundleHeader } from './map_bundle.mjs';
 import { cookAnimations } from './cook-animations.mjs';
 import { cookObjects } from './cook-objects.mjs';
+import { cookCollision, collisionHeader } from './cook-collision.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const QUANTIZE = path.join(ROOT, 'tools/ehb/quantize-ehb.mjs');
 const SLICE = path.join(ROOT, 'tools/ehb/slice-tiles.mjs');
 const EMIT = path.join(ROOT, 'tools/ehb/emit-xlimited-bank.mjs');
 const PROFILES = {
+	'8c': { force: '3', planes: 3, colors: 8 },
 	'16c': { force: '4', planes: 4, colors: 16 },
 	'32c': { force: '5', planes: 5, colors: 32 },
 	ehb: { force: 'ehb', planes: 6, colors: 64 },
@@ -148,17 +150,21 @@ function writeSelected(outDir, profile, ir, plan) {
 		'',
 	].join('\n');
 	fs.writeFileSync(path.join(selectedDir, 'tiled_map.h'), header, 'utf8');
-	// MapBundle v1: banco externo + una capa baked + paleta. La demo lo lee con
-	// eng::map::MapAssetView; el header C sigue disponible para el camino r?pido.
-	const bundle = packMapBundle({
+	// MapBundle v2: banco externo + capa baked con nombre y catalogo VisualId.
+	// El catalogo es identidad para el bake actual; el formato ya separa la
+	// identidad logica de la celda del indice fisico del banco.
+	const catalog = Array.from({ length: tiles.stats.unique }, (_, i) => i);
+	const bundle = packMapBundleV2({
 		tileWidth: tiles.tile,
 		tileHeight: tiles.tile,
 		planes: profile.planes,
 		tileCount: tiles.stats.unique,
 		bankBytes: fs.statSync(path.join(profileDir, 'tilebank.xlimited.bin')).size,
 		palette: tiles.palette,
+		catalog,
 		layers: [{
 			id: 0,
+			name: 'baked',
 			mode: 0,
 			width: tiles.cols,
 			height: tiles.rows,
@@ -186,6 +192,11 @@ function writeSelected(outDir, profile, ir, plan) {
 		planes: profile.planes,
 		outDir: selectedDir,
 	});
+	const collision = cookCollision({ ir });
+	if (collision != null) {
+		fs.writeFileSync(path.join(selectedDir, 'collision.bin'), Buffer.from(collision.cells));
+		fs.writeFileSync(path.join(selectedDir, 'collision.h'), collisionHeader('kTileCollision', collision), 'utf8');
+	}
 	const selected = {
 		profile: profile.name,
 		planes: profile.planes,
@@ -203,6 +214,11 @@ function writeSelected(outDir, profile, ir, plan) {
 			sheet: path.relative(ROOT, path.join(selectedDir, 'anim_sheet.bin')),
 			masks: path.relative(ROOT, path.join(selectedDir, 'anim_masks.bin')),
 			report: path.relative(ROOT, path.join(selectedDir, 'animations.json')),
+		},
+		collision: collision == null ? null : {
+			header: path.relative(ROOT, path.join(selectedDir, 'collision.h')),
+			data: path.relative(ROOT, path.join(selectedDir, 'collision.bin')),
+			solid: collision.solid,
 		},
 		objects: objects == null ? null : {
 			header: path.relative(ROOT, path.join(selectedDir, 'objects.h')),
@@ -301,7 +317,7 @@ function main() {
 		for (const name of profileNames) {
 			const profile = PROFILES[name];
 			if (profile == null) {
-				console.error(`[cook] perfil desconocido "${name}" (usa 16c,32c,ehb o --palette)`);
+				console.error(`[cook] perfil desconocido "${name}" (usa 8c,16c,32c,ehb o --palette)`);
 				process.exit(2);
 			}
 			const dir = path.join(out, 'profiles', name);

@@ -4,7 +4,7 @@
 // Elige 32 colores base de forma que {base} ∪ {half(base)} (half = c>>1 por
 // componente, half de $FFF = $777) se acerque lo máximo a la imagen fuente.
 // Reserva el color base 0 para transparencia. Emite:
-//   - la paleta como `constexpr u16 kEhbPalette[32]` (palabras Amiga 0x0RGB)
+//   - la paleta como `constexpr u16 kEhbPalette[32]` (palabras Amiga 0x0RGB); con 3 planos, 8 colores
 //   - una preview PNG (bases + half + reconstrucción de una franja)
 //   - el error MSE del remapeo {base,half}
 //
@@ -42,7 +42,8 @@ let planes = 6, K = 32, useEHB = true, modeNote = '';
 try {
   const mi = Number.parseInt(force, 10);
   if (force !== '') {
-    if (mi === 4) { planes = 4; K = 16; useEHB = false; modeNote = `(forzado 4 planes / 16 colores)`; }
+    if (mi === 3) { planes = 3; K = 8; useEHB = false; modeNote = `(forzado 3 planos / 8 colores)`; }
+    else if (mi === 4) { planes = 4; K = 16; useEHB = false; modeNote = `(forzado 4 planes / 16 colores)`; }
     else if (mi === 5) { planes = 5; K = 32; useEHB = false; modeNote = `(forzado 5 planes / 32 colores)`; }
     else throw 0;
   }
