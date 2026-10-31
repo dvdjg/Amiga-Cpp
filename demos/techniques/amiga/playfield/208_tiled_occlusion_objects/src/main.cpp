@@ -156,6 +156,7 @@ enum class Fail : eng::u32 {
 	ActorArt = 0x00020808u,
 	Blitter = 0x00020809u,
 	ComposeFrame = 0x0002080au,
+	Gameplay = 0x0002080bu,
 };
 
 eng::u16 g_palette[32] {};
@@ -697,6 +698,15 @@ struct DemoGame {
 		m_level.bind_objects(m_objects);
 		m_level.bind_logic_objects(eng::map::MapLogicObjectsView {
 			eng::Span<const eng::map::MapLogicObjectView> {kMapLogicObjects, TILED_MAP_LOGIC_COUNT}});
+		// Gate T6: la tabla tipada del cooker debe traer el collider del árbol y
+		// su shape debe bloquear el rectángulo del actor que lo cruza.
+		if (m_level.stats().logic_objects != TILED_MAP_LOGIC_COUNT ||
+		    m_level.logic_objects().count_of(eng::map::MapObjectKind::Collider) != 1u ||
+		    m_level.collision().shapes().size() != TILED_COLLISION_SHAPE_COUNT ||
+		    m_level.rect_free(240, 40, kActorVisibleW, kActorH)) {
+			eng::debug::mark_failed(g_eng_run_status, Fail::Gameplay);
+			return;
+		}
 		build_palette(m_level);
 		if (!upload_actor_art(backend) || !build_actor_pair_sprites(backend) ||
 		    !init_actor_cache(backend) || !build_prop_sprites()) {
@@ -750,6 +760,8 @@ struct DemoGame {
 			eng::debug::mark_failed(g_eng_run_status, Fail::ObjectDraw);
 			return;
 		}
+		m_level.bind_shadow(shadow, kCameraX, kCameraY,
+				    eng::map::ShadowMaskRoute::Cpu);
 		// Todos los props estáticos (incluido el cartel) se pintan una sola vez.
 		// El actor solo paga su save-under; los props no se reblitean por frame.
 		plan.clear();
@@ -821,11 +833,15 @@ struct DemoGame {
 		host_hud.tick(context.frame.frame_index, eng::debug::prof_clock());
 		if ((context.frame.frame_index & 15u) == 0u) {
 			DEMO_PROF_BEGIN(5u);
-			eng::util::TextLine<96> stats;
+			eng::util::TextLine<160> stats;
+			const eng::LevelStats& level_stats = m_level.stats();
 			stats << "F=" << context.frame.frame_index << " SPLIT=" << split
 			      << " A0=" << m_walkers[0].foot_y() << " A1=" << m_walkers[1].foot_y()
 			      << " C=" << static_cast<eng::u16>(m_level.collision().shapes().size())
-			      << " L=" << m_level.stats().logic_objects;
+			      << " L=" << level_stats.logic_objects
+			      << " S=" << static_cast<eng::u16>(level_stats.shadow_route)
+			      << " M=" << level_stats.shadow_width << 'x' << level_stats.shadow_height
+			      << " B=" << level_stats.shadow_bytes;
 #if defined(DEMO_BLIT_STATS)
 			stats << " J=" << budget.jobs << " W=" << budget.words
 			      << " P=" << m_stat_props << " A=" << m_stat_actors << " O=" << m_stat_occluders;
