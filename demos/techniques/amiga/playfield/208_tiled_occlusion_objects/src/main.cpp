@@ -681,12 +681,6 @@ struct DemoGame {
 			return;
 		}
 		m_layer = m_level.base();
-		m_collision.bind({kTileCollision, sizeof(kTileCollision)}, TILED_COLLISION_W,
-				 TILED_COLLISION_H);
-		m_level.bind_collision(m_collision);
-#if TILED_COLLISION_SHAPE_COUNT > 0
-		m_level.bind_shapes({kTileCollisionShapes, TILED_COLLISION_SHAPE_COUNT});
-#endif
 		m_objects = eng::map::MapObjectsView {
 			eng::Span<const eng::map::MapObjectView> {kMapObjects, TILED_MAP_OBJECT_COUNT},
 			eng::Span<const eng::map::MapObjectImageView> {kMapObjectImages, TILED_MAP_OBJECT_IMAGE_COUNT},
@@ -696,13 +690,10 @@ struct DemoGame {
 			return;
 		}
 		m_level.bind_objects(m_objects);
-		m_level.bind_logic_objects(eng::map::MapLogicObjectsView {
-			eng::Span<const eng::map::MapLogicObjectView> {kMapLogicObjects, TILED_MAP_LOGIC_COUNT}});
-		// Gate T6: la tabla tipada del cooker debe traer el collider del árbol y
+		// Gate T6: el chunk EGMP del bundle debe traer el collider del árbol y
 		// su shape debe bloquear el rectángulo del actor que lo cruza.
-		if (m_level.stats().logic_objects != TILED_MAP_LOGIC_COUNT ||
-		    m_level.logic_objects().count_of(eng::map::MapObjectKind::Collider) != 1u ||
-		    m_level.collision().shapes().size() != TILED_COLLISION_SHAPE_COUNT ||
+		if (!m_level.has_gameplay() || m_level.stats().logic_objects == 0u ||
+		    m_level.stats().gameplay_shapes == 0u ||
 		    m_level.rect_free(240, 40, kActorVisibleW, kActorH)) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::Gameplay);
 			return;
@@ -837,7 +828,7 @@ struct DemoGame {
 			const eng::LevelStats& level_stats = m_level.stats();
 			stats << "F=" << context.frame.frame_index << " SPLIT=" << split
 			      << " A0=" << m_walkers[0].foot_y() << " A1=" << m_walkers[1].foot_y()
-			      << " C=" << static_cast<eng::u16>(m_level.collision().shapes().size())
+			      << " C=" << level_stats.gameplay_shapes
 			      << " L=" << level_stats.logic_objects
 			      << " S=" << static_cast<eng::u16>(level_stats.shadow_route)
 			      << " M=" << level_stats.shadow_width << 'x' << level_stats.shadow_height

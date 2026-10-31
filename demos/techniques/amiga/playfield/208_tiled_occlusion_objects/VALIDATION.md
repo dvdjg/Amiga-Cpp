@@ -2,8 +2,8 @@
 
 ## Cierre 2026-10-31
 
-- Perfil actual: **49,95 fps**, 142.014 ciclos/frame, 1,001 campos. La cámara es fija; los props estáticos se pintan una vez y no se recompone/reinstala la Copperlist por frame. El save-under del actor y el overlay del prop que queda delante son los jobs variables.
-- `A500_release`: **49,95 fps**, 142.014 ciclos/frame, 1,001 campos/frame; ventana estable 49,52-50,31 fps.
+- Perfil actual: **49,92 fps**, 142.102 ciclos/frame, 1,001 campos. La cámara es fija; los props estáticos se pintan una vez y no se recompone/reinstala la Copperlist por frame. El save-under del actor y el overlay del prop que queda delante son los jobs variables.
+- `A500_release`: **49,92 fps**, 142.102 ciclos/frame, 1,001 campos/frame; ventana estable 49,52-50,31 fps.
 - La ruta del actor pasa por debajo del cartel; el overlay del cartel ya no se dispara en el descenso. Secuencia de 40 frames y recortes: el actor no desaparece.
 - `flicker-highfreq`: `bands=ok`, `candidates=0`, `max_blocks_low=5`.
 - La VISION canónica usa 5 frames; el modelo no siempre detecta el desplazamiento fino del actor, así que la referencia de movimiento es el frame-diff/flicker y la captura con HUD. La VISION se conserva como apoyo, no como única validación.
@@ -32,7 +32,7 @@
 
 - `node tools/debug/measure-fps.mjs 208_tiled_occlusion_objects A500_release --json` -> **49,87 fps**, **142.242 ciclos/frame**, **1,003 campos/frame**; ventana estable 49,57-50,10 fps.
 - La sombra `shadow_mode=bitplane` se compone como `shadow_mask.bin` y se aplica en `init` con `ShadowMaskLayer::paint_cpu` (ruta oficial para recorte no alineado); el bake base no incluye las capas de sombra. `Level::bind_shadow` publica `S=1`, `M=640x640` y `B=51200` en `LevelStats`; el HUD los muestra cada 16 frames.
-- Gate T6: en `init` se comprueba que `MapLogicObjectsView` trae un `Collider`, que `CollisionView::shapes` contiene su forma y que `rect_free(240,40,...)` está bloqueado; el movimiento del actor consulta celdas + shapes.
+- Gate T6: el `MapBundle` v3 trae el chunk `EGMP` (1 objeto lógico `Collider`, máscara 40×40 y 1 shape); en `init` se comprueba `Level::has_gameplay()`, `LevelStats` y que `rect_free(240,40,...)` está bloqueado. El movimiento consulta celdas + shapes del bundle, sin `logic_objects.h`/`collision*.h` externos.
 - El coste actual deja de ser el suelo de 25 fps: los props estáticos se pre-renderizan y solo se reestampa el prop que queda delante del actor.
 
 ## Flicker de alta frecuencia
