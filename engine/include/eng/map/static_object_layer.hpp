@@ -113,6 +113,26 @@ public:
 
 	[[nodiscard]] constexpr bool static_drawn() const noexcept { return m_static_drawn; }
 	[[nodiscard]] constexpr const MapObjectsView& objects() const noexcept { return m_objects; }
+	/// ¿Hay que repintar props para esta cámara/ring? Incluye la invalidación
+	/// explícita y el cambio de cualquier campo de `MapSpriteView`.
+	/// \param view cámara/mapa/destino del frame actual.
+	/// \return `true` si la caché está vacía o la vista cambió.
+	[[nodiscard]] constexpr bool redraw_needed(const graphics::MapSpriteView& view) const noexcept {
+		return !m_static_drawn || !same_view(view, m_view);
+	}
+
+	/// ¿Dos vistas describen la misma cámara/ring/destino?
+	/// \param a vista anterior.
+	/// \param b vista nueva.
+	/// \return `true` si no hace falta repintar props estáticos.
+	[[nodiscard]] static constexpr bool same_view(const graphics::MapSpriteView& a,
+						      const graphics::MapSpriteView& b) noexcept {
+		return a.viewport_x == b.viewport_x && a.viewport_y == b.viewport_y &&
+		       a.map_width == b.map_width && a.display_height == b.display_height &&
+		       a.viewport_w == b.viewport_w && a.viewport_h == b.viewport_h &&
+		       a.target_width == b.target_width && a.target_height == b.target_height &&
+		       a.ring_height == b.ring_height;
+	}
 
 private:
 	/// ¿El rectángulo del objeto intersecta el del actor?
@@ -129,18 +149,6 @@ private:
 		       actor.y < object_bottom && actor_bottom > object.y;
 	}
 
-	/// ¿Dos vistas describen la misma cámara/ring/destino?
-	/// \param a vista anterior.
-	/// \param b vista nueva.
-	/// \return `true` si no hace falta repintar props estáticos.
-	[[nodiscard]] static bool same_view(const graphics::MapSpriteView& a,
-					    const graphics::MapSpriteView& b) noexcept {
-		return a.viewport_x == b.viewport_x && a.viewport_y == b.viewport_y &&
-		       a.map_width == b.map_width && a.display_height == b.display_height &&
-		       a.viewport_w == b.viewport_w && a.viewport_h == b.viewport_h &&
-		       a.target_width == b.target_width && a.target_height == b.target_height &&
-		       a.ring_height == b.ring_height;
-	}
 
 	/// Dibuja un objeto con el catálogo de sprites de la capa.
 	/// \param plan plan destino.
