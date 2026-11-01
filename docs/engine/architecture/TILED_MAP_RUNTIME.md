@@ -2,6 +2,8 @@
 
 Documento de diseño del **runtime de mapas de juego importados desde Tiled**: qué subconjunto del editor se soporta, cómo se cuece en host, qué formato consume el Amiga, qué contratos separan contenido de render y cuál es la **capa de intenciones** que usa un juego. Es el modelo de referencia para `eng::map`/`eng::Level`; el plan por fases y los gates están en [`ROADMAP_TILED_WORLD_SUPPORT.md`](../../guides/roadmap/ROADMAP_TILED_WORLD_SUPPORT.md). El subconjunto que entiende el importador actual y sus límites están en [`TILED.md`](../../guides/roadmap/TILED.md).
 
+> **Estado y alcance:** este documento describe el modelo objetivo; no todas las capacidades están implementadas. El contrato realmente disponible y sus límites están en [LEVEL_API_STATUS.md](LEVEL_API_STATUS.md).
+
 ## 1. Alcance y niveles de soporte
 
 El soporte se organiza en niveles acumulativos. Un juego declara el nivel que necesita; el cooker elimina del binario y de los assets lo que ese nivel no usa. La clasificación evita prometer «Tiled completo» en el A500 y permite entregar valor vertical desde el primer nivel.
