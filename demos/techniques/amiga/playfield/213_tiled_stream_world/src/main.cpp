@@ -85,7 +85,7 @@ struct DemoGame {
 		build_palette();
 		auto& cfg = presenter.config();
 		cfg.fetch_mode = 0u;
-		cfg.y_mode = playfield::AxisPolicy::Off;
+		cfg.y_mode = playfield::AxisPolicy::Finite;
 		cfg.direction = playfield::DirectionPolicy::Bidirectional;
 		cfg.display_height = kViewportH;
 		cfg.max_step = 2u;
