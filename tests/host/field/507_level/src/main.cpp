@@ -260,6 +260,11 @@ int main() {
 	ok &= check(level.rect_free(20, 20, 2u, 2u, 1u), "rect libre");
 	ok &= check(!level.sweep_free(-2, 0, 2, 0, 2u, 2u, 1u), "sweep bloqueado");
 	ok &= check(level.sweep_free(-20, 20, 20, 20, 2u, 2u, 4u), "sweep libre");
+	eng::s32 move_x = -4, move_y = 0;
+	ok &= check(!level.move_rect(move_x, move_y, 8, 0, 2u, 2u, 1u), "move_rect bloquea X");
+	ok &= check(move_x == -4 && move_y == 0, "move_rect conserva X");
+	ok &= check(level.move_rect(move_x, move_y, 0, 8, 2u, 2u, 1u), "move_rect permite Y");
+	ok &= check(move_y == 8, "move_rect desliza Y");
 	const MapLogicObjectView logic_objects[] = {
 		{4, 5, 8u, 6u, 77u, 0u, eng::map::MapObjectKind::Collider, 0u, 0u}};
 	const MapLogicObjectsView logic_view {{logic_objects, 1u}};

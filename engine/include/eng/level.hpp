@@ -619,6 +619,33 @@ public:
 		}
 		return true;
 	}
+	/// Desplaza un rectángulo con deslizamiento por ejes.
+	/// Prueba X y después Y por separado; si un eje se bloquea, conserva esa
+	/// coordenada y permite avanzar por el otro. No resuelve penetración.
+	/// \param x borde izquierdo mutable en píxeles de mundo.
+	/// \param y borde superior mutable en píxeles de mundo.
+	/// \param dx desplazamiento X.
+	/// \param dy desplazamiento Y.
+	/// \param w ancho del actor.
+	/// \param h alto del actor.
+	/// \param step muestreo de `sweep_free`.
+	/// \return `true` si se movió al menos un eje.
+	[[nodiscard]] bool move_rect(s32& x, s32& y, s16 dx, s16 dy,
+				    u16 w, u16 h, u16 step = 16u) const noexcept {
+		if (w == 0u || h == 0u) return false;
+		const s32 target_x = x + dx;
+		const s32 target_y = y + dy;
+		bool moved = false;
+		if (dx != 0 && sweep_free(x, y, target_x, y, w, h, step)) {
+			x = target_x;
+			moved = true;
+		}
+		if (dy != 0 && sweep_free(x, y, x, target_y, w, h, step)) {
+			y = target_y;
+			moved = true;
+		}
+		return moved;
+	}
 	/// Liga la máscara de sombra usada por la presentación para telemetría.
 	/// No la aplica ni la posee; el llamador conserva la memoria Chip.
 	/// \param mask máscara keep 1bpp que debe sobrevivir al nivel.

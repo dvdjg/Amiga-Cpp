@@ -8,7 +8,7 @@ Este documento separa lo **implementado y probado** de lo que sigue siendo **obj
 - `Level::close()` devuelve el nivel a vacío.
 - `Level::camera()`, `base()`, `layer(i)`, `find_layer(name)` (v2 y v3), `asset()`, `gameplay()`, `stats()`.
 - `Level::objects()`, `logic_objects()`, `animation()`, `assets()`, `pages()`, `pin_page()`/`unpin_page()`.
-- `Level::tile_at`, `visual_id_at`, `material_at`, `solid_at`, `cell_solid_at`, `solid_at_world`, `rect_free`, `sweep_free`, `collision()`, `bind_collision`, `bind_shapes`, `bind_polygons`.
+- `Level::tile_at`, `visual_id_at`, `material_at`, `solid_at`, `cell_solid_at`, `solid_at_world`, `rect_free`, `sweep_free`, `move_rect`, `collision()`, `bind_collision`, `bind_shapes`, `bind_polygons`.
 - `Level::configure_animator`, `bind_animator`, `present_live_layers`, `after_actors`, `configure_layers`.
 - `Level::build_object_sprites` para el catálogo de imágenes y `build_object_sprite` para un objeto concreto.
 - `LevelPresenter`: `open`, `configure_animator`, `set_frame_pass`, `bind_shadow`, `bind_page_prefetcher`, `App::add_level`.
@@ -33,7 +33,7 @@ Un bundle con `EOBJ` exige las cuatro arenas de objetos. El límite lo fija el l
 
 - El pipeline normal cuece un **fondo opaco**; las capas vivas generales (`Overlay`/`Occluder`/`Parallax`) solo están integradas en el caso de 207 (`TileLayerStack` + `TileAnimator`), no como composición automática de cualquier mapa.
 - Las páginas de tiles tienen metadatos, pin, prefetch, fuente de fichero, slots físicos, fence, vista con placeholder y un presenter paginado (`PagedLevelPresenter`), pero no hay todavía un asset con páginas agrupadas por uso ni demo 213. `LevelPresenter` sigue usando la capa base con banco residente.
-- `rect_free()` muestrea puntos; no hace sweep, deslizamiento ni resolución de penetración. Para un platformer exigente hace falta una consulta de movimiento propia.
+- `rect_free()` y `sweep_free()` muestrean puntos; `move_rect()` desliza por ejes sin resolver penetración. Para un platformer exigente hace falta una resolución de contacto más fina.
 - No hay runtime jugable para iso/hex, parallax general, opacidad/tint dinámico, escalado/rotación de objetos ni paletas por capa sin Copper/DPF declarado.
 - Tiles animados: 16×16 o 32×32. Objetos: arte 1:1 sin escalar/rotar.
 - Rendimiento medido: 208 ~49,87 fps; 207 visita ~49,5 fps y el 50 Hz sigue abierto en la peor ventana; X+Y simultáneo ronda 25 fps.
