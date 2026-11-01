@@ -12,6 +12,7 @@
 #include <eng/core/types/types.hpp>
 #include <eng/core/util/array.hpp>
 #include <eng/map/tile_pages.hpp>
+#include <eng/map/tile_page_slots.hpp>
 
 namespace eng::map {
 
@@ -53,8 +54,13 @@ public:
 		m_progress = 0u;
 		m_source_progress = 0u;
 		m_page_source = {};
+		m_slots = {};
 	}
 
+	/// Liga la tabla de slots físicos; sin ella se copia a `page * page_bytes`.
+	/// \param slots tabla que debe sobrevivir al prefetcher.
+	/// \param slots tabla que debe sobrevivir al prefetcher.
+	void bind_slots(TilePageSlots& slots) noexcept { m_slots = slots; }
 	/// Liga una fuente cooperativa (RAM, disco o descompresor).
 	void bind_source(const TilePageSource& source) noexcept { m_page_source = source; }
 
@@ -79,6 +85,15 @@ public:
 			m_head = static_cast<u16>((m_head + 1u) % kQueueCapacity);
 			--m_count;
 			m_active = true;
+			if (m_slots.valid()) {
+				m_active_slot = m_slots->assign(*m_cache, m_active_page);
+				if (m_active_slot == TilePageSlots::kNoSlot) {
+					fail_active();
+					return false;
+				}
+			} else {
+				m_active_slot = m_active_page;
+			}
 			m_progress = 0u;
 			m_source_progress = 0u;
 			if (m_page_source.valid() &&
@@ -87,7 +102,7 @@ public:
 				return false;
 			}
 		}
-		const u32 page_base = u32(m_active_page) * m_page_bytes;
+		const u32 page_base = u32(m_active_slot) * m_page_bytes;
 		if (page_base + m_page_bytes > m_destination.size()) {
 			fail_active();
 			return false;
@@ -118,6 +133,7 @@ public:
 			m_progress += todo;
 			if (m_progress < words) return false;
 		}
+		if (m_slots.valid()) m_slots->touch(m_active_page);
 		m_cache->complete(m_active_page);
 		m_active = false;
 		return true;
@@ -141,6 +157,7 @@ private:
 	}
 	/// Descarta la pagina activa y la devuelve al estado Missing.
 	void fail_active() noexcept {
+		if (m_slots.valid()) m_slots->release(m_active_page);
 		if (m_cache.valid()) (void)m_cache->evict(m_active_page);
 		m_active = false;
 		m_progress = 0u;
@@ -148,6 +165,7 @@ private:
 
 	eng::Ref<TilePageCache> m_cache {};
 	TilePageSource m_page_source {};
+	eng::Ref<TilePageSlots> m_slots {};
 	eng::ChipView<eng::PatternTag> m_destination {};
 	eng::Span<const u8> m_source {};
 	u16 m_page_bytes = 0u;
@@ -157,6 +175,7 @@ private:
 	u16 m_count = 0u;
 	bool m_active = false;
 	u16 m_active_page = 0u;
+	u16 m_active_slot = 0u;
 	u16 m_progress = 0u;
 	u32 m_source_progress = 0u;
 };

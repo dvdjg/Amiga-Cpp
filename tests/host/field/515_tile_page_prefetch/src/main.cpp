@@ -53,6 +53,17 @@ int main() {
 	prefetcher.bind_source(bound);
 	ok &= check(prefetcher.request(3u) && prefetcher.step(1u), "fuente cooperativa completa");
 	ok &= check(cache.ready(3u) && destination[48u] == 0xa5u, "bytes de fuente");
+	eng::map::TilePageCache slot_cache;
+	slot_cache.configure(4u, 1u);
+	slot_cache.evict(2u);
+	eng::map::TilePageSlots slots;
+	slots.configure(4u, 2u);
+	eng::map::TilePagePrefetcher slot_prefetcher;
+	slot_prefetcher.configure(slot_cache, chip, 16u, {source, sizeof(source)}, 16u);
+	slot_prefetcher.bind_slots(slots);
+	ok &= check(slot_prefetcher.request(2u) && slot_prefetcher.step(16u), "prefetch a slot");
+	ok &= check(slots.slot_of(2u) == 0u && slot_cache.ready(2u), "slot asignado");
+	ok &= check(destination[0] == 33u, "datos de página en slot");
 
 	if (!ok) {
 		std::printf("HOST-515 FALLO\n");
