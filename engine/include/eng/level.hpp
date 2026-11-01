@@ -1,24 +1,23 @@
 #pragma once
 
 /// \file level.hpp
-/// **Fachada mínima de un nivel Tiled** (`eng::Level`): abre el `MapBundle`,
-/// valida su contenido, expone la capa base, la cámara y las consultas de
-/// objetos/colisión sin que el juego nombre `MapAssetView`, `LayerView` ni
-/// registros. Es el primer corte de `TILED_MAP_RUNTIME.md` §7; la presentación
-/// (`XlimitedScene`) sigue siendo un consumidor explícito hasta que el presenter
-/// se integre en una fase posterior.
+/// **Fachada de contenido de un nivel Tiled** (`eng::Level`): abre y valida el
+/// `MapBundle`, expone cámara, capas, objetos, colisión, animación y stats.
+/// `LevelPresenter` es el presenter opcional; `Level` no incluye backend ni display.
 ///
-/// ```cpp
-/// eng::Level level;
-/// if (!level.open({kMapBundle, sizeof(kMapBundle)})) return;
-/// const auto& base = level.base();
+/// El bundle y las tablas externas deben sobrevivir al nivel. Los polígonos y
+/// los objetos EOBJ usan arenas del llamador; un bundle con EOBJ exige las
+/// cuatro arenas de objetos y un bundle con EPOL exige arena de polígonos.
+/// Sin ellas, `open` falla con `ObjectCapacity` o `PolygonCapacity`.
+///
+/// \code
+/// eng::LevelOpenOptions options {};
+/// options.polygon_storage = {polygons, polygon_count};
+/// options.polygon_vertices = {vertices, vertex_count};
+/// if (!level.open({kMapBundle, sizeof(kMapBundle)}, options)) return;
 /// level.camera().move_by(2, 0);
-/// if (level.solid_at(cell_x, cell_y)) { ... }
-/// ```
-///
-/// No usa heap ni parsea XML; el bundle debe sobrevivir al nivel y los metadatos
-/// de objetos se copian a capacidad fija. Las tablas externas no se poseen.
-/// No incluye el backend ni crea un display.
+/// if (level.cell_solid_at(cell_x, cell_y)) { ... }
+/// \endcode
 
 #include <eng/core/types/span.hpp>
 #include <eng/core/types/types.hpp>
@@ -41,10 +40,7 @@
 
 namespace eng {
 
-inline constexpr u16 kLevelMaxObjects = 32u;
-inline constexpr u16 kLevelMaxObjectImages = 8u;
 inline constexpr u16 kLevelMaxShapes = 64u;
-inline constexpr u16 kLevelMaxPolygonVertices = 1024u;
 /// Causa del fallo de `Level::open`.
 enum class LevelError : u8 {
 	None = 0,
@@ -54,20 +50,27 @@ enum class LevelError : u8 {
 	InvalidGeometry = 4,
 	ObjectCapacity = 5,
 	PolygonCapacity = 6,
+	InvalidOptions = 7,
 };
 
 /// Opciones de apertura para la cámara/capa base.
 struct LevelOpenOptions {
 	u16 viewport_w = 320u;
 	u16 viewport_h = 256u;
-	/// Periodo del mundo en X; 0 = cámara acotada al ancho del mapa.
+	/// `true` = la cámara envuelve en X con el ancho del mapa.
 	bool camera_wrap_x = false;
-	/// Periodo del mundo en Y; 0 = cámara acotada al alto del mapa.
+	/// `true` = la cámara envuelve en Y con el alto del mapa.
 	bool camera_wrap_y = false;
 	/// Almacenamiento de polígonos decodificados de EPOL (propiedad del llamador).
 	eng::Span<eng::map::CollisionPolygonView> polygon_storage {};
 	/// Vértices s16 para `polygon_storage`.
 	eng::Span<s16> polygon_vertices {};
+	/// Arena de objetos EOBJ (propiedad del llamador). Las cuatro deben
+	/// estar presentes si el bundle trae EOBJ; sin ellas falla ObjectCapacity.
+	eng::Span<eng::map::MapObjectView> object_storage {};
+	eng::Span<eng::map::MapObjectImageView> object_image_storage {};
+	eng::Span<eng::map::MapObjectAnimationView> object_animation_storage {};
+	eng::Span<eng::u32> object_pair_storage {};
 };
 
 /// Estadísticas de composición de un nivel residente.
@@ -86,7 +89,7 @@ struct LevelStats {
 	u16 collision_height = 0u; ///< celdas Y de la máscara de colisión.
 	u32 gameplay_bytes = 0u; ///< bytes del chunk de gameplay v3 (0 = sin chunk).
 	u16 gameplay_shapes = 0u; ///< shapes rectangulares incluidas en el bundle.
-	u16 polygons = 0u; ///< colliders poligonales externos ligados.
+	u16 polygons = 0u; ///< colliders poligonales ligados (EPOL o externos).
 	u16 shadow_width = 0u; ///< ancho de la máscara de sombra en píxeles.
 	u16 shadow_height = 0u; ///< alto de la máscara de sombra en píxeles.
 	u32 shadow_bytes = 0u; ///< bytes de la máscara de sombra.
@@ -141,7 +144,9 @@ public:
 		const eng::Size2u viewport {options.viewport_w, options.viewport_h};
 		const u16 world_w16 = world_w; const u16 world_h16 = world_h;
 		if (options.camera_wrap_x || options.camera_wrap_y) {
-			m_camera.reset_ring(world_w16, options.camera_wrap_y ? world_h16 : 0u, viewport);
+			m_camera.reset_ring_axes(options.camera_wrap_x ? world_w16 : 0u,
+				options.camera_wrap_y ? world_h16 : 0u,
+				eng::scene::WorldRect {0u, 0u, world_w16, world_h16}, viewport);
 		} else {
 			m_camera.reset(eng::scene::WorldRect {0u, 0u, world_w16, world_h16},
 				       viewport);
@@ -149,6 +154,21 @@ public:
 		m_options = options;
 		m_polygon_storage = options.polygon_storage;
 		m_polygon_vertex_storage = options.polygon_vertices;
+		const bool object_arena = !options.object_storage.empty() ||
+			!options.object_image_storage.empty() ||
+			!options.object_animation_storage.empty() ||
+			!options.object_pair_storage.empty();
+		if (object_arena && (options.object_storage.empty() ||
+		    options.object_image_storage.empty() ||
+		    options.object_animation_storage.empty() ||
+		    options.object_pair_storage.empty())) {
+			m_error = LevelError::InvalidOptions;
+			return false;
+		}
+		m_object_storage = options.object_storage;
+		m_object_image_storage = options.object_image_storage;
+		m_object_animation_storage = options.object_animation_storage;
+		m_object_pair_storage = options.object_pair_storage;
 		const eng::Span<const eng::u8> animation_chunk = m_asset.animation_chunk();
 		m_animation = eng::map::AnimationAssetView {animation_chunk};
 		if (!animation_chunk.empty() && !m_animation.valid()) {
@@ -196,6 +216,8 @@ public:
 		return m_error == LevelError::None && m_base.has_data();
 	}
 	[[nodiscard]] constexpr LevelError error() const noexcept { return m_error; }
+	/// Cierra y devuelve el nivel a su estado vacío.
+	void close() noexcept { *this = Level {}; }
 
 	/// Bundle validado del nivel (no propietario).
 	[[nodiscard]] constexpr const eng::map::MapAssetView& asset() const noexcept {
@@ -218,13 +240,14 @@ public:
 	[[nodiscard]] constexpr eng::map::LayerView layer(u16 index) const noexcept {
 		return eng::map::LayerView {m_asset, index};
 	}
-	/// Busca una capa por nombre estable (v2). En v1 no hay nombres y devuelve
+	/// Busca una capa por nombre estable (v2/v3). En v1 no hay nombres y devuelve
 	/// `kInvalidMapLayer`.
-	/// Busca una capa por nombre estable de v2.
+	/// `kInvalidMapLayer`.
 	/// \param name nombre UTF-8 sin terminador.
 	/// \return índice de capa o `kInvalidMapLayer` en v1/si no existe.
 	[[nodiscard]] eng::u16 find_layer(eng::util::StringView name) const noexcept {
-		if (m_asset.version() != eng::map::kMapBundleVersionV2) return eng::map::kInvalidMapLayer;
+		if (m_asset.version() != eng::map::kMapBundleVersionV2 &&
+		    m_asset.version() != eng::map::kMapBundleVersionV3) return eng::map::kInvalidMapLayer;
 		for (u16 i = 0u; i < m_asset.layer_count(); ++i) {
 			const eng::Span<const eng::u8> layer_name = m_asset.layer_name(i);
 			if (layer_name.size() != name.size()) continue;
@@ -304,7 +327,8 @@ public:
 	/// Offset en palabras de la tabla de pares interleaved de `image`.
 	/// Solo válido para tablas decodificadas del bundle; 0 si es externa.
 	[[nodiscard]] constexpr u32 object_pair_word_offset(u16 image) const noexcept {
-		return image < kLevelMaxObjectImages ? m_object_pair_storage[image] : 0u;
+		if (image >= m_object_pair_storage.size()) return 0u;
+		return m_object_pair_storage[image];
 	}
 	/// Liga los bancos DMA externos usados por el nivel.
 	/// \param assets vistas no propietarias; deben sobrevivir al nivel.
@@ -346,7 +370,17 @@ public:
 			} else {
 				eng::map::MapObjectAnimationView animation {};
 				if (objects.animation_count() != 0u) {
-					animation = objects.animation(i);
+					bool found = false;
+					for (u16 object = 0u; object < objects.count(); ++object) {
+						if (objects.object(object).image != i) continue;
+						animation = objects.animation(object);
+						found = true;
+						break;
+					}
+					if (!found) {
+						animation.frame_count = 1u;
+						animation.frame_stride_words = image.row_words * image.height;
+					}
 				} else {
 					animation.frame_count = 1u;
 					animation.frame_stride_words = image.row_words * image.height;
@@ -358,8 +392,50 @@ public:
 		}
 		return true;
 	}
+	/// Construye el sprite de un objeto concreto; usa su propia animación.
+	/// \param object_index índice en `objects()`.
+	/// \param out sprite de salida.
+	/// \return `false` si el objeto, la imagen o los offsets no son válidos.
+	[[nodiscard]] bool build_object_sprite(u16 object_index, eng::graphics::Sprite& out) const noexcept {
+		const eng::map::MapObjectsView& objects = m_objects;
+		if (m_assets.object_planes > 6u || !m_objects_from_bundle || !objects.valid() ||
+		    object_index >= objects.count() ||
+		    (!m_assets.has_object_pair() && !m_assets.has_object_sheet())) return false;
+		const eng::map::MapObjectView& object = objects.object(object_index);
+		const eng::map::MapObjectImageView& image = objects.image_of(object);
+		if (image.width == 0u || image.height == 0u || (image.width % 16u) != 0u) return false;
+		if (m_assets.has_object_pair()) {
+			const eng::u32 offset = m_object_pair_storage[object.image] * 2u;
+			const eng::u32 bytes = eng::u32(image.height) * m_assets.object_planes *
+				eng::u32(4u * (image.width / 16u)) * 2u;
+			if (bytes == 0u || offset > m_assets.object_pair.size() ||
+			    bytes > m_assets.object_pair.size() - offset) return false;
+			eng::graphics::Bob bob {};
+			bob.sheet = m_assets.object_pair.subview(offset, bytes);
+			bob.width = image.width;
+			bob.width *= 2u;
+			bob.height = image.height;
+			bob.planes = m_assets.object_planes;
+			bob.frame_count = 1u;
+			bob.layout = eng::graphics::BobLayout::Interleaved;
+			bob.draw = eng::graphics::BobDraw::CookieCut;
+			bob.mask_pack = eng::graphics::BobMaskPack::InterleavedPair;
+			out = eng::graphics::Sprite {bob, bytes, 0u};
+			return out.valid();
+		}
+		eng::map::MapObjectAnimationView animation {};
+		if (objects.animation_count() != 0u) {
+			animation = objects.animation(object_index);
+		} else {
+			animation.frame_count = 1u;
+			animation.frame_stride_words = image.row_words * image.height;
+		}
+		out = eng::map::map_object_sprite(image, animation, m_assets.object_planes,
+						      m_assets.object_sheet, m_assets.object_masks);
+		return out.valid();
+	}
 	/// Liga objetos lógicos tipados (spawn/trigger/collider/...).
-	/// \param objects vista no propietaria; debe sobrevivir al nivel.
+	/// \param objects vista no propietaria que debe sobrevivir al nivel.
 	void bind_logic_objects(const eng::map::MapLogicObjectsView& objects) noexcept {
 		m_logic_objects = objects;
 		if (m_error == LevelError::None) refresh_stats();
@@ -448,10 +524,21 @@ public:
 	[[nodiscard]] constexpr bool solid_at(eng::s32 x, eng::s32 y) const noexcept {
 		return m_collision.solid_at(x, y);
 	}
+	/// Consulta de celda explícita; equivalente a `solid_at(x,y)`.
+	[[nodiscard]] constexpr bool cell_solid_at(eng::s32 x, eng::s32 y) const noexcept {
+		return solid_at(x, y);
+	}
 	[[nodiscard]] bool solid_at(eng::s32 x, eng::s32 y, eng::s32 world_x,
 				    eng::s32 world_y) const noexcept {
 		if (m_collision.solid_at(x, y, world_x, world_y)) return true;
 		return shape_solid_at(world_x, world_y) || polygon_solid_at(world_x, world_y);
+	}
+	/// Consulta de mundo: celda bajo el punto más shapes y polígonos.
+	[[nodiscard]] bool solid_at_world(eng::s32 world_x, eng::s32 world_y) const noexcept {
+		const s32 tw = m_asset.valid() && m_asset.tile_width() != 0u ? m_asset.tile_width() : 16;
+		const s32 th = m_asset.valid() && m_asset.tile_height() != 0u ? m_asset.tile_height() : 16;
+		return m_collision.solid_at(world_x / tw, world_y / th, world_x, world_y) ||
+		       shape_solid_at(world_x, world_y) || polygon_solid_at(world_x, world_y);
 	}
 	[[nodiscard]] constexpr const eng::map::CollisionView& collision() const noexcept {
 		return m_collision;
@@ -597,9 +684,10 @@ private:
 			m_error = LevelError::InvalidBundle;
 			return false;
 		}
-		if (table.object_count() > kLevelMaxObjects ||
-		    table.image_count() > kLevelMaxObjectImages ||
-		    table.animation_count() > kLevelMaxObjects) {
+		if (table.object_count() > m_object_storage.size() ||
+		    table.image_count() > m_object_image_storage.size() ||
+		    table.image_count() > m_object_pair_storage.size() ||
+		    table.animation_count() > m_object_animation_storage.size()) {
 			m_error = LevelError::ObjectCapacity;
 			return false;
 		}
@@ -652,6 +740,7 @@ private:
 		m_stats.collision_height = m_collision.height();
 		m_stats.gameplay_bytes = m_gameplay.valid() ? u32(m_asset.gameplay_chunk().size()) : 0u;
 		m_stats.gameplay_shapes = m_gameplay.valid() ? m_gameplay.shape_count() : 0u;
+		m_stats.polygons = m_polygons.size();
 		refresh_shadow_stats();
 	}
 
@@ -680,10 +769,10 @@ private:
 	eng::map::LevelAssets m_assets {};
 	eng::map::MapObjectsView m_objects {};
 	bool m_objects_from_bundle = false;
-	eng::util::Array<eng::map::MapObjectView, kLevelMaxObjects> m_object_storage {};
-	eng::util::Array<eng::map::MapObjectImageView, kLevelMaxObjectImages> m_object_image_storage {};
-	eng::util::Array<eng::map::MapObjectAnimationView, kLevelMaxObjects> m_object_animation_storage {};
-	eng::util::Array<eng::u32, kLevelMaxObjectImages> m_object_pair_storage {};
+	eng::Span<eng::map::MapObjectView> m_object_storage {};
+	eng::Span<eng::map::MapObjectImageView> m_object_image_storage {};
+	eng::Span<eng::map::MapObjectAnimationView> m_object_animation_storage {};
+	eng::Span<eng::u32> m_object_pair_storage {};
 	eng::map::MapLogicObjectsView m_logic_objects {};
 	eng::map::CollisionView m_collision {};
 	eng::util::Array<eng::map::CollisionShapeView, kLevelMaxShapes> m_shape_storage {};

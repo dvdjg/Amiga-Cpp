@@ -383,7 +383,11 @@ struct DemoGame {
 	eng::graphics::Sprite m_actor_pair_sprites[2] {};
 	eng::graphics::MapSpriteCache<4> m_actor_cache {};
 	eng::u16 m_actor_cache_index[2][2] {{0xffffu, 0xffffu}, {0xffffu, 0xffffu}};
-	eng::graphics::Sprite m_prop_sprites[eng::kLevelMaxObjectImages] {};
+	eng::graphics::Sprite m_prop_sprites[2] {};
+	eng::util::Array<eng::map::MapObjectView, 32> m_object_storage {};
+	eng::util::Array<eng::map::MapObjectImageView, 32> m_object_image_storage {};
+	eng::util::Array<eng::map::MapObjectAnimationView, 32> m_object_animation_storage {};
+	eng::util::Array<eng::u32, 32> m_object_pair_storage {};
 	eng::util::Array<eng::map::CollisionPolygonView, 32> m_polygon_storage {};
 	eng::util::Array<eng::s16, 1024> m_polygon_vertices {};
 	eng::map::StaticObjectLayer m_static_objects {};
@@ -496,6 +500,10 @@ struct DemoGame {
 	bool build_prop_sprites() {
 		return m_level.build_object_sprites(eng::Span<eng::graphics::Sprite> {
 			m_prop_sprites, m_level.objects().image_count()});
+	eng::util::Array<eng::map::MapObjectView, 32> m_object_storage {};
+	eng::util::Array<eng::map::MapObjectImageView, 32> m_object_image_storage {};
+	eng::util::Array<eng::map::MapObjectAnimationView, 32> m_object_animation_storage {};
+	eng::util::Array<eng::u32, 32> m_object_pair_storage {};
 	}
 
 	/// Dibuja una hoja par interleaved en coordenadas de mundo. La traducción
@@ -655,6 +663,10 @@ struct DemoGame {
 		eng::LevelOpenOptions open_options {};
 		open_options.polygon_storage = {m_polygon_storage.data(), m_polygon_storage.size()};
 		open_options.polygon_vertices = {m_polygon_vertices.data(), m_polygon_vertices.size()};
+		open_options.object_storage = {m_object_storage.data(), m_object_storage.size()};
+		open_options.object_image_storage = {m_object_image_storage.data(), m_object_image_storage.size()};
+		open_options.object_animation_storage = {m_object_animation_storage.data(), m_object_animation_storage.size()};
+		open_options.object_pair_storage = {m_object_pair_storage.data(), m_object_pair_storage.size()};
 		if (!m_level.open({kMapBundle, sizeof(kMapBundle)}, open_options)) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::MapAsset);
 			return;
@@ -719,6 +731,10 @@ struct DemoGame {
 		m_bob_target = scene.sprite_context().targets[0];
 		m_static_objects.bind(m_level.objects(), eng::Span<const eng::graphics::Sprite> {
 			m_prop_sprites, m_level.objects().image_count()});
+	eng::util::Array<eng::map::MapObjectView, 32> m_object_storage {};
+	eng::util::Array<eng::map::MapObjectImageView, 32> m_object_image_storage {};
+	eng::util::Array<eng::map::MapObjectAnimationView, 32> m_object_animation_storage {};
+	eng::util::Array<eng::u32, 32> m_object_pair_storage {};
 		if (!scene.fill(backend, plan)) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::Fill);
 			return;

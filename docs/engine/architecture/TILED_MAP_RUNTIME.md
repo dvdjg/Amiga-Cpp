@@ -316,7 +316,9 @@ Reglas de contrato:
 
 ## 7. API de intenciones: `eng::Level`
 
-`eng::Level` es la **puerta principal** para un juego. Agrupa la carga, la consulta y la gestión del mapa; el juego no nombra `WorldView`, `TileCatalog`, `TilePageCache`, `BlitJob` ni geometrías de anillo. Por debajo compone `map::Runtime` (contenido) y un `MapPresenter` (render), que son los módulos internos normalizados de §6. Estado actual: `eng::Level` no es plantilla; `open(Span<const u8>, LevelOpenOptions)` valida v1/v2/v3, expone `camera`, `base`, `layer`, `find_layer`, `objects`, `logic_objects` (externo), `gameplay`, `collision`, `animation`, `pages`, `stats` y helpers de presentación. En v3, `gameplay` liga automáticamente objetos lógicos, colisión y shapes del chunk `EGMP`, y `objects()` se decodifica del chunk `EOBJ` con capacidad fija (32 objetos, 8 imágenes; 64 shapes residentes); 208 ya no incluye `objects.h`, `logic_objects.h` ni `collision*.h`. `LevelPresenter<SC, Backend>` posee `Level`+`XlimitedScene`+adaptador y `App::add_level(LevelPresenter&)` lo arranca y conduce; el juego aporta bundle, banco, paleta y bancos Chip de animación. Los bancos DMA externos se declaran una vez en `eng::map::LevelAssets` (tile bank, animación, objetos, sombra) y se ligan con `Level::bind_assets`; `Level::build_object_sprites` construye los `Sprite` de props desde los metadatos `EOBJ` y la hoja par, sin repetir geometría ni offsets en el juego. Para colisión, `Level` precalcula una rejilla de broadphase de 16×16 bloques de 128 px (hash; 64 shapes residentes) y `rect_free`/`solid_at` consultan solo las shapes del bloque; si el mapa supera la capacidad, cae a la consulta lineal sin romper la API. La rejilla usa hash de módulo, por lo que cubre mapas de cualquier tamaño sin acumular shapes en el borde. `Level` limita el almacenamiento propio a 64 shapes; por encima usa la vista del gameplay sin rejilla. Los polígonos de objeto y de los `objectgroup` de tiles viajan en `EPOL` y se decodifican en `open`; los externos se ligan con `bind_polygons`. Todos comparten el hash AABB.
+Estado implementado y límites exactos: [`LEVEL_API_STATUS.md`](LEVEL_API_STATUS.md).
+
+`eng::Level` es la **puerta principal** para un juego. Agrupa la carga, la consulta y la gestión del mapa; el juego no nombra `WorldView`, `TileCatalog`, `TilePageCache`, `BlitJob` ni geometrías de anillo. Por debajo compone `map::Runtime` (contenido) y un `MapPresenter` (render), que son los módulos internos normalizados de §6. Estado actual: `eng::Level` no es plantilla; `open(Span<const u8>, LevelOpenOptions)` valida v1/v2/v3, expone `camera`, `base`, `layer`, `find_layer` (v2/v3), `objects`, `logic_objects` (externo), `gameplay`, `collision`, `animation`, `pages`, `stats` y helpers de presentación. El estado exacto está en [LEVEL_API_STATUS.md](LEVEL_API_STATUS.md). En v3, `gameplay` liga automáticamente objetos lógicos, colisión y shapes del chunk `EGMP`, y `objects()` se decodifica del chunk `EOBJ` con arenas del llamador obligatorias para objetos, imágenes, animaciones y pares; sin ellas el bundle EOBJ falla con ObjectCapacity; 208 ya no incluye `objects.h`, `logic_objects.h` ni `collision*.h`. `LevelPresenter<SC, Backend>` posee `Level`+`XlimitedScene`+adaptador y `App::add_level(LevelPresenter&)` lo arranca y conduce; el juego aporta bundle, banco, paleta y bancos Chip de animación. Los bancos DMA externos se declaran una vez en `eng::map::LevelAssets` (tile bank, animación, objetos, sombra) y se ligan con `Level::bind_assets`; `Level::build_object_sprites` construye los `Sprite` de props desde los metadatos `EOBJ` y la hoja par, sin repetir geometría ni offsets en el juego. Para colisión, `Level` precalcula una rejilla de broadphase de 16×16 bloques de 128 px (hash; 64 shapes residentes) y `rect_free`/`solid_at` consultan solo las shapes del bloque; si el mapa supera la capacidad, cae a la consulta lineal sin romper la API. La rejilla usa hash de módulo, por lo que cubre mapas de cualquier tamaño sin acumular shapes en el borde. `Level` limita el almacenamiento propio a 64 shapes; por encima usa la vista del gameplay sin rejilla. Los polígonos de objeto y de los `objectgroup` de tiles viajan en `EPOL` y se decodifican en `open`; los externos se ligan con `bind_polygons`. Todos comparten el hash AABB.
 
 ### 7.1 Ejemplo de uso
 
@@ -352,19 +354,23 @@ La fachada ofrece `App::add_scroll_layer` para una capa suelta y `App::add_level
 
 ### 7.2 Superficie de intención
 
-| Intención | Llamada objetivo | Semántica |
+Estado real y límites en [LEVEL_API_STATUS.md](LEVEL_API_STATUS.md). La tabla siguiente distingue lo implementado de lo que sigue siendo objetivo de T9.
+
+| Intención | Llamada | Estado |
 |---|---|---|
-| Abrir/cerrar | `open(asset, options)`, `close()` | Valida el bundle, liga catálogo/páginas, prepara la presentación; error de setup si no encaja |
-| Cámara | `camera()` | `Camera2D` acotada o toroidal; el juego mueve la vista, no los punteros |
-| Capa | `find_layer(name)`, `set_layer_visible`, `set_layer_parallax` | Identidad estable por nombre; la visibilidad no recalcula el mapa |
-| Modo de capa | `available_modes(layer)`, `set_layer_mode(layer, mode)` | Solo modos cocidos; un cambio no representable devuelve `false` y explica el motivo |
-| Animación | `animations().set_enabled`, `set_speed` | Reloj de juego determinista; presupuesto de celdas visible |
-| Celdas | `tile_at(layer, x, y)`, `cell(layer, x, y)` | Consulta lógica; devuelve `TileRef`, no un puntero a página |
-| Edición | `set_tile(layer, x, y, tile)` | Solo capas mutables (`Base`/`Overlay`/`Occluder`); marca dirty, no reescribe IDs ni el bundle |
-| Colisión | `solid_at`, `material_at`, `shape_at` | Consulta O(1) por celda; independiente de la capa visual |
-| Objetos | `objects(kind)`, `spawn_objects(store)` | Spawns/triggers/colliders tipados; el juego decide qué instanciar |
-| Presupuesto | `set_budget`, `stats()` | Páginas residentes, pinneadas, misses, celdas animadas, bytes; sin heap |
-| Precarga | `prefetch(camera)` | Opcional; el `App` puede hacerla por frame con la cámara de la capa |
+| Abrir/cerrar | `open(asset, options)`, `close()` | Implementado |
+| Cámara | `camera()` | Implementado; wrap X/Y independiente |
+| Capa | `find_layer(name)`, `layer(i)`, `base()` | Implementado en v2/v3 |
+| Celdas | `LayerView::visual_id_at/tile_at` | Implementado |
+| Colisión | `solid_at`, `cell_solid_at`, `solid_at_world`, `rect_free` | Implementado; `rect_free` muestrea, no resuelve deslizamiento |
+| Objetos | `objects()`, `logic_objects()`, `build_object_sprites`, `build_object_sprite` | Implementado con arenas del llamador |
+| Animación | `animation()`, `configure_animator` | Implementado para tiles y objetos |
+| Presupuesto | `stats()` | Implementado como telemetría; no hay `set_budget` |
+| Páginas | `pages()`, `pin_page`, `TilePagePrefetcher`, `TilePageChunkPolicy` | Parcial; sin render por páginas ni demo 210 |
+| Visibilidad/parallax/modo | `set_layer_visible`, `set_layer_parallax`, `set_layer_mode` | Pendiente |
+| Precarga | `prefetch(camera)` | Pendiente; el llamador usa el prefetcher |
+| Edición | `set_tile`, `material_at` | Pendiente |
+| Spawns | `spawn_objects(store)` | Pendiente |
 
 ### 7.3 Semántica de errores y degradación
 

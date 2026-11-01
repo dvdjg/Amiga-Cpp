@@ -165,11 +165,12 @@ Cada fase termina con un gate reproducible. Las fases no se solapan en implement
 - Invalidación por tile editado, animación, recarga de tileset y cambio de paleta.
 - **Gate**: tests de residencia, pin durante Blit, eviction/reload en otro slot, page miss no bloqueante y recuperación de error; demo 210 con mapa grande.
 
-### T9 - Cierre de API y endurecimiento - **PARCIAL (`Level` de contenido)**
+### T9 - Cierre de API y endurecimiento - **PARCIAL (API de contenido)**
 
-- Consolidar `eng::Level`: cubre carga/validación, cámara, capa base, nombres, objetos, colisión, stats/telemetría de sombra y helpers; la animación EANM se consume desde el bundle y `LevelPresenter` cubre el presenter base con `LevelFramePass` (206/207/208). Falta presupuesto declarativo en `Level`.
-- Retirar el parser regex o declararlo legacy; actualizar `TILED.md` y los índices.
-- Completar `VALIDATION.md` de 206–210 con medidas, flicker y visión; registrar deuda restante.
+- `eng::Level` cubre carga/validación v1/v2/v3, cámara con wrap X/Y independiente, capas por nombre (v2/v3), objetos, colisión, animación, stats y helpers de presentación. `close()` existe.
+- Arenas del llamador: polígonos y las cuatro tablas EOBJ. No hay fallback interno: un mapa con EOBJ exige arena propia (`docs/engine/architecture/LEVEL_API_STATUS.md`).
+- Pendiente de T9: composición automática de capas vivas generales, render por páginas, presupuesto declarativo, `set_layer_visible/parallax/mode`, `tile_at(layer,...)`, `material_at`, `prefetch(camera)` y `spawn_objects`. La tabla de `TILED_MAP_RUNTIME.md` §7.2 distingue implementado de objetivo.
+- La API no se congela hasta cerrar 210 y probar un mapa distinto de Beginning Fields; 208 sigue siendo el consumidor de referencia.
 - **Gate**: un juego de ejemplo carga un mapa Tiled y usa `Level` sin nombrar tipos internos; demos verificadas; documentación enlazada.
 
 ## 6. Fixtures y demos

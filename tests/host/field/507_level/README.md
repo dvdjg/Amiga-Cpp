@@ -1,15 +1,17 @@
-# HOST-507 — MapBundle v2 y `eng::Level`
+# HOST-507: MapBundle v2/v3 y `eng::Level`
 
-Valida la segunda versión del bundle Tiled y la primera fachada de nivel: catálogo `VisualId` → tile físico, nombre de capa, cámara, estadísticas, objetos y consulta de colisión. El bundle v2 de prueba es sintético y está construido en memoria; no depende de assets externos.
+Valida la fachada de contenido: catálogo `VisualId` → tile físico, nombre de capa, cámara, estadísticas, objetos y consulta de colisión. Los bundles de prueba son sintéticos y se construyen en memoria.
 
 ## Qué comprueba
 
 1. Cabecera v2 de 56 B, tabla de capas con nombre y catálogo de cuatro visuales.
 2. `MapAssetView::layer_name`, `LayerView::visual_id_at` y resolución del catálogo en `tile_at`.
-3. `Level::open`/`find_layer`/`base`/`stats`/`camera` sobre el bundle v2.
-4. `TileCollisionView` con wrap X y `solid_at` independiente del tile visual.
-5. `MapObjectsView` ligado al nivel y contabilizado en `LevelStats`; pila `TileLayerStack` y helpers `present_live_layers`/`after_actors` con un presenter simulado.
-6. Rechazo de un bundle con magic inválido sin leer fuera del span.
+3. `Level::open`/`find_layer`/`base`/`stats`/`camera`, incluido `find_layer` en v3.
+4. Wrap X/Y independiente: activar solo Y no envuelve X.
+5. `TileCollisionView` con wrap X y `solid_at` independiente del tile visual.
+6. `MapObjectsView` ligado al nivel y contabilizado en `LevelStats`; pila `TileLayerStack` y helpers `present_live_layers`/`after_actors` con un presenter simulado.
+7. Arena de objetos parcial rechazada con `LevelError::InvalidOptions` y `close()`.
+8. Rechazo de un bundle con magic inválido sin leer fuera del span.
 
 ## Ejecutar
 

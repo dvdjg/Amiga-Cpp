@@ -66,14 +66,25 @@ public:
 	/// la **representación acotada** del mundo que envuelve (la posición no crece sin fin).
 	/// `period_x`/`period_y` = tamaño del mundo que envuelve, en px (`0` = sin envoltura en ese eje).
 	constexpr void reset_ring(u16 period_x, u16 period_y, Size2u viewport) {
+		reset_ring_axes(period_x, period_y, WorldRect {0u, 0u, period_x, period_y}, viewport);
+	}
+
+	/// Variante con límites de mundo para ejes no toroidales.
+	/// \param period_x periodo X en px; 0 = X acotado por `world`.
+	/// \param period_y periodo Y en px; 0 = Y acotado por `world`.
+	/// \param world límites de mundo usados por los ejes no toroidales.
+	/// \param viewport tamaño visible en px.
+	constexpr void reset_ring_axes(u16 period_x, u16 period_y, WorldRect world,
+				       Size2u viewport) {
 		m_ring_x = period_x;
 		m_ring_y = period_y;
-		m_world = WorldRect {0u, 0u, period_x, period_y};
+		m_world = world;
 		m_viewport = viewport;
-		m_x = 0;
-		m_y = 0;
-		m_previous_x = 0;
-		m_previous_y = 0;
+		m_x = world.x;
+		m_y = world.y;
+		m_previous_x = m_x;
+		m_previous_y = m_y;
+		clamp_to_world();
 	}
 	[[nodiscard]] constexpr bool toroidal() const noexcept { return m_ring_x != 0u || m_ring_y != 0u; }
 

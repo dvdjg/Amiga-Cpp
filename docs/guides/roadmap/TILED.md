@@ -53,7 +53,7 @@ Tiled es **formato de autoría**, no de runtime. La estrategia es un **cooker ho
 ```
 
 - El Amiga no parsea XML, TSX ni PNG; no cuantiza ni descomprime intercambios de Tiled en runtime.
-- El bundle v2 emite celdas `VisualId` con catálogo estable por hash de contenido, capa nombrada y modo; los chunks de catálogo no identidad, páginas, animaciones, objetos y colisión dentro del bundle siguen siendo objetivo de T3/T4.
+- El bundle v2/v3 emite celdas `VisualId` con catálogo estable por hash de contenido, capa nombrada y modo; los chunks de catálogo no identidad, páginas, animaciones, objetos y colisión dentro del bundle siguen siendo objetivo de T3/T4.
 - Las capas estáticas se cuecen en un fondo base; las vivas se limitan a animación, visibilidad, paralaje u oclusión. El perfil «todas las capas vivas» queda disponible para prototipos, con su coste.
 - El preview PNG del mapa (`Beginning Fields.png`) es una **referencia visual**, no un atlas de tiles: el cooker usa los TSX y sus imágenes fuente. `tmxrasterizer` del proyecto Tiled genera golden renders completos y por capa.
 
@@ -61,13 +61,13 @@ Tiled es **formato de autoría**, no de runtime. La estrategia es un **cooker ho
 
 - `tools/tiled/parse-tmx.mjs` — parser estructural → `eng.tiled-ir` v1 (T1, implementado); `xml.mjs` y fixtures/autotest en la misma carpeta.
 - `tools/tiled/compose-map.mjs` — compone capas/grupos/objetos/imágenes en una PNG bake (T2/T3, implementado).
-- `tools/tiled/cook-map.mjs` — cuantiza perfiles preset **8c/16c/32c/EHB** o `--planes N` (1..6), emite propuesta, `MapBundle` v2 con catálogo estable por hash de contenido y promueve `selected/` (T2/T3/T4 parcial; `--palette`/`--planes` para imponer una paleta final).
+- `tools/tiled/cook-map.mjs` - cuantiza perfiles preset **8c/16c/32c/EHB** o `--planes N` (1..6), emite propuesta, `MapBundle` v2/v3 con catálogo estable por hash de contenido y promueve `selected/` (T2/T3/T4 parcial; `--palette`/`--planes` para imponer una paleta final).
 - `tools/ehb/quantize-ehb.mjs` y `slice-tiles.mjs` — paleta y corte/dedupe; `slice-tiles --dither checker` implementa el optimal-checker para transiciones.
 - `tools/ehb/emit-xlimited-bank.mjs` — banco interleaved prehecho para 1..6 planos.
 - `tools/ehb/parse-tmx.mjs` — extractor legacy (regex). Compatibilidad hasta T9; el pipeline nuevo no depende de él.
 - `tools/ehb/gid-to-bank.mjs` y `tools/ehb/pack-world.mjs` — conversión de una capa a `WorldMap`; formato en `WORLD_FORMAT.md`.
 - `tools/amiga-tiles/amiga-tiles.mjs` — cuantización/corte/dedupe/tilebank (2..255 colores, EHB, dither, layouts); no conoce Tiled.
-- Runtime: `eng::map::MapAssetView`/`LayerView` leen `selected/map.bundle` v2 y `eng::Level` abre el nivel; banco EHB aparte (HOST-498/507). Pendiente: catálogo no identidad, páginas/pin, objetos tipados completos y presenter automático.
+- Runtime: `eng::map::MapAssetView`/`LayerView` leen `selected/map.bundle` v2/v3 y `eng::Level` abre el nivel; banco EHB aparte (HOST-498/507). Parcial: catálogo no identidad, páginas/pin, objetos tipados y presenter automático. Estado exacto en `LEVEL_API_STATUS.md`.
 
 ## Conversor externo (`png2amiga`)
 
@@ -75,7 +75,7 @@ Tiled es **formato de autoría**, no de runtime. La estrategia es un **cooker ho
 
 ## Límites actuales y soporte completo
 
-El parser y el bake actuales cubren más que el runtime: leen capas, grupos, objetos, animaciones, propiedades, chunks y flips, y `cook-map.mjs` emite un `MapBundle` v2 con capa nombrada/modo, catálogo estable por hash de contenido, tilebank, animaciones y objetos parciales; `eng::Level` abre el bundle y expone cámara, capas, objetos y colisión. Los huecos restantes son catálogo no identidad, páginas/pin, objetos tipados completos y el presenter automático.
+El parser y el bake actuales cubren más que el runtime: leen capas, grupos, objetos, animaciones, propiedades, chunks y flips, y `cook-map.mjs` emite un `MapBundle` v2/v3 con capa nombrada/modo, catálogo estable por hash de contenido, tilebank, animaciones, EOBJ/EGMP/EPOL; `eng::Level` abre el bundle y expone cámara, capas, objetos y colisión. Los huecos restantes son catálogo no identidad, páginas/pin renderizables, objetos tipados y composición automática de capas vivas; el estado exacto está en `docs/engine/architecture/LEVEL_API_STATUS.md`.
 
 ## Fixture `Beginning Fields`
 

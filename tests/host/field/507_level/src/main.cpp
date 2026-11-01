@@ -111,6 +111,28 @@ void make_bundle(eng::u8* data) {
 	put32(data, 52u, 114u);
 }
 
+// Reubica el bundle v2 como v3 dejando EGMP vacío (offsets 56/60).
+void make_v3_bundle(eng::u8* out) {
+	eng::u8 v2[256] {};
+	make_bundle(v2);
+	for (eng::u16 i = 0u; i < 56u; ++i) out[i] = v2[i];
+	out[5] = 3u;
+	put32(out, 56u, 0u);
+	put32(out, 60u, 0u);
+	for (eng::u16 i = 56u; i < 88u; ++i) out[i + 8u] = v2[i];
+	for (eng::u16 i = 88u; i < 96u; ++i) out[i + 8u] = v2[i];
+	for (eng::u16 i = 96u; i < 104u; ++i) out[i + 8u] = v2[i];
+	for (eng::u16 i = 104u; i < 112u; ++i) out[i + 8u] = v2[i];
+	for (eng::u16 i = 112u; i < 118u; ++i) out[i + 8u] = v2[i];
+	for (eng::u16 i = 118u; i < 232u; ++i) out[i + 8u] = v2[i];
+	put32(out, 24u, 64u);
+	put32(out, 28u, 96u);
+	put32(out, 36u, 112u);
+	put32(out, 40u, 120u);
+	put32(out, 48u, 126u);
+	put32(out, 84u, 104u);
+}
+
 bool check(bool condition, const char* what) {
 	if (!condition) std::printf("FALLO: %s\n", what);
 	return condition;
@@ -151,6 +173,29 @@ int main() {
 	ok &= check(level.asset().visual_count() == 4u, "visual_count");
 	ok &= check(level.find_layer("baked") == 0u, "find_layer v2");
 	ok &= check(level.find_layer("missing") == eng::map::kInvalidMapLayer, "capa ausente");
+	eng::u8 v3_bundle[240] {};
+	make_v3_bundle(v3_bundle);
+	eng::Level v3_level;
+	ok &= check(v3_level.open({v3_bundle, sizeof(v3_bundle)}), "bundle v3");
+	ok &= check(v3_level.find_layer("baked") == 0u, "find_layer v3");
+	eng::Level wrapped;
+	eng::LevelOpenOptions wrap_options {};
+	wrap_options.viewport_w = 16u;
+	wrap_options.viewport_h = 16u;
+	wrap_options.camera_wrap_y = true;
+	ok &= check(wrapped.open({bundle, sizeof(bundle)}, wrap_options), "open wrap y");
+	wrapped.camera().move_by(-10, 0);
+	ok &= check(wrapped.camera().x() == 0u, "wrap y no envuelve x");
+	wrapped.camera().move_by(0, -10);
+	ok &= check(wrapped.camera().y() == 22u, "wrap y envuelve y");
+	eng::map::MapObjectView one_object {};
+	eng::LevelOpenOptions partial_options {};
+	partial_options.object_storage = {&one_object, 1u};
+	eng::Level partial_level;
+	ok &= check(!partial_level.open({bundle, sizeof(bundle)}, partial_options), "arena de objetos parcial");
+	ok &= check(partial_level.error() == LevelError::InvalidOptions, "error de arena parcial");
+	wrapped.close();
+	ok &= check(!wrapped.valid(), "close de nivel");
 	ok &= check(level.has_animations() && level.animation().group_count() == 1u,
 		    "chunk de animación");
 	ok &= check(level.animation().layer(0u).cells_be.size() == 8u,
