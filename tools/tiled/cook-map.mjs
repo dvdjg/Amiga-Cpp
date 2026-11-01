@@ -200,10 +200,19 @@ function writeSelected(outDir, profile, ir, plan) {
 		outDir: selectedDir,
 	});
 	const collision = cookCollision({ ir, plan });
-	const gameplay = collision == null && objects == null ? null : {
+	const shadowMode = plan?.render?.shadow_mode;
+	if (shadowMode === 'ehb' && profile.planes !== 6) {
+		throw new Error('shadow_mode=ehb exige un perfil EHB de 6 planos');
+	}
+	const shadow = (shadowMode === 'bitplane' || shadowMode === 'ehb') ? cookShadowMask(ir, plan) : null;
+	const gameplay = collision == null && objects == null && shadow == null ? null : {
 		logic: collision?.logic ?? [],
 		collision,
 		objects: objects?.table ?? null,
+		shadow: shadow == null ? null : {
+			width: shadow.width, height: shadow.height, rowBytes: shadow.rowBytes,
+		},
+		pageTiles: plan?.render?.page_tiles ?? 128,
 	};
 	const bundle = packMapBundleV2({
 		tileWidth: tiles.tile,
@@ -234,11 +243,6 @@ function writeSelected(outDir, profile, ir, plan) {
 	});
 	fs.writeFileSync(path.join(selectedDir, 'map.bundle'), bundle);
 	fs.writeFileSync(path.join(selectedDir, 'map_bundle.h'), bundleHeader('kMapBundle', bundle), 'utf8');
-	const shadowMode = plan?.render?.shadow_mode;
-	if (shadowMode === 'ehb' && profile.planes !== 6) {
-		throw new Error('shadow_mode=ehb exige un perfil EHB de 6 planos');
-	}
-	const shadow = (shadowMode === 'bitplane' || shadowMode === 'ehb') ? cookShadowMask(ir, plan) : null;
 	if (shadow != null) {
 		fs.writeFileSync(path.join(selectedDir, 'shadow_mask.bin'), shadow.bytes);
 		fs.writeFileSync(path.join(selectedDir, 'shadow_mask.h'), shadowHeader('kShadowMask', shadow), 'utf8');

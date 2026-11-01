@@ -128,10 +128,28 @@ int main() {
 	eng::map::MapGameplayView truncated {{chunk, 20u}};
 	ok &= check(!truncated.valid(), "rechaza chunk truncado");
 
+	// EGMP v2: metadatos de sombra sin EOBJ ni shapes.
+	eng::u8 shadow_chunk[48] {};
+	shadow_chunk[0] = 'E'; shadow_chunk[1] = 'G'; shadow_chunk[2] = 'M'; shadow_chunk[3] = 'P';
+	put16(shadow_chunk, 4u, eng::map::kGameplayChunkVersionV2);
+	put16(shadow_chunk, 40u, 640u);
+	put16(shadow_chunk, 42u, 640u);
+	put16(shadow_chunk, 44u, 80u);
+	put16(shadow_chunk, 46u, 128u);
+	put32(shadow_chunk, 20u, 48u);
+	put32(shadow_chunk, 24u, 48u);
+	put32(shadow_chunk, 28u, 48u);
+	const eng::map::MapGameplayView shadow_view {{shadow_chunk, sizeof(shadow_chunk)}};
+	ok &= check(shadow_view.valid(), "EGMP v2 válido");
+	ok &= check(shadow_view.shadow_width() == 640u &&
+		    shadow_view.shadow_height() == 640u &&
+		    shadow_view.shadow_row_bytes() == 80u && shadow_view.page_tiles() == 128u,
+		    "metadatos de sombra/páginas v2");
+
 	if (!ok) {
 		std::printf("HOST-511 FALLO\n");
 		return 1;
 	}
-	std::printf("HOST-511 OK: chunk EGMP con objetos, colisión, shapes y EOBJ.\n");
+	std::printf("HOST-511 OK: chunk EGMP con objetos, colisión, shapes, EOBJ y sombra.\n");
 	return 0;
 }

@@ -124,7 +124,9 @@ export const MAP_BUNDLE_HEADER_SIZE_V3 = 64;
 export const MAP_BUNDLE_GAMEPLAY_OFFSET = 56;
 export const MAP_BUNDLE_GAMEPLAY_BYTES = 60;
 export const GAMEPLAY_CHUNK_VERSION = 1;
+export const GAMEPLAY_CHUNK_VERSION_V2 = 2;
 export const GAMEPLAY_HEADER_SIZE = 40;
+export const GAMEPLAY_HEADER_SIZE_V2 = 48;
 export const GAMEPLAY_LOGIC_SIZE = 16;
 export const GAMEPLAY_SHAPE_SIZE = 10;
 export const OBJECT_CHUNK_VERSION = 1;
@@ -297,11 +299,14 @@ export function packGameplayChunk(gameplay) {
 	const width = collision?.width ?? 0;
 	const height = collision?.height ?? 0;
 	const cells = collision?.cells ?? new Uint8Array(0);
+	const shadow = gameplay.shadow ?? null;
 	if (width > 0xffff || height > 0xffff || logic.length > 0xffff || shapes.length > 0xffff) {
 		throw new Error('GameplayChunk: conteos > 65535');
 	}
 	if (width > 0 && cells.length < width * height) throw new Error('GameplayChunk: celdas incompletas');
-	const logicAt = GAMEPLAY_HEADER_SIZE;
+	const version = shadow == null ? GAMEPLAY_CHUNK_VERSION : GAMEPLAY_CHUNK_VERSION_V2;
+	const headerSize = shadow == null ? GAMEPLAY_HEADER_SIZE : GAMEPLAY_HEADER_SIZE_V2;
+	const logicAt = headerSize;
 	const cellsAt = logicAt + logic.length * GAMEPLAY_LOGIC_SIZE;
 	const shapesAt = cellsAt + width * height;
 	let total = shapesAt + shapes.length * GAMEPLAY_SHAPE_SIZE;
@@ -311,13 +316,19 @@ export function packGameplayChunk(gameplay) {
 	total += objectChunk?.length ?? 0;
 	const buf = Buffer.alloc(total, 0);
 	buf.write('EGMP', 0, 'ascii');
-	buf.writeUInt16BE(GAMEPLAY_CHUNK_VERSION, 4);
+	buf.writeUInt16BE(version, 4);
 	buf.writeUInt16BE(logic.length, 6);
 	buf.writeUInt16BE(width, 8);
 	buf.writeUInt16BE(height, 10);
 	buf.writeUInt16BE(shapes.length, 12);
 	buf.writeUInt16BE(gameplay.wrapX ?? width, 14);
 	buf.writeUInt16BE(gameplay.wrapY ?? height, 16);
+	if (shadow != null) {
+		buf.writeUInt16BE(shadow.width ?? 0, 40);
+		buf.writeUInt16BE(shadow.height ?? 0, 42);
+		buf.writeUInt16BE(shadow.rowBytes ?? 0, 44);
+		buf.writeUInt16BE(gameplay.pageTiles ?? 0, 46);
+	}
 	buf.writeUInt32BE(logicAt, 20);
 	buf.writeUInt32BE(cellsAt, 24);
 	buf.writeUInt32BE(shapesAt, 28);

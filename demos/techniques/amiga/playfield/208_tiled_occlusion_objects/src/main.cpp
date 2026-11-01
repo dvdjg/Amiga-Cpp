@@ -38,7 +38,6 @@
 #include "support/gcc8_c_support.h"
 
 #include "../../../../../../out/assets/tiled/beginning-fields-objects/selected/map_bundle.h"
-#include "../../../../../../out/assets/tiled/beginning-fields-objects/selected/shadow_mask.h"
 
 struct ExecBase* SysBase = nullptr;
 
@@ -670,6 +669,9 @@ struct DemoGame {
 			eng::Address<eng::MemoryKind::Chip>::from_storage(g_object_pair),
 			g_object_pair_size};
 		assets.object_planes = kPlanes;
+		assets.shadow = eng::ChipView<eng::MaskTag> {
+			eng::Address<eng::MemoryKind::Chip>::from_storage(g_shadow_mask),
+			g_shadow_mask_size};
 		m_level.bind_assets(assets);
 		// Gate T6: el chunk EGMP del bundle debe traer el collider del árbol y
 		// su shape debe bloquear el rectángulo del actor que lo cruza.
@@ -721,13 +723,11 @@ struct DemoGame {
 			return;
 		}
 		scene.bg().set_camera(kCameraX, kCameraY);
-		if (g_shadow_mask_size != TILED_SHADOW_BYTES) {
+		const eng::map::ShadowMaskView shadow = m_level.make_shadow_mask();
+		if (!shadow.valid()) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::MapAsset);
 			return;
 		}
-		const eng::map::ShadowMaskView shadow {
-			eng::as_chip(eng::MaskBytes {g_shadow_mask, TILED_SHADOW_BYTES}),
-			TILED_SHADOW_W, TILED_SHADOW_H, TILED_SHADOW_ROW_BYTES};
 		if (!eng::map::ShadowMaskLayer::paint_cpu_ehb_halfbright(m_bob_target, shadow, kCameraX, kCameraY)) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::ObjectDraw);
 			return;

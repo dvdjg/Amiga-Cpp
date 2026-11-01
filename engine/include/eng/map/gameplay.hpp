@@ -26,7 +26,9 @@
 namespace eng::map {
 
 inline constexpr u32 kGameplayChunkVersion = 1u;
+inline constexpr u32 kGameplayChunkVersionV2 = 2u;
 inline constexpr u32 kGameplayHeaderSize = 40u;
+inline constexpr u32 kGameplayHeaderSizeV2 = 48u;
 inline constexpr u32 kGameplayLogicSize = 16u;
 inline constexpr u32 kGameplayShapeSize = 10u;
 inline constexpr u32 kObjectChunkVersion = 1u;
@@ -46,9 +48,13 @@ public:
 
 	/// `true` si magic/versión/offsets caen dentro del span.
 	[[nodiscard]] constexpr bool valid() const noexcept {
-		if (m_bytes.size() < kGameplayHeaderSize) return false;
+		if (m_bytes.size() < 6u) return false;
 		if (m_bytes[0] != 'E' || m_bytes[1] != 'G' || m_bytes[2] != 'M' || m_bytes[3] != 'P') return false;
-		if (read16(4u) != kGameplayChunkVersion) return false;
+		const u16 version = read16(4u);
+		if (version != kGameplayChunkVersion && version != kGameplayChunkVersionV2) return false;
+		const u32 header = version == kGameplayChunkVersionV2 ? kGameplayHeaderSizeV2 :
+			kGameplayHeaderSize;
+		if (m_bytes.size() < header) return false;
 		const u32 logic_at = read32(20u);
 		const u32 cells_at = read32(24u);
 		const u32 shapes_at = read32(28u);
@@ -71,6 +77,19 @@ public:
 	[[nodiscard]] constexpr u16 shape_count() const noexcept { return read16(12u); }
 	[[nodiscard]] constexpr u16 wrap_x() const noexcept { return read16(14u); }
 	[[nodiscard]] constexpr u16 wrap_y() const noexcept { return read16(16u); }
+	[[nodiscard]] constexpr u16 shadow_width() const noexcept {
+		return version() == kGameplayChunkVersionV2 ? read16(40u) : 0u;
+	}
+	[[nodiscard]] constexpr u16 shadow_height() const noexcept {
+		return version() == kGameplayChunkVersionV2 ? read16(42u) : 0u;
+	}
+	[[nodiscard]] constexpr u16 shadow_row_bytes() const noexcept {
+		return version() == kGameplayChunkVersionV2 ? read16(44u) : 0u;
+	}
+	[[nodiscard]] constexpr u16 page_tiles() const noexcept {
+		return version() == kGameplayChunkVersionV2 ? read16(46u) : 0u;
+	}
+	[[nodiscard]] constexpr u16 version() const noexcept { return read16(4u); }
 
 	/// Chunk `EOBJ` opcional embebido en `EGMP`; vacío si no hay arte/metadatos.
 	[[nodiscard]] constexpr Span<const u8> object_chunk() const noexcept {

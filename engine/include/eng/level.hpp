@@ -30,6 +30,8 @@
 #include <eng/map/objects.hpp>
 #include <eng/map/gameplay.hpp>
 #include <eng/map/level_assets.hpp>
+#include <eng/map/shape_grid.hpp>
+#include <eng/map/polygon_collision.hpp>
 #include <eng/graphics/sprite_asset.hpp>
 #include <eng/map/shadow_layer.hpp>
 #include <eng/map/tile_pages.hpp>
@@ -39,14 +41,9 @@
 
 namespace eng {
 
-inline constexpr u16 kLevelMaxObjects = 128u;
-inline constexpr u16 kLevelMaxObjectImages = 32u;
-inline constexpr u16 kLevelMaxShapes = 128u;
-inline constexpr u32 kLevelShapeGridDim = 32u;
-inline constexpr u32 kLevelShapeGridShift = 7u; ///< bloque de 128 px por celda.
-inline constexpr u32 kLevelShapeGridCells = kLevelShapeGridDim * kLevelShapeGridDim;
-inline constexpr u8 kLevelShapeGridEmpty = 0xffu;
-
+inline constexpr u16 kLevelMaxObjects = 32u;
+inline constexpr u16 kLevelMaxObjectImages = 8u;
+inline constexpr u16 kLevelMaxShapes = 64u;
 /// Causa del fallo de `Level::open`.
 enum class LevelError : u8 {
 	None = 0,
@@ -83,6 +80,7 @@ struct LevelStats {
 	u16 collision_height = 0u; ///< celdas Y de la máscara de colisión.
 	u32 gameplay_bytes = 0u; ///< bytes del chunk de gameplay v3 (0 = sin chunk).
 	u16 gameplay_shapes = 0u; ///< shapes rectangulares incluidas en el bundle.
+	u16 polygons = 0u; ///< colliders poligonales externos ligados.
 	u16 shadow_width = 0u; ///< ancho de la máscara de sombra en píxeles.
 	u16 shadow_height = 0u; ///< alto de la máscara de sombra en píxeles.
 	u32 shadow_bytes = 0u; ///< bytes de la máscara de sombra.
@@ -160,11 +158,25 @@ public:
 		m_collision = m_gameplay.valid()
 			? eng::map::CollisionView {m_gameplay.collision()}
 			: eng::map::CollisionView {};
-		m_shape_grid.build(m_gameplay);
+		m_shape_grid.reset();
+		m_shape_view = {};
+		m_polygons = {};
+		m_polygon_grid.reset();
+		if (m_gameplay.valid() && m_gameplay.shape_count() <= kLevelMaxShapes) {
+			for (u16 i = 0u; i < m_gameplay.shape_count(); ++i) {
+				m_shape_storage[i] = m_gameplay.shape(i);
+			}
+			m_shape_view = eng::Span<const eng::map::CollisionShapeView> {
+				m_shape_storage.data(), m_gameplay.shape_count()};
+			m_shape_grid.build(m_shape_view);
+		}
 		if (!decode_object_table()) return false;
 		m_layer_stack = {};
 		m_animator = {};
-		m_pages.configure(m_asset.tile_count());
+		const u16 page_tiles = m_gameplay.valid() && m_gameplay.page_tiles() != 0u
+			? m_gameplay.page_tiles()
+			: eng::map::TilePageCache::kDefaultPageTiles;
+		m_pages.configure(m_asset.tile_count(), page_tiles);
 		m_error = LevelError::None;
 		refresh_stats();
 		return true;
@@ -396,7 +408,15 @@ public:
 	/// \param shapes vista no propietaria que debe sobrevivir al nivel.
 	void bind_shapes(eng::Span<const eng::map::CollisionShapeView> shapes) noexcept {
 		m_collision = eng::map::CollisionView {m_collision.tiles(), shapes};
-		m_shape_grid.reset();
+		m_shape_view = shapes;
+		m_shape_grid.build(shapes);
+	}
+	/// Liga colliders poligonales externos (no propietarios).
+	/// \param polygons pares `(x,y)` en píxeles de mundo; deben sobrevivir al nivel.
+	void bind_polygons(eng::Span<const eng::map::CollisionPolygonView> polygons) noexcept {
+		m_polygons = polygons;
+		m_polygon_grid.build(polygons);
+		m_stats.polygons = static_cast<u16>(polygons.size());
 	}
 	/// Consulta de gameplay por celda; no mira el tile visual.
 	/// Consulta de solidez por celda.
@@ -409,7 +429,7 @@ public:
 	[[nodiscard]] bool solid_at(eng::s32 x, eng::s32 y, eng::s32 world_x,
 				    eng::s32 world_y) const noexcept {
 		if (m_collision.solid_at(x, y, world_x, world_y)) return true;
-		return shape_solid_at(world_x, world_y);
+		return shape_solid_at(world_x, world_y) || polygon_solid_at(world_x, world_y);
 	}
 	[[nodiscard]] constexpr const eng::map::CollisionView& collision() const noexcept {
 		return m_collision;
@@ -427,10 +447,11 @@ public:
 	[[nodiscard]] bool rect_free(s32 x, s32 y, u16 w, u16 h, u16 step = 16u) const noexcept {
 		if (w == 0u || h == 0u ||
 		    (!m_collision.tiles().valid() && m_collision.shapes().empty() &&
-		     (!m_gameplay.valid() || m_gameplay.shape_count() == 0u))) return true;
+		     (!m_gameplay.valid() || m_gameplay.shape_count() == 0u) &&
+		     m_polygons.empty())) return true;
 		if (step == 0u) step = 16u;
-		const s32 tile_w = m_asset.tile_width() != 0u ? m_asset.tile_width() : 16u;
-		const s32 tile_h = m_asset.tile_height() != 0u ? m_asset.tile_height() : 16u;
+		const s32 tile_w = m_asset.valid() && m_asset.tile_width() != 0u ? m_asset.tile_width() : 16u;
+		const s32 tile_h = m_asset.valid() && m_asset.tile_height() != 0u ? m_asset.tile_height() : 16u;
 		const s32 right = x + w - 1;
 		const s32 bottom = y + h - 1;
 		for (s32 py = y; py <= bottom; py += step) {
@@ -438,7 +459,8 @@ public:
 			for (s32 px = x; px <= right; px += step) {
 				const s32 sample_x = px < right && px + step > right ? right : px;
 				if (m_collision.solid_at(sample_x / tile_w, sample_y / tile_h, sample_x, sample_y) ||
-				    shape_solid_at(sample_x, sample_y)) return false;
+				    shape_solid_at(sample_x, sample_y) ||
+				    polygon_solid_at(sample_x, sample_y)) return false;
 			}
 		}
 		return true;
@@ -462,6 +484,16 @@ public:
 	[[nodiscard]] constexpr const eng::map::ShadowMaskView& shadow() const noexcept {
 		return m_shadow;
 	}
+	/// Construye la vista de sombra desde los metadatos `EGMP` v2 y el banco
+	/// `LevelAssets::shadow`. No la liga ni la aplica.
+	[[nodiscard]] constexpr eng::map::ShadowMaskView make_shadow_mask() const noexcept {
+		eng::map::ShadowMaskView out {};
+		out.bytes = m_assets.shadow;
+		out.width = m_gameplay.valid() ? m_gameplay.shadow_width() : 0u;
+		out.height = m_gameplay.valid() ? m_gameplay.shadow_height() : 0u;
+		out.row_bytes = m_gameplay.valid() ? m_gameplay.shadow_row_bytes() : 0u;
+		return out;
+	}
 
 	[[nodiscard]] constexpr const LevelStats& stats() const noexcept { return m_stats; }
 	/// Opciones de apertura usadas por `open`.
@@ -470,73 +502,28 @@ public:
 	}
 
 private:
-	[[nodiscard]] bool shape_solid_at(s32 x, s32 y) const noexcept {
-		if (!m_gameplay.valid()) return false;
-		if (m_shape_grid.ready()) return m_shape_grid.solid_at(m_gameplay, x, y);
-		return m_gameplay.shape_solid_at(x, y);
+	[[nodiscard]] bool polygon_solid_at(s32 x, s32 y) const noexcept {
+		if (m_polygons.empty()) return false;
+		if (m_polygon_grid.ready()) return m_polygon_grid.solid_at(m_polygons, x, y);
+		for (const eng::map::CollisionPolygonView polygon : m_polygons) {
+			if (polygon.valid() && eng::map::PolygonGrid::point_inside(polygon, x, y)) return true;
+		}
+		return false;
 	}
 
-	/// Rejilla de broadphase para shapes: una lista enlazada por bloque de
-	/// 128×128 px. Evita recorrer todas las shapes en cada muestra de `rect_free`.
-	class ShapeGrid {
-	public:
-		void reset() noexcept {
-			for (auto& head : m_heads) head = kLevelShapeGridEmpty;
-			for (u16 i = 0u; i < kLevelMaxShapes; ++i) m_next[i] = kLevelShapeGridEmpty;
-			m_ready = false;
-		}
-
-		void build(const eng::map::MapGameplayView& gameplay) noexcept {
-			reset();
-			if (!gameplay.valid() || gameplay.shape_count() > kLevelMaxShapes) return;
-			m_ready = true;
-			for (u16 i = 0u; i < gameplay.shape_count(); ++i) {
-				const eng::map::CollisionShapeView shape = gameplay.shape(i);
-				if (shape.material == 0u || shape.w == 0u || shape.h == 0u) continue;
-				const s32 x0 = block_of(shape.x);
-				const s32 y0 = block_of(shape.y);
-				const s32 x1 = block_of(s32(shape.x) + s32(shape.w) - 1);
-				const s32 y1 = block_of(s32(shape.y) + s32(shape.h) - 1);
-				for (s32 by = y0; by <= y1; ++by) {
-					for (s32 bx = x0; bx <= x1; ++bx) {
-						const u32 cell = u32(by) * kLevelShapeGridDim + u32(bx);
-						m_next[i] = m_heads[cell];
-						m_heads[cell] = static_cast<u8>(i);
-					}
-				}
-			}
-		}
-
-		[[nodiscard]] bool solid_at(const eng::map::MapGameplayView& gameplay,
-					    s32 x, s32 y) const noexcept {
-			if (!m_ready || x < 0 || y < 0) return false;
-			u32 bx = u32(x) >> kLevelShapeGridShift;
-			u32 by = u32(y) >> kLevelShapeGridShift;
-			if (bx >= kLevelShapeGridDim) bx = kLevelShapeGridDim - 1u;
-			if (by >= kLevelShapeGridDim) by = kLevelShapeGridDim - 1u;
-			u8 index = m_heads[by * kLevelShapeGridDim + bx];
-			while (index != kLevelShapeGridEmpty) {
-				const eng::map::CollisionShapeView shape = gameplay.shape(index);
-				if (shape.material != 0u && x >= shape.x && x < s32(shape.x) + s32(shape.w) &&
-				    y >= shape.y && y < s32(shape.y) + s32(shape.h)) return true;
-				index = m_next[index];
+	[[nodiscard]] bool shape_solid_at(s32 x, s32 y) const noexcept {
+		if (!m_shape_view.empty()) {
+			if (m_shape_grid.ready()) return m_shape_grid.solid_at(m_shape_view, x, y);
+			for (const eng::map::CollisionShapeView shape : m_shape_view) {
+				if (shape.material != 0u && x >= shape.x &&
+				    x < s32(shape.x) + s32(shape.w) && y >= shape.y &&
+				    y < s32(shape.y) + s32(shape.h)) return true;
 			}
 			return false;
 		}
+		return m_gameplay.valid() && m_gameplay.shape_solid_at(x, y);
+	}
 
-		[[nodiscard]] constexpr bool ready() const noexcept { return m_ready; }
-
-	private:
-		[[nodiscard]] static constexpr s32 block_of(s32 value) noexcept {
-			if (value < 0) return 0;
-			const u32 block = u32(value) >> kLevelShapeGridShift;
-			return block < kLevelShapeGridDim ? s32(block) : s32(kLevelShapeGridDim) - 1;
-		}
-
-		eng::util::Array<u8, kLevelShapeGridCells> m_heads {};
-		eng::util::Array<u8, kLevelMaxShapes> m_next {};
-		bool m_ready = false;
-	};
 
 	/// Decodifica el chunk `EOBJ` opcional en almacenamiento fijo del nivel.
 	/// \return `false` si el chunk es incoherente o excede la capacidad.
@@ -641,7 +628,11 @@ private:
 	eng::util::Array<eng::u32, kLevelMaxObjectImages> m_object_pair_storage {};
 	eng::map::MapLogicObjectsView m_logic_objects {};
 	eng::map::CollisionView m_collision {};
-	ShapeGrid m_shape_grid {};
+	eng::util::Array<eng::map::CollisionShapeView, kLevelMaxShapes> m_shape_storage {};
+	eng::Span<const eng::map::CollisionShapeView> m_shape_view {};
+	eng::map::ShapeGrid m_shape_grid {};
+	eng::Span<const eng::map::CollisionPolygonView> m_polygons {};
+	eng::map::PolygonGrid m_polygon_grid {};
 	eng::playfield::TileLayerStack m_layer_stack {};
 	eng::map::TilePageCache m_pages {};
 	eng::Ref<const eng::playfield::TileAnimator> m_animator {}; ///< animador externo opcional.

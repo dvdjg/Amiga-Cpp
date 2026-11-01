@@ -9,7 +9,8 @@ Valida `eng::map::MapGameplayView`, el chunk big-endian que un `MapBundle` v3 ll
 3. `TileCollisionView` con celdas y wrap declarados en el chunk.
 4. Shapes rectangulares y `shape_solid_at` en coordenadas de mundo.
 5. El formato no depende de la endianness del host: los campos se leen BE.
-6. `EOBJ`: objetos de arte, imágenes, animaciones y offsets de pares.
+6. `EOBJ`: objetos de arte, imágenes, animaciones y offsets de pares.\n7. `EGMP` v2: geometría de sombra y `page_tiles`.
+7. `EGMP` v2: geometría de sombra y `page_tiles`.
 
 ## Ejecutar
 
@@ -17,4 +18,4 @@ Valida `eng::map::MapGameplayView`, el chunk big-endian que un `MapBundle` v3 ll
 bash tools/run-host-tests.sh tests/host/field/511_gameplay_chunk
 ```
 
-Salida esperada: `HOST-511 OK: chunk EGMP con objetos, colisión, shapes y EOBJ.`
+Salida esperada: `HOST-511 OK: chunk EGMP con objetos, colisión, shapes, EOBJ y sombra.`

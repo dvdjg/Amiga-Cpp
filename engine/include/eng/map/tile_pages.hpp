@@ -23,7 +23,7 @@ enum class TilePageState : u8 { Missing = 0u, Pending = 1u, Ready = 2u };
 class TilePageCache {
 public:
 	/// Máximo de páginas cubierto por la máscara de pin (16 × 32 bits).
-	static constexpr u16 kMaxPages = 512u;
+	static constexpr u16 kMaxPages = 64u;
 	/// Tamaño de página por defecto; el cooker puede alinear grupos de tiles.
 	static constexpr u16 kDefaultPageTiles = 128u;
 
