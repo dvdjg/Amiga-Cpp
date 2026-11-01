@@ -364,7 +364,7 @@ Estado real y límites en [LEVEL_API_STATUS.md](LEVEL_API_STATUS.md). La tabla s
 | Abrir/cerrar | `open(asset, options)`, `close()` | Implementado |
 | Cámara | `camera()` | Implementado; wrap X/Y independiente |
 | Capa | `find_layer(name)`, `layer(i)`, `base()` | Implementado en v2/v3 |
-| Celdas | `LayerView::visual_id_at/tile_at` | Implementado |
+| Celdas | `LayerView::visual_id_at/tile_at`, `Level::tile_at/visual_id_at` | Implementado |
 | Colisión | `solid_at`, `cell_solid_at`, `solid_at_world`, `rect_free` | Implementado; `rect_free` muestrea, no resuelve deslizamiento |
 | Objetos | `objects()`, `logic_objects()`, `build_object_sprites`, `build_object_sprite` | Implementado con arenas del llamador |
 | Animación | `animation()`, `configure_animator` | Implementado para tiles y objetos |
@@ -372,7 +372,8 @@ Estado real y límites en [LEVEL_API_STATUS.md](LEVEL_API_STATUS.md). La tabla s
 | Páginas | `pages()`, `pin_page`, `TilePagePrefetcher`, `TilePageChunkPolicy`, `TilePageSlots`, `TilePageFence`, `PagedLayerView`, `PagedLevelPresenter` | Parcial; falta asset con páginas agrupadas y demo 213 |
 | Visibilidad/parallax/modo | `set_layer_visible`, `set_layer_parallax`, `set_layer_mode` | Pendiente |
 | Precarga | `prefetch(camera)` | Pendiente; el llamador usa el prefetcher |
-| Edición | `set_tile`, `material_at` | Pendiente |
+| Material | `material_at` | Implementado |
+| Edición | `set_tile` | Pendiente |
 | Spawns | `spawn_objects(store)` | Pendiente |
 
 ### 7.3 Semántica de errores y degradación

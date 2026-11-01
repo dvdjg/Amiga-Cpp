@@ -171,7 +171,7 @@ Cada fase termina con un gate reproducible. Las fases no se solapan en implement
 
 - `eng::Level` cubre carga/validación v1/v2/v3, cámara con wrap X/Y independiente, capas por nombre (v2/v3), objetos, colisión, animación, stats y helpers de presentación. `close()` existe.
 - Arenas del llamador: polígonos y las cuatro tablas EOBJ. No hay fallback interno: un mapa con EOBJ exige arena propia (`docs/engine/architecture/LEVEL_API_STATUS.md`).
-- Pendiente de T9: composición automática de capas vivas generales, render por páginas, presupuesto declarativo, `set_layer_visible/parallax/mode`, `tile_at(layer,...)`, `material_at`, `prefetch(camera)` y `spawn_objects`. La tabla de `TILED_MAP_RUNTIME.md` §7.2 distingue implementado de objetivo.
+- Pendiente de T9: composición automática de capas vivas generales, render por páginas, presupuesto declarativo, `set_layer_visible/parallax/mode`, `prefetch(camera)` y `spawn_objects`. La tabla de `TILED_MAP_RUNTIME.md` §7.2 distingue implementado de objetivo.
 - La API no se congela hasta cerrar 213 y probar un mapa distinto de Beginning Fields; 208 sigue siendo el consumidor de referencia.
 - **Gate**: un juego de ejemplo carga un mapa Tiled y usa `Level` sin nombrar tipos internos; demos verificadas; documentación enlazada.
 
