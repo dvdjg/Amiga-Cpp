@@ -10,8 +10,9 @@ Valida la fachada de contenido: catálogo `VisualId` → tile físico, nombre de
 4. Wrap X/Y independiente: activar solo Y no envuelve X.
 5. `TileCollisionView` con wrap X y `solid_at` independiente del tile visual.
 6. `MapObjectsView` ligado al nivel y contabilizado en `LevelStats`; pila `TileLayerStack` y helpers `present_live_layers`/`after_actors` con un presenter simulado.
-7. Arena de objetos parcial rechazada con `LevelError::InvalidOptions` y `close()`.
-8. Rechazo de un bundle con magic inválido sin leer fuera del span.
+7. `TilePageSlots`/`PagedLayerView`: LRU con pin, reutilización de slot y placeholder cuando falta la página.
+8. Arena de objetos parcial rechazada con `LevelError::InvalidOptions` y `close()`.
+9. Rechazo de un bundle con magic inválido sin leer fuera del span.
 
 ## Ejecutar
 

@@ -5,6 +5,8 @@
 // objetos y la consulta de colisión sin depender de assets externos.
 
 #include <eng/level.hpp>
+#include <eng/map/paged_layer_view.hpp>
+#include <eng/map/tile_page_slots.hpp>
 
 #include <cstdio>
 
@@ -195,6 +197,26 @@ int main() {
 	ok &= check(!partial_level.open({bundle, sizeof(bundle)}, partial_options), "arena de objetos parcial");
 	ok &= check(partial_level.error() == LevelError::InvalidOptions, "error de arena parcial");
 	wrapped.close();
+	eng::map::TilePageCache slot_cache;
+	slot_cache.configure(4u, 1u);
+	eng::map::TilePageSlots slots;
+	slots.configure(4u, 2u);
+	ok &= check(slots.assign(slot_cache, 0u) == 0u, "slot 0");
+	ok &= check(slots.assign(slot_cache, 1u) == 1u, "slot 1");
+	slot_cache.pin(0u);
+	ok &= check(slots.assign(slot_cache, 2u) == 1u, "LRU evita pin");
+	ok &= check(slots.slot_of(0u) == 0u && slots.slot_of(1u) == eng::map::TilePageSlots::kNoSlot && slots.slot_of(2u) == 1u, "slots tras eviction");
+	slot_cache.unpin(0u);
+	eng::map::TilePageCache paged_cache;
+	paged_cache.configure(4u, 1u);
+	eng::map::TilePageSlots paged_slots;
+	paged_slots.configure(4u, 1u);
+	paged_cache.evict(2u);
+	const eng::map::PagedLayerView paged {level.asset(), 0u, paged_cache, paged_slots, 0x777u};
+	ok &= check(paged.tile_at(0, 0) == 0x777u, "página ausente usa placeholder");
+	paged_cache.complete(2u);
+	(void)paged_slots.assign(paged_cache, 2u);
+	ok &= check(paged.tile_at(0, 0) == 0u, "página lista resuelve slot");
 	ok &= check(!wrapped.valid(), "close de nivel");
 	ok &= check(level.has_animations() && level.animation().group_count() == 1u,
 		    "chunk de animación");

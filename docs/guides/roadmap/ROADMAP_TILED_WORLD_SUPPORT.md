@@ -159,7 +159,8 @@ Cada fase termina con un gate reproducible. Las fases no se solapan en implement
 
 ### T8 — Streaming y mundos grandes
 
-- `TilePageCache` LRU con slots fijos, request/pending/ready, pin/fence y generación de slot.
+- Entregado: `TilePageSlots` (slots fijos, LRU, pin y generación) y `PagedLayerView` (VisualId → página → slot, placeholder sin bloquear). `TilePageCache` conserva request/pending/ready/pin.
+- Pendiente: integrar slots en `LevelPresenter`, demo 210 y política de fence por frame.
 - `MapChunkCache`/`StreamingWorldMap` para celdas lógicas; prefetch de la ventana visible + guarda + overhang de objetos/arte.
 - Carga asíncrona desde `BackgroundQueue`/VFS; publicar completions por mensaje; nunca bloquear el render.
 - Invalidación por tile editado, animación, recarga de tileset y cambio de paleta.
