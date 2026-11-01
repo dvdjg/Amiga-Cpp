@@ -159,7 +159,7 @@ Cada fase termina con un gate reproducible. Las fases no se solapan en implement
 
 ### T8 — Streaming y mundos grandes
 
-- Entregado: `TilePageSlots` (slots fijos, LRU, pin y generación) y `PagedLayerView` (VisualId → página → slot, placeholder sin bloquear). `TilePageCache` conserva request/pending/ready/pin.
+- Entregado: `TilePageSlots` (slots fijos, LRU, pin y generación), `PagedLayerView` (VisualId → página → slot, placeholder sin bloquear) y copia del prefetcher al slot. `TilePageCache` conserva request/pending/ready/pin.
 - Pendiente: integrar slots en `LevelPresenter`, demo 210 y política de fence por frame.
 - `MapChunkCache`/`StreamingWorldMap` para celdas lógicas; prefetch de la ventana visible + guarda + overhang de objetos/arte.
 - Carga asíncrona desde `BackgroundQueue`/VFS; publicar completions por mensaje; nunca bloquear el render.
@@ -234,3 +234,4 @@ T0 fixtures/IR → T1 parser estructural → T2 cooker de tilesets/paleta → T3
 - [`PIXEL_ART_2D_ISOMETRIC.md`](../../engine/architecture/PIXEL_ART_2D_ISOMETRIC.md) — proyección, picking y profundidad iso.
 - [`PUBLIC_GAME_API.md`](../../engine/architecture/PUBLIC_GAME_API.md) y [`ROADMAP_GAME_API.md`](ROADMAP_GAME_API.md) — fachada por intenciones.
 - [`ROADMAP_UNIFICADO.md`](ROADMAP_UNIFICADO.md) — estado vigente del engine y las demos.
+

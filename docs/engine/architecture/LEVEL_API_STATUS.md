@@ -13,7 +13,7 @@ Este documento separa lo **implementado y probado** de lo que sigue siendo **obj
 - `Level::build_object_sprites` para el catálogo de imágenes y `build_object_sprite` para un objeto concreto.
 - `LevelPresenter`: `open`, `configure_animator`, `set_frame_pass`, `bind_shadow`, `bind_page_prefetcher`, `App::add_level`.
 - `TilePageChunkPolicy` y `TilePagePrefetcher`: política de chunks/lookahead y copia RAM→Chip; `FileTilePageSource` para lectura asíncrona desde fichero.
-- `TilePageSlots` y `PagedLayerView`: asignación de páginas a slots fijos con LRU/pin y vista de capa que devuelve placeholder si la página no está lista. Es la base de T8; aún no está conectada a `LevelPresenter` ni hay demo 210.
+- `TilePageSlots` y `PagedLayerView`: slots fijos con LRU/pin, copia del prefetcher al slot y vista que devuelve placeholder si falta la página. Es la base de T8; aún no está conectada a `LevelPresenter` ni hay demo 210.
 
 ## Capacidades y arenas
 
@@ -51,3 +51,4 @@ Un bundle con `EOBJ` exige las cuatro arenas de objetos. El límite lo fija el l
 - [`TILED_MAP_RUNTIME.md`](TILED_MAP_RUNTIME.md): modelo y objetivos.
 - [`TILED.md`](../../guides/roadmap/TILED.md): subconjunto del importador.
 - [`ROADMAP_TILED_WORLD_SUPPORT.md`](../../guides/roadmap/ROADMAP_TILED_WORLD_SUPPORT.md): fases y deuda.
+
