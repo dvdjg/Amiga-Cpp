@@ -369,7 +369,7 @@ Estado real y límites en [LEVEL_API_STATUS.md](LEVEL_API_STATUS.md). La tabla s
 | Objetos | `objects()`, `logic_objects()`, `build_object_sprites`, `build_object_sprite` | Implementado con arenas del llamador |
 | Animación | `animation()`, `configure_animator` | Implementado para tiles y objetos |
 | Presupuesto | `stats()` | Implementado como telemetría; no hay `set_budget` |
-| Páginas | `pages()`, `pin_page`, `TilePagePrefetcher`, `TilePageChunkPolicy`, `TilePageSlots`, `PagedLayerView` | Parcial; sin integración en `LevelPresenter` ni demo 210 |
+| Páginas | `pages()`, `pin_page`, `TilePagePrefetcher`, `TilePageChunkPolicy`, `TilePageSlots`, `TilePageFence`, `PagedLayerView`, `PagedLevelPresenter` | Parcial; falta asset con páginas agrupadas y demo 213 |
 | Visibilidad/parallax/modo | `set_layer_visible`, `set_layer_parallax`, `set_layer_mode` | Pendiente |
 | Precarga | `prefetch(camera)` | Pendiente; el llamador usa el prefetcher |
 | Edición | `set_tile`, `material_at` | Pendiente |

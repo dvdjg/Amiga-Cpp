@@ -42,6 +42,8 @@ public:
 		       m_index < m_asset.layer_count();
 	}
 	/// `VisualId` lógico de la celda.
+	/// 	rue si 	ile es el centinela de vacío.
+	[[nodiscard]] constexpr bool is_empty(u16 tile) const noexcept { return tile == empty_tile; }
 	[[nodiscard]] constexpr u16 visual_id_at(s32 x, s32 y) const noexcept {
 		return LayerView {m_asset, m_index}.visual_id_at(x, y);
 	}

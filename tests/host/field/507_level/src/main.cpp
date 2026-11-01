@@ -5,8 +5,10 @@
 // objetos y la consulta de colisión sin depender de assets externos.
 
 #include <eng/level.hpp>
+#include <eng/field/paged_level_presenter.hpp>
 #include <eng/map/paged_layer_view.hpp>
 #include <eng/map/tile_page_slots.hpp>
+#include <eng/map/tile_page_fence.hpp>
 
 #include <cstdio>
 
@@ -207,6 +209,11 @@ int main() {
 	ok &= check(slots.assign(slot_cache, 2u) == 1u, "LRU evita pin");
 	ok &= check(slots.slot_of(0u) == 0u && slots.slot_of(1u) == eng::map::TilePageSlots::kNoSlot && slots.slot_of(2u) == 1u, "slots tras eviction");
 	slot_cache.unpin(0u);
+	eng::map::TilePageFence fence {slot_cache};
+	ok &= check(fence.pin(0u) && fence.holds(0u), "fence pinea página");
+	ok &= check(slots.assign(slot_cache, 3u) == 1u, "fence bloquea eviction");
+	fence.release();
+	ok &= check(!slot_cache.pinned(0u), "fence libera pin");
 	eng::map::TilePageCache paged_cache;
 	paged_cache.configure(4u, 1u);
 	eng::map::TilePageSlots paged_slots;

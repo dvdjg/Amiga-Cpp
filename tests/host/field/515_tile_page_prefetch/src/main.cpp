@@ -7,6 +7,7 @@
 namespace {
 
 bool begin_source(void*, eng::u16, eng::u32) { return true; }
+bool begin_fail(void*, eng::u16, eng::u32) { return false; }
 eng::u16 poll_source(void*, eng::u16, eng::Span<eng::u8> destination) {
 	for (eng::usize i = 0u; i < destination.size(); ++i) destination[i] = 0xa5u;
 	return static_cast<eng::u16>(destination.size());
@@ -64,6 +65,21 @@ int main() {
 	ok &= check(slot_prefetcher.request(2u) && slot_prefetcher.step(16u), "prefetch a slot");
 	ok &= check(slots.slot_of(2u) == 0u && slot_cache.ready(2u), "slot asignado");
 	ok &= check(destination[0] == 33u, "datos de página en slot");
+	eng::map::TilePageCache fail_cache;
+	fail_cache.configure(4u, 1u);
+	fail_cache.evict(2u);
+	eng::map::TilePageSlots fail_slots;
+	fail_slots.configure(4u, 2u);
+	eng::map::TilePagePrefetcher fail_prefetcher;
+	fail_prefetcher.configure(fail_cache, chip, 16u, {source, sizeof(source)}, 16u);
+	fail_prefetcher.bind_slots(fail_slots);
+	eng::map::TilePageSource fail_source {};
+	fail_source.begin = begin_fail;
+	fail_source.poll = poll_source;
+	fail_source.user = &fail_cache;
+	fail_prefetcher.bind_source(fail_source);
+	ok &= check(fail_prefetcher.request(2u) && !fail_prefetcher.step(4u), "fallo de fuente no completa");
+	ok &= check(fail_slots.slot_of(2u) == eng::map::TilePageSlots::kNoSlot && !fail_cache.ready(2u), "fallo libera slot");
 
 	if (!ok) {
 		std::printf("HOST-515 FALLO\n");

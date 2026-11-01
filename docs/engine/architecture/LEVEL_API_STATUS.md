@@ -13,7 +13,7 @@ Este documento separa lo **implementado y probado** de lo que sigue siendo **obj
 - `Level::build_object_sprites` para el catálogo de imágenes y `build_object_sprite` para un objeto concreto.
 - `LevelPresenter`: `open`, `configure_animator`, `set_frame_pass`, `bind_shadow`, `bind_page_prefetcher`, `App::add_level`.
 - `TilePageChunkPolicy` y `TilePagePrefetcher`: política de chunks/lookahead y copia RAM→Chip; `FileTilePageSource` para lectura asíncrona desde fichero.
-- `TilePageSlots` y `PagedLayerView`: slots fijos con LRU/pin, copia del prefetcher al slot y vista que devuelve placeholder si falta la página. Es la base de T8; aún no está conectada a `LevelPresenter` ni hay demo 210.
+- `TilePageSlots`, `PagedLayerView`, `TilePageFence` y `PagedLevelPresenter`: slots fijos con LRU/pin, copia del prefetcher al slot, placeholder de página ausente y presenter mínimo que usa `PagedLayerView`. Falta un asset con páginas agrupadas por uso y la demo 213.
 
 ## Capacidades y arenas
 
@@ -32,7 +32,7 @@ Un bundle con `EOBJ` exige las cuatro arenas de objetos. El límite lo fija el l
 ## Límites gráficos conocidos
 
 - El pipeline normal cuece un **fondo opaco**; las capas vivas generales (`Overlay`/`Occluder`/`Parallax`) solo están integradas en el caso de 207 (`TileLayerStack` + `TileAnimator`), no como composición automática de cualquier mapa.
-- Las páginas de tiles tienen metadatos, pin, prefetch, fuente de fichero, slots físicos y una vista con placeholder, pero **no están conectadas al render de `LevelPresenter`**: este pinta la capa base con un banco prehecho. No hay demo 210 ni streaming completo.
+- Las páginas de tiles tienen metadatos, pin, prefetch, fuente de fichero, slots físicos, fence, vista con placeholder y un presenter paginado (`PagedLevelPresenter`), pero no hay todavía un asset con páginas agrupadas por uso ni demo 213. `LevelPresenter` sigue usando la capa base con banco residente.
 - `rect_free()` muestrea puntos; no hace sweep, deslizamiento ni resolución de penetración. Para un platformer exigente hace falta una consulta de movimiento propia.
 - No hay runtime jugable para iso/hex, parallax general, opacidad/tint dinámico, escalado/rotación de objetos ni paletas por capa sin Copper/DPF declarado.
 - Tiles animados: 16×16 o 32×32. Objetos: arte 1:1 sin escalar/rotar.
