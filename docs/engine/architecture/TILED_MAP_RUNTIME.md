@@ -167,7 +167,7 @@ MapBundle
 
 - `ChunkCache`/`StreamingWorldMap` cachean **celdas lógicas**; no resuelven la residencia del bitmap del tileset en Chip.
 - `TilePageCache` mantiene páginas **Chip** con slots fijos, generación de slot, `request/pending/ready`, pin por frame/fence y LRU. Solo una página lista y pinneada puede ser origen DMA de un `BlitJob`.
-- `TilePagePrefetcher` implementa el tramo RAM→Chip con cola acotada y copia por slices de palabras; el juego decide cuántas palabras cede por frame. El backend de disco queda como `TilePageSource` opcional.
+- `TilePagePrefetcher` implementa el tramo RAM→Chip con cola acotada y copia por slices de palabras; el juego decide cuántas palabras cede por frame. El backend de disco queda como `TilePageSource` opcional; `FileTilePageSource` implementa la lectura asíncrona con la E/S del mini-SO y un buffer de staging.
 - El prefetch cubre la unión de páginas necesarias por la ventana visible, la guarda del scroll, las capas visibles, las animaciones activas y el overhang de objetos/arte, más un margen de varios frames. Se agrupan lecturas contiguas por página/sector.
 - Una página referenciada por `FramePlan`, Blitter activo o pantalla frontal no se evicta hasta el fence y hasta salir de la ventana de prefetch. Una página expulsada puede volver a **otro** slot sin reescribir el mapa: las celdas guardan `VisualId`, no el slot.
 - Si una página no está lista, el render usa placeholder/tile de error o retrasa la cámara/animación según política; `tile_at`/render no bloquea esperando E/S. El miss se registra en `stats()`.
