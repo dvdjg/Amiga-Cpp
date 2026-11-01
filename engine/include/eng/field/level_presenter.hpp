@@ -28,6 +28,7 @@
 #include <eng/field/xlimited_scroll_layer.hpp>
 #include <eng/level.hpp>
 #include <eng/map/shadow_layer.hpp>
+#include <eng/map/tile_page_prefetcher.hpp>
 #include <eng/memory/memory_manager.hpp>
 
 namespace eng::playfield {
@@ -125,6 +126,13 @@ public:
 		return true;
 	}
 
+	/// Liga un prefetcher de páginas y su presupuesto por frame.
+	void bind_page_prefetcher(eng::map::TilePagePrefetcher& prefetcher,
+				  eng::u16 words_per_frame = 256u) noexcept {
+		m_prefetcher = prefetcher;
+		m_page_budget_words = words_per_frame;
+	}
+
 	/// Instala un pase de actores opcional. El pase debe sobrevivir al presenter.
 	/// \param pass pase de actores/capas; `{}` lo desactiva.
 	void set_frame_pass(eng::Ref<LevelFramePass<Scene>> pass) noexcept { m_pass = pass; }
@@ -192,6 +200,7 @@ public:
 	/// avanza el scroll, ejecuta actores, `after_actors`, compone e instala.
 	/// \param backend backend del `App`.
 	void frame(Backend& backend) noexcept override {
+		if (m_prefetcher.valid()) (void)m_prefetcher->step(m_page_budget_words);
 		m_frame_ok = false;
 		if (m_external) {
 			if (!m_static_display && !m_scene->advance_layer(backend)) return;
@@ -274,6 +283,8 @@ private:
 	s16 m_shadow_x = 0;
 	s16 m_shadow_y = 0;
 	eng::map::ShadowMaskRoute m_shadow_route = eng::map::ShadowMaskRoute::Cpu;
+	eng::Ref<eng::map::TilePagePrefetcher> m_prefetcher {};
+	eng::u16 m_page_budget_words = 256u;
 	bool m_external = false;
 	bool m_static_display = false;
 	bool m_compose_each_frame = true;
