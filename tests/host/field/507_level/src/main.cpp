@@ -250,6 +250,8 @@ int main() {
 	ok &= check(base.tile_at(0, 0) == 2u, "catálogo resuelve tile físico");
 	ok &= check(base.tile_at(1, 0) == 1u, "catálogo resuelve tile 2");
 	ok &= check(base.tile_at(2, 0) == 2u, "wrap x del TileMap");
+	ok &= check(level.tile_at(0u, 1, 0) == 1u, "Level::tile_at");
+	ok &= check(level.visual_id_at(0u, 1, 0) == 2u, "Level::visual_id_at");
 	const eng::map::CollisionShapeView shapes[] = {{0, 0, 2u, 2u, 1u, 0u}};
 	level.bind_shapes({shapes, 1u});
 	ok &= check(level.solid_at(20, 20, 1, 1), "colisión por shape");
@@ -286,6 +288,7 @@ int main() {
 	collision.bind({solid, 4u}, 2u, 2u, 2u, 0u);
 	level.bind_collision(collision);
 	ok &= check(level.solid_at(1, 0), "colisión sólida");
+	ok &= check(level.material_at(1, 0) == 1u && level.material_at(0, 0) == 0u, "material_at");
 	ok &= check(!level.solid_at(0, 0), "colisión libre");
 	ok &= check(level.solid_at(-1, 0), "colisión wrap x");
 

@@ -240,6 +240,18 @@ public:
 	[[nodiscard]] constexpr eng::map::LayerView layer(u16 index) const noexcept {
 		return eng::map::LayerView {m_asset, index};
 	}
+	/// Tile físico de una celda en la capa `index`.
+	/// \param index índice de capa.
+	/// \param x celda X.
+	/// \param y celda Y.
+	/// \return tile de banco o centinela de vacío.
+	[[nodiscard]] constexpr u16 tile_at(u16 index, s32 x, s32 y) const noexcept {
+		return eng::map::LayerView {m_asset, index}.tile_at(x, y);
+	}
+	/// `VisualId` lógico de una celda.
+	[[nodiscard]] constexpr u16 visual_id_at(u16 index, s32 x, s32 y) const noexcept {
+		return eng::map::LayerView {m_asset, index}.visual_id_at(x, y);
+	}
 	/// Busca una capa por nombre estable (v2/v3). En v1 no hay nombres y devuelve
 	/// `kInvalidMapLayer`.
 	/// `kInvalidMapLayer`.
@@ -523,6 +535,13 @@ public:
 	/// \return `true` si la celda o una shape en coordenadas de mundo es sólida.
 	[[nodiscard]] constexpr bool solid_at(eng::s32 x, eng::s32 y) const noexcept {
 		return m_collision.solid_at(x, y);
+	}
+	/// Material de la celda de colisión (0 = libre).
+	/// \param x celda X.
+	/// \param y celda Y.
+	/// \return byte de material o 0.
+	[[nodiscard]] constexpr u8 material_at(s32 x, s32 y) const noexcept {
+		return m_collision.tiles().value_at(x, y);
 	}
 	/// Consulta de celda explícita; equivalente a `solid_at(x,y)`.
 	[[nodiscard]] constexpr bool cell_solid_at(eng::s32 x, eng::s32 y) const noexcept {
