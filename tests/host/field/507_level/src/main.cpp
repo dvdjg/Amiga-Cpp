@@ -258,6 +258,8 @@ int main() {
 	ok &= check(!level.solid_at(20, 20, 9, 9), "shape fuera");
 	ok &= check(!level.rect_free(0, 0, 2u, 2u, 1u), "rect bloqueado por shape");
 	ok &= check(level.rect_free(20, 20, 2u, 2u, 1u), "rect libre");
+	ok &= check(!level.sweep_free(-2, 0, 2, 0, 2u, 2u, 1u), "sweep bloqueado");
+	ok &= check(level.sweep_free(-20, 20, 20, 20, 2u, 2u, 4u), "sweep libre");
 	const MapLogicObjectView logic_objects[] = {
 		{4, 5, 8u, 6u, 77u, 0u, eng::map::MapObjectKind::Collider, 0u, 0u}};
 	const MapLogicObjectsView logic_view {{logic_objects, 1u}};

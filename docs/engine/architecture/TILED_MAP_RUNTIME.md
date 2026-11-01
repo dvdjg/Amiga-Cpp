@@ -365,7 +365,7 @@ Estado real y límites en [LEVEL_API_STATUS.md](LEVEL_API_STATUS.md). La tabla s
 | Cámara | `camera()` | Implementado; wrap X/Y independiente |
 | Capa | `find_layer(name)`, `layer(i)`, `base()` | Implementado en v2/v3 |
 | Celdas | `LayerView::visual_id_at/tile_at`, `Level::tile_at/visual_id_at` | Implementado |
-| Colisión | `solid_at`, `cell_solid_at`, `solid_at_world`, `rect_free` | Implementado; `rect_free` muestrea, no resuelve deslizamiento |
+| Colisión | `solid_at`, `cell_solid_at`, `solid_at_world`, `rect_free`, `sweep_free` | Implementado; muestreo, sin deslizamiento |
 | Objetos | `objects()`, `logic_objects()`, `build_object_sprites`, `build_object_sprite` | Implementado con arenas del llamador |
 | Animación | `animation()`, `configure_animator` | Implementado para tiles y objetos |
 | Presupuesto | `stats()` | Implementado como telemetría; no hay `set_budget` |

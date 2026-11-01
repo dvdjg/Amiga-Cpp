@@ -8,7 +8,7 @@ Este documento separa lo **implementado y probado** de lo que sigue siendo **obj
 - `Level::close()` devuelve el nivel a vacío.
 - `Level::camera()`, `base()`, `layer(i)`, `find_layer(name)` (v2 y v3), `asset()`, `gameplay()`, `stats()`.
 - `Level::objects()`, `logic_objects()`, `animation()`, `assets()`, `pages()`, `pin_page()`/`unpin_page()`.
-- `Level::tile_at`, `visual_id_at`, `material_at`, `solid_at`, `cell_solid_at`, `solid_at_world`, `rect_free`, `collision()`, `bind_collision`, `bind_shapes`, `bind_polygons`.
+- `Level::tile_at`, `visual_id_at`, `material_at`, `solid_at`, `cell_solid_at`, `solid_at_world`, `rect_free`, `sweep_free`, `collision()`, `bind_collision`, `bind_shapes`, `bind_polygons`.
 - `Level::configure_animator`, `bind_animator`, `present_live_layers`, `after_actors`, `configure_layers`.
 - `Level::build_object_sprites` para el catálogo de imágenes y `build_object_sprite` para un objeto concreto.
 - `LevelPresenter`: `open`, `configure_animator`, `set_frame_pass`, `bind_shadow`, `bind_page_prefetcher`, `App::add_level`.

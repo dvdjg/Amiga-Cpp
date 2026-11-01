@@ -594,6 +594,31 @@ public:
 		return true;
 	}
 
+	/// Comprueba un desplazamiento recto muestreando posiciones intermedias.
+	/// \param from_x origen X en píxeles de mundo.
+	/// \param from_y origen Y en píxeles de mundo.
+	/// \param to_x destino X en píxeles de mundo.
+	/// \param to_y destino Y en píxeles de mundo.
+	/// \param w ancho del actor.
+	/// \param h alto del actor.
+	/// \param sample separación de muestras en píxeles (0 = 4).
+	/// \return `false` si alguna posición intermedia no está libre.
+	[[nodiscard]] bool sweep_free(s32 from_x, s32 from_y, s32 to_x, s32 to_y,
+				      u16 w, u16 h, u16 sample = 4u) const noexcept {
+		if (sample == 0u) sample = 4u;
+		const s32 dx = to_x - from_x;
+		const s32 dy = to_y - from_y;
+		const s32 adx = dx < 0 ? -dx : dx;
+		const s32 ady = dy < 0 ? -dy : dy;
+		const s32 distance = adx > ady ? adx : ady;
+		const u32 steps = static_cast<u32>(distance / sample) + 1u;
+		for (u32 i = 0u; i <= steps; ++i) {
+			const s32 x = from_x + (dx * static_cast<s32>(i)) / static_cast<s32>(steps);
+			const s32 y = from_y + (dy * static_cast<s32>(i)) / static_cast<s32>(steps);
+			if (!rect_free(x, y, w, h, sample)) return false;
+		}
+		return true;
+	}
 	/// Liga la máscara de sombra usada por la presentación para telemetría.
 	/// No la aplica ni la posee; el llamador conserva la memoria Chip.
 	/// \param mask máscara keep 1bpp que debe sobrevivir al nivel.
