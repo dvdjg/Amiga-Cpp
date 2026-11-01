@@ -44,7 +44,7 @@ namespace eng {
 inline constexpr u16 kLevelMaxObjects = 32u;
 inline constexpr u16 kLevelMaxObjectImages = 8u;
 inline constexpr u16 kLevelMaxShapes = 64u;
-inline constexpr u16 kLevelMaxPolygonVertices = 256u;
+inline constexpr u16 kLevelMaxPolygonVertices = 1024u;
 /// Causa del fallo de `Level::open`.
 enum class LevelError : u8 {
 	None = 0,
