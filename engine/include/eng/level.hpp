@@ -611,10 +611,10 @@ public:
 		const s32 adx = dx < 0 ? -dx : dx;
 		const s32 ady = dy < 0 ? -dy : dy;
 		const s32 distance = adx > ady ? adx : ady;
-		const u32 steps = static_cast<u32>(distance / sample) + 1u;
-		for (u32 i = 0u; i <= steps; ++i) {
-			const s32 x = from_x + (dx * static_cast<s32>(i)) / static_cast<s32>(steps);
-			const s32 y = from_y + (dy * static_cast<s32>(i)) / static_cast<s32>(steps);
+		const s32 steps = distance / sample + 1;
+		for (s32 i = 0; i <= steps; ++i) {
+			const s32 x = from_x + (dx * i) / steps;
+			const s32 y = from_y + (dy * i) / steps;
 			if (!rect_free(x, y, w, h, sample)) return false;
 		}
 		return true;
