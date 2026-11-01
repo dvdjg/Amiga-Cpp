@@ -33,3 +33,4 @@ engine/include/eng/assets/model3d.hpp   # parser big-endian del chunk Model3D (f
 engine/include/eng/sim/model_body3d.hpp   # conversion asset Q8.8/enteros -> escalar de fisica
 engine/include/eng/map/gameplay.hpp   # parser BE de EGMP/EOBJ: bytes -> registros de dominio
 engine/include/eng/map/tile_page_prefetcher.hpp   # copia RAM -> Chip: palabras del banco destino y fuente
+engine/include/eng/map/file_tile_page_source.hpp   # E/S asincrona: staging de bytes y pagina solicitada
