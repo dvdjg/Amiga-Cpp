@@ -551,16 +551,16 @@ private:
 			const u16 source_offset = table.polygon_vertex_offset(i);
 			const u16 count = table.polygon_vertex_count(i);
 			for (u16 p = 0u; p < count; ++p) {
-				m_polygon_vertex_storage[vertex + p] = table.vertex(source_offset + p);
+				s_polygon_vertex_storage[vertex + p] = table.vertex(source_offset + p);
 			}
-			m_polygon_storage[i].points = eng::Span<const s16> {
-				m_polygon_vertex_storage.data() + vertex, count};
-			m_polygon_storage[i].material = table.polygon(i).material;
-			m_polygon_storage[i].reserved = 0u;
+			s_polygon_storage[i].points = eng::Span<const s16> {
+				s_polygon_vertex_storage.data() + vertex, count};
+			s_polygon_storage[i].material = table.polygon(i).material;
+			s_polygon_storage[i].reserved = 0u;
 			vertex = static_cast<u16>(vertex + count);
 		}
 		m_polygons = eng::Span<const eng::map::CollisionPolygonView> {
-			m_polygon_storage.data(), table.polygon_count()};
+			s_polygon_storage.data(), table.polygon_count()};
 		m_polygon_grid.build(m_polygons);
 		return true;
 	}
@@ -671,8 +671,8 @@ private:
 	eng::Span<const eng::map::CollisionShapeView> m_shape_view {};
 	eng::map::ShapeGrid m_shape_grid {};
 	eng::Span<const eng::map::CollisionPolygonView> m_polygons {};
-	eng::util::Array<eng::map::CollisionPolygonView, eng::map::PolygonGrid::kMaxPolygons> m_polygon_storage {};
-	eng::util::Array<s16, kLevelMaxPolygonVertices> m_polygon_vertex_storage {};
+	inline static eng::util::Array<eng::map::CollisionPolygonView, eng::map::PolygonGrid::kMaxPolygons> s_polygon_storage {};
+	inline static eng::util::Array<s16, kLevelMaxPolygonVertices> s_polygon_vertex_storage {};
 	eng::map::PolygonGrid m_polygon_grid {};
 	eng::playfield::TileLayerStack m_layer_stack {};
 	eng::map::TilePageCache m_pages {};
