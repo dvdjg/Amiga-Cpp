@@ -29,6 +29,10 @@ struct LevelAssets {
 	[[nodiscard]] constexpr bool has_object_pair() const noexcept {
 		return !object_pair.empty() && object_planes != 0u;
 	}
+	/// `true` si hay sheet planar y mascara separada.
+	[[nodiscard]] constexpr bool has_object_sheet() const noexcept {
+		return !object_sheet.empty() && !object_masks.empty() && object_planes != 0u;
+	}
 };
 
 } // namespace eng::map

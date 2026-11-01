@@ -45,6 +45,10 @@ int main() {
 	const eng::ChipView<eng::BobTag> mask {
 		eng::Address<eng::MemoryKind::Chip>::from_storage(g_mask), sizeof(g_mask)};
 	const Sprite sprite = map_object_sprite(image, anim, 4u, sheet, mask);
+	const eng::ChipView<eng::MaskTag> mask_domain =
+		eng::as_chip(eng::MaskBytes {g_mask, sizeof(g_mask)});
+	const Sprite sprite_mask = map_object_sprite(image, anim, 4u, sheet, mask_domain);
+	check(sprite_mask.valid(), "sprite: mascara MaskTag");
 	check(sprite.valid(), "sprite: valido");
 	check(sprite.width() == 16u && sprite.height() == 16u, "sprite: geometria");
 	check(sprite.frames() == 2u, "sprite: dos frames");

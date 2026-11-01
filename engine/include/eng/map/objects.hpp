@@ -133,10 +133,12 @@ static_assert(sizeof(MapObjectAnimationView) == 12u, "MapObjectAnimationView emp
 /// \param planes  planos del sheet (1..6).
 /// \param sheet   banco Chip de imágenes (p. ej. `object_sheet.bin`).
 /// \param mask    banco Chip de máscaras (p. ej. `object_masks.bin`).
+/// \tparam MaskTag dominio de la máscara (`MaskTag` o `BobTag`).
 /// \return sprite no propietario; vacío si la geometría no es válida.
+template <class MaskTag>
 [[nodiscard]] inline graphics::Sprite map_object_sprite(
 	const MapObjectImageView& image, const MapObjectAnimationView& anim,
-	u8 planes, ChipView<BobTag> sheet, ChipView<BobTag> mask) noexcept {
+	u8 planes, ChipView<BobTag> sheet, ChipView<MaskTag> mask) noexcept {
 	if (planes == 0u || image.width == 0u || image.height == 0u ||
 	    image.row_words == 0u || anim.frame_count == 0u ||
 	    anim.frame_stride_words == 0u) {
@@ -152,7 +154,7 @@ static_assert(sizeof(MapObjectAnimationView) == 12u, "MapObjectAnimationView emp
 	}
 	graphics::Bob bob {};
 	bob.sheet = sheet.subview(image.sheet_word_offset * 2u, sheet_bytes);
-	bob.mask = mask.subview(image.mask_word_offset * 2u, mask_bytes);
+	bob.mask = ChipView<BobTag> {mask.address(image.mask_word_offset * 2u), mask_bytes};
 	bob.width = image.width;
 	bob.height = image.height;
 	bob.planes = planes;

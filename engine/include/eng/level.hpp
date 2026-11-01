@@ -312,30 +312,43 @@ public:
 	/// \return `true` si todas las imágenes caben y sus offsets son válidos.
 	[[nodiscard]] bool build_object_sprites(eng::Span<eng::graphics::Sprite> out) const noexcept {
 		const eng::map::MapObjectsView& objects = m_objects;
-		if (!m_assets.has_object_pair() || m_assets.object_planes > 6u ||
-		    !m_objects_from_bundle || !objects.valid() ||
-		    out.size() < objects.image_count()) return false;
+		if (m_assets.object_planes > 6u || !m_objects_from_bundle || !objects.valid() ||
+		    out.size() < objects.image_count() ||
+		    (!m_assets.has_object_pair() && !m_assets.has_object_sheet())) return false;
 		for (u16 i = 0u; i < objects.image_count(); ++i) {
 			const eng::map::MapObjectImageView& image = objects.image(i);
 			if (image.width == 0u || image.height == 0u || (image.width % 16u) != 0u) {
 				return false;
 			}
-			const eng::u32 offset = m_object_pair_storage[i] * 2u;
-			const eng::u32 bytes = eng::u32(image.height) * m_assets.object_planes *
-				eng::u32(4u * (image.width / 16u)) * 2u;
-			if (bytes == 0u || offset > m_assets.object_pair.size() ||
-			    bytes > m_assets.object_pair.size() - offset) return false;
-			eng::graphics::Bob bob {};
-			bob.sheet = m_assets.object_pair.subview(offset, bytes);
-			bob.width = image.width;
-			bob.width *= 2u;
-			bob.height = image.height;
-			bob.planes = m_assets.object_planes;
-			bob.frame_count = 1u;
-			bob.layout = eng::graphics::BobLayout::Interleaved;
-			bob.draw = eng::graphics::BobDraw::CookieCut;
-			bob.mask_pack = eng::graphics::BobMaskPack::InterleavedPair;
-			out[i] = eng::graphics::Sprite {bob, bytes, 0u};
+			if (m_assets.has_object_pair()) {
+				const eng::u32 offset = m_object_pair_storage[i] * 2u;
+				const eng::u32 bytes = eng::u32(image.height) * m_assets.object_planes *
+					eng::u32(4u * (image.width / 16u)) * 2u;
+				if (bytes == 0u || offset > m_assets.object_pair.size() ||
+				    bytes > m_assets.object_pair.size() - offset) return false;
+				eng::graphics::Bob bob {};
+				bob.sheet = m_assets.object_pair.subview(offset, bytes);
+				bob.width = image.width;
+				bob.width *= 2u;
+				bob.height = image.height;
+				bob.planes = m_assets.object_planes;
+				bob.frame_count = 1u;
+				bob.layout = eng::graphics::BobLayout::Interleaved;
+				bob.draw = eng::graphics::BobDraw::CookieCut;
+				bob.mask_pack = eng::graphics::BobMaskPack::InterleavedPair;
+				out[i] = eng::graphics::Sprite {bob, bytes, 0u};
+			} else {
+				eng::map::MapObjectAnimationView animation {};
+				if (objects.animation_count() != 0u) {
+					animation = objects.animation(i);
+				} else {
+					animation.frame_count = 1u;
+					animation.frame_stride_words = image.row_words * image.height;
+				}
+				out[i] = eng::map::map_object_sprite(image, animation, m_assets.object_planes,
+								      m_assets.object_sheet, m_assets.object_masks);
+				if (!out[i].valid()) return false;
+			}
 		}
 		return true;
 	}
