@@ -148,30 +148,30 @@ Cada fase termina con un gate reproducible. Las fases no se solapan en implement
 - Deuda explícita: colliders poligonales de TSX; `CollisionShapeView` solo expresa rectángulos. Los polígonos se resolverán en T9 sin cambiar la consulta de gameplay.
 - **Gate**: HOST-507 valida anclaje/colisión/shapes; 208 comprueba en `init` el `Collider` y el bloqueo de su rect, y recorre el escenario con `rect_free`.
 
-### T7 — Isométrico - **PARCIAL (utilidades + HOST-510; falta demo 209)**
+### T7 — Isométrico - **PARCIAL (utilidades + HOST-510; falta demo 214)**
 
 - Entregado: `engine/include/eng/map/iso.hpp` con `IsoProjection` (forward/inverse, elevación), picking de rombo y `IsoDepthKey` (`u+v`, sublayer, tie-break); HOST-510 lo instancia con `s32` y `float`.
-- Pendiente: cocer la sala iso, presentador de actores/occluders y demo 209; el gate no se cierra sin esa demo.
+- Pendiente: cocer la sala iso, presentador de actores/occluders y demo 214; el gate no se cierra sin esa demo.
 - Cocer salas iso estáticas a bitmaps/bandas con la paleta elegida; actores ordenados por foot point; occluders como BOBs de primer plano.
 - Soportar `tileoffset`, `objectalignment` y flips/rotaciones precocinadas; informar del coste de variantes.
 - Dejar N3b (scroll iso continuo) como presenter separado con presupuesto medido; no forzarlo en XYLimited.
-- **Gate**: golden tests de proyección/picking/orden; demo 209 con sala, actores y oclusión; visión de secuencia.
+- **Gate**: golden tests de proyección/picking/orden; demo 214 con sala, actores y oclusión; visión de secuencia.
 
 ### T8 — Streaming y mundos grandes
 
 - Entregado: `TilePageSlots` (slots fijos, LRU, pin y generación), `PagedLayerView` (VisualId → página → slot, placeholder sin bloquear) y copia del prefetcher al slot. `TilePageCache` conserva request/pending/ready/pin.
-- Pendiente: integrar slots en `LevelPresenter`, demo 210 y política de fence por frame.
+- Pendiente: integrar slots en `LevelPresenter`, demo 213 y política de fence por frame.
 - `MapChunkCache`/`StreamingWorldMap` para celdas lógicas; prefetch de la ventana visible + guarda + overhang de objetos/arte.
 - Carga asíncrona desde `BackgroundQueue`/VFS; publicar completions por mensaje; nunca bloquear el render.
 - Invalidación por tile editado, animación, recarga de tileset y cambio de paleta.
-- **Gate**: tests de residencia, pin durante Blit, eviction/reload en otro slot, page miss no bloqueante y recuperación de error; demo 210 con mapa grande.
+- **Gate**: tests de residencia, pin durante Blit, eviction/reload en otro slot, page miss no bloqueante y recuperación de error; demo 213 con mapa grande.
 
 ### T9 - Cierre de API y endurecimiento - **PARCIAL (API de contenido)**
 
 - `eng::Level` cubre carga/validación v1/v2/v3, cámara con wrap X/Y independiente, capas por nombre (v2/v3), objetos, colisión, animación, stats y helpers de presentación. `close()` existe.
 - Arenas del llamador: polígonos y las cuatro tablas EOBJ. No hay fallback interno: un mapa con EOBJ exige arena propia (`docs/engine/architecture/LEVEL_API_STATUS.md`).
 - Pendiente de T9: composición automática de capas vivas generales, render por páginas, presupuesto declarativo, `set_layer_visible/parallax/mode`, `tile_at(layer,...)`, `material_at`, `prefetch(camera)` y `spawn_objects`. La tabla de `TILED_MAP_RUNTIME.md` §7.2 distingue implementado de objetivo.
-- La API no se congela hasta cerrar 210 y probar un mapa distinto de Beginning Fields; 208 sigue siendo el consumidor de referencia.
+- La API no se congela hasta cerrar 213 y probar un mapa distinto de Beginning Fields; 208 sigue siendo el consumidor de referencia.
 - **Gate**: un juego de ejemplo carga un mapa Tiled y usa `Level` sin nombrar tipos internos; demos verificadas; documentación enlazada.
 
 ## 6. Fixtures y demos
@@ -190,8 +190,9 @@ Demos previstas (números a confirmar con `tools/check/next-number.mjs`):
 | `206_tiled_beginning_fields_baked` | N1 | Cooker + base cocida + cámara X/Y + 50 fps + visión |
 | `207_tiled_live_layers_animation` | N2 | Animación por parche (flores/agua/fogata) + fusión automática de objetos + save-under + presupuesto; 28,06 fps media/22,19 mínimo y 25,50 en la parada de agua (50 fps pendiente) |
 | `208_tiled_occlusion_objects` | N2 | Occluder tras actores + objetos + colisión + profundidad |
-| `209_tiled_iso_room` | N3a | Proyección/picking/orden iso + sala + actores |
-| `210_tiled_stream_world` | N4 | Chunks/páginas + prefetch/pin/eviction + mapa grande |
+| `209_tiled_beginning_fields_3bpp` | N1/N2 | Demo existente de perfil 3bpp; no es la sala iso. |
+| `213_tiled_stream_world` | N4 | Chunks/páginas + prefetch/pin/eviction + mapa grande. |
+| `214_tiled_iso_room` | N3a | Proyección/picking/orden iso + sala + actores. |
 
 ## 7. Criterios de aceptación global
 
@@ -203,7 +204,7 @@ Demos previstas (números a confirmar con `tools/check/next-number.mjs`):
 6. XYLimited ortogonal conserva sus invariantes y demos; el isométrico usa un presenter propio y no rompe el contrato de scroll.
 7. Un mundo grande no bloquea el render por un page miss; IDs estables y páginas pinneadas durante DMA.
 8. `eng::Level` permite a un juego cargar y gestionar el mapa sin nombrar `WorldView`, `TileCatalog`, `TilePageCache` ni registros.
-9. Las demos 206–210 quedan VERIFICADAS con fps/cadencia/flicker y visión de secuencia, o documentan su deuda y alcance no verificado.
+9. Las demos 206-214 quedan VERIFICADAS con fps/cadencia/flicker y visión de secuencia, o documentan su deuda y alcance no verificado.
 10. Los consumidores actuales (`WorldMap` v1, `XlimitedScene`, `TileScroll`, demos 201–205) siguen funcionando sin cambios de contrato.
 
 ## 8. Riesgos y decisiones abiertas
@@ -220,7 +221,7 @@ Demos previstas (números a confirmar con `tools/check/next-number.mjs`):
 
 ## 9. Orden de implementación
 
-T0 fixtures/IR → T1 parser estructural → T2 cooker de tilesets/paleta → T3 cooker de mapa/`MapBundle` → T4 runtime/catálogo → T5 presenter XYLimited extendido (demos 206–208) → T6 objetos/colisión → T7 isométrico (209) → T8 streaming (210) → T9 cierre de API. Cada fase actualiza `TILED_MAP_RUNTIME.md` solo si cambia un contrato; las notas de transición y los descartes van a `docs/debugging/` o a la bitácora, no al documento de referencia.
+T0 fixtures/IR → T1 parser estructural → T2 cooker de tilesets/paleta → T3 cooker de mapa/`MapBundle` → T4 runtime/catálogo → T5 presenter XYLimited extendido (demos 206–208) → T6 objetos/colisión → T7 isométrico (214) → T8 streaming (213) → T9 cierre de API. Cada fase actualiza `TILED_MAP_RUNTIME.md` solo si cambia un contrato; las notas de transición y los descartes van a `docs/debugging/` o a la bitácora, no al documento de referencia.
 
 ## 10. Referencias
 
@@ -234,4 +235,3 @@ T0 fixtures/IR → T1 parser estructural → T2 cooker de tilesets/paleta → T3
 - [`PIXEL_ART_2D_ISOMETRIC.md`](../../engine/architecture/PIXEL_ART_2D_ISOMETRIC.md) — proyección, picking y profundidad iso.
 - [`PUBLIC_GAME_API.md`](../../engine/architecture/PUBLIC_GAME_API.md) y [`ROADMAP_GAME_API.md`](ROADMAP_GAME_API.md) — fachada por intenciones.
 - [`ROADMAP_UNIFICADO.md`](ROADMAP_UNIFICADO.md) — estado vigente del engine y las demos.
-
