@@ -160,7 +160,7 @@ Cada fase termina con un gate reproducible. Las fases no se solapan en implement
 ### T8 — Streaming y mundos grandes
 
 - Entregado: `TilePageSlots` (slots fijos, LRU, pin y generación), `PagedLayerView` (VisualId → página → slot, placeholder sin bloquear) y copia del prefetcher al slot. `TilePageCache` conserva request/pending/ready/pin.
-- Entregado: `TilePageFence` para pin por frame y `PagedLevelPresenter` que usa `PagedLayerView`; HOST-515 cubre fallo de fuente y liberación de slot.
+- Entregado: `TilePageFence` para pin por frame, `PagedLevelPresenter` y `page-group-bank.mjs` para reordenar el banco por primera aparición; HOST-515 cubre fallo de fuente y liberación de slot.
 - Pendiente: agrupar páginas por uso en el cooker, demo 213 y política de fence ligada a `FramePlan`.
 - `MapChunkCache`/`StreamingWorldMap` para celdas lógicas; prefetch de la ventana visible + guarda + overhang de objetos/arte.
 - Carga asíncrona desde `BackgroundQueue`/VFS; publicar completions por mensaje; nunca bloquear el render.

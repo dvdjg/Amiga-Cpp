@@ -145,3 +145,11 @@ node tools/tiled/cook-animations.mjs --ir ir.json --plan plan.json \
 - Rechaza `template` de objeto, orientaciones hex/staggered y compresión `zstd` con diagnósticos; no las convierte en silencio.
 - El IR JSON puede ser grande (un mapa 40×40 con 7 capas y objetos ronda 1,5 MB con indentación); es un intermedio host, no un asset de runtime.
 - Las animaciones se hornean con su primer frame en el base; las tablas de grupos/capas/celdas viajan en el chunk EANM y `Level::configure_animator` las consume. El animador por Blitter es T5. Las plantillas de objeto y la política de capas se cierran en T5/T6.
+
+### Agrupación de páginas
+
+`page-group-bank.mjs` reordena el banco por primera aparición de cada tile en las celdas, reescribe el catálogo `VisualId`→tile del bundle y regenera el banco X-Limited. Las celdas no cambian. Ejemplo:
+
+```bash
+node tools/tiled/page-group-bank.mjs --bundle out/assets/tiled/beginning-fields/selected/map.bundle --raw out/assets/tiled/beginning-fields/profiles/ehb/tilebank.raw.bin --out out/assets/tiled/beginning-fields-paged --page-tiles 140
+```
