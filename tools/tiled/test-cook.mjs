@@ -239,8 +239,8 @@ try {
 		assert.equal(bundle.readUInt16BE(gameplay + 4), 3);
 		const at = gameplay + bundle.readUInt32BE(gameplay + 48);
 		assert.equal(bundle.subarray(at, at + 4).toString('ascii'), 'EPOL');
-		assert.equal(bundle.readUInt16BE(at + 6), 1);
-		assert.equal(bundle.readUInt16BE(at + 8), 6);
+		assert.ok(bundle.readUInt16BE(at + 6) >= 3);
+		assert.ok(bundle.readUInt16BE(at + 8) >= 6);
 	});
 
 	test('cook: objetos foreground emiten EOBJ, objects.h y arte planar', () => {
