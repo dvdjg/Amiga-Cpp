@@ -22,13 +22,19 @@
 #include <eng/core/types/types.hpp>
 #include <eng/map/collision.hpp>
 #include <eng/map/objects.hpp>
+#include <eng/map/polygon_collision.hpp>
 
 namespace eng::map {
 
 inline constexpr u32 kGameplayChunkVersion = 1u;
 inline constexpr u32 kGameplayChunkVersionV2 = 2u;
+inline constexpr u32 kGameplayChunkVersionV3 = 3u;
 inline constexpr u32 kGameplayHeaderSize = 40u;
 inline constexpr u32 kGameplayHeaderSizeV2 = 48u;
+inline constexpr u32 kGameplayHeaderSizeV3 = 56u;
+inline constexpr u32 kPolygonChunkVersion = 1u;
+inline constexpr u32 kPolygonHeaderSize = 16u;
+inline constexpr u32 kPolygonRecordSize = 8u;
 inline constexpr u32 kGameplayLogicSize = 16u;
 inline constexpr u32 kGameplayShapeSize = 10u;
 inline constexpr u32 kObjectChunkVersion = 1u;
@@ -51,9 +57,10 @@ public:
 		if (m_bytes.size() < 6u) return false;
 		if (m_bytes[0] != 'E' || m_bytes[1] != 'G' || m_bytes[2] != 'M' || m_bytes[3] != 'P') return false;
 		const u16 version = read16(4u);
-		if (version != kGameplayChunkVersion && version != kGameplayChunkVersionV2) return false;
-		const u32 header = version == kGameplayChunkVersionV2 ? kGameplayHeaderSizeV2 :
-			kGameplayHeaderSize;
+		if (version != kGameplayChunkVersion && version != kGameplayChunkVersionV2 &&
+		    version != kGameplayChunkVersionV3) return false;
+		const u32 header = version == kGameplayChunkVersionV3 ? kGameplayHeaderSizeV3 :
+			(version == kGameplayChunkVersionV2 ? kGameplayHeaderSizeV2 : kGameplayHeaderSize);
 		if (m_bytes.size() < header) return false;
 		const u32 logic_at = read32(20u);
 		const u32 cells_at = read32(24u);
@@ -68,6 +75,13 @@ public:
 			if (m_bytes[objects_at] != 'E' || m_bytes[objects_at + 1u] != 'O' ||
 			    m_bytes[objects_at + 2u] != 'B' || m_bytes[objects_at + 3u] != 'J') return false;
 		}
+		const u32 polygons_at = version == kGameplayChunkVersionV3 ? read32(48u) : 0u;
+		const u32 polygons_bytes = version == kGameplayChunkVersionV3 ? read32(52u) : 0u;
+		if (polygons_at != 0u || polygons_bytes != 0u) {
+			if (!has(polygons_at, polygons_bytes) || polygons_bytes < kPolygonHeaderSize) return false;
+			if (m_bytes[polygons_at] != 'E' || m_bytes[polygons_at + 1u] != 'P' ||
+			    m_bytes[polygons_at + 2u] != 'O' || m_bytes[polygons_at + 3u] != 'L') return false;
+		}
 		return true;
 	}
 
@@ -78,16 +92,16 @@ public:
 	[[nodiscard]] constexpr u16 wrap_x() const noexcept { return read16(14u); }
 	[[nodiscard]] constexpr u16 wrap_y() const noexcept { return read16(16u); }
 	[[nodiscard]] constexpr u16 shadow_width() const noexcept {
-		return version() == kGameplayChunkVersionV2 ? read16(40u) : 0u;
+		return version() >= kGameplayChunkVersionV2 ? read16(40u) : 0u;
 	}
 	[[nodiscard]] constexpr u16 shadow_height() const noexcept {
-		return version() == kGameplayChunkVersionV2 ? read16(42u) : 0u;
+		return version() >= kGameplayChunkVersionV2 ? read16(42u) : 0u;
 	}
 	[[nodiscard]] constexpr u16 shadow_row_bytes() const noexcept {
-		return version() == kGameplayChunkVersionV2 ? read16(44u) : 0u;
+		return version() >= kGameplayChunkVersionV2 ? read16(44u) : 0u;
 	}
 	[[nodiscard]] constexpr u16 page_tiles() const noexcept {
-		return version() == kGameplayChunkVersionV2 ? read16(46u) : 0u;
+		return version() >= kGameplayChunkVersionV2 ? read16(46u) : 0u;
 	}
 	[[nodiscard]] constexpr u16 version() const noexcept { return read16(4u); }
 
@@ -100,7 +114,16 @@ public:
 		return m_bytes.subspan(at, bytes);
 	}
 
-	/// Objeto lógico `index`, por valor (campos BE).
+	/// Chunk EPOL opcional de polígonos embebido en EGMP v3.
+	[[nodiscard]] constexpr Span<const u8> polygon_chunk() const noexcept {
+		if (version() != kGameplayChunkVersionV3 || m_bytes.size() < kGameplayHeaderSizeV3) return {};
+		const u32 at = read32(48u);
+		const u32 bytes = read32(52u);
+		if (at == 0u || bytes < kPolygonHeaderSize || !has(at, bytes)) return {};
+		return m_bytes.subspan(at, bytes);
+	}
+
+	/// Objeto lógico index, por valor (campos BE).
 	[[nodiscard]] constexpr MapLogicObjectView logic_object(u16 index) const noexcept {
 		const u32 at = read32(20u) + u32(index) * kGameplayLogicSize;
 		MapLogicObjectView out {};
@@ -249,6 +272,68 @@ private:
 		       static_cast<u32>(m_bytes[at + 3u]);
 	}
 
+	Span<const u8> m_bytes {};
+};
+
+class MapPolygonTableView {
+public:
+	constexpr MapPolygonTableView() noexcept = default;
+	constexpr explicit MapPolygonTableView(Span<const u8> bytes) noexcept : m_bytes(bytes) {}
+
+	[[nodiscard]] constexpr bool valid() const noexcept {
+		if (m_bytes.size() < kPolygonHeaderSize) return false;
+		if (m_bytes[0] != 'E' || m_bytes[1] != 'P' || m_bytes[2] != 'O' || m_bytes[3] != 'L') return false;
+		if (read16(4u) != kPolygonChunkVersion) return false;
+		const u32 vertices_at = kPolygonHeaderSize + u32(polygon_count()) * kPolygonRecordSize;
+		if (!has(vertices_at, u32(vertex_count()) * 2u)) return false;
+		for (u16 i = 0u; i < polygon_count(); ++i) {
+			const u32 at = kPolygonHeaderSize + u32(i) * kPolygonRecordSize;
+			const u32 offset = read32(at);
+			const u16 count = read16(at + 4u);
+			if (count < 6u || offset > vertex_count() || count > vertex_count() - offset) return false;
+			if ((offset + count) & 1u) return false;
+		}
+		return true;
+	}
+
+	[[nodiscard]] constexpr u16 polygon_count() const noexcept { return read16(6u); }
+	[[nodiscard]] constexpr u16 vertex_count() const noexcept { return read16(8u); }
+	[[nodiscard]] constexpr u16 polygon_vertex_offset(u16 index) const noexcept {
+		return static_cast<u16>(read32(kPolygonHeaderSize + u32(index) * kPolygonRecordSize));
+	}
+	[[nodiscard]] constexpr u16 polygon_vertex_count(u16 index) const noexcept {
+		return read16(kPolygonHeaderSize + u32(index) * kPolygonRecordSize + 4u);
+	}
+	[[nodiscard]] constexpr s16 vertex(u16 index) const noexcept {
+		const u32 at = kPolygonHeaderSize + u32(polygon_count()) * kPolygonRecordSize + u32(index) * 2u;
+		return static_cast<s16>(read16(at));
+	}
+
+	[[nodiscard]] CollisionPolygonView polygon(u16 index) const noexcept {
+		const u32 at = kPolygonHeaderSize + u32(index) * kPolygonRecordSize;
+		const u32 offset = read32(at);
+		const u16 count = read16(at + 4u);
+		const u32 vertices_at = kPolygonHeaderSize + u32(polygon_count()) * kPolygonRecordSize;
+		CollisionPolygonView out {};
+		out.points = Span<const s16> {
+			reinterpret_cast<const s16*>(m_bytes.data() + vertices_at + offset * 2u), count};
+		out.material = m_bytes[at + 6u];
+		return out;
+	}
+
+private:
+	[[nodiscard]] constexpr bool has(u32 offset, u32 bytes) const noexcept {
+		return offset <= m_bytes.size() && bytes <= m_bytes.size() - offset;
+	}
+	[[nodiscard]] constexpr u16 read16(u32 at) const noexcept {
+		return static_cast<u16>((static_cast<u16>(m_bytes[at]) << 8u) | m_bytes[at + 1u]);
+	}
+	[[nodiscard]] constexpr u32 read32(u32 at) const noexcept {
+		return (static_cast<u32>(m_bytes[at]) << 24u) |
+		       (static_cast<u32>(m_bytes[at + 1u]) << 16u) |
+		       (static_cast<u32>(m_bytes[at + 2u]) << 8u) |
+		       static_cast<u32>(m_bytes[at + 3u]);
+	}
 	Span<const u8> m_bytes {};
 };
 

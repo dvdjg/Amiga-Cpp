@@ -44,6 +44,7 @@ namespace eng {
 inline constexpr u16 kLevelMaxObjects = 32u;
 inline constexpr u16 kLevelMaxObjectImages = 8u;
 inline constexpr u16 kLevelMaxShapes = 64u;
+inline constexpr u16 kLevelMaxPolygonVertices = 256u;
 /// Causa del fallo de `Level::open`.
 enum class LevelError : u8 {
 	None = 0,
@@ -52,6 +53,7 @@ enum class LevelError : u8 {
 	NoLayers = 3,
 	InvalidGeometry = 4,
 	ObjectCapacity = 5,
+	PolygonCapacity = 6,
 };
 
 /// Opciones de apertura para la cámara/capa base.
@@ -170,6 +172,7 @@ public:
 				m_shape_storage.data(), m_gameplay.shape_count()};
 			m_shape_grid.build(m_shape_view);
 		}
+		if (!decode_polygon_table()) return false;
 		if (!decode_object_table()) return false;
 		m_layer_stack = {};
 		m_animator = {};
@@ -525,7 +528,43 @@ private:
 	}
 
 
-	/// Decodifica el chunk `EOBJ` opcional en almacenamiento fijo del nivel.
+	/// Decodifica el chunk `EPOL` opcional en almacenamiento fijo.
+	[[nodiscard]] bool decode_polygon_table() noexcept {
+		m_polygons = {};
+		m_polygon_grid.reset();
+		const eng::Span<const eng::u8> chunk = m_gameplay.valid()
+			? m_gameplay.polygon_chunk()
+			: eng::Span<const eng::u8> {};
+		if (chunk.empty()) return true;
+		const eng::map::MapPolygonTableView table {chunk};
+		if (!table.valid()) {
+			m_error = LevelError::InvalidBundle;
+			return false;
+		}
+		if (table.polygon_count() > eng::map::PolygonGrid::kMaxPolygons ||
+		    table.vertex_count() > kLevelMaxPolygonVertices) {
+			m_error = LevelError::PolygonCapacity;
+			return false;
+		}
+		u16 vertex = 0u;
+		for (u16 i = 0u; i < table.polygon_count(); ++i) {
+			const u16 source_offset = table.polygon_vertex_offset(i);
+			const u16 count = table.polygon_vertex_count(i);
+			for (u16 p = 0u; p < count; ++p) {
+				m_polygon_vertex_storage[vertex + p] = table.vertex(source_offset + p);
+			}
+			m_polygon_storage[i].points = eng::Span<const s16> {
+				m_polygon_vertex_storage.data() + vertex, count};
+			m_polygon_storage[i].material = table.polygon(i).material;
+			m_polygon_storage[i].reserved = 0u;
+			vertex = static_cast<u16>(vertex + count);
+		}
+		m_polygons = eng::Span<const eng::map::CollisionPolygonView> {
+			m_polygon_storage.data(), table.polygon_count()};
+		m_polygon_grid.build(m_polygons);
+		return true;
+	}
+
 	/// \return `false` si el chunk es incoherente o excede la capacidad.
 	[[nodiscard]] bool decode_object_table() noexcept {
 		m_objects = {};
@@ -632,6 +671,8 @@ private:
 	eng::Span<const eng::map::CollisionShapeView> m_shape_view {};
 	eng::map::ShapeGrid m_shape_grid {};
 	eng::Span<const eng::map::CollisionPolygonView> m_polygons {};
+	eng::util::Array<eng::map::CollisionPolygonView, eng::map::PolygonGrid::kMaxPolygons> m_polygon_storage {};
+	eng::util::Array<s16, kLevelMaxPolygonVertices> m_polygon_vertex_storage {};
 	eng::map::PolygonGrid m_polygon_grid {};
 	eng::playfield::TileLayerStack m_layer_stack {};
 	eng::map::TilePageCache m_pages {};

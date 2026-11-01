@@ -15,7 +15,7 @@ import { PNG } from 'pngjs';
 import { parseTmxFile } from './parse-tmx.mjs';
 import { composeMap } from './compose-map.mjs';
 import { findFusedClusters } from './cook-animations.mjs';
-import { packAnimationChunk, ANIM_GROUP_SIZE } from './map_bundle.mjs';
+import { packAnimationChunk, packGameplayChunk, packPolygonChunk, ANIM_GROUP_SIZE } from './map_bundle.mjs';
 import { cookShadowMask } from './cook-shadow.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -108,6 +108,18 @@ try {
 		assert.equal(chunk.readUInt16BE(48 + 0), 2);
 		assert.equal(chunk.readUInt8(48 + 2), 1);
 		assert.equal(chunk.readUInt8(48 + 8), 3);
+	});
+
+	test('bundle: EPOL dentro de EGMP v3', () => {
+		const polygons = [{ points: [10, 10, 20, 10, 15, 20], material: 1 }];
+		const epol = packPolygonChunk(polygons);
+		assert.equal(epol.subarray(0, 4).toString('ascii'), 'EPOL');
+		assert.equal(epol.readUInt16BE(6), 1);
+		const chunk = packGameplayChunk({ polygons });
+		assert.equal(chunk.readUInt16BE(4), 3);
+		const at = chunk.readUInt32BE(48);
+		assert.equal(chunk.subarray(at, at + 4).toString('ascii'), 'EPOL');
+		assert.equal(chunk.readUInt32BE(52), epol.length);
 	});
 
 	test('cook: máscara de sombra bitplane', () => {
@@ -215,6 +227,20 @@ try {
 		assert.equal(result.errors.length, 0);
 		assert.equal(result.stats.skippedRuntimeObjects, 1);
 		assert.equal(result.stats.objects, 0);
+	});
+
+	test('cook: poligono de objeto viaja en EPOL', () => {
+		const out = path.join(temp, 'polygons');
+		const planFile = path.join(temp, 'polygons-plan.json');
+		fs.writeFileSync(planFile, JSON.stringify({ objects: { Objects: { default: 'collision' } } }), 'utf8');
+		run(COOK, [FIXTURE, '--plan', planFile, '--out', out, '--profiles', '16c', '--select', '16c']);
+		const bundle = fs.readFileSync(path.join(out, 'selected', 'map.bundle'));
+		const gameplay = bundle.readUInt32BE(56);
+		assert.equal(bundle.readUInt16BE(gameplay + 4), 3);
+		const at = gameplay + bundle.readUInt32BE(gameplay + 48);
+		assert.equal(bundle.subarray(at, at + 4).toString('ascii'), 'EPOL');
+		assert.equal(bundle.readUInt16BE(at + 6), 1);
+		assert.equal(bundle.readUInt16BE(at + 8), 6);
 	});
 
 	test('cook: objetos foreground emiten EOBJ, objects.h y arte planar', () => {

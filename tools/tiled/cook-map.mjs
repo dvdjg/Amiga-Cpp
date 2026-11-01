@@ -209,6 +209,7 @@ function writeSelected(outDir, profile, ir, plan) {
 		logic: collision?.logic ?? [],
 		collision,
 		objects: objects?.table ?? null,
+		polygons: collision?.polygons ?? [],
 		shadow: shadow == null ? null : {
 			width: shadow.width, height: shadow.height, rowBytes: shadow.rowBytes,
 		},

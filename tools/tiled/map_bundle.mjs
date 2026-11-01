@@ -126,7 +126,11 @@ export const MAP_BUNDLE_GAMEPLAY_BYTES = 60;
 export const GAMEPLAY_CHUNK_VERSION = 1;
 export const GAMEPLAY_CHUNK_VERSION_V2 = 2;
 export const GAMEPLAY_HEADER_SIZE = 40;
-export const GAMEPLAY_HEADER_SIZE_V2 = 48;
+export const GAMEPLAY_CHUNK_VERSION_V3 = 3;
+export const GAMEPLAY_HEADER_SIZE_V3 = 56;
+export const POLYGON_CHUNK_VERSION = 1;
+export const POLYGON_HEADER_SIZE = 16;
+export const POLYGON_RECORD_SIZE = 8;
 export const GAMEPLAY_LOGIC_SIZE = 16;
 export const GAMEPLAY_SHAPE_SIZE = 10;
 export const OBJECT_CHUNK_VERSION = 1;
@@ -285,7 +289,35 @@ export function packObjectChunk(objects) {
 	return buf;
 }
 
-/// Empaqueta el chunk `EGMP` de gameplay: objetos lógicos, máscara de colisión
+/// Empaqueta el chunk `EPOL`: polígonos y vértices s16 BE.
+export function packPolygonChunk(polygons) {
+	const list = polygons ?? [];
+	let vertexCount = 0;
+	for (const polygon of list) vertexCount += polygon.points?.length ?? 0;
+	if (list.length > 0xffff || vertexCount / 2 > 0xffff) throw new Error('PolygonChunk: conteos > 65535');
+	const verticesAt = POLYGON_HEADER_SIZE + list.length * POLYGON_RECORD_SIZE;
+	let total = verticesAt + vertexCount * 2;
+	if (total & 1) ++total;
+	const buf = Buffer.alloc(total, 0);
+	buf.write('EPOL', 0, 'ascii');
+	buf.writeUInt16BE(POLYGON_CHUNK_VERSION, 4);
+	buf.writeUInt16BE(list.length, 6);
+	buf.writeUInt16BE(vertexCount, 8);
+	let vertexOffset = 0;
+	for (let i = 0; i < list.length; ++i) {
+		const points = list[i].points ?? [];
+		const at = POLYGON_HEADER_SIZE + i * POLYGON_RECORD_SIZE;
+		buf.writeUInt32BE(vertexOffset, at + 0);
+		buf.writeUInt16BE(points.length, at + 4);
+		buf[at + 6] = list[i].material ?? 1;
+		for (const value of points) {
+			buf.writeInt16BE(Math.round(value), verticesAt + vertexOffset * 2);
+			++vertexOffset;
+		}
+	}
+	return buf;
+}
+
 /// por celda y shapes rectangulares. Todo va en BE para que `MapGameplayView`
 /// lo lea sin heap tanto en host como en 68000.
 /// \param {object} gameplay `{ logic, collision }`; `collision` lo emite
@@ -300,12 +332,15 @@ export function packGameplayChunk(gameplay) {
 	const height = collision?.height ?? 0;
 	const cells = collision?.cells ?? new Uint8Array(0);
 	const shadow = gameplay.shadow ?? null;
+	const polygons = gameplay.polygons ?? [];
 	if (width > 0xffff || height > 0xffff || logic.length > 0xffff || shapes.length > 0xffff) {
 		throw new Error('GameplayChunk: conteos > 65535');
 	}
 	if (width > 0 && cells.length < width * height) throw new Error('GameplayChunk: celdas incompletas');
-	const version = shadow == null ? GAMEPLAY_CHUNK_VERSION : GAMEPLAY_CHUNK_VERSION_V2;
-	const headerSize = shadow == null ? GAMEPLAY_HEADER_SIZE : GAMEPLAY_HEADER_SIZE_V2;
+	const version = polygons.length > 0 ? GAMEPLAY_CHUNK_VERSION_V3 :
+		(shadow == null ? GAMEPLAY_CHUNK_VERSION : GAMEPLAY_CHUNK_VERSION_V2);
+	const headerSize = version === GAMEPLAY_CHUNK_VERSION_V3 ? GAMEPLAY_HEADER_SIZE_V3 :
+		(version === GAMEPLAY_CHUNK_VERSION_V2 ? GAMEPLAY_HEADER_SIZE_V2 : GAMEPLAY_HEADER_SIZE);
 	const logicAt = headerSize;
 	const cellsAt = logicAt + logic.length * GAMEPLAY_LOGIC_SIZE;
 	const shapesAt = cellsAt + width * height;
@@ -314,6 +349,9 @@ export function packGameplayChunk(gameplay) {
 	const objectChunk = gameplay.objects == null ? null : packObjectChunk(gameplay.objects);
 	const objectsAt = objectChunk == null ? 0 : total;
 	total += objectChunk?.length ?? 0;
+	const polygonChunk = polygons.length === 0 ? null : packPolygonChunk(polygons);
+	const polygonsAt = polygonChunk == null ? 0 : total;
+	total += polygonChunk?.length ?? 0;
 	const buf = Buffer.alloc(total, 0);
 	buf.write('EGMP', 0, 'ascii');
 	buf.writeUInt16BE(version, 4);
@@ -360,6 +398,11 @@ export function packGameplayChunk(gameplay) {
 		buf.writeUInt32BE(objectsAt, 32);
 		buf.writeUInt32BE(objectChunk.length, 36);
 		objectChunk.copy(buf, objectsAt);
+	}
+	if (polygonChunk != null) {
+		buf.writeUInt32BE(polygonsAt, 48);
+		buf.writeUInt32BE(polygonChunk.length, 52);
+		polygonChunk.copy(buf, polygonsAt);
 	}
 	return buf;
 }

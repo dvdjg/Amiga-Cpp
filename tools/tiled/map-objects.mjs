@@ -372,6 +372,10 @@ export function collectLogicObjects(ir, plan = {}, { cache = new ImageCache() } 
 				h: rect.h,
 				kind,
 				source: propertyCollider ? 'property' : (ruleCollider ? 'rule' : 'derived'),
+				points: object.shape === 'polygon' && Array.isArray(object.points)
+					? object.points.map((value, index) => value +
+						(index % 2 === 0 ? (Number(object.x) || 0) : (Number(object.y) || 0)))
+					: null,
 			});
 		}
 		++layerIndex;

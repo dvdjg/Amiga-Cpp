@@ -65,7 +65,13 @@ export function cookCollision({ ir, layerNames = null, plan = null }) {
 			w: Math.max(1, Math.round(object.w)), h: Math.max(1, Math.round(object.h)),
 			material: 1,
 		}));
-	return { width, height, cells, solid, shapes, logic: logic.objects };
+	const polygons = logic.objects
+		.filter((object) => Array.isArray(object.points) && object.points.length >= 6)
+		.map((object) => ({
+			points: object.points.map((value) => Math.round(value)),
+			material: 1,
+		}));
+	return { width, height, cells, solid, shapes, polygons, logic: logic.objects };
 }
 
 export function collisionHeader(name, collision) {

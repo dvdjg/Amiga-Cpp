@@ -146,6 +146,28 @@ int main() {
 		    shadow_view.shadow_row_bytes() == 80u && shadow_view.page_tiles() == 128u,
 		    "metadatos de sombra/páginas v2");
 
+	eng::u8 epol[40] {};
+	epol[0] = 'E'; epol[1] = 'P'; epol[2] = 'O'; epol[3] = 'L';
+	put16(epol, 4u, eng::map::kPolygonChunkVersion);
+	put16(epol, 6u, 1u);
+	put16(epol, 8u, 6u);
+	put32(epol, 16u, 0u);
+	put16(epol, 20u, 6u);
+	epol[22u] = 1u;
+	put16(epol, 24u, 10u); put16(epol, 26u, 10u);
+	put16(epol, 28u, 20u); put16(epol, 30u, 10u);
+	put16(epol, 32u, 15u); put16(epol, 34u, 20u);
+	const eng::map::MapPolygonTableView polygon_table {{epol, sizeof(epol)}};
+	ok &= check(polygon_table.valid() && polygon_table.polygon_count() == 1u,
+		    "EPOL válido");
+	eng::s16 triangle_points[6] {};
+	for (eng::u16 p = 0u; p < 6u; ++p) triangle_points[p] = polygon_table.vertex(p);
+	const eng::map::CollisionPolygonView triangle {
+		{eng::Span<const eng::s16> {triangle_points, 6u}}, 1u, 0u};
+	ok &= check(triangle.vertex_count() == 3u &&
+		    eng::map::PolygonGrid::point_inside(triangle, 15, 13),
+		    "triángulo EPOL");
+
 	if (!ok) {
 		std::printf("HOST-511 FALLO\n");
 		return 1;
