@@ -153,3 +153,11 @@ node tools/tiled/cook-animations.mjs --ir ir.json --plan plan.json \
 ```bash
 node tools/tiled/page-group-bank.mjs --bundle out/assets/tiled/beginning-fields/selected/map.bundle --raw out/assets/tiled/beginning-fields/profiles/ehb/tilebank.raw.bin --out out/assets/tiled/beginning-fields-paged --page-tiles 140
 ```
+
+### Páginas por bandas
+
+`page-band-bank.mjs` agrupa tiles por bandas de filas del mapa y duplica los compartidos entre bandas, de modo que una ventana de 16 filas usa una o dos páginas. Genera `MapBundle` v2 y banco X-Limited por páginas:
+
+```bash
+node tools/tiled/page-band-bank.mjs --bundle out/assets/tiled/beginning-fields/selected/map.bundle --raw out/assets/tiled/beginning-fields/profiles/ehb/tilebank.raw.bin --out out/assets/tiled/beginning-fields-band --band-rows 8 --page-tiles 320
+```

@@ -34,11 +34,13 @@ public:
 	/// \param options viewport/wrap/arenas.
 	/// \param slot_count slots físicos del banco.
 	/// \param placeholder tile para páginas ausentes.
+	/// \param page_tiles override de tiles por página; 0 = el del bundle.
 	[[nodiscard]] bool open(eng::Span<const eng::u8> bytes,
 				eng::LevelOpenOptions options = {},
 				eng::u16 slot_count = eng::map::TilePageSlots::kMaxSlots,
-				eng::u16 placeholder = 0u) noexcept {
+				eng::u16 placeholder = 0u, eng::u16 page_tiles = 0u) noexcept {
 		if (!m_level.open(bytes, options)) return false;
+		if (page_tiles != 0u) m_level.pages().configure(m_level.asset().tile_count(), page_tiles);
 		eng::u16 usable_slots = slot_count;
 		if (usable_slots > m_level.pages().page_count()) {
 			usable_slots = m_level.pages().page_count();
@@ -63,6 +65,14 @@ public:
 	[[nodiscard]] const eng::map::TilePageSlots& slots() const noexcept { return m_slots; }
 	[[nodiscard]] MapView& map() noexcept { return m_map; }
 	[[nodiscard]] const MapView& map() const noexcept { return m_map; }
+
+	/// Escena interna; permite configuración avanzada.
+	[[nodiscard]] Scene& scene() noexcept { return m_scene; }
+	[[nodiscard]] const Scene& scene() const noexcept { return m_scene; }
+	/// Cámara que sigue la escena; los punteros deben sobrevivir.
+	void track_camera(const eng::s32* x, const eng::s32* y = nullptr) noexcept {
+		m_scene.track_camera(x, y);
+	}
 
 	/// Liga el prefetcher; debe sobrevivir al presenter.
 	void bind_page_prefetcher(eng::map::TilePagePrefetcher& prefetcher,
