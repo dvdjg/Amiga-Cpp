@@ -350,6 +350,7 @@ eng/field/chunk_cache.hpp:template:Capacity
 eng/field/chunk_cache.hpp:template:ChunkSize
 eng/field/chunk_cache.hpp:template:Loader
 eng/field/field_display.hpp:template:Sched
+eng/field/palette_strip_scroll.hpp:template:Backend
 eng/field/playfield_base.hpp:template:N
 eng/field/playfield_base.hpp:template:Sched
 eng/field/playfield_probe.hpp:template:ReadFn

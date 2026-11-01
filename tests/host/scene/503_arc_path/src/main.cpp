@@ -35,7 +35,7 @@ void eq(eng::s32 got, eng::s32 want, const char* what) {
 } // namespace
 
 int main() {
-	eng::scene::ArcPath<8> path {};
+	eng::scene::ArcPath<8, eng::s32> path {};
 	check(!path.valid(), "vacía: no válida");
 	(void)path.push({0, 0});
 	(void)path.push({600 << 8, 0});
@@ -62,7 +62,7 @@ int main() {
 	eq(p.v[1], 600 << 8, "fuera: final y");
 
 	// 0 -> 2 px: a 0.5 px debe caer en el punto medio (Q8 = 128).
-	eng::scene::ArcPath<4> half {};
+	eng::scene::ArcPath<4, eng::s32> half {};
 	(void)half.push({0, 0});
 	(void)half.push({2 << 8, 0});
 	check(half.sample(128u, p), "subpíxel 0.5 px");

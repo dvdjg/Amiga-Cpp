@@ -221,3 +221,7 @@ eng/ui/widget.hpp:t
 eng/ui/widgets.hpp:c
 eng/ui/widgets.hpp:value
 eng/ui/widgets.hpp:value
+eng/field/level_presenter.hpp:m_level
+eng/field/level_presenter.hpp:m_scene
+eng/field/palette_strip_scroll.hpp:wait1
+eng/field/palette_strip_scroll.hpp:wait2

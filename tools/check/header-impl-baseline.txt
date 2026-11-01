@@ -55,3 +55,5 @@ graphics/render3d.hpp
 #   y su variante de dos clases comparten el mismo contrato de superficie y se
 #   mantienen juntos hasta extraer un modulo de placement/render comun.
 graphics/map_sprite.hpp
+graphics/bob.hpp
+graphics/frame_plan.hpp
