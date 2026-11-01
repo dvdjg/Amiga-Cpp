@@ -55,3 +55,4 @@ Categoría `field` de la batería host (L1). El índice de categorías está en 
 | HOST-513 | [shape_grid](513_shape_grid/README.md) | `eng/map/shape_grid.hpp`: broadphase hash de 16×16 bloques, 128 shapes y coordenadas >4096. |
 | HOST-514 | [polygon_collision](514_polygon_collision/README.md) | `eng/map/polygon_collision.hpp`: polígonos externos, AABB hash, point-in-polygon y `Level::bind_polygons`/`rect_free`. |
 | HOST-515 | [tile_page_prefetch](515_tile_page_prefetch/README.md) | `eng/map/tile_page_prefetcher.hpp`: cola RAM→Chip, copia por slices y transición Pending/Ready de `TilePageCache`. |
+| HOST-516 | [tile_page_policy](516_tile_page_policy/README.md) | eng/map/tile_page_policy.hpp: chunks, lookahead y alimentación de TilePagePrefetcher. |

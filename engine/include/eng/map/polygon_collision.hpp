@@ -31,7 +31,7 @@ struct CollisionPolygonView {
 /// Broadphase y test punto-en-polígono. Hasta 64 polígonos.
 class PolygonGrid {
 public:
-	static constexpr u16 kMaxPolygons = 32u;
+	static constexpr u16 kMaxPolygons = 256u;
 	static constexpr u32 kDim = 16u;
 	static constexpr u32 kBlockShift = 7u;
 	static constexpr u8 kEmpty = 0xffu;

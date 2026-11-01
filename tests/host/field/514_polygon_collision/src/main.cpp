@@ -37,7 +37,7 @@ int main() {
 	ok &= check(!level.rect_free(12, 12, 4u, 4u), "rect_free detecta el polígono");
 	ok &= check(level.rect_free(30, 30, 4u, 4u), "rect_free deja libre fuera");
 
-	eng::util::Array<eng::map::CollisionPolygonView, 65> too_many {};
+	eng::util::Array<eng::map::CollisionPolygonView, 257> too_many {};
 	grid.build({too_many.data(), too_many.size()});
 	ok &= check(!grid.ready(), "capacidad poligonal excedida");
 
