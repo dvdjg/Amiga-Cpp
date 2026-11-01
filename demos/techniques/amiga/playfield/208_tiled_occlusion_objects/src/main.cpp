@@ -384,6 +384,8 @@ struct DemoGame {
 	eng::graphics::MapSpriteCache<4> m_actor_cache {};
 	eng::u16 m_actor_cache_index[2][2] {{0xffffu, 0xffffu}, {0xffffu, 0xffffu}};
 	eng::graphics::Sprite m_prop_sprites[eng::kLevelMaxObjectImages] {};
+	eng::util::Array<eng::map::CollisionPolygonView, 32> m_polygon_storage {};
+	eng::util::Array<eng::s16, 1024> m_polygon_vertices {};
 	eng::map::StaticObjectLayer m_static_objects {};
 	eng::graphics::BobTarget m_bob_target {};
 	eng::u16 m_stat_props = 0u;
@@ -650,7 +652,10 @@ struct DemoGame {
 			eng::debug::mark_failed(g_eng_run_status, Fail::Memory);
 			return;
 		}
-		if (!m_level.open({kMapBundle, sizeof(kMapBundle)})) {
+		eng::LevelOpenOptions open_options {};
+		open_options.polygon_storage = {m_polygon_storage.data(), m_polygon_storage.size()};
+		open_options.polygon_vertices = {m_polygon_vertices.data(), m_polygon_vertices.size()};
+		if (!m_level.open({kMapBundle, sizeof(kMapBundle)}, open_options)) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::MapAsset);
 			return;
 		}

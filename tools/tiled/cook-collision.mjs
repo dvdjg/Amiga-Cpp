@@ -75,7 +75,6 @@ export function cookCollision({ ir, layerNames = null, plan = null }) {
 	flattenLayers(ir.layers, true, layers);
 	const cells = new Uint8Array(width * height);
 	const tilePolygons = [];
-	const maxTilePolygons = 32;
 	let solid = 0;
 	for (const layer of layers) {
 		if (allowed != null && !allowed.has(layer.name)) continue;
@@ -90,12 +89,11 @@ export function cookCollision({ ir, layerNames = null, plan = null }) {
 					cells[y * width + x] = 1;
 					++solid;
 				}
-				if (gid && tilePolygons.length < maxTilePolygons) {
+				if (gid) {
 					for (const polygon of tileCollisionPolygons(ir, gid, x, y)) {
 						polygon.points = polygon.points.map((value, index) =>
 							value + (index % 2 === 0 ? ox : oy));
 						tilePolygons.push(polygon);
-						if (tilePolygons.length >= maxTilePolygons) break;
 					}
 				}
 			}
@@ -115,7 +113,7 @@ export function cookCollision({ ir, layerNames = null, plan = null }) {
 			points: object.points.map((value) => Math.round(value)),
 			material: 1,
 		}));
-	const polygons = [...objectPolygons, ...tilePolygons].slice(0, 32);
+	const polygons = [...objectPolygons, ...tilePolygons];
 	return { width, height, cells, solid, shapes, polygons, logic: logic.objects };
 }
 
