@@ -6,6 +6,12 @@
 
 namespace {
 
+bool begin_source(void*, eng::u16, eng::u32) { return true; }
+eng::u16 poll_source(void*, eng::u16, eng::Span<eng::u8> destination) {
+	for (eng::usize i = 0u; i < destination.size(); ++i) destination[i] = 0xa5u;
+	return static_cast<eng::u16>(destination.size());
+}
+
 bool check(bool condition, const char* what) {
 	if (!condition) std::printf("FALLO: %s\n", what);
 	return condition;
@@ -39,7 +45,14 @@ int main() {
 
 	ok &= check(prefetcher.request(0u) && prefetcher.request(1u), "cola de dos páginas");
 	ok &= check(prefetcher.step(16u) && prefetcher.step(16u), "vacía la cola");
-	ok &= check(cache.ready(0u) && cache.ready(1u), "páginas 0/1 listas");
+	cache.evict(3u);
+	eng::map::TilePageSource bound {};
+	bound.begin = begin_source;
+	bound.poll = poll_source;
+	bound.user = &cache;
+	prefetcher.bind_source(bound);
+	ok &= check(prefetcher.request(3u) && prefetcher.step(1u), "fuente cooperativa completa");
+	ok &= check(cache.ready(3u) && destination[48u] == 0xa5u, "bytes de fuente");
 
 	if (!ok) {
 		std::printf("HOST-515 FALLO\n");

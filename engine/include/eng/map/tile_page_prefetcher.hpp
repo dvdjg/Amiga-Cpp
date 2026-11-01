@@ -1,14 +1,10 @@
 #pragma once
 
 /// \file tile_page_prefetcher.hpp
-/// **Prefetch cooperativo RAM → Chip** de páginas de tiles. La fuente es un
-/// `Span` de bytes residente (Fast/Slow/Chip) y el destino una vista Chip; no
-/// hace E/S ni bloquea el frame. El juego llama `request()` al acercarse a una
-/// zona y reparte `step(max_words)` entre varios frames/VBlanks.
-///
-/// No es paralelismo real: el 68000 copia y el Blitter puede sustituir la copia
-/// en un backend futuro. Lo importante es que la página no se pide al disquete
-/// en el frame en que se necesita.
+/// **Prefetch cooperativo RAM -> Chip** de paginas de tiles. La fuente es un
+/// `Span` de bytes residente (Fast/Slow/Chip) o un `TilePageSource` cooperativo;
+/// el destino es una vista Chip. No bloquea el frame: el juego reparte
+/// `step(max_words)` entre varios frames/VBlanks.
 
 #include <eng/core/types/domains.hpp>
 #include <eng/core/types/ptr.hpp>
@@ -19,16 +15,29 @@
 
 namespace eng::map {
 
+/// Fuente cooperativa de bytes de pagina (RAM, disco, descompresor...).
+/// `begin` arranca la lectura; `poll` devuelve bytes copiados y 0 = pendiente.
+struct TilePageSource {
+	void* user = nullptr;
+	bool (*begin)(void* user, u16 page, u32 byte_offset) = nullptr;
+	u16 (*poll)(void* user, u16 page, eng::Span<u8> destination) = nullptr;
+
+	/// `true` si hay usuario y ambos callbacks.
+	[[nodiscard]] constexpr bool valid() const noexcept {
+		return user != nullptr && begin != nullptr && poll != nullptr;
+	}
+};
+
 class TilePagePrefetcher {
 public:
 	static constexpr u16 kQueueCapacity = 8u;
 
 	/// Configura la cola y el banco destino.
-	/// \\param cache caché lógica de páginas; debe sobrevivir al prefetcher.
-	/// \\param destination banco Chip del banco de tiles.
-	/// \\param page_bytes bytes por página (par).
-	/// \\param source páginas fuente en RAM.
-	/// \\param source_page_stride bytes entre páginas fuente; 0 = `page_bytes`.
+	/// \param cache cache logica de paginas; debe sobrevivir al prefetcher.
+	/// \param destination banco Chip del banco de tiles.
+	/// \param page_bytes bytes por pagina (par).
+	/// \param source paginas fuente en RAM.
+	/// \param source_page_stride bytes entre paginas fuente; 0 = `page_bytes`.
 	void configure(TilePageCache& cache, eng::ChipView<eng::PatternTag> destination,
 		       u16 page_bytes, eng::Span<const u8> source,
 		       u32 source_page_stride = 0u) noexcept {
@@ -42,9 +51,14 @@ public:
 		m_active = false;
 		m_active_page = 0u;
 		m_progress = 0u;
+		m_source_progress = 0u;
+		m_page_source = {};
 	}
 
-	/// Encola una página no residente. No copia todavía.
+	/// Liga una fuente cooperativa (RAM, disco o descompresor).
+	void bind_source(const TilePageSource& source) noexcept { m_page_source = source; }
+
+	/// Encola una pagina no residente. No copia todavia.
 	[[nodiscard]] bool request(u16 page) noexcept {
 		if (!m_cache.valid() || page >= m_cache->page_count() || m_cache->ready(page)) return false;
 		if (contains(page)) return true;
@@ -55,8 +69,8 @@ public:
 		return true;
 	}
 
-	/// Copia hasta `max_words` palabras de la página activa o de la siguiente.
-	/// \return `true` si alguna página quedó completa en esta llamada.
+	/// Copia hasta `max_words` palabras o consume un bloque de la fuente.
+	/// \return `true` si alguna pagina quedo completa en esta llamada.
 	[[nodiscard]] bool step(u16 max_words) noexcept {
 		if (!m_cache.valid() || m_page_bytes == 0u || max_words == 0u) return false;
 		if (!m_active) {
@@ -66,41 +80,58 @@ public:
 			--m_count;
 			m_active = true;
 			m_progress = 0u;
+			m_source_progress = 0u;
+			if (m_page_source.valid() &&
+			    !m_page_source.begin(m_page_source.user, m_active_page, 0u)) {
+				fail_active();
+				return false;
+			}
 		}
 		const u32 page_base = u32(m_active_page) * m_page_bytes;
-		const u32 source_base = u32(m_active_page) * m_source_stride;
-		if (page_base + m_page_bytes > m_destination.size() ||
-		    source_base + m_page_bytes > m_source.size()) {
+		if (page_base + m_page_bytes > m_destination.size()) {
 			fail_active();
 			return false;
 		}
-		const u32 words = m_page_bytes / 2u;
-		const u32 source_word_base = source_base / 2u;
-		const u32 destination_word_base = page_base / 2u;
-		const u16* source = reinterpret_cast<const u16*>(m_source.data());
-		u16* destination = reinterpret_cast<u16*>(m_destination.address().ptr());
-		u32 remaining = words - m_progress;
-		const u32 todo = remaining < max_words ? remaining : max_words;
-		for (u32 i = 0u; i < todo; ++i) {
-			destination[destination_word_base + m_progress + i] =
-				source[source_word_base + m_progress + i];
+		u8* destination = m_destination.address().ptr() + page_base;
+		if (m_page_source.valid()) {
+			const u32 remaining = m_page_bytes - m_source_progress;
+			const u16 copied = m_page_source.poll(m_page_source.user, m_active_page,
+				eng::Span<u8> {destination + m_source_progress, remaining});
+			if (copied == 0u) return false;
+			m_source_progress += copied > remaining ? remaining : copied;
+			if (m_source_progress < m_page_bytes) return false;
+		} else {
+			const u32 source_base = u32(m_active_page) * m_source_stride;
+			if (source_base + m_page_bytes > m_source.size()) {
+				fail_active();
+				return false;
+			}
+			const u32 words = m_page_bytes / 2u;
+			const u32 source_word_base = source_base / 2u;
+			const u16* source = reinterpret_cast<const u16*>(m_source.data());
+			u16* destination_words = reinterpret_cast<u16*>(destination);
+			u32 remaining = words - m_progress;
+			const u32 todo = remaining < max_words ? remaining : max_words;
+			for (u32 i = 0u; i < todo; ++i) {
+				destination_words[m_progress + i] = source[source_word_base + m_progress + i];
+			}
+			m_progress += todo;
+			if (m_progress < words) return false;
 		}
-		m_progress += todo;
-		if (m_progress < words) return false;
 		m_cache->complete(m_active_page);
 		m_active = false;
 		return true;
 	}
 
 	[[nodiscard]] bool active() const noexcept { return m_active; }
-	/// Páginas encoladas o en copia activa.
+	/// Paginas encoladas o en copia activa.
 	[[nodiscard]] u16 pending() const noexcept {
 		return static_cast<u16>(m_count + (m_active ? 1u : 0u));
 	}
 	[[nodiscard]] u16 progress_words() const noexcept { return m_progress; }
 
 private:
-	/// `true` si la página ya está en cola o activa.
+	/// `true` si la pagina ya esta en cola o activa.
 	[[nodiscard]] bool contains(u16 page) const noexcept {
 		if (m_active && m_active_page == page) return true;
 		for (u16 i = 0u; i < m_count; ++i) {
@@ -108,7 +139,7 @@ private:
 		}
 		return false;
 	}
-	/// Descarta la página activa y la devuelve al estado Missing.
+	/// Descarta la pagina activa y la devuelve al estado Missing.
 	void fail_active() noexcept {
 		if (m_cache.valid()) (void)m_cache->evict(m_active_page);
 		m_active = false;
@@ -116,6 +147,7 @@ private:
 	}
 
 	eng::Ref<TilePageCache> m_cache {};
+	TilePageSource m_page_source {};
 	eng::ChipView<eng::PatternTag> m_destination {};
 	eng::Span<const u8> m_source {};
 	u16 m_page_bytes = 0u;
@@ -126,6 +158,7 @@ private:
 	bool m_active = false;
 	u16 m_active_page = 0u;
 	u16 m_progress = 0u;
+	u32 m_source_progress = 0u;
 };
 
 } // namespace eng::map
