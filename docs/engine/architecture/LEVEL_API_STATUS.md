@@ -1,5 +1,7 @@
 # Estado real de la API `eng::Level`
 
+Contrato congelado v1: [LEVEL_API_CONTRACT.md](LEVEL_API_CONTRACT.md).
+
 Este documento separa lo **implementado y probado** de lo que sigue siendo **objetivo** en [`TILED_MAP_RUNTIME.md`](TILED_MAP_RUNTIME.md). Si una firma no aparece aquí como implementada, no debe usarse en un juego todavía.
 
 ## Implementado

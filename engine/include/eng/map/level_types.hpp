@@ -14,6 +14,8 @@
 namespace eng {
 
 inline constexpr u16 kLevelMaxShapes = 64u;
+/// Versión de la superficie estable de `eng::Level`.
+inline constexpr u16 kLevelApiVersion = 1u;
 
 /// Causa del fallo de `Level::open`.
 enum class LevelError : u8 {

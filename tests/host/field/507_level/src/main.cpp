@@ -176,6 +176,10 @@ int main() {
 	ok &= check(level.asset().version() == 2u, "version v2");
 	ok &= check(level.asset().visual_count() == 4u, "visual_count");
 	ok &= check(level.find_layer("baked") == 0u, "find_layer v2");
+	ok &= check(level.layer_count() == 1u, "layer_count");
+	const eng::Span<const eng::u8> layer_name = level.layer_name(0u);
+	ok &= check(layer_name.size() == 5u && layer_name[0] == 'b' && layer_name[4] == 'd', "layer_name");
+	ok &= check(eng::kLevelApiVersion == 1u, "api version");
 	ok &= check(level.find_layer("missing") == eng::map::kInvalidMapLayer, "capa ausente");
 	eng::u8 v3_bundle[240] {};
 	make_v3_bundle(v3_bundle);

@@ -357,7 +357,7 @@ La fachada ofrece `App::add_scroll_layer` para una capa suelta y `App::add_level
 
 ### 7.2 Superficie de intención
 
-Estado real y límites en [LEVEL_API_STATUS.md](LEVEL_API_STATUS.md). La tabla siguiente distingue lo implementado de lo que sigue siendo objetivo de T9.
+Estado real y límites en [LEVEL_API_STATUS.md](LEVEL_API_STATUS.md). Contrato congelado v1 en [LEVEL_API_CONTRACT.md](LEVEL_API_CONTRACT.md). La tabla siguiente distingue lo implementado de lo que sigue siendo objetivo de T9.
 
 | Intención | Llamada | Estado |
 |---|---|---|

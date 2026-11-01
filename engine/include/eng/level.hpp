@@ -180,6 +180,14 @@ public:
 	/// Devuelve la vista de una capa por índice.
 	/// \param index índice de capa (0..layer_count-1).
 	/// \return vista vacía si el índice no existe.
+	/// Número de capas del bundle.
+	[[nodiscard]] constexpr u16 layer_count() const noexcept { return m_asset.layer_count(); }
+	/// Nombre estable de una capa v2/v3; vacío en v1 o fuera de rango.
+	/// \param index índice de capa.
+	/// \return bytes UTF-8 sin terminador.
+	[[nodiscard]] constexpr eng::Span<const u8> layer_name(u16 index) const noexcept {
+		return m_asset.layer_name(index);
+	}
 	[[nodiscard]] constexpr eng::map::LayerView layer(u16 index) const noexcept {
 		return eng::map::LayerView {m_asset, index};
 	}
