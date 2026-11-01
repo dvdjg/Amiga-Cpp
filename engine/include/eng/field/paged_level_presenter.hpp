@@ -1,7 +1,7 @@
 #pragma once
 
 /// \file paged_level_presenter.hpp
-/// Presenter mínimo para mapas Tiled con **páginas en slots**. Usa
+/// Presenter m├¡nimo para mapas Tiled con **p├íginas en slots**. Usa
 /// `PagedLayerView` como `TileMap`; el llamador aporta banco/slots y puede
 /// conectar un `TilePagePrefetcher`. No incluye actores ni capas vivas: es la
 /// base de la demo 213.
@@ -18,7 +18,7 @@
 namespace eng::playfield {
 
 /// Presenter paginado.
-/// \tparam SC constantes de geometría del scroll.
+/// \tparam SC constantes de geometr├¡a del scroll.
 /// \tparam Backend backend concreto de plataforma.
 template <ScrollConsts SC, class Backend>
 class PagedLevelPresenter final : public ScrollLayer<Backend> {
@@ -32,9 +32,9 @@ public:
 	/// Abre el bundle y prepara la vista paginada.
 	/// \param bytes bundle completo.
 	/// \param options viewport/wrap/arenas.
-	/// \param slot_count slots físicos del banco.
-	/// \param placeholder tile para páginas ausentes.
-	/// \param page_tiles override de tiles por página; 0 = el del bundle.
+	/// \param slot_count slots f├¡sicos del banco.
+	/// \param placeholder tile para p├íginas ausentes.
+	/// \param page_tiles override de tiles por p├ígina; 0 = el del bundle.
 	[[nodiscard]] bool open(eng::Span<const eng::u8> bytes,
 				eng::LevelOpenOptions options = {},
 				eng::u16 slot_count = eng::map::TilePageSlots::kMaxSlots,
@@ -66,10 +66,10 @@ public:
 	[[nodiscard]] MapView& map() noexcept { return m_map; }
 	[[nodiscard]] const MapView& map() const noexcept { return m_map; }
 
-	/// Escena interna; permite configuración avanzada.
+	/// Escena interna; permite configuraci├│n avanzada.
 	[[nodiscard]] Scene& scene() noexcept { return m_scene; }
 	[[nodiscard]] const Scene& scene() const noexcept { return m_scene; }
-	/// Cámara que sigue la escena; los punteros deben sobrevivir.
+	/// C├ímara que sigue la escena; los punteros deben sobrevivir.
 	void track_camera(const eng::s32* x, const eng::s32* y = nullptr) noexcept {
 		m_scene.track_camera(x, y);
 	}
@@ -86,8 +86,16 @@ public:
 	/// \param backend backend inicializado.
 	/// \return `false` si la escena no puede reservar/componer.
 	[[nodiscard]] bool begin(MemoryManager& memory, Backend& backend) noexcept override {
+		m_begin_stage = 0u;
 		m_scene.set_config(m_config);
-		return m_driver.begin(memory, backend);
+		auto started = m_scene.begin_checked(memory, m_config);
+		if (!started) { m_begin_result = started.error(); m_begin_stage = 1u; return false; }
+		m_scene.bg().set_camera(0, 0);
+		if (!m_scene.fill(backend, m_plan)) { m_begin_stage = 2u; return false; }
+		if (!m_scene.compose()) { m_begin_stage = 3u; return false; }
+		m_scene.takeover(backend);
+		m_begin_stage = 4u;
+		return true;
 	}
 
 	/// Conduce un frame y avanza el prefetcher.
@@ -97,18 +105,22 @@ public:
 		m_driver.frame(backend);
 	}
 
-	/// Número de vistas de banda del presenter.
+	/// N├║mero de vistas de banda del presenter.
 	/// \return 1 en single o 2 en DPF.
 	[[nodiscard]] eng::u8 band_view_count() const noexcept override {
 		return m_driver.band_view_count();
 	}
 	/// Vista de hardware de la banda `i`.
-	/// \param i índice de banda.
-	/// \return vista del campo o vacía.
+	/// \param i ├¡ndice de banda.
+	/// \return vista del campo o vac├¡a.
 	[[nodiscard]] PlayfieldHardwareView band_view(eng::u8 i) const noexcept override {
 		return m_driver.band_view(i);
 	}
 
+	/// Etapa alcanzada por `begin`: 0 sin iniciar, 1 escena, 2 fill, 3 compose, 4 ok.
+	[[nodiscard]] constexpr eng::u8 begin_stage() const noexcept { return m_begin_stage; }
+	/// Error de `begin_checked` cuando la etapa es 1.
+	[[nodiscard]] constexpr eng::Result begin_result() const noexcept { return m_begin_result; }
 private:
 	eng::Level m_level {};
 	eng::map::TilePageSlots m_slots {};
@@ -117,6 +129,9 @@ private:
 	XlimitedScrollLayer<Scene, Backend> m_driver;
 	Config m_config {};
 	eng::Ref<eng::map::TilePagePrefetcher> m_prefetcher {};
+	graphics::FramePlan m_plan {};
+	eng::u8 m_begin_stage = 0u;
+	eng::Result m_begin_result = eng::Result::Ok;
 	eng::u16 m_page_budget_words = 256u;
 };
 

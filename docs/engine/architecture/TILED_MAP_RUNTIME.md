@@ -369,7 +369,7 @@ Estado real y límites en [LEVEL_API_STATUS.md](LEVEL_API_STATUS.md). La tabla s
 | Objetos | `objects()`, `logic_objects()`, `build_object_sprites`, `build_object_sprite` | Implementado con arenas del llamador |
 | Animación | `animation()`, `configure_animator` | Implementado para tiles y objetos |
 | Presupuesto | `stats()` | Implementado como telemetría; no hay `set_budget` |
-| Páginas | `pages()`, `pin_page`, `TilePagePrefetcher`, `TilePageChunkPolicy`, `TilePageSlots`, `TilePageFence`, `PagedLayerView`, `PagedLevelPresenter` | Parcial; falta asset con páginas agrupadas y demo 213 |
+| Páginas | `pages()`, `pin_page`, `TilePagePrefetcher`, `TilePageChunkPolicy`, `TilePageSlots`, `TilePageFence`, `PagedLayerView`, `PagedLevelPresenter` | Parcial; demo 213 y fuente de fichero entregadas; faltan chunks lógicos y fence por `FramePlan` |
 | Visibilidad/parallax/modo | `set_layer_visible`, `set_layer_parallax`, `set_layer_mode` | Pendiente |
 | Precarga | `prefetch(camera)` | Pendiente; el llamador usa el prefetcher |
 | Material | `material_at` | Implementado |
@@ -543,3 +543,4 @@ Los números son una reserva de trabajo; se confirman con `node tools/check/next
 - [`TILED_MAP_RUNTIME.md`](TILED_MAP_RUNTIME.md) — este documento.
 - Proyecto Tiled local: `C:\Users\dvdjg\Documents\programa\tiled`; especificación `docs/reference/tmx-map-format.rst`, `docs/reference/tmx-changelog.rst`, `docs/reference/support-for-tmx-maps.rst`; render de referencia `src/tmxrasterizer`.
 - Fixture local: `C:\Users\dvdjg\Documents\programa\Assets\2D\The Fan-tasy Tileset (Free) 1.5.9\Tiled\Tilemaps\Beginning Fields.tmx` y su preview `Beginning Fields.png`; revisar licencia antes de versionar arte.
+
