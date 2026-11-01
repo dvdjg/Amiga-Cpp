@@ -375,7 +375,11 @@ try {
 		assert.equal(budget[0].jobs_saved, 6);
 	});
 } finally {
-	fs.rmSync(temp, { recursive: true, force: true });
+	try {
+		fs.rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	} catch (error) {
+		if (error.code !== 'EPERM' && error.code !== 'EBUSY') throw error;
+	}
 }
 
 console.log(`\n[tiled-cook] ${failures === 0 ? 'OK' : 'FALLO'}: ${failures} fallo(s).`);

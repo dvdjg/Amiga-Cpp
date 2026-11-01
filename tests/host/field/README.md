@@ -54,3 +54,4 @@ Categoría `field` de la batería host (L1). El índice de categorías está en 
 | HOST-512 | [palette_strip_scroll](512_palette_strip_scroll/README.md) | `eng/field/palette_strip_scroll.hpp`: copperlist doble-buffered de tiras de paleta con scroll vertical y ventana runtime (COP2LC, BPLxPT y WAIT por frame). |
 | HOST-513 | [shape_grid](513_shape_grid/README.md) | `eng/map/shape_grid.hpp`: broadphase hash de 16×16 bloques, 128 shapes y coordenadas >4096. |
 | HOST-514 | [polygon_collision](514_polygon_collision/README.md) | `eng/map/polygon_collision.hpp`: polígonos externos, AABB hash, point-in-polygon y `Level::bind_polygons`/`rect_free`. |
+| HOST-515 | [tile_page_prefetch](515_tile_page_prefetch/README.md) | `eng/map/tile_page_prefetcher.hpp`: cola RAM→Chip, copia por slices y transición Pending/Ready de `TilePageCache`. |
