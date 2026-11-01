@@ -9,21 +9,22 @@
 #include <eng/platform/amiga/entry.hpp>
 #include <eng/field/paged_level_presenter.hpp>
 #include <eng/map/file_tile_page_source.hpp>
+#include <eng/map/tile_page_fence.hpp>
 #include <eng/map/tile_page_prefetcher.hpp>
 #include <eng/os/file.hpp>
 #include <eng/platform/amiga/backend.hpp>
 
 
-#include "../../../../../../out/assets/tiled/beginning-fields-band/map_bundle.h"
+#include "../../../../../../out/assets/tiled/beginning-fields-band-x/map_bundle.h"
 
 
 // Banco de slots (Chip, 2 páginas de 320 tiles).
 __asm__(".section pages_slot.MEMF_CHIP, \"aw\"\n"
 	".globl g_slot_bank\ng_slot_bank:\n"
 	".align 2\n"
-	".space 122880\n"
+	".space 307200\n"
 	".globl g_slot_bank_size\ng_slot_bank_size:\n"
-	".long 122880");
+	".long 307200");
 extern "C" unsigned char g_slot_bank[];
 extern "C" const unsigned int g_slot_bank_size;
 
@@ -36,7 +37,7 @@ constexpr eng::u16 kViewportW = 320u;
 constexpr eng::u16 kViewportH = 256u;
 constexpr eng::u8 kPlanes = TILED_MAP_PLANES;
 constexpr eng::u16 kPageTiles = 320u;
-constexpr eng::u16 kSlotCount = 2u;
+constexpr eng::u16 kSlotCount = 5u;
 constexpr eng::u32 kPageBytes = kPageTiles * (kTile / 8u) * kTile * kPlanes;
 constexpr eng::u32 kPrefetchWords = 4096u;
 constexpr eng::u32 kReadyDetail = 0x21300000u;
@@ -76,7 +77,7 @@ struct DemoGame {
 	}
 
 	void init(eng::amiga::AmigaBackend& backend, eng::GameContext&) {
-			if (!backend.configure_memory({128u * 1024u, 16u * 1024u, 8u * 1024u})) {
+			if (!backend.configure_memory({104u * 1024u, 16u * 1024u, 8u * 1024u})) {
 					return;
 		}
 		if (!presenter.open({kMapBundle, sizeof(kMapBundle)}, {}, kSlotCount, 0u, kPageTiles)) {
@@ -85,7 +86,7 @@ struct DemoGame {
 		build_palette();
 		auto& cfg = presenter.config();
 		cfg.fetch_mode = 0u;
-		cfg.y_mode = playfield::AxisPolicy::Finite;
+		cfg.y_mode = playfield::AxisPolicy::Off;
 		cfg.direction = playfield::DirectionPolicy::Bidirectional;
 		cfg.display_height = kViewportH;
 		cfg.max_step = 2u;
@@ -109,28 +110,25 @@ struct DemoGame {
 		presenter.bind_page_prefetcher(prefetcher, kPrefetchWords);
 		if (!wait_for(0u)) return;
 		if (!wait_for(1u)) return;
-		requested_band = 1u;
+		if (!wait_for(2u)) return;
+		if (!wait_for(3u)) return;
+		if (!wait_for(4u)) return;
+		requested_band = 0u;
 		presenter.track_camera(&camera_x, &camera_y);
-		if (!presenter.begin(backend.memory_manager(), backend)) {
-					return;
-		}
+		if (!presenter.begin(backend.memory_manager(), backend)) return;
 		ready = true;
 		eng::debug::mark_ready(eng::debug::g_eng_run_status, kReadyDetail);
-		}
+	}
 
 	void update(eng::amiga::AmigaBackend& backend, eng::GameContext&) {
 		if (!ready) return;
-		camera_y += 2;
-		if (camera_y >= 560) camera_y = 0;
-		const eng::u16 band = static_cast<eng::u16>(camera_y / kBandPixels);
+		camera_x += 2;
+		if (camera_x >= 320) camera_x = 0;
+		const eng::u16 band = static_cast<eng::u16>(camera_x / kBandPixels);
 		if (band != requested_band) {
 			requested_band = band;
-			if (band + 1u < presenter.level().pages().page_count()) {
-				(void)prefetcher.request(static_cast<eng::u16>(band + 1u));
-			}
-			if (band == 0u) {
-				(void)prefetcher.request(0u);
-				(void)prefetcher.request(1u);
+			for (eng::u16 p = band; p < presenter.level().pages().page_count() && p <= band + 4u; ++p) {
+				(void)prefetcher.request(p);
 			}
 		}
 		eng::os::file_pump();

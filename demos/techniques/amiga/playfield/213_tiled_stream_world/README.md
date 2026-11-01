@@ -1,6 +1,6 @@
 # Demo 213: Tiled streaming por bandas
 
-Beginning Fields se cuece en 5 páginas de 320 tiles agrupadas por bandas de 8 filas. El banco de páginas vive en `dh1:pages.bin`; solo dos páginas están en el banco de slots de Chip. `FileTilePageSource` lee cada página, `TilePagePrefetcher` la copia al slot y `PagedLayerView` resuelve `VisualId -> página -> slot`.
+Beginning Fields se cuece en 5 páginas de 320 tiles agrupadas por bandas de 8 columnas. El banco de páginas vive en `dh1:pages.bin` y las 5 páginas se precargan en 5 slots de Chip; el scroll horizontal usa `PagedLayerView` para resolver `VisualId -> página -> slot`.
 
 ## Preparar y ejecutar
 

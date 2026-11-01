@@ -25,6 +25,7 @@ const rawPath = arg('--raw');
 const outDir = arg('--out');
 const bandRows = Number(arg('--band-rows', '16'));
 const pageTiles = Number(arg('--page-tiles', '560'));
+const bandAxis = arg('--band-axis', 'y');
 if (!bundlePath || !rawPath || !outDir || bandRows <= 0 || pageTiles <= 0) {
 	console.error('[page-band] uso: --bundle <map.bundle> --raw <raw> --out <dir> --band-rows 16 --page-tiles 560');
 	process.exit(2);
@@ -68,15 +69,19 @@ const tileBytes = tileW * tileH;
 const raw = fs.readFileSync(rawPath);
 if (raw.length < oldTileCount * tileBytes) throw new Error('[page-band] raw demasiado corto');
 
-const bandCount = Math.ceil(Math.max(...oldLayers.map((l) => l.height)) / bandRows);
+const bandSize = bandRows;
+const bandCount = bandAxis === 'x'
+	? Math.ceil(Math.max(...oldLayers.map((l) => l.width)) / bandSize)
+	: Math.ceil(Math.max(...oldLayers.map((l) => l.height)) / bandSize);
 const bands = Array.from({ length: bandCount }, () => new Map());
 const visualForBandTile = new Map();
 const visualToPhysical = [];
 let nextVisual = 0;
 for (let band = 0; band < bandCount; band++) {
 	for (const layer of oldLayers) {
-		for (let y = band * bandRows; y < Math.min(layer.height, (band + 1) * bandRows); y++) {
-			for (let x = 0; x < layer.width; x++) {
+		if (bandAxis === 'x') {
+			for (let y = 0; y < layer.height; y++) {
+				for (let x = band * bandSize; x < Math.min(layer.width, (band + 1) * bandSize); x++) {
 				const visual = layer.cells[y * layer.width + x];
 				if (visual === 0xffff) continue;
 				const oldTile = visual < visualCount ? oldCatalog[visual] : visual;
@@ -88,6 +93,24 @@ for (let band = 0; band < bandCount; band++) {
 					visualForBandTile.set(key, nextVisual);
 					visualToPhysical.push(band * pageTiles + local);
 					++nextVisual;
+				}
+				}
+			}
+		} else {
+			for (let y = band * bandSize; y < Math.min(layer.height, (band + 1) * bandSize); y++) {
+				for (let x = 0; x < layer.width; x++) {
+					const visual = layer.cells[y * layer.width + x];
+					if (visual === 0xffff) continue;
+					const oldTile = visual < visualCount ? oldCatalog[visual] : visual;
+					if (oldTile >= oldTileCount) continue;
+					const key = `${band}:${oldTile}`;
+					if (!visualForBandTile.has(key)) {
+						const local = bands[band].get(oldTile) ?? bands[band].size;
+						bands[band].set(oldTile, local);
+						visualForBandTile.set(key, nextVisual);
+						visualToPhysical.push(band * pageTiles + local);
+						++nextVisual;
+					}
 				}
 			}
 		}
@@ -102,8 +125,9 @@ const newLayers = oldLayers.map((layer) => ({
 	wrapX: layer.wrapX, wrapY: layer.wrapY, emptyTile: layer.emptyTile,
 	cells: layer.cells.map((visual, index) => {
 		if (visual === 0xffff) return 0xffff;
+		const x = index % layer.width;
 		const y = Math.floor(index / layer.width);
-		const band = Math.floor(y / bandRows);
+		const band = bandAxis === 'x' ? Math.floor(x / bandSize) : Math.floor(y / bandSize);
 		const oldTile = visual < visualCount ? oldCatalog[visual] : visual;
 		return visualForBandTile.get(`${band}:${oldTile}`) ?? 0xffff;
 	}),
@@ -142,7 +166,7 @@ const packed = packMapBundleV2({
 fs.writeFileSync(path.join(outDir, 'map.bundle'), packed);
 fs.writeFileSync(path.join(outDir, 'map_bundle.h'), bundleHeader('kMapBundle', packed), 'utf8');
 fs.writeFileSync(path.join(outDir, 'page-band.json'), JSON.stringify({
-	bandRows, pageTiles, bandCount, tileCount, visualCount: nextVisual,
+	bandRows, bandAxis, pageTiles, bandCount, tileCount, visualCount: nextVisual,
 	bands: bands.map((b) => [...b.keys()]),
 }, null, 2));
 console.log(`[page-band] ${outDir}: ${bandCount} páginas de ${pageTiles}, ${nextVisual} visuales, ${tileCount} tiles físicos`);

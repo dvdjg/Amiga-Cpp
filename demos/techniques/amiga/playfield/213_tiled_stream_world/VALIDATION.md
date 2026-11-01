@@ -1,7 +1,7 @@
 # Validación 213
 
 - `A500_release`: READY, sin fallo de memoria ni de escena.
-- Config: 128 KB de Chip para el engine, 16 KB Fast, 8 KB Slow; slots de páginas en Chip.
+- Config: 104 KB de Chip para el engine, 16 KB Fast, 8 KB Slow; 5 slots/páginas en Chip (307.200 B).
 - El banco fuente se sirve desde `dh1:pages.bin`; no está incrustado en Chip.
-- La captura muestra Beginning Fields sin huecos ni placeholders en la ventana inicial.
+- Secuencia de 16 frames: scroll horizontal sin ruido, huecos ni placeholders. Se precargan las 5 páginas antes de arrancar; no hay eviction en esta versión.
 - Pendiente: medir fps y validar secuencia de varias bandas con visión.
