@@ -1,6 +1,6 @@
 # 208 - Objetos Tiled con profundidad y occluders
 
-> **Cierre 2026-10-31:** **49,97 fps**, 141.962 ciclos/frame, 1,001 campos. Los props estáticos se pintan una vez, la cámara fija no recompone la Copperlist por frame, el HUD se actualiza a ~3 Hz y el bucle usa el VBlank por IRQ. Solo se reestampan los props que quedan delante del actor y lo intersectan. Las sombras se omiten del bake y se materializan una vez como **half-bright EHB** (OR de la máscara keep 1bpp en el plano 5) con `ShadowMaskLayer::paint_cpu_ehb_halfbright` antes de props/actores; `LevelStats` publica `S` (ruta), `M` (geometría) y `B` (bytes) en el HUD. El actor pasa por debajo del cartel cuando su pie es menor que 203; no hay ocultación binaria. El `MapBundle` v3 incluye `EGMP` v2 con el `Collider` tipado, la máscara de colisión, su shape, la geometría de sombra y `page_tiles`; el gate T6 ya no depende de `logic_objects.h`/`collision*.h`.
+> **Cierre 2026-10-31:** **49,92 fps**, 142.102 ciclos/frame, 1,002 campos. Los props estáticos se pintan una vez, la cámara fija no recompone la Copperlist por frame, el HUD se actualiza a ~3 Hz y el bucle usa el VBlank por IRQ. Solo se reestampan los props que quedan delante del actor y lo intersectan. Las sombras se omiten del bake y se materializan una vez como **half-bright EHB** (OR de la máscara keep 1bpp en el plano 5) con `ShadowMaskLayer::paint_cpu_ehb_halfbright` antes de props/actores; `LevelStats` publica `S` (ruta), `M` (geometría) y `B` (bytes) en el HUD. El actor pasa por debajo del cartel cuando su pie es menor que 203; no hay ocultación binaria. El `MapBundle` v3 incluye `EGMP` v2 con el `Collider` tipado, la máscara de colisión, su shape, la geometría de sombra y `page_tiles`; el gate T6 ya no depende de `logic_objects.h`/`collision*.h`.
 
 Demo de la capa de objetos del pipeline Tiled: la casa se cuece en la base y tres objetos viven en runtime. El árbol ordenado por `foot_y` sirve para comprobar el orden props/actores; la farola y el cartel de madera marcados como `occluder` se pintan después de los actores.
 
@@ -69,6 +69,6 @@ node tools/debug/metrics-report.mjs <demo> A500_eng_metrics1_release
 
 El informe muestra el bloque de contadores y el anillo de eventos; el runner ya lo deja también en `run-report.json`.
 
-- Perfil actual (`DEMO_PROF` y `measure-fps`): **49,97 fps**, 141.962 ciclos/frame, 1,001 campos; los props estáticos no se redibujan, el actor conserva save-under y solo se reestampan los props que quedan delante. El HUD y el bucle por IRQ completan el margen para 1 campo.
+- Perfil actual (`DEMO_PROF` y `measure-fps`): **49,92 fps**, 142.102 ciclos/frame, 1,002 campos; los props estáticos no se redibujan, el actor conserva save-under y solo se reestampan los props que quedan delante. El HUD y el bucle por IRQ completan el margen para 1 campo.
 
 La demo abre el `MapBundle` con `eng::Level` y liga `MapObjectsView` al nivel; el dibujo ordenado de props/actores y su save-under siguen siendo expl?citos.
