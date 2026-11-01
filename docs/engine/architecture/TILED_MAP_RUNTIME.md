@@ -543,4 +543,3 @@ Los números son una reserva de trabajo; se confirman con `node tools/check/next
 - [`TILED_MAP_RUNTIME.md`](TILED_MAP_RUNTIME.md) — este documento.
 - Proyecto Tiled local: `C:\Users\dvdjg\Documents\programa\tiled`; especificación `docs/reference/tmx-map-format.rst`, `docs/reference/tmx-changelog.rst`, `docs/reference/support-for-tmx-maps.rst`; render de referencia `src/tmxrasterizer`.
 - Fixture local: `C:\Users\dvdjg\Documents\programa\Assets\2D\The Fan-tasy Tileset (Free) 1.5.9\Tiled\Tilemaps\Beginning Fields.tmx` y su preview `Beginning Fields.png`; revisar licencia antes de versionar arte.
-
