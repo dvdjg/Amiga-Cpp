@@ -13,7 +13,7 @@ Este documento separa lo **implementado y probado** de lo que sigue siendo **obj
 - `Level::build_object_sprites` para el catálogo de imágenes y `build_object_sprite` para un objeto concreto.
 - `LevelPresenter`: `open`, `configure_animator`, `set_frame_pass`, `bind_shadow`, `bind_page_prefetcher`, `App::add_level`.
 - `TilePageChunkPolicy` y `TilePagePrefetcher`: política de chunks/lookahead y copia RAM→Chip; `FileTilePageSource` para lectura asíncrona desde fichero.
-- `TilePageSlots`, `PagedLayerView`, `TilePageFence` y `PagedLevelPresenter`: slots fijos con LRU/pin, copia del prefetcher al slot, placeholder de página ausente y presenter mínimo que usa `PagedLayerView`. La demo 213 ya usa un banco agrupado por bandas y una fuente de páginas desde fichero.
+- `TilePageSlots`, `PagedLayerView`, `TilePageFence` y `PagedLevelPresenter`: slots fijos con LRU/pin, copia del prefetcher al slot, placeholder de página ausente y presenter mínimo que usa `PagedLayerView`. La demo 213 usa un banco agrupado por bandas y una fuente de páginas desde fichero; precarga las 5 páginas y no ejercita eviction.
 
 ## Capacidades y arenas
 
@@ -32,7 +32,7 @@ Un bundle con `EOBJ` exige las cuatro arenas de objetos. El límite lo fija el l
 ## Límites gráficos conocidos
 
 - El pipeline normal cuece un **fondo opaco**; las capas vivas generales (`Overlay`/`Occluder`/`Parallax`) solo están integradas en el caso de 207 (`TileLayerStack` + `TileAnimator`), no como composición automática de cualquier mapa.
-- Las páginas de tiles tienen metadatos, pin, prefetch, fuente de fichero, slots físicos, fence, vista con placeholder y un presenter paginado (`PagedLevelPresenter`), y la demo 213 valida la carga de páginas en A500 (512K Chip + 512K Slow). `LevelPresenter` sigue usando la capa base con banco residente.
+- Las páginas de tiles tienen metadatos, pin, prefetch, fuente de fichero, slots físicos, fence, vista con placeholder y un presenter paginado (`PagedLevelPresenter`), y la demo 213 valida la carga/precarga de páginas en A500 (512K Chip + 512K Slow); la eviction real sigue pendiente. `LevelPresenter` sigue usando la capa base con banco residente.
 - `rect_free()` y `sweep_free()` muestrean puntos; `move_rect()` desliza por ejes sin resolver penetración. Para un platformer exigente hace falta una resolución de contacto más fina.
 - No hay runtime jugable para iso/hex, parallax general, opacidad/tint dinámico, escalado/rotación de objetos ni paletas por capa sin Copper/DPF declarado.
 - Tiles animados: 16×16 o 32×32. Objetos: arte 1:1 sin escalar/rotar.

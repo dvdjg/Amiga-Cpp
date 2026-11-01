@@ -161,7 +161,7 @@ Cada fase termina con un gate reproducible. Las fases no se solapan en implement
 
 - Entregado: `TilePageSlots` (slots fijos, LRU, pin y generación), `PagedLayerView` (VisualId → página → slot, placeholder sin bloquear) y copia del prefetcher al slot. `TilePageCache` conserva request/pending/ready/pin.
 - Entregado: `TilePageFence` para pin por frame, `PagedLevelPresenter` y `page-group-bank.mjs` y `page-band-bank.mjs` para agrupar/duplicar tiles por bandas; HOST-515 cubre fallo de fuente y liberación de slot.
-- Entregado: agrupación por bandas (`page-band-bank.mjs`), demo 213 con `FileTilePageSource` y perfil A500 512K+512K. Pendiente: fence ligado a `FramePlan` y chunks lógicos de celdas.
+- Entregado: agrupación por bandas (`page-band-bank.mjs`), demo 213 con `FileTilePageSource` y perfil A500 512K+512K. La demo precarga las 5 páginas; pendiente eviction real, fence ligado a `FramePlan` y chunks lógicos.
 - `MapChunkCache`/`StreamingWorldMap` para celdas lógicas; prefetch de la ventana visible + guarda + overhang de objetos/arte.
 - Carga asíncrona desde `BackgroundQueue`/VFS; publicar completions por mensaje; nunca bloquear el render.
 - Invalidación por tile editado, animación, recarga de tileset y cambio de paleta.
