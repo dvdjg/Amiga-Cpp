@@ -1,8 +1,11 @@
 // HOST-516: política de chunks/lookahead sobre TilePagePrefetcher.
 
+#include <eng/map/file_tile_page_source.hpp>
 #include <eng/map/tile_page_policy.hpp>
 
 #include <cstdio>
+#include <type_traits>
+#include <utility>
 
 namespace {
 
@@ -10,6 +13,11 @@ bool check(bool condition, const char* what) {
 	if (!condition) std::printf("FALLO: %s\n", what);
 	return condition;
 }
+
+using FileSource = eng::map::FileTilePageSource;
+static_assert(std::is_same_v<decltype(std::declval<FileSource&>().source()),
+			     eng::map::TilePageSource>,
+	      "FileTilePageSource debe exponer TilePageSource");
 
 } // namespace
 

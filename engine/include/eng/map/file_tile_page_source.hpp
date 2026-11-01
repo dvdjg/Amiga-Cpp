@@ -34,23 +34,28 @@ public:
 		m_handle = 0u;
 	}
 
-	/// Cierra el fichero si sigue abierto.\n	~FileTilePageSource() {
+	/// Cierra el fichero si sigue abierto.
+	~FileTilePageSource() {
 		if (m_handle != 0u) eng::os::file_close(m_handle);
 	}
 
-	/// Devuelve la vista de callbacks que consume el prefetcher.\n	[[nodiscard]] TilePageSource source() noexcept {
+	/// Devuelve la vista de callbacks que consume el prefetcher.
+	[[nodiscard]] TilePageSource source() noexcept {
 		return TilePageSource {this, &begin_callback, &poll_callback};
 	}
 
 private:
-	/// Callback de arranque de lectura.\n	static bool begin_callback(void* user, u16 page, u32) noexcept {
+	/// Callback de arranque de lectura.
+	static bool begin_callback(void* user, u16 page, u32) noexcept {
 		return static_cast<FileTilePageSource*>(user)->begin(page);
 	}
-	/// Callback de sondeo/copia del staging.\n	static u16 poll_callback(void* user, u16 page, eng::Span<u8> destination) noexcept {
+	/// Callback de sondeo/copia del staging.
+	static u16 poll_callback(void* user, u16 page, eng::Span<u8> destination) noexcept {
 		return static_cast<FileTilePageSource*>(user)->poll(page, destination);
 	}
 
-	/// Arranca la lectura asíncrona de una página.\n	bool begin(u16 page) noexcept {
+	/// Arranca la lectura asíncrona de una página.
+	bool begin(u16 page) noexcept {
 		if (m_path == nullptr || m_page_bytes == 0u || m_staging.size() < m_page_bytes) return false;
 		if (m_handle == 0u) m_handle = eng::os::file_open(m_path, eng::os::FileMode::Read);
 		if (m_handle == 0u) return false;
@@ -62,7 +67,8 @@ private:
 		return true;
 	}
 
-	/// Copia la página si el driver ya terminó; 0 = pendiente.\n	u16 poll(u16 page, eng::Span<u8> destination) noexcept {
+	/// Copia la página si el driver ya terminó; 0 = pendiente.
+	u16 poll(u16 page, eng::Span<u8> destination) noexcept {
 		if (page != m_page || m_handle == 0u || eng::os::file_is_busy(m_handle)) return 0u;
 		if (destination.size() < m_page_bytes) return 0u;
 		for (u16 i = 0u; i < m_page_bytes; ++i) destination[i] = m_staging[i];
