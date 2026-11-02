@@ -65,6 +65,8 @@ enum InputMask : eng::u8 {
 /// el backend. Sin llamar, el backend pollea **todos** (compatibilidad).
 void input_enable(eng::u8 mask);
 
+void set_mouse_bounds(eng::s16 max_x, eng::s16 max_y);
+
 /// Añade/actualiza un **timer de usuario**: postea `MsgType::Timer` con `id` cada `frames` VBlanks.
 /// `frames == 0` lo elimina. Lo implementa el backend (sobre `TimerService`).
 void add_timer(eng::u16 id, eng::u16 frames);

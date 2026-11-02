@@ -261,6 +261,10 @@ void input_enable(eng::u8 mask) {
 	}
 }
 
+void set_mouse_bounds(eng::s16 max_x, eng::s16 max_y) {
+	g_mouse.set_bounds(max_x, max_y);
+}
+
 /// Añade/actualiza un **timer de usuario**: `MsgType::Timer` con `id` cada `frames` VBlanks.
 /// `frames == 0` lo elimina. Es un timer periódico de frames con catch-up `Coalesce` (un mensaje
 /// por_frame pendiente consolidado; `expirations` lleva los periodos condensados). Reemplaza

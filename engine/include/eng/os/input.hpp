@@ -100,6 +100,13 @@ struct MouseProducer {
 	bool inited = false;
 
 	/// Actualiza con los contadores de 8 bits y los botones; `true` si emite (movimiento o botón).
+	void set_bounds(eng::s16 max_x, eng::s16 max_y) noexcept {
+		this->max_x = max_x;
+		this->max_y = max_y;
+		x = clamp(x, max_x);
+		y = clamp(y, max_y);
+	}
+
 	bool update(eng::u8 raw_x, eng::u8 raw_y, eng::u8 new_buttons, eng::u32 stamp,
 		    Msg& out) noexcept {
 		const eng::s8 dx = inited ? static_cast<eng::s8>(raw_x - prev_x) : 0;
@@ -111,6 +118,7 @@ struct MouseProducer {
 		if (dx != 0 || dy != 0) {
 			x = clamp(x + dx, max_x);
 			y = clamp(y + dy, max_y);
+			buttons = new_buttons;
 			out = Msg {};
 			out.type = MsgType::MouseMove;
 			out.time_stamp = stamp;
