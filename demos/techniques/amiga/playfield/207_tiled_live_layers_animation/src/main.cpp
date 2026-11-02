@@ -528,7 +528,7 @@ struct DemoGame {
 		scene_cfg.blocks_prebuilt = g_tiled_bank;
 		scene_cfg.blocks_prebuilt_size = g_tiled_bank_size;
 		scene_cfg.palette = g_palette;
-#if !defined(DEMO_NO_CURSOR)
+#if !defined(DEMO_NO_CURSOR) && !defined(DEMO_TOUR_STOP)
 		scene_cfg.sprite_data_bytes = eng::ui::MapCursor::kDataBytes;
 		scene_cfg.sprites_armed = true;
 #endif
@@ -547,7 +547,7 @@ struct DemoGame {
 			eng::debug::mark_failed(g_eng_run_status, Fail::SceneBegin);
 			return;
 		}
-#if !defined(DEMO_NO_CURSOR)
+#if !defined(DEMO_NO_CURSOR) && !defined(DEMO_TOUR_STOP)
 		if (!m_cursor.bind(scene.sprites(), scene.sprite_data_view(), scene.sprites().sprite_words())) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::SceneBegin);
 			return;
