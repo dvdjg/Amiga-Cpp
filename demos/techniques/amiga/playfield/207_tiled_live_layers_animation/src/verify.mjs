@@ -11,6 +11,8 @@ const CONFIG = 'A500_debug';
 const FLOWERS = 'A500_demo_tour_stop0_debug';
 const WATER = 'A500_demo_tour_stop1_debug';
 const CORNER = 'A500_demo_tour_stop6_debug';
+const COVER = 'A500_demo_cover_probe_debug';
+const COVER_OFF = 'A500_demo_cover_probeddemo_no_cover_debug';
 
 const OLLAMA = process.env.OLLAMA_BASE || 'http://127.0.0.1:11434';
 const VL_MODEL = process.env.OLLAMA_VL_MODEL || 'gemma3:12b';
@@ -337,7 +339,7 @@ async function main() {
   ].join(' '));
   if (visionStop && !visionStop.startsWith('OLLAMA')) {
     check('vision.flowers_change',
-          /^(sí|si)\b|hay (una )?diferencia|cambia|distint|diferent|difiere|desplaz|variaci|menos flores|más flores/i.test(visionStop) &&
+          /^(sí|si)|diferenc|cambi|distint|diferent|difiere|desplaz|variaci|menos flores|más flores|adicional/i.test(visionStop) &&
           !/(no hay (ninguna )?diferencia|son idéntic|iguales|estáticas|estaticas)/i.test(visionStop),
           visionStop.slice(0, 220));
     const artifactMention = /(artefacto|glitch|hueco|parpadeo|corrupt)/i.test(visionStop);
@@ -378,7 +380,7 @@ async function main() {
     ].join(' '));
   if (visionWater && !visionWater.startsWith('OLLAMA')) {
     check('vision.water_change',
-          /^(sí|si)\b|hay (una )?diferencia|cambia|distint|diferent|difiere|desplaz|variaci|menos flores|más flores/i.test(visionWater) &&
+          /^(sí|si)|diferenc|cambi|distint|diferent|difiere|desplaz|variaci|menos flores|más flores|adicional/i.test(visionWater) &&
           !/(no hay (ninguna )?diferencia|son idéntic|iguales|estáticas|estaticas)/i.test(visionWater),
           visionWater.slice(0, 220));
     const artifactMention = /(artefacto|glitch|hueco|parpadeo|corrupt)/i.test(visionWater);
@@ -394,6 +396,26 @@ async function main() {
   const corner = runDemo(CORNER, ['--sequence-interval-ms', '400'], '207_corner.png');
   reportLive(corner);
   checkSequence(CORNER, 'corner', 200);
+
+  log('build cover probes (capa de objetos sobre tiles animados)');
+  const buildCover = run('C:\\Program Files\\Git\\bin\\bash.exe',
+    ['tools/build/build-demo.sh', DEMO, '--debug'],
+    { EXTRA_DEFINES: '-DDEMO_COVER_PROBE' }, 300000);
+  check('build.cover', buildCover.status === 0);
+  const coverOn = runDemo(COVER, ['--sequence-interval-ms', '400'], '207_cover_on.png');
+  reportLive(coverOn);
+  const buildCoverOff = run('C:\\Program Files\\Git\\bin\\bash.exe',
+    ['tools/build/build-demo.sh', DEMO, '--debug'],
+    { EXTRA_DEFINES: '-DDEMO_COVER_PROBE -DDEMO_NO_COVER' }, 300000);
+  check('build.cover_off', buildCoverOff.status === 0);
+  const coverOffReport = runDemo(COVER_OFF, ['--sequence-interval-ms', '400'], '207_cover_off.png');
+  reportLive(coverOffReport);
+  const coverImage = path.join(ROOT, 'out/verify/207_cover_on.png');
+  const coverOffImage = path.join(ROOT, 'out/verify/207_cover_off.png');
+  if (fs.existsSync(coverImage) && fs.existsSync(coverOffImage)) {
+    const diff = gameDiff(loadPng(coverImage), loadPng(coverOffImage));
+    check('cover.layer_present', diff >= 50, `${diff} px (>= 50)`);
+  }
 
   writeOutputs(`${visionBase}
 

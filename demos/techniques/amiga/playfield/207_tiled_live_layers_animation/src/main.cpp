@@ -550,6 +550,21 @@ struct DemoGame {
 		m_pause_frames = 0xffffu;
 		m_pause_warmup = 2u;
 #endif
+#if defined(DEMO_COVER_PROBE)
+		for (eng::u16 i = 0u; i < animator.cell_count(); ++i) {
+			const playfield::TileAnimationCellView& cell = animator.cell(i);
+			if (!is_cover_layer(cell.layer)) continue;
+			m_camera_x = wrap_camera(
+				static_cast<eng::s32>(cell.x) * kTile + kTile / 2 -
+				static_cast<eng::s32>(kViewportW) / 2, kMapW);
+			m_camera_y = wrap_camera(
+				static_cast<eng::s32>(cell.y) * kTile + kTile / 2 -
+				static_cast<eng::s32>(kFieldH) / 2, kMapH);
+			m_pause_frames = 0xffffu;
+			m_pause_warmup = 2u;
+			break;
+		}
+#endif
 		m_level.bind_animator(animator);
 		m_layer_binding_count = 0u;
 		const eng::u8 layer_count = static_cast<eng::u8>(animator.layer_count());
@@ -723,7 +738,10 @@ struct DemoGame {
 		}
 		if (paused) {
 			for (eng::u8 layer = 0u; layer < animator.layer_count(); ++layer) {
-				const bool live = !is_cover_layer(layer) && layer != fire_layer();
+				// La capa de cobertura no se anima, pero debe seguir habilitada:
+				// draw_cell_cover la reestampa después de cada frame del tile que tapa.
+				const bool live = is_cover_layer(layer) ||
+					(layer != fire_layer());
 				animator.set_layer_animation_enabled(layer, live);
 			}
 		}
