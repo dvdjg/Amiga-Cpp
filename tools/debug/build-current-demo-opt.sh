@@ -89,10 +89,12 @@ fi
 CONFIG_BASE="${CONFIG_EXE%.exe}"
 echo "[debug-current] binario: $CONFIG_EXE"
 cp "$CONFIG_BASE.exe" "$CURRENT_OUT/current_opt.exe"
+# La extension Amiga Debug usa el `program` sin extension y busca `<program>.elf`.
 if command -v cygpath >/dev/null 2>&1; then
-	SOURCE_EXE_WIN="$(cygpath -w "$CONFIG_BASE.exe")"
-	CURRENT_NO_EXT_WIN="$(cygpath -w "$CURRENT_OUT/current_opt")"
-	powershell.exe -NoProfile -Command "Copy-Item -LiteralPath '$SOURCE_EXE_WIN' -Destination '$CURRENT_NO_EXT_WIN' -Force"
+	SRC_WIN="$(cygpath -w "$CONFIG_BASE.exe")"
+	CURRENT_DIR_WIN="$(cygpath -w "$CURRENT_OUT")"
+	DST_WIN="$CURRENT_DIR_WIN\\current_opt"
+	node -e "require('fs').copyFileSync(process.argv[1], process.argv[2])" "$SRC_WIN" "$DST_WIN"
 else
 	cp "$CONFIG_BASE.exe" "$CURRENT_OUT/current_opt"
 fi

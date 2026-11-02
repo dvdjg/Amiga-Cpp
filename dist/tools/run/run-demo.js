@@ -255,6 +255,16 @@ function patchConfig(configText, extensionRoot, stagedOutDir, warpEnabled, immed
     if (process.env.WINUAE_QUICKSTART) {
         out = setConfigValue(out, 'quickstart', process.env.WINUAE_QUICKSTART);
     }
+    // Overrides de RAM (unidades de 512 KB para chip/bogo, como el .uae de WinUAE).
+    // Sirven para demos que necesitan mas Chip del que deja el quickstart por defecto.
+    //   WINUAE_CHIPMEM=2  -> 1 MB Chip
+    //   WINUAE_BOGOMEM=1  -> 512 KB Slow
+    if (process.env.WINUAE_CHIPMEM) {
+        out = setConfigValue(out, 'chipmem_size', process.env.WINUAE_CHIPMEM);
+    }
+    if (process.env.WINUAE_BOGOMEM) {
+        out = setConfigValue(out, 'bogomem_size', process.env.WINUAE_BOGOMEM);
+    }
     if (process.env.WINUAE_KICKSTART) {
         out = setConfigValue(out, 'kickstart_rom_file', process.env.WINUAE_KICKSTART);
     }

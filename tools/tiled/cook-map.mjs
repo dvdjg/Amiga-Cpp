@@ -28,6 +28,7 @@ import { cookShadowMask, shadowHeader } from './cook-shadow.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const QUANTIZE = path.join(ROOT, 'tools/ehb/quantize-ehb.mjs');
+let noGameplay = false;
 const SLICE = path.join(ROOT, 'tools/ehb/slice-tiles.mjs');
 const EMIT = path.join(ROOT, 'tools/ehb/emit-xlimited-bank.mjs');
 const PROFILES = {
@@ -192,14 +193,14 @@ function writeSelected(outDir, profile, ir, plan) {
 		planes: profile.planes,
 		outDir: selectedDir,
 	});
-	const objects = cookObjects({
+	const objects = noGameplay ? null : cookObjects({
 		ir,
 		plan,
 		paletteFile: path.join(profileDir, 'quant', 'palette.json'),
 		planes: profile.planes,
 		outDir: selectedDir,
 	});
-	const collision = cookCollision({ ir, plan });
+	const collision = noGameplay ? null : cookCollision({ ir, plan });
 	const shadowMode = plan?.render?.shadow_mode;
 	if (shadowMode === 'ehb' && profile.planes !== 6) {
 		throw new Error('shadow_mode=ehb exige un perfil EHB de 6 planos');
@@ -304,6 +305,7 @@ function main() {
 	let planes = null;
 	let select = null;
 	let dither = 'checker';
+	noGameplay = args.includes('--no-gameplay');
 	for (let k = 0; k < args.length; ++k) {
 		const arg = args[k];
 		if (arg === '--plan') { planFile = args[++k] ?? null; continue; }
@@ -316,7 +318,7 @@ function main() {
 		if (file == null) file = arg;
 	}
 	if (file == null) {
-		console.error('Uso: node tools/tiled/cook-map.mjs <mapa.tmx> [--plan cook-plan.json] [--out dir] [--profiles 8c,16c,32c,ehb] [--reserve 6,7] [--dither checker] [--select perfil]');
+		console.error('Uso: node tools/tiled/cook-map.mjs <mapa.tmx> [--plan cook-plan.json] [--out dir] [--profiles 8c,16c,32c,ehb] [--reserve 6,7] [--dither checker] [--select perfil] [--no-gameplay]');
 		process.exit(2);
 	}
 	if (dither !== 'checker' && dither !== 'none') {

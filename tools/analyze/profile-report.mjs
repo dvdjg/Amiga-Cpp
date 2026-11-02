@@ -45,11 +45,15 @@ const VL_MODEL = opt('--vl-model', process.env.OLLAMA_VL_MODEL || 'qwen3-vl:8b-i
 const frameIdx = (opt('--frames', '') || '').split(',').filter((s) => s !== '').map(Number);
 
 const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
-// El plugin agrega todo en `firstFrame`; se aceptan tambien `frames[]`/raiz plana.
+// El plugin agrega todo en `firstFrame`; se aceptan tambien `frames[]`, raiz plana
+// y el perfil MULTI (un array de frames, que el plugin escribe tal cual).
 const profiles = [];
-if (doc.firstFrame && doc.firstFrame.nodes) profiles.push(doc.firstFrame);
-if (Array.isArray(doc.frames)) profiles.push(...doc.frames.filter((f) => f && f.nodes));
-if (doc.nodes) profiles.push(doc);
+if (Array.isArray(doc)) profiles.push(...doc.filter((f) => f && f.nodes));
+else {
+	if (doc.firstFrame && doc.firstFrame.nodes) profiles.push(doc.firstFrame);
+	if (Array.isArray(doc.frames)) profiles.push(...doc.frames.filter((f) => f && f.nodes));
+	if (doc.nodes) profiles.push(doc);
+}
 
 const selfByRoutine = new Map();
 const selfByFile = new Map();

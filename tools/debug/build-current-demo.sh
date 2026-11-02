@@ -116,10 +116,14 @@ CONFIG_INFO_STAT="$(stat -c %Y "$CONFIG_EXE" 2>/dev/null || true)"
 CONFIG_BASE="${CONFIG_EXE%.exe}"
 echo "[debug-current] binario: $CONFIG_EXE (mtime $(date -d @"$CONFIG_INFO_STAT" 2>/dev/null || echo '?'))"
 cp -f "$CONFIG_BASE.exe" "$CURRENT_OUT/current.exe"
+# La extension Amiga Debug usa el `program` sin extension y busca `<program>.elf`;
+# la copia sin extension debe existir tambien. Se hace con Node porque el `cp`
+# de MSYS resuelve `current` contra `current.exe` y no crea el archivo.
 if command -v cygpath >/dev/null 2>&1; then
-	SOURCE_EXE_WIN="$(cygpath -w "$CONFIG_BASE.exe")"
-	CURRENT_NO_EXT_WIN="$(cygpath -w "$CURRENT_OUT/current")"
-	powershell.exe -NoProfile -Command "Copy-Item -LiteralPath '$SOURCE_EXE_WIN' -Destination '$CURRENT_NO_EXT_WIN' -Force"
+	SRC_WIN="$(cygpath -w "$CONFIG_BASE.exe")"
+	CURRENT_DIR_WIN="$(cygpath -w "$CURRENT_OUT")"
+	DST_WIN="$CURRENT_DIR_WIN\\current"
+	node -e "require('fs').copyFileSync(process.argv[1], process.argv[2])" "$SRC_WIN" "$DST_WIN"
 else
 	cp -f "$CONFIG_BASE.exe" "$CURRENT_OUT/current"
 fi
@@ -154,5 +158,5 @@ EOF
 
 echo "[debug-current] $TARGET"
 echo "[debug-current] source: $SOURCE"
-echo "[debug-current] executable: $CURRENT_OUT/current"
+echo "[debug-current] executable: $CURRENT_OUT/current.exe"
 echo "[debug-current] session: $CURRENT_OUT/session.json"
