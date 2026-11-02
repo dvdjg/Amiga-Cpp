@@ -8,7 +8,7 @@ import { PNG } from 'pngjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../../..');
 const DEMO = 'demos/techniques/amiga/playfield/207_tiled_live_layers_animation';
 const CONFIG = 'A500_debug';
-const STOP2 = 'A500_demo_tour_stop2_debug';
+const STOP2 = 'A500_demo_tour_stop0_debug';
 const OLLAMA = process.env.OLLAMA_BASE || 'http://127.0.0.1:11434';
 const VL_MODEL = process.env.OLLAMA_VL_MODEL || 'qwen3-vl:8b-instruct-q8_0';
 const JSON_OUT = path.join(ROOT, 'out/verify/207_tiled_live_layers_animation.json');
@@ -210,12 +210,12 @@ async function main() {
   }
   writeOutputs(visionBase);
 
-  log('build A500_demo_tour_stop2_debug (cámara fija para animación)');
+  log('build A500_demo_tour_stop0_debug (cámara fija para animación)');
   const buildStop = run('C:\\Program Files\\Git\\bin\\bash.exe',
     ['tools/build/build-demo.sh', DEMO, '--debug'],
-    { EXTRA_DEFINES: '-DDEMO_TOUR_STOP=2' }, 300000);
+    { EXTRA_DEFINES: '-DDEMO_TOUR_STOP=0' }, 300000);
   check('build.stop2', buildStop.status === 0);
-  const stop = runDemo(STOP2, ['--sequence-interval-ms', '400'], '207_stop2.png');
+  const stop = runDemo(STOP2, ['--sequence-interval-ms', '400'], '207_flowers.png');
   reportLive(stop);
   const stopFrames = checkSequence(STOP2, 'flowers_water', 200);
   const visionStop = await ollama(stopFrames, [
