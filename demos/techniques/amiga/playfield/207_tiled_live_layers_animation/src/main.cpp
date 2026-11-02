@@ -646,10 +646,12 @@ struct DemoGame {
 		animator.set_layer_animation_enabled(1u, false);
 		animator.set_layer_animation_enabled(2u, false);
 		if (paused) {
-			// En una parada se recuperan TODAS las capas de tiles vivas; la
-			// fogata (2) va como BOB y no entra en este parche.
-			animator.set_layer_animation_enabled(0u, true);
-			animator.set_layer_animation_enabled(1u, true);
+			// Cada parada anima su capa protagonista. La fogata (2) va como BOB
+			// y no entra en este parche; habilitar agua y flores a la vez hacía
+			// que el presupuesto de jobs se repartiera y algunas flores no se
+			// refrescaran nunca.
+			const eng::u8 focus = focused_layer();
+			if (focus < 2u) animator.set_layer_animation_enabled(focus, true);
 		}
 #if defined(DEMO_DISABLE_LAYER)
 		animator.set_layer_animation_enabled(DEMO_DISABLE_LAYER, false);
@@ -941,7 +943,7 @@ struct DemoGame {
 		// suma). Las celdas de silueta fija (agua) cuestan un blit. Con 6 el
 		// grupo de 4 no cabe nunca y `pass_deferred` no termina; con 12 medido
 		// peor: más jobs por frame suben el pico sin reducir el trabajo total.
-		frame_plan.set_blit_budget_limits({16384, 65536, static_cast<eng::u16>(m_tour_paused ? 16u : 2u), static_cast<eng::u16>(m_tour_paused ? 16u : 2u)});
+		frame_plan.set_blit_budget_limits({16384, 65536, static_cast<eng::u16>(m_tour_paused ? 32u : 2u), static_cast<eng::u16>(m_tour_paused ? 32u : 2u)});
 		// La fogata (BOB) se captura y pinta cada frame; el parche de tiles solo
 		// actúa en parada. El límite 12 deja sitio a sus 2-3 jobs.
 		if (!draw_fire(frame_plan)) {
@@ -1192,7 +1194,7 @@ struct DemoGame {
 		if (m_hud_pending && (!m_patch_busy || m_hud_busy_frames >= kHudMaxBusyFrames)) {
 			m_hud_busy_frames = 0u;
 		eng::util::TextLine<160> stats;
-		stats << "P=" << m_patch_attempts << "/" << m_patch_jobs << " K=" << m_key_events << " MS=" << m_mouse_events << " k=" << m_last_key << " dx=" << m_last_mouse_dx << " dy=" << m_last_mouse_dy << " X=" << scene.bg().mapposx() << " Y=" << scene.bg().mapposy()
+		stats << "K=" << m_key_events << " MS=" << m_mouse_events << " k=" << m_last_key << " dx=" << m_last_mouse_dx << " dy=" << m_last_mouse_dy << " X=" << scene.bg().mapposx() << " Y=" << scene.bg().mapposy()
 		      << " A=" << animator.frame_of(m_hud_anim_group) << " G=" << animator.group_count()
 		      << " W=" << g_work_cycles << " M=" << g_work_max;
 #if defined(DEMO_PROF)
