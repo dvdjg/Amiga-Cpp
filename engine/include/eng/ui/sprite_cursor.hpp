@@ -1,10 +1,36 @@
 #pragma once
 
+/// \file sprite_cursor.hpp
+/// **Cursor hardware manual y reutilizable** (`eng::ui::SpriteCursor`): une un
+/// bitmap DAT/DATB de 16 px (o varios tiles de 16 px) al `SpriteManager` de una
+/// escena. No posee memoria: el llamador entrega el bloque **Chip** reservado por
+/// la escena y las words mutables del mismo bloque; `bind()` solo guarda vistas.
+///
+/// El cursor es independiente del mapa, del juego y del mini-SO. La posición se
+/// fija explícitamente con `set_position`/`move_by`; `commit()` publica la
+/// configuración en el `SpriteManager` y debe llamarse después de moverlo.
+/// `MiniOsCursor` es la variante que consume eventos del mini-SO; esta clase es
+/// la pieza manual de bajo nivel.
+///
+/// **Canal:** por defecto 6. En una escena con `DDFSTRT=$30` (el fetch extra del
+/// scroll horizontal) el canal 7 queda deshabilitado por hardware (AHRM 3.ª,
+/// “Horizontal Scrolling”, p. 82: *this will disable sprite 7*). En un juego sin
+/// ese fetch el llamador puede elegir 7; si convive con el OS, recordar que
+/// Intuition usa el sprite 0 para su puntero. El canal es un argumento explícito
+/// de `bind()` para que la política no quede escondida en la demo.
+///
+/// **Formato:** `CursorBitmap::dat` es la palabra DAT y `datb` la DATB de cada
+/// línea (AHRM cap. 4, “Sprite Data”); están intercaladas por línea en el bloque
+/// del `SpriteManager`. `height` puede ser menor que 16 para iconos pequeños.
+
 #include <eng/core/types/typed.hpp>
 #include <eng/graphics/sprite_manager.hpp>
 
 namespace eng::ui {
 
+/// **Bitmap de un cursor**: cuerpo (DAT) y contorno/segundo color (DATB).
+/// Las dos vistas son de solo lectura y viven en ROM/rodata del llamador; el
+/// cursor copia sus words al bloque Chip mutable al hacer `set_bitmap()`.
 struct CursorBitmap {
 	eng::Span<const eng::u16> dat {};
 	eng::Span<const eng::u16> datb {};
@@ -19,12 +45,30 @@ struct CursorBitmap {
 	}
 };
 
+/// Cursor manual asociado a un `SpriteManager`.
+///
+/// Uso típico:
+/// ```cpp
+/// eng::ui::SpriteCursor cursor;
+/// if (!cursor.bind(scene.sprites(), scene.sprite_data_view(),
+///                  scene.sprites().sprite_words())) return;
+/// cursor.set_bitmap(eng::ui::cursor_shapes::kArrow);
+/// cursor.set_position(160, 128);
+/// cursor.commit();
+/// ```
+/// `bind` no reserva memoria y no toca el hardware. `set_bitmap` copia el arte
+/// y hace commit; `set_position`/`move_by` solo actualizan el estado hasta el
+/// siguiente `commit`, para que el llamador pueda agrupar cambios.
 class SpriteCursor {
 public:
 	static constexpr eng::u8 kDefaultChannel = 6u;
 	static constexpr eng::u16 kDefaultWidthWords = 1u;
 	static constexpr eng::u8 kDefaultHeight = 16u;
 
+	/// Liga el cursor al `SpriteManager` y al bloque DATA Chip de la escena.
+	/// `data` y `words` deben apuntar al **mismo** bloque; el primero se usa como
+	/// vista DMA y el segundo para escribir el bitmap. `channel` 0..7 es la
+	/// política de hardware (ver la nota de cabecera sobre 7 y `DDFSTRT`).
 	[[nodiscard]] bool bind(eng::graphics::SpriteManager& sprites,
 				eng::ChipView<eng::SpriteTag> data,
 				eng::Words<eng::SpriteTag> words,
@@ -37,6 +81,8 @@ public:
 		return true;
 	}
 
+	/// Copia `bitmap` al bloque DATA y publica inmediatamente la configuración.
+	/// Falla sin tocar el `SpriteManager` si el bitmap o el bloque son pequeños.
 	[[nodiscard]] bool set_bitmap(const CursorBitmap& bitmap) noexcept {
 		if (!bitmap.valid() || !m_sprites.valid()) return false;
 		const eng::usize words = static_cast<eng::usize>(bitmap.height) * bitmap.width_words;
@@ -56,6 +102,7 @@ public:
 		return commit();
 	}
 
+	/// Oculta el canal (sin borrar el bitmap) o lo vuelve a publicar.
 	void set_visible(bool visible) noexcept {
 		m_visible = visible;
 		if (!m_sprites.valid()) return;

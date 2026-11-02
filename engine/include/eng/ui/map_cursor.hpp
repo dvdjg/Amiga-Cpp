@@ -1,10 +1,25 @@
 #pragma once
 
+/// \file map_cursor.hpp
+/// **Cursor manual del mapa** (`eng::ui::MapCursor`): envoltorio ligero sobre
+/// el `SpriteManager` de una escena con flecha/mano de 16×16 y canal fijo 6.
+/// Es la ruta validada de la demo 207; para nuevos juegos que necesiten elegir
+/// canal o política usar `SpriteCursor`/`MiniOsCursor`.
+///
+/// **Por qué el canal 6:** el scroll horizontal de la 207 usa `DDFSTRT=$30`;
+/// AHRM 3.ª, “Horizontal Scrolling”, p. 82 dice que ese fetch extra *disable
+/// sprite 7*. No es un defecto: el 7 vuelve a estar disponible con `DDFSTRT=$38`.
+/// Intuition reserva el sprite 0 para su puntero, no el 7.
+///
+/// La DATA debe ser un bloque Chip del tamaño de `kDataBytes`; esta clase no
+/// posee memoria. `move()` publica inmediatamente el sprite.
+
 #include <eng/core/types/typed.hpp>
 #include <eng/graphics/sprite_manager.hpp>
 
 namespace eng::ui {
 
+/// Cursor manual de mapa, con formas de flecha y mano.
 class MapCursor {
 public:
 	static constexpr eng::u16 kSize = 16u;

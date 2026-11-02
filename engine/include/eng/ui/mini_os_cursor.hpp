@@ -1,5 +1,24 @@
 #pragma once
 
+/// \file mini_os_cursor.hpp
+/// **Cursor con dos políticas de control** (`eng::ui::MiniOsCursor`):
+///
+/// - `Mode::MiniOs`: consume los mensajes `MouseMove`/`MouseButton` que el
+///   `MouseProducer` del mini-SO publica en el puerto del sistema. El cursor
+///   actualiza posición y botones sin que el juego lea `JOY0DAT` a mano.
+/// - `Mode::Manual`: el juego decide cuándo llamar a `set_position`; los
+///   mensajes de ratón se ignoran para la posición, pero el estado de botones
+///   sigue disponible en `left()`/`buttons()`.
+///
+/// La clase **no conoce el mapa**: es un cursor de GUI/juego reutilizable. El
+/// llamador conserva la propiedad del bloque DATA Chip del `SpriteManager` y
+/// configura el rango absoluto del productor con `os::set_mouse_bounds`.
+/// `on_msg()` devuelve `true` si el mensaje era de ratón; el bucle de mensajes
+/// del juego puede seguir usando el mismo `Msg` para otras acciones.
+///
+/// Para un cursor puramente manual usar `SpriteCursor`; para el puntero de la
+/// GUI del `App` seguir usando `HardwareCursor`/`Pointer`.
+
 #include <eng/os/message.hpp>
 #include <eng/ui/sprite_cursor.hpp>
 
@@ -12,6 +31,9 @@ public:
 	static constexpr eng::u16 kDataBytes =
 		static_cast<eng::u16>(SpriteCursor::kDefaultHeight * SpriteCursor::kDefaultWidthWords * 4u);
 
+	/// Liga el cursor a la escena y carga la flecha/mano por defecto. El bloque
+	/// `data`/`words` debe ser el DATA Chip que el `SpriteManager` usa para el
+	/// canal (normalmente `scene.sprite_data_view()` y `sprite_words()`).
 	[[nodiscard]] bool bind(eng::graphics::SpriteManager& sprites,
 				eng::ChipView<eng::SpriteTag> data,
 				eng::Words<eng::SpriteTag> words,
@@ -23,6 +45,8 @@ public:
 		return m_cursor.set_bitmap(m_idle);
 	}
 
+	/// Cambia entre gestión por mini-SO y posición manual. No reinicia la
+	/// posición ni el estado de botones.
 	void set_mode(Mode mode) noexcept { m_mode = mode; }
 	[[nodiscard]] Mode mode() const noexcept { return m_mode; }
 
@@ -54,6 +78,12 @@ public:
 
 	void set_pressed(bool pressed) noexcept { update_buttons(pressed ? 1u : 0u); }
 
+	/// Procesa un mensaje del mini-SO. Devuelve `false` para mensajes que no
+	/// son de ratón (el juego puede ignorarlos o atenderlos por otra vía).
+	/// En modo `MiniOs`, `MouseMove` actualiza la posición absoluta; un
+	/// `MouseButton` actualiza además botones/forma. `MouseMove` también lleva
+	/// el estado de botones, por lo que un botón pulsado mientras se mueve no
+	/// se pierde.
 	[[nodiscard]] bool on_msg(const eng::os::Msg& msg) noexcept {
 		switch (msg.type) {
 		case eng::os::MsgType::MouseMove:
