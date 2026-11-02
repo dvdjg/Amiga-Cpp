@@ -11,7 +11,7 @@
       "stopOnEntry": false,
       "breakpointRelocation": true,
       "kickstart": "C:/Amiga/KICK13.rom",
-      "chipmem": "1m",
+      "chipmem": "2m",
       "stack": "65536",
       "emuargs": [
         "-norawinput_mouse"
@@ -28,7 +28,7 @@
       "stopOnEntry": false,
       "breakpointRelocation": false,
       "kickstart": "C:/Amiga/KICK13.rom",
-      "chipmem": "1m",
+      "chipmem": "2m",
       "stack": "65536",
       "emuargs": [
         "-norawinput_mouse"

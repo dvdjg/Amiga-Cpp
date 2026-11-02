@@ -1,6 +1,6 @@
 # 207 - Beginning Fields con capas vivas animadas
 
-> **Estado vigente:** la fogata se precompone como BOB opaco y se anima también durante el scroll; en cada parada se anima la capa viva protagonista con presupuesto de 2 jobs por frame (capa densa) o 4 (capa ligera). La cámara elige el cluster visible más denso de cada capa. **Medición actual `A500_debug` (`measure-fps`):** parada de flores **49,43 fps**, parada de agua **46,14 fps**, visita completa **41,05 fps** (peor ventana 34,44; incluye cursor y transiciones). Las cifras de las secciones siguientes son históricas y se conservan como referencia de las campañas de optimización.
+> **Estado vigente:** la fogata se precompone como BOB opaco y se anima también durante el scroll; en cada parada se animan todas las capas vivas visibles con presupuesto de 2 jobs por frame (capa densa) o 4 (capa ligera). La cámara elige el cluster visible más denso de cada capa. **Medición actual `A500_debug` (`measure-fps`, todas las capas visibles):** parada de flores **42,19 fps**, parada de agua **46,02 fps**, visita completa **34,77 fps** (peor ventana 24,96; incluye cursor y transiciones). Las cifras de las secciones siguientes son históricas y se conservan como referencia de las campañas de optimización.
 
 Demo T5: la base se cuece sin las celdas de `Flowers`, `Water` y `Object Layer 1`. La capa viva de cada parada se parchea por Blitter; la fogata se precompone como BOB opaco para animarse también durante el scroll. La cámara recorre todo el mapa con paradas de 3 s. El contrato completo está en [`TILED_COOK_PLAN.md`](../../../../../docs/engine/architecture/TILED_COOK_PLAN.md).
 
@@ -24,11 +24,11 @@ Demo T5: la base se cuece sin las celdas de `Flowers`, `Water` y `Object Layer 1
 
 El HUNK de la 207 (assets Chip + código + estado) no cabe en un A500 de 512 KB de Chip: `configure_memory` necesita 128 KB contiguos y el cargador deja ~32 KB. Para ejecutarla:
 
-- **VS Code/F5:** `launch.json` ya fija `"chipmem": "1m"` (A500 ECS, 1 MB Chip + 512 KB Slow).
-- **run-demo:** exporta `WINUAE_CHIPMEM=2` (unidades de 512 KB) antes de lanzar:
+- **VS Code/F5:** `launch.json` ya fija `"chipmem": "2m"` (2 MB Chip; el HUNK necesita 128 KB contiguos y el cargador fragmenta el mapa de 1 MB).
+- **run-demo:** exporta `WINUAE_CHIPMEM=4` (unidades de 512 KB = 2 MB) antes de lanzar:
 
 ```bash
-WINUAE_CHIPMEM=2 bash tools/run/run-demo.sh \
+WINUAE_CHIPMEM=4 bash tools/run/run-demo.sh \
   demos/techniques/amiga/playfield/207_tiled_live_layers_animation \
   --config A500_demo_tour_stop0_debug
 ```
@@ -84,8 +84,8 @@ La paleta la genera el cooker a partir de la composición completa del mapa (inc
 La política de capas cambió para eliminar el parpadeo y el coste del parche:
 
 - **Scroll:** la fogata es un BOB opaco precompuesto; el scroll mueve sus píxeles con el anillo y solo se reescribe cuando cambia el frame de arte. El scroll puro mide 49,94 fps.
-- **Parada:** se habilita la capa viva de la parada; el parche reparte 2 jobs por frame en capas densas y 4 en ligeras. Las builds `DEMO_TOUR_STOP=0` y `=1` fijan la cámara en flores y agua para verificarlas por separado.
-- El parche de la capa protagonista se ejecuta cada frame (2 jobs en agua, 4 en flores) y el HUD cada 8.
+- **Parada:** se habilitan todas las capas vivas visibles; el parche reparte 2 jobs por frame en capas densas y 4 en ligeras. Las builds `DEMO_TOUR_STOP=0` y `=1` fijan la cámara en flores y agua para verificarlas por separado.
+- El parche de las capas visibles se ejecuta cada frame (2 jobs en agua, 4 en flores) y el HUD cada 8.
 
 | Caso | fps | Ciclos/frame | Campos/frame |
 |---|---:|---:|---:|
@@ -105,7 +105,7 @@ Medidas con `measure-fps.mjs` sobre `A500_release`, build del árbol de trabajo 
 - Parada de agua (`DEMO_TOUR_STOP=1`): **48,58 fps**, 146.009 ciclos/frame, 1,029 campos/frame.
 - Parada de flores (`DEMO_TOUR_STOP=2`): **48,32 fps**, 146.819 ciclos/frame, 1,035 campos/frame.
 - El objetivo de 50 Hz queda abierto en la fogata y en la peor ventana de la visita (**35,4**); agua y flores están a ~48,5. En la fogata el HUD de régimen lee `W=120.004` y `M=206.970`; el pico sigue siendo la llegada con el redraw completo, no el régimen.
-- **Fogata durante el scroll**: sus frames se precomponen una vez sobre el fondo estático de la celda (incluida la banca) y se dibujan como BOB opaco solo cuando cambia el frame de arte; el scroll mueve el bloque con el anillo. En las paradas se habilita la capa protagonista y el parche reparte 2 jobs/frame en agua y 4 en flores; la recuperación de flores y agua se valida con `DEMO_TOUR_STOP=0` y `=1` y frame-diff.
+- **Fogata durante el scroll**: sus frames se precomponen una vez sobre el fondo estático de la celda (incluida la banca) y se dibujan como BOB opaco solo cuando cambia el frame de arte; el scroll mueve el bloque con el anillo. En las paradas se habilitan todas las capas visibles y el parche reparte 2 jobs/frame en agua y 4 en flores; la recuperación de flores y agua se valida con `DEMO_TOUR_STOP=0` y `=1` y frame-diff.
 - **Interleaved de un solo blit (experimento)**: el banco mixto (agua planar, flores/fogata/coberturas interleaved) dio 43,48 fps en la fogata y 47,60 en la visita, sin mejora frente al planar (44,09/47,60) y con 32,8 KB más de hoja; el interleaved completo (104 KB) no deja contiguos los 104 KB de pool en el A500 de 512K. Queda como opción explícita `animations.interleaved` en el plan de cocina, por defecto apagada.
 - **Opacidad por frame y clusters**: el campo `opaque_mask` está implementado (frame opaco = copia sin restore), pero en este arte los frames opacos pertenecen a grupos ya opacos; no hay ganancia medible. Los clusters de restore no aplican: el agua es de silueta fija (sin restore) y las flores vivas no son adyacentes.
 

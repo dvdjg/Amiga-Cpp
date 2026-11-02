@@ -10,6 +10,7 @@ const DEMO = 'demos/techniques/amiga/playfield/207_tiled_live_layers_animation';
 const CONFIG = 'A500_debug';
 const FLOWERS = 'A500_demo_tour_stop0_debug';
 const WATER = 'A500_demo_tour_stop1_debug';
+const CORNER = 'A500_demo_tour_stop6_debug';
 
 const OLLAMA = process.env.OLLAMA_BASE || 'http://127.0.0.1:11434';
 const VL_MODEL = process.env.OLLAMA_VL_MODEL || 'gemma3:12b';
@@ -218,7 +219,7 @@ function runDemo(config, extraArgs, screenshotName) {
   const r = run('C:\\Program Files\\Git\\bin\\bash.exe', a, {
     WINUAE_QUICKSTART: 'a500,1',
     WINUAE_KICKSTART: 'C:/Amiga/KICK13.rom',
-    WINUAE_CHIPMEM: '2',
+    WINUAE_CHIPMEM: '4',
     WINUAE_BOGOMEM: '1',
   }, 240000);
   return r.status === 0 ? readReport(config) : null;
@@ -317,13 +318,6 @@ async function main() {
     check('vision.cursor_visible', (cursorMention || cursorAffirmative) && !cursorNegative,
           visionCursor.slice(0, 180));
   }
-  const mouse = runDemo(CONFIG, [
-    '--mouse-drag-at', '64,0', '--mouse-move-ms', '250',
-  ], '207_mouse.png');
-  reportLive(mouse);
-  check('mouse.injection_alive', mouse?.status === 'ok');
-  const mouseFrames = pngFiles(sequenceDir(CONFIG));
-  check('mouse.drag_frames_present', mouseFrames.length >= 4, `${mouseFrames.length} frames`);
   writeOutputs(visionBase);
 
   log('build A500_demo_tour_stop0_debug (cámara fija sobre flores)');
@@ -352,6 +346,19 @@ async function main() {
           visionStop.slice(0, 180));
   }
 
+  const stopCamera = stop?.finalSideChannel?.detail;
+  const mouse = runDemo(FLOWERS, [
+    '--mouse-drag-at', '64,0', '--mouse-move-ms', '250',
+  ], '207_mouse.png');
+  reportLive(mouse);
+  check('mouse.injection_alive', mouse?.status === 'ok');
+  check('mouse.camera_moved',
+        Number.isInteger(stopCamera) && Number.isInteger(mouse?.finalSideChannel?.detail) &&
+        stopCamera !== mouse.finalSideChannel.detail,
+        `camera ${stopCamera} -> ${mouse?.finalSideChannel?.detail}`);
+  const mouseFrames = pngFiles(sequenceDir(FLOWERS));
+  check('mouse.drag_frames_present', mouseFrames.length >= 4, `${mouseFrames.length} frames`);
+
   log('build A500_demo_tour_stop1_debug (cámara fija sobre agua)');
   const buildWater = run('C:\\Program Files\\Git\\bin\\bash.exe',
     ['tools/build/build-demo.sh', DEMO, '--debug'],
@@ -379,6 +386,15 @@ async function main() {
     check('vision.water_no_artifacts', !artifactMention || artifactNegative,
           visionWater.slice(0, 180));
   }
+  log('build A500_demo_tour_stop6_debug (parada sin capa protagonista)');
+  const buildCorner = run('C:\\Program Files\\Git\\bin\\bash.exe',
+    ['tools/build/build-demo.sh', DEMO, '--debug'],
+    { EXTRA_DEFINES: '-DDEMO_TOUR_STOP=6' }, 300000);
+  check('build.corner', buildCorner.status === 0);
+  const corner = runDemo(CORNER, ['--sequence-interval-ms', '400'], '207_corner.png');
+  reportLive(corner);
+  checkSequence(CORNER, 'corner', 200);
+
   writeOutputs(`${visionBase}
 
 --- stop0 ---

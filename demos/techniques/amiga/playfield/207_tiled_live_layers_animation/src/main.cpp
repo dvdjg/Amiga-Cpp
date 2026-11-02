@@ -591,7 +591,7 @@ struct DemoGame {
 		scene_cfg.blocks_prebuilt = g_tiled_bank;
 		scene_cfg.blocks_prebuilt_size = g_tiled_bank_size;
 		scene_cfg.palette = g_palette;
-#if !defined(DEMO_NO_CURSOR) && !defined(DEMO_TOUR_STOP)
+#if !defined(DEMO_NO_CURSOR)
 		scene_cfg.sprite_data_bytes = eng::ui::MapCursor::kDataBytes;
 		scene_cfg.sprites_armed = true;
 #endif
@@ -610,7 +610,7 @@ struct DemoGame {
 			eng::debug::mark_failed(g_eng_run_status, Fail::SceneBegin);
 			return;
 		}
-#if !defined(DEMO_NO_CURSOR) && !defined(DEMO_TOUR_STOP)
+#if !defined(DEMO_NO_CURSOR)
 		if (!m_cursor.bind(scene.sprites(), scene.sprite_data_view(), scene.sprites().sprite_words())) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::SceneBegin);
 			return;
@@ -722,10 +722,9 @@ struct DemoGame {
 			animator.set_layer_animation_enabled(layer, false);
 		}
 		if (paused) {
-			const eng::u8 focus = focused_layer();
-			if (focus < animator.layer_count() && !is_cover_layer(focus) &&
-			    focus != fire_layer()) {
-				animator.set_layer_animation_enabled(focus, true);
+			for (eng::u8 layer = 0u; layer < animator.layer_count(); ++layer) {
+				const bool live = !is_cover_layer(layer) && layer != fire_layer();
+				animator.set_layer_animation_enabled(layer, live);
 			}
 		}
 #if defined(DEMO_DISABLE_LAYER)
@@ -1269,7 +1268,10 @@ struct DemoGame {
 		if (m_hud_pending && (!m_patch_busy || m_hud_busy_frames >= kHudMaxBusyFrames)) {
 			m_hud_busy_frames = 0u;
 		eng::util::TextLine<160> stats;
-		stats << "K=" << m_key_events << " MS=" << m_mouse_events << " k=" << m_last_key << " dx=" << m_last_mouse_dx << " dy=" << m_last_mouse_dy << " X=" << scene.bg().mapposx() << " Y=" << scene.bg().mapposy()
+		stats << "K=" << m_key_events << " MS=" << m_mouse_events
+		      << " k=" << m_last_key << " dx=" << m_last_mouse_dx << " dy=" << m_last_mouse_dy
+		      << " C=" << m_cursor_x << "," << m_cursor_y
+		      << " X=" << scene.bg().mapposx() << " Y=" << scene.bg().mapposy()
 		      << " A=" << animator.frame_of(m_hud_anim_group) << " G=" << animator.group_count()
 		      << " W=" << g_work_cycles << " M=" << g_work_max;
 #if defined(DEMO_PROF)
@@ -1302,6 +1304,11 @@ struct DemoGame {
 		}
 		DEMO_PROF_END(4u);
 		m_update_cycles = eng::debug::DebugPeripheral::cycle_counter() - m_update_start;
+		// Telemetría de cámara para el gate de entrada: el runner lee `detail`
+		// por el canal lateral después de inyectar el ratón.
+		g_eng_run_status.detail =
+			(static_cast<eng::u32>(static_cast<eng::u16>(m_camera_x)) << 16u) |
+			static_cast<eng::u16>(m_camera_y);
 	}
 	void render(eng::amiga::AmigaBackend& backend, eng::GameContext& context) {
 		m_render_start = eng::debug::DebugPeripheral::cycle_counter();
