@@ -176,14 +176,6 @@ inline void stat_value(eng::u8 slot, eng::u32 value) {
 #define DEMO_STAT_VALUE(slot, value) do { (void)sizeof(value); } while (0)
 #endif
 
-const playfield::TileLayerBinding kLiveLayers[] = {
-	{0u, playfield::TileLayerMode::AnimatedOverlay, false,
-	 static_cast<eng::u8>(playfield::TileAnimationPriority::Background)},
-	{1u, playfield::TileLayerMode::AnimatedOverlay, false,
-	 static_cast<eng::u8>(playfield::TileAnimationPriority::Decor)},
-	{2u, playfield::TileLayerMode::AnimatedOverlay, false,
-	 static_cast<eng::u8>(playfield::TileAnimationPriority::Foreground)},
-};
 
 
 #ifndef TILED_MAP_TILE_W
@@ -243,6 +235,8 @@ struct DemoGame {
 	eng::Level m_level {};
 	eng::Level::LayerView m_layer {};
 	playfield::TileAnimator animator {};
+	playfield::TileLayerBinding m_layer_bindings[playfield::kTileAnimationMaxLayers] {};
+	eng::u8 m_layer_binding_count = 0u;
 
 	using Scene = playfield::XlimitedScene<kScrollConsts, eng::Level::LayerView>;
 	using Presenter = playfield::LevelPresenter<kScrollConsts, eng::amiga::AmigaBackend>;
@@ -301,6 +295,7 @@ struct DemoGame {
 	struct CameraStop {
 		eng::s16 x = 0;
 		eng::s16 y = 0;
+		eng::u8 layer = 0xffu;
 	};
 	CameraStop m_stops[kMaxTourStops] {};
 	eng::u8 m_stop_count = 0u;
@@ -360,12 +355,12 @@ struct DemoGame {
 		return static_cast<eng::u16>(fps * kTourPauseSeconds);
 	}
 
-	void add_stop(eng::s16 x, eng::s16 y) {
+	void add_stop(eng::s16 x, eng::s16 y, eng::u8 layer = 0xffu) {
 		if (m_stop_count >= kMaxTourStops) return;
 		for (eng::u8 i = 0u; i < m_stop_count; ++i) {
-			if (m_stops[i].x == x && m_stops[i].y == y) return;
+			if (m_stops[i].x == x && m_stops[i].y == y && m_stops[i].layer == layer) return;
 		}
-		m_stops[m_stop_count++] = CameraStop {x, y};
+		m_stops[m_stop_count++] = CameraStop {x, y, layer};
 	}
 
 	/// Paradas: fogata (inicio), agua, flores, esquinas y centro del mapa. La
@@ -376,9 +371,12 @@ struct DemoGame {
 #if defined(DEMO_DEBUG_ONE_CELL)
 		add_stop(kDebugCamX, kDebugCamY); // diagnóstico: una sola celda visible
 #endif
-		if (camera_for_layer(2u, x, y)) add_stop(x, y); // fogata / Object Layer 1
-		if (camera_for_layer(1u, x, y)) add_stop(x, y); // agua
-		if (camera_for_layer(0u, x, y)) add_stop(x, y); // flores
+		for (eng::u8 layer = 0u; layer < animator.layer_count(); ++layer) {
+#if defined(TILED_ANIM_COVER_LAYER) && (TILED_ANIM_COVER_LAYER != 0xffffu)
+			if (layer == static_cast<eng::u8>(TILED_ANIM_COVER_LAYER)) continue;
+#endif
+			if (camera_for_layer(layer, x, y)) add_stop(x, y, layer);
+		}
 		add_stop(0, 0);
 		add_stop(static_cast<eng::s16>(kMapW - kViewportW), 0);
 		add_stop(static_cast<eng::s16>(kMapW - kViewportW), static_cast<eng::s16>(kMapH - kFieldH));
@@ -510,7 +508,27 @@ struct DemoGame {
 		m_pause_warmup = 2u;
 #endif
 		m_level.bind_animator(animator);
-		m_level.configure_layers(eng::Span<const playfield::TileLayerBinding> {kLiveLayers, 3u});
+		m_layer_binding_count = 0u;
+		const eng::u8 layer_count = static_cast<eng::u8>(animator.layer_count());
+		const eng::u8 cover_layer =
+#if defined(TILED_ANIM_COVER_LAYER) && (TILED_ANIM_COVER_LAYER != 0xffffu)
+			static_cast<eng::u8>(TILED_ANIM_COVER_LAYER);
+#else
+			0xffu;
+#endif
+		for (eng::u8 layer = 0u; layer < layer_count; ++layer) {
+			if (layer == cover_layer) continue;
+			const auto priority = (layer == 0u)
+				? playfield::TileAnimationPriority::Background
+				: ((layer + 1u == layer_count)
+					? playfield::TileAnimationPriority::Foreground
+					: playfield::TileAnimationPriority::Decor);
+			m_layer_bindings[m_layer_binding_count++] = playfield::TileLayerBinding {
+				layer, playfield::TileLayerMode::AnimatedOverlay, false,
+				static_cast<eng::u8>(priority)};
+		}
+		m_level.configure_layers(eng::Span<const playfield::TileLayerBinding> {
+			m_layer_bindings, m_layer_binding_count});
 
 		scene_cfg.viewport_w = kViewportW;
 		scene_cfg.viewport_h = kViewportH;
@@ -627,10 +645,7 @@ struct DemoGame {
 		if (m_stop_count == 0u) return 0xFFu;
 		const eng::u8 current = static_cast<eng::u8>(
 			(m_stop_index + m_stop_count - 1u) % m_stop_count);
-		if (current == 0u) return 2u;
-		if (current == 1u) return 1u;
-		if (current == 2u) return 0u;
-		return 0xFFu;
+		return m_stops[current].layer;
 	}
 
 	/// Política de presupuesto: durante el scroll no se parchea el bitmap (el
@@ -642,16 +657,15 @@ struct DemoGame {
 		(void)paused;
 		return;
 #else
-		animator.set_layer_animation_enabled(0u, false);
-		animator.set_layer_animation_enabled(1u, false);
-		animator.set_layer_animation_enabled(2u, false);
+		for (eng::u8 layer = 0u; layer < animator.layer_count(); ++layer) {
+			animator.set_layer_animation_enabled(layer, false);
+		}
 		if (paused) {
-			// Cada parada anima su capa protagonista. La fogata (2) va como BOB
-			// y no entra en este parche; habilitar agua y flores a la vez hacía
-			// que el presupuesto de jobs se repartiera y algunas flores no se
-			// refrescaran nunca.
+			// Cada parada anima la capa que le corresponde, sea cual sea el
+			// mapa importado. La fogata/objeto fusionado va como BOB y no entra
+			// en este parche de tiles.
 			const eng::u8 focus = focused_layer();
-			if (focus < 2u) animator.set_layer_animation_enabled(focus, true);
+			if (focus < animator.layer_count()) animator.set_layer_animation_enabled(focus, true);
 		}
 #if defined(DEMO_DISABLE_LAYER)
 		animator.set_layer_animation_enabled(DEMO_DISABLE_LAYER, false);
