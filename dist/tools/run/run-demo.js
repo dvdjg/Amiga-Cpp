@@ -1342,6 +1342,16 @@ const mouseClickAt = (() => {
     }
     return { x: parts[0], y: parts[1] };
 })();
+const mouseDragAtText = argValue('--mouse-drag-at', '');
+const mouseDragAt = (() => {
+    if (mouseDragAtText === '')
+        return null;
+    const parts = mouseDragAtText.split(',').map((value) => parseInt(value.trim(), 10));
+    if (parts.length !== 2 || !Number.isInteger(parts[0]) || !Number.isInteger(parts[1])) {
+        throw new Error('--mouse-drag-at requiere dX,dY (enteros; pueden ser negativos).');
+    }
+    return { x: parts[0], y: parts[1] };
+})();
 const stopEmulator = !hasArg('--keep-running');
 const protectSpecs = parseProtectSpecs();
 const outputDir = configId
@@ -1781,6 +1791,18 @@ try {
             relative: { dx: mouseClickAt.x, dy: mouseClickAt.y },
             button: mouseButton,
             clicked: true,
+        };
+    }
+    if (mouseDragAt) {
+        console.log(`[run-demo] injecting relative mouse drag at (+${mouseDragAt.x},+${mouseDragAt.y})`);
+        await protocol.sendMonitorCommand(`input mouse button ${mouseButton} 1`, 5000);
+        await protocol.sendMonitorCommand(`input mouse move ${mouseDragAt.x} ${mouseDragAt.y}`, 5000);
+        await sleep(Math.max(0, parseInt(argValue('--mouse-move-ms', '150'), 10)));
+        await protocol.sendMonitorCommand(`input mouse button ${mouseButton} 0`, 5000);
+        report.mouse = {
+            relative: { dx: mouseDragAt.x, dy: mouseDragAt.y },
+            button: mouseButton,
+            dragged: true,
         };
     }
     // WinUAE-DBG v2.1: leer el periférico de depuración **tras inyectar la entrada**

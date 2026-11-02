@@ -260,9 +260,9 @@ struct DemoGame {
 	eng::u16 m_patch_jobs = 0u;
 
 	// Save-under por celda viva (fondo real bajo cada overlay). Vive en la
-	// escena/demo, no en el playfield; 96 cubre el máximo visible de la visita
-	// (~91 celdas en la parada de la fogata). Dos arenas: 96 × 192 B = 18 KB
-	// para celdas de tile y 8 × 1,5 KB = 12 KB para sprites fusionados de hasta 8 celdas.
+	// escena/demo, no en el playfield; 96 cubre el máximo visible de la visita.
+	// Dos arenas: 96 × 192 B = 18 KB para celdas de tile y 8 × 1,5 KB = 12 KB
+	// para sprites fusionados de hasta 8 celdas.
 	eng::graphics::MapCellSaveCacheSet<96u, 8u> m_cell_save {};
 	// La fogata se pinta como BOB opaco durante el scroll: cada frame se
 	// precompone una vez con el fondo estático de su celda y se copia con un
@@ -324,26 +324,61 @@ struct DemoGame {
 		return static_cast<eng::s16>(value);
 	}
 
-	/// Cámara centrada en la primera celda de una capa viva. Sirve para llevar
-	/// la visita a una zona real de flores, agua o fogata sin conocer sus
-	/// coordenadas en el código: las celdas vienen del cook-plan. Centrar el
-	/// bounding box podía caer en terreno sin overlay (el agua se reparte en
-	/// dos clusters separados).
+	/// Cámara centrada en el cluster visible más denso de una capa viva. El
+	/// bounding box global puede caer en una zona vacía (el agua se reparte en
+	/// varios clusters), así que se elige la celda que ve más celdas de su capa
+	/// dentro de una ventana del tamaño del viewport. Es genérico para cualquier
+	/// mapa: solo usa las celdas y el wrap declarados por el animador.
 	bool camera_for_layer(eng::u8 layer, eng::s16& x, eng::s16& y) const {
-		eng::s32 min_x = 32767, min_y = 32767, max_x = -1, max_y = -1;
+		const playfield::TileAnimationLayerView& view = animator.layer(layer);
+		const eng::s32 wrap_w = view.wrap_x != 0u
+			? static_cast<eng::s32>(view.wrap_x) : static_cast<eng::s32>(view.width);
+		const eng::s32 wrap_h = view.wrap_y != 0u
+			? static_cast<eng::s32>(view.wrap_y) : static_cast<eng::s32>(view.height);
+		if (wrap_w <= 0 || wrap_h <= 0) return false;
+		const eng::s32 half_w = static_cast<eng::s32>(kViewportW / kTile) / 2;
+		const eng::s32 half_h = static_cast<eng::s32>(kFieldH / kTile) / 2;
+		eng::u16 best_score = 0u;
+		eng::s32 best_x = 0, best_y = 0;
 		for (eng::u16 i = 0u; i < animator.cell_count(); ++i) {
-			const playfield::TileAnimationCellView& cell = animator.cell(i);
-			if (cell.layer != layer) continue;
-			if (min_x > cell.x) min_x = cell.x;
-			if (min_y > cell.y) min_y = cell.y;
-			if (max_x < cell.x) max_x = cell.x;
-			if (max_y < cell.y) max_y = cell.y;
+			const playfield::TileAnimationCellView& center = animator.cell(i);
+			if (center.layer != layer) continue;
+			eng::u16 score = 0u;
+			for (eng::u16 j = 0u; j < animator.cell_count(); ++j) {
+				const playfield::TileAnimationCellView& cell = animator.cell(j);
+				if (cell.layer != layer) continue;
+				eng::s32 dx = static_cast<eng::s32>(cell.x) - static_cast<eng::s32>(center.x);
+				eng::s32 dy = static_cast<eng::s32>(cell.y) - static_cast<eng::s32>(center.y);
+				if (dx < 0) dx = -dx;
+				if (dy < 0) dy = -dy;
+				if (view.wrap_x != 0u && dx > wrap_w / 2) dx = wrap_w - dx;
+				if (view.wrap_y != 0u && dy > wrap_h / 2) dy = wrap_h - dy;
+				if (dx <= half_w && dy <= half_h) ++score;
+			}
+			if (score > best_score ||
+			    (score == best_score && center.x < best_x) ||
+			    (score == best_score && center.x == best_x &&
+			     center.y < best_y)) {
+				best_score = score;
+				best_x = static_cast<eng::s32>(center.x);
+				best_y = static_cast<eng::s32>(center.y);
+			}
 		}
-		if (max_x < min_x) return false;
-		const eng::s32 center_x = ((min_x + max_x + 1) * static_cast<eng::s32>(kTile)) / 2;
-		const eng::s32 center_y = ((min_y + max_y + 1) * static_cast<eng::s32>(kTile)) / 2;
-		x = wrap_camera(center_x - static_cast<eng::s32>(kViewportW) / 2, kMapW);
-		y = wrap_camera(center_y - static_cast<eng::s32>(kFieldH) / 2, kMapH);
+		if (best_score == 0u) return false;
+		const eng::s32 center_x = best_x * static_cast<eng::s32>(kTile) +
+					 static_cast<eng::s32>(kTile) / 2;
+		const eng::s32 center_y = best_y * static_cast<eng::s32>(kTile) +
+					 static_cast<eng::s32>(kTile) / 2;
+		const eng::s32 max_x = static_cast<eng::s32>(kMapW) - static_cast<eng::s32>(kViewportW);
+		const eng::s32 max_y = static_cast<eng::s32>(kMapH) - static_cast<eng::s32>(kFieldH);
+		eng::s32 cam_x = center_x - static_cast<eng::s32>(kViewportW) / 2;
+		eng::s32 cam_y = center_y - static_cast<eng::s32>(kFieldH) / 2;
+		if (cam_x < 0) cam_x = 0;
+		if (cam_x > max_x) cam_x = max_x;
+		if (cam_y < 0) cam_y = 0;
+		if (cam_y > max_y) cam_y = max_y;
+		x = static_cast<eng::s16>(cam_x);
+		y = static_cast<eng::s16>(cam_y);
 		return true;
 	}
 
@@ -363,8 +398,17 @@ struct DemoGame {
 		m_stops[m_stop_count++] = CameraStop {x, y, layer};
 	}
 
-	/// Paradas: fogata (inicio), agua, flores, esquinas y centro del mapa. La
-	/// cámara recorre todo el lienzo en una vuelta y vuelve a la fogata.
+	[[nodiscard]] static constexpr bool is_cover_layer(eng::u8 layer) noexcept {
+#if defined(TILED_ANIM_COVER_LAYER) && (TILED_ANIM_COVER_LAYER != 0xffffu)
+		return layer == static_cast<eng::u8>(TILED_ANIM_COVER_LAYER);
+#else
+		(void)layer;
+		return false;
+#endif
+	}
+
+	/// Paradas derivadas del mapa: cada capa viva, esquinas y centro. La cámara
+	/// recorre todo el lienzo en una vuelta y vuelve a la primera parada.
 	void build_tour() {
 		m_stop_count = 0u;
 		eng::s16 x = 0, y = 0;
@@ -372,9 +416,7 @@ struct DemoGame {
 		add_stop(kDebugCamX, kDebugCamY); // diagnóstico: una sola celda visible
 #endif
 		for (eng::u8 layer = 0u; layer < animator.layer_count(); ++layer) {
-#if defined(TILED_ANIM_COVER_LAYER) && (TILED_ANIM_COVER_LAYER != 0xffffu)
-			if (layer == static_cast<eng::u8>(TILED_ANIM_COVER_LAYER)) continue;
-#endif
+			if (is_cover_layer(layer)) continue;
 			if (camera_for_layer(layer, x, y)) add_stop(x, y, layer);
 		}
 		add_stop(0, 0);
@@ -479,9 +521,10 @@ struct DemoGame {
 		}
 #if defined(DEMO_NO_LIVE)
 		m_fire_group = 0xffffu;
-#else
-		animator.set_layer_animation_enabled(2u, false);
 #endif
+		if (fire_layer() < animator.layer_count()) {
+			animator.set_layer_animation_enabled(fire_layer(), false);
+		}
 
 #if defined(DEMO_DEBUG_ONE_CELL)
 		animator.set_test_cell(kDebugCell);
@@ -636,16 +679,34 @@ struct DemoGame {
 		eng::debug::mark_ready(g_eng_run_status, kReadyDetail);
 	}
 
-	/// Periodo de parche en parada (la fogata cambia cada 5 ticks).
-	static constexpr eng::u8 kScrollPatchPeriod = 5u;
+	/// Tope de jobs del parche por frame para una capa densa (agua: 155 celdas).
+	/// Con 2 se mantiene el presupuesto de un campo a 50 Hz; el resto de grupos
+	/// queda diferido y el cursor round-robin los recupera en frames posteriores.
+	static constexpr eng::u16 kPausePatchJobs = 2u;
 
-	/// Capa protagonista de la parada actual: 0=fogata, 1=agua, 2=flores.
-	/// En las demás paradas no se anima ninguna; durante el scroll tampoco.
+	/// Capa protagonista de la parada actual. El presupuesto de un solo campo
+	/// no permite animar a la vez todas las capas del mapa; cada parada anima la
+	/// capa que le corresponde y la visita cubre todas las capas vivas.
 	[[nodiscard]] eng::u8 focused_layer() const noexcept {
-		if (m_stop_count == 0u) return 0xFFu;
+		if (m_stop_count == 0u) return 0xffu;
 		const eng::u8 current = static_cast<eng::u8>(
 			(m_stop_index + m_stop_count - 1u) % m_stop_count);
 		return m_stops[current].layer;
+	}
+
+	[[nodiscard]] eng::u8 fire_layer() const noexcept {
+		return m_fire_group == 0xffffu ? 0xffu : animator.group_layer(m_fire_group);
+	}
+
+	/// Celdas del bake que pertenecen a la capa protagonista. Se usa para elegir
+	/// un presupuesto de parche conservador cuando la capa tiene muchas celdas.
+	[[nodiscard]] eng::u16 focused_cell_count() const noexcept {
+		const eng::u8 focus = focused_layer();
+		eng::u16 count = 0u;
+		for (eng::u16 i = 0u; i < animator.cell_count(); ++i) {
+			if (animator.cell(i).layer == focus) ++count;
+		}
+		return count;
 	}
 
 	/// Política de presupuesto: durante el scroll no se parchea el bitmap (el
@@ -661,11 +722,11 @@ struct DemoGame {
 			animator.set_layer_animation_enabled(layer, false);
 		}
 		if (paused) {
-			// Cada parada anima la capa que le corresponde, sea cual sea el
-			// mapa importado. La fogata/objeto fusionado va como BOB y no entra
-			// en este parche de tiles.
 			const eng::u8 focus = focused_layer();
-			if (focus < animator.layer_count()) animator.set_layer_animation_enabled(focus, true);
+			if (focus < animator.layer_count() && !is_cover_layer(focus) &&
+			    focus != fire_layer()) {
+				animator.set_layer_animation_enabled(focus, true);
+			}
 		}
 #if defined(DEMO_DISABLE_LAYER)
 		animator.set_layer_animation_enabled(DEMO_DISABLE_LAYER, false);
@@ -673,17 +734,16 @@ struct DemoGame {
 #endif
 	}
 
-	/// Localiza el grupo de la fogata (capa 2, mayor que un tile) y prepara su
-	/// save-under. El grupo se pinta como BOB, fuera del parche de tiles.
+	/// Localiza el primer grupo mayor que un tile (objeto fusionado en el bake)
+	/// y prepara su BOB. No depende de una capa ni de un índice concretos.
 	bool setup_fire_bob(eng::amiga::AmigaBackend& backend) {
 		for (eng::u16 g = 0u; g < animator.group_count(); ++g) {
-			if (animator.group_layer(g) != 2u) continue;
 			if (animator.group_pixel_width(g) <= animator.tile() ||
 			    animator.group_pixel_height(g) <= animator.tile()) continue;
 			m_fire_group = g;
 			break;
 		}
-		if (m_fire_group == 0xffffu) return false;
+		if (m_fire_group == 0xffffu) return true;
 		const playfield::TileAnimationGroupView& grp = animator.group(m_fire_group);
 		if (grp.first_cell >= animator.cell_count()) return false;
 		const playfield::TileAnimationCellView& cell = animator.cell(grp.first_cell);
@@ -807,9 +867,9 @@ struct DemoGame {
 	/// Copia el frame actual del BOB opaco de la fogata en el plan del pase.
 	bool draw_fire(eng::graphics::FramePlan& frame_plan) {
 		if (m_fire_group == 0xffffu) return true;
-		// En paradas de agua/flores/recorrido el presupuesto va al parche; la
-		// fogata conserva su último frame. En scroll y en su parada sí anima.
-		if (m_tour_paused && focused_layer() != 2u) return true;
+		// El presupuesto de la parada va a su capa; la fogata conserva el frame
+		// en paradas ajenas y se anima en scroll y en la suya.
+		if (m_tour_paused && focused_layer() != fire_layer()) return true;
 		eng::u16 tx = 0u, ry = 0u;
 		if (!fire_target(tx, ry)) return true;
 		const auto context = scene.sprite_context();
@@ -957,7 +1017,9 @@ struct DemoGame {
 		// suma). Las celdas de silueta fija (agua) cuestan un blit. Con 6 el
 		// grupo de 4 no cabe nunca y `pass_deferred` no termina; con 12 medido
 		// peor: más jobs por frame suben el pico sin reducir el trabajo total.
-		frame_plan.set_blit_budget_limits({16384, 65536, static_cast<eng::u16>(m_tour_paused ? 32u : 2u), static_cast<eng::u16>(m_tour_paused ? 32u : 2u)});
+		const eng::u16 patch_jobs = m_tour_paused
+			? (focused_cell_count() > 100u ? kPausePatchJobs : 4u) : 2u;
+		frame_plan.set_blit_budget_limits({16384, 65536, patch_jobs, patch_jobs});
 		// La fogata (BOB) se captura y pinta cada frame; el parche de tiles solo
 		// actúa en parada. El límite 12 deja sitio a sus 2-3 jobs.
 		if (!draw_fire(frame_plan)) {
@@ -967,8 +1029,7 @@ struct DemoGame {
 		}
 		// Parche solo en parada: durante el scroll los picos del parche rompen la
 		// cadencia (43-47 fps) y compiten con el haz en buffer único.
-		const bool patch_now = m_tour_paused &&
-			((m_frame_index % kScrollPatchPeriod) == 0u);
+		const bool patch_now = m_tour_paused;
 		if (patch_now) {
 			++m_patch_attempts;
 #if defined(DEMO_BLIT_STATS) || defined(ENG_METRICS)

@@ -206,7 +206,17 @@ await p.continue();
 // espera explícitamente más abajo, así que esta espera solo separa carga de medición.
 await sleep(10000);
 
-const st = await sideChannelCommand('state', SIDE_PORT, 5000);
+let st = null;
+for (let attempt = 1; attempt <= 8; ++attempt) {
+  st = await sideChannelCommand('state', SIDE_PORT, 5000);
+  if (st?.ok && st.reply?.sections) break;
+  await sleep(500);
+}
+if (!st?.ok || !st.reply?.sections) {
+  console.error('[fps] el canal lateral no devolvio secciones runtime', st?.error ?? st?.raw ?? '');
+  await conn.disconnect(true);
+  process.exit(1);
+}
 const linked = findMapSymbol('g_eng_run_status');
 const magicAddr = linked !== null ? await resolveRunStatusAddr(linked, mapSections(), st.reply.sections) : null;
 console.log('[fps] map=' + MAP + ' linked=' + (linked ?? 'null') + ' runtime=0x' + (magicAddr ?? 0).toString(16));

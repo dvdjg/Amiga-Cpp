@@ -11,7 +11,7 @@
 #                                 `render` del canal lateral; `cop:l0-l1` ciega el Copper solo en
 #                                 ese rango de lineas
 #       [--mouse-from X1,Y1
-#       --mouse-to X2,Y2] [--mouse-click] [--mouse-click-at dX,dY] [--screenshot ruta]
+#       --mouse-to X2,Y2] [--mouse-click] [--mouse-click-at dX,dY] [--mouse-drag-at dX,dY] [--screenshot ruta]
 #       [--protect target,block|set:0xVALUE,size] ...
 #       [--watchdog] [--watchdog-address 0xADDR] [--watchdog-timeout-frames N]
 #       [--watchdog-mode latch|pause] [--hard-timeout-ms N]

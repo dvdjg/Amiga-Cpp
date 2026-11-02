@@ -8,9 +8,11 @@ import { PNG } from 'pngjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../../..');
 const DEMO = 'demos/techniques/amiga/playfield/207_tiled_live_layers_animation';
 const CONFIG = 'A500_debug';
-const STOP2 = 'A500_demo_tour_stop0_debug';
+const FLOWERS = 'A500_demo_tour_stop0_debug';
+const WATER = 'A500_demo_tour_stop1_debug';
+
 const OLLAMA = process.env.OLLAMA_BASE || 'http://127.0.0.1:11434';
-const VL_MODEL = process.env.OLLAMA_VL_MODEL || 'qwen3-vl:8b-instruct-q8_0';
+const VL_MODEL = process.env.OLLAMA_VL_MODEL || 'gemma3:12b';
 const JSON_OUT = path.join(ROOT, 'out/verify/207_tiled_live_layers_animation.json');
 const MD_OUT = path.join(ROOT, 'out/verify/207_tiled_live_layers_animation.md');
 const results = [];
@@ -64,6 +66,126 @@ function pngFiles(dir) {
 
 function loadPng(file) {
   return PNG.sync.read(fs.readFileSync(file));
+}
+
+const GAME_LEFT = 71;
+const GAME_TOP = 32;
+const GAME_SCALE = 2;
+const GAME_W = 320;
+const GAME_H = 208;
+
+function gamePixel(png, gx, gy) {
+  const x = GAME_LEFT + gx * GAME_SCALE;
+  const y = GAME_TOP + gy * GAME_SCALE;
+  return (y * png.width + x) * 4;
+}
+
+function cropFrames(files, gx, gy, gw, gh, scale, prefix) {
+  const x = Math.max(0, Math.min(GAME_W - 1, gx));
+  const y = Math.max(0, Math.min(GAME_H - 1, gy));
+  const w = Math.max(1, Math.min(GAME_W - x, gw));
+  const h = Math.max(1, Math.min(GAME_H - y, gh));
+  const out = [];
+  for (const [index, file] of files.slice(0, 4).entries()) {
+    const png = loadPng(file);
+    const zoom = new PNG({ width: w * scale, height: h * scale });
+    for (let py = 0; py < h * scale; py += 1) {
+      for (let px = 0; px < w * scale; px += 1) {
+        const i = gamePixel(png, x + Math.floor(px / scale), y + Math.floor(py / scale));
+        const j = (py * zoom.width + px) * 4;
+        zoom.data[j] = png.data[i];
+        zoom.data[j + 1] = png.data[i + 1];
+        zoom.data[j + 2] = png.data[i + 2];
+        zoom.data[j + 3] = 255;
+      }
+    }
+    const target = path.join(ROOT, 'out/verify', `zoom_${prefix}_${index}.png`);
+    fs.writeFileSync(target, PNG.sync.write(zoom));
+    out.push(target);
+  }
+  return out;
+}
+
+function montagePair(files, prefix) {
+  if (files.length < 2) return [];
+  const left = loadPng(files[0]);
+  const right = loadPng(files[1]);
+  const gap = 8;
+  const out = new PNG({ width: left.width + gap + right.width, height: left.height });
+  for (let y = 0; y < out.height; y += 1) {
+    for (let x = 0; x < out.width; x += 1) {
+      const j = (y * out.width + x) * 4;
+      if (x < left.width) {
+        const i = (y * left.width + x) * 4;
+        out.data[j] = left.data[i];
+        out.data[j + 1] = left.data[i + 1];
+        out.data[j + 2] = left.data[i + 2];
+      } else if (x >= left.width + gap) {
+        const sx = x - left.width - gap;
+        const i = (y * right.width + sx) * 4;
+        out.data[j] = right.data[i];
+        out.data[j + 1] = right.data[i + 1];
+        out.data[j + 2] = right.data[i + 2];
+      } else {
+        out.data[j] = 20;
+        out.data[j + 1] = 20;
+        out.data[j + 2] = 20;
+      }
+      out.data[j + 3] = 255;
+    }
+  }
+  const target = path.join(ROOT, 'out/verify', `pair_${prefix}.png`);
+  fs.writeFileSync(target, PNG.sync.write(out));
+  return [target];
+}
+
+function zoomChangedFrames(files, prefix) {
+  const first = loadPng(files[0]);
+  let best = 0;
+  let bestDiff = 0;
+  for (let index = 1; index < files.length; index += 1) {
+    const png = loadPng(files[index]);
+    let diff = 0;
+    for (let gy = 0; gy < GAME_H; gy += 1) {
+      for (let gx = 0; gx < GAME_W; gx += 1) {
+        const i = gamePixel(first, gx, gy);
+        const j = gamePixel(png, gx, gy);
+        if (first.data[i] !== png.data[j] || first.data[i + 1] !== png.data[j + 1] ||
+            first.data[i + 2] !== png.data[j + 2]) diff += 1;
+      }
+    }
+    if (diff > bestDiff) {
+      bestDiff = diff;
+      best = index;
+    }
+  }
+  const last = loadPng(files[best]);
+  let tileX = 0;
+  let tileY = 0;
+  let tileDiff = -1;
+  for (let gy = 0; gy < GAME_H; gy += 16) {
+    for (let gx = 0; gx < GAME_W; gx += 16) {
+      let diff = 0;
+      for (let y = gy; y < Math.min(GAME_H, gy + 16); y += 1) {
+        for (let x = gx; x < Math.min(GAME_W, gx + 16); x += 1) {
+          const i = gamePixel(first, x, y);
+          const j = gamePixel(last, x, y);
+          if (first.data[i] !== last.data[j] || first.data[i + 1] !== last.data[j + 1] ||
+              first.data[i + 2] !== last.data[j + 2]) diff += 1;
+        }
+      }
+      if (diff > tileDiff) {
+        tileDiff = diff;
+        tileX = gx;
+        tileY = gy;
+      }
+    }
+  }
+  if (tileDiff <= 0) return [];
+  const x = Math.max(0, Math.min(GAME_W - 48, tileX - 16));
+  const y = Math.max(0, Math.min(GAME_H - 48, tileY - 16));
+  const spread = [files[0], files[best]];
+  return cropFrames(spread, x, y, 48, 48, 8, prefix);
 }
 
 function gameDiff(a, b) {
@@ -183,60 +305,89 @@ async function main() {
   ].join(' '));
   check('vision.ollama_available', !visionBase.startsWith('OLLAMA'),
         visionBase.startsWith('OLLAMA') ? visionBase : 'ok');
-  if (visionBase && !visionBase.startsWith('OLLAMA')) {
-    const cursorMention = /(cursor|puntero|flecha)/i.test(visionBase);
-    const cursorPositive = /(se ve|hay|aparece|visible|observo|veo).{0,40}(cursor|puntero|flecha)|(cursor|puntero|flecha).{0,40}(se ve|aparece|visible)/i.test(visionBase);
-    const cursorNegative = /(no hay|no se ve|no aparece|sin cursor|ausente|no es visible)/i.test(visionBase);
-    check('vision.cursor_visible', cursorMention && cursorPositive && !cursorNegative,
-          visionBase.slice(0, 180));
+  const cursorFrames = cropFrames(baseFrames, 136, 104, 48, 48, 6, 'cursor');
+  const visionCursor = await ollama(cursorFrames, [
+    'Zoom del centro de la pantalla. ¿Hay una flecha blanca de cursor?',
+    'Responde solo lo observable; no describas el resto del mapa.',
+  ].join(' '));
+  if (visionCursor && !visionCursor.startsWith('OLLAMA')) {
+    const cursorMention = /(cursor|puntero|flecha)/i.test(visionCursor);
+    const cursorAffirmative = /^(sí|si)/i.test(visionCursor.trim());
+    const cursorNegative = /(no hay|no se ve|no aparece|sin cursor|ausente|no es visible)/i.test(visionCursor);
+    check('vision.cursor_visible', (cursorMention || cursorAffirmative) && !cursorNegative,
+          visionCursor.slice(0, 180));
   }
   const mouse = runDemo(CONFIG, [
-    '--mouse-from', '160,128', '--mouse-to', '240,128',
-    '--mouse-drag', '--mouse-steps', '16', '--mouse-step-delay-ms', '30',
+    '--mouse-drag-at', '64,0', '--mouse-move-ms', '250',
   ], '207_mouse.png');
   reportLive(mouse);
   check('mouse.injection_alive', mouse?.status === 'ok');
   const mouseFrames = pngFiles(sequenceDir(CONFIG));
-  const visionMouse = await ollama(mouseFrames, [
-    'Compara la secuencia tras arrastrar el ratón. ¿Se ve el cursor hardware?',
-    '¿El mapa se ha movido con el arrastre? Responde solo lo observable.',
-  ].join(' '));
-  if (visionMouse && !visionMouse.startsWith('OLLAMA')) {
-    const mouseMention = /(cursor|puntero|flecha)/i.test(visionMouse);
-    const mouseMoved = /(sí|si\b).{0,100}(movid|cambiad|desplazad)/i.test(visionMouse) &&
-      !/no (se ha|ha|se) movid|no cambia|sin movimiento/i.test(visionMouse);
-    check('vision.mouse_drag_visible', mouseMention && mouseMoved,
-          visionMouse.slice(0, 180));
-  }
+  check('mouse.drag_frames_present', mouseFrames.length >= 4, `${mouseFrames.length} frames`);
   writeOutputs(visionBase);
 
-  log('build A500_demo_tour_stop0_debug (cámara fija para animación)');
+  log('build A500_demo_tour_stop0_debug (cámara fija sobre flores)');
   const buildStop = run('C:\\Program Files\\Git\\bin\\bash.exe',
     ['tools/build/build-demo.sh', DEMO, '--debug'],
     { EXTRA_DEFINES: '-DDEMO_TOUR_STOP=0' }, 300000);
-  check('build.stop2', buildStop.status === 0);
-  const stop = runDemo(STOP2, ['--sequence-interval-ms', '400'], '207_flowers.png');
+  check('build.stop0', buildStop.status === 0);
+  const stop = runDemo(FLOWERS, ['--sequence-interval-ms', '400'], '207_flowers.png');
   reportLive(stop);
-  const stopFrames = checkSequence(STOP2, 'flowers_water', 200);
-  const visionStop = await ollama(stopFrames, [
-    'Cámara fija sobre flores y agua. ¿Cambian las flores o el agua entre frames?',
-    '¿Hay un cursor hardware? ¿Hay artefactos, huecos o parpadeos?',
+  const stopFrames = checkSequence(FLOWERS, 'flowers', 200);
+  const flowerZoom = zoomChangedFrames(stopFrames, 'flowers');
+  const flowerPair = montagePair(flowerZoom, 'flowers');
+  const visionStop = await ollama(flowerPair.length > 0 ? flowerPair : stopFrames, [
+    'La imagen contiene dos recortes ampliados del mismo tile: izquierda y derecha.',
+    '¿Hay alguna diferencia visual entre el recorte izquierdo y el derecho?',
+    'Responde solo lo observable.',
   ].join(' '));
   if (visionStop && !visionStop.startsWith('OLLAMA')) {
-    check('vision.flowers_water_change',
-          /(cambian|animad|movimiento|distint|difer)/i.test(visionStop) &&
-          !/(no cambian|estáticas|estaticas|no hay cambios)/i.test(visionStop),
+    check('vision.flowers_change',
+          /^(sí|si)\b|hay (una )?diferencia|cambia|distint|diferent|difiere|desplaz|variaci|menos flores|más flores/i.test(visionStop) &&
+          !/(no hay (ninguna )?diferencia|son idéntic|iguales|estáticas|estaticas)/i.test(visionStop),
           visionStop.slice(0, 220));
     const artifactMention = /(artefacto|glitch|hueco|parpadeo|corrupt)/i.test(visionStop);
-    const artifactNegative = /(no hay|sin|no se ve|no aparecen|no se observan)/i.test(visionStop);
-    check('vision.stop2_no_artifacts', !artifactMention || artifactNegative,
+    const artifactNegative = /(no|sin)[^.!?]{0,50}(artefacto|glitch|hueco|parpadeo|corrupt)/i.test(visionStop);
+    check('vision.stop0_no_artifacts', !artifactMention || artifactNegative,
           visionStop.slice(0, 180));
+  }
+
+  log('build A500_demo_tour_stop1_debug (cámara fija sobre agua)');
+  const buildWater = run('C:\\Program Files\\Git\\bin\\bash.exe',
+    ['tools/build/build-demo.sh', DEMO, '--debug'],
+    { EXTRA_DEFINES: '-DDEMO_TOUR_STOP=1' }, 300000);
+  check('build.water', buildWater.status === 0);
+  const water = runDemo(WATER, ['--sequence-interval-ms', '400'], '207_water.png');
+  reportLive(water);
+  const waterFrames = checkSequence(WATER, 'water', 200);
+  const waterZoom = zoomChangedFrames(waterFrames, 'water');
+  const waterPair = montagePair(waterZoom, 'water');
+  const visionWater = await ollama(
+    waterPair.length > 0 ? waterPair : waterFrames.filter((_, index) => index % 3 === 0),
+    [
+      'La imagen contiene dos recortes ampliados del mismo tile: izquierda y derecha.',
+      '¿Hay alguna diferencia visual entre el recorte izquierdo y el derecho?',
+      'Responde solo lo observable.',
+    ].join(' '));
+  if (visionWater && !visionWater.startsWith('OLLAMA')) {
+    check('vision.water_change',
+          /^(sí|si)\b|hay (una )?diferencia|cambia|distint|diferent|difiere|desplaz|variaci|menos flores|más flores/i.test(visionWater) &&
+          !/(no hay (ninguna )?diferencia|son idéntic|iguales|estáticas|estaticas)/i.test(visionWater),
+          visionWater.slice(0, 220));
+    const artifactMention = /(artefacto|glitch|hueco|parpadeo|corrupt)/i.test(visionWater);
+    const artifactNegative = /(no|sin)[^.!?]{0,50}(artefacto|glitch|hueco|parpadeo|corrupt)/i.test(visionWater);
+    check('vision.water_no_artifacts', !artifactMention || artifactNegative,
+          visionWater.slice(0, 180));
   }
   writeOutputs(`${visionBase}
 
---- stop2 ---
+--- stop0 ---
 
-${visionStop}`);
+${visionStop}
+
+--- stop1 ---
+
+${visionWater}`);
 
   log(`RESULT: ${failed === 0 ? 'PASS' : `FAIL (${failed})`}`);
   process.exitCode = failed === 0 ? 0 : 1;

@@ -1,8 +1,8 @@
 # 207 - Beginning Fields con capas vivas animadas
 
-> **Estado vigente 2026-10-31:** visita completa **49,51 fps** con `LevelPresenter` externo + `LevelFramePass`; 143.290 ciclos/frame y 1,010 campos. La fogata se precompone como BOB opaco y se anima también durante el scroll; agua y flores se recuperan juntas en cada parada con presupuesto 3. El scroll puro mide **49,94 fps**. Las cifras 39,90/44,09 de las secciones siguientes son históricas.
+> **Estado vigente:** la fogata se precompone como BOB opaco y se anima también durante el scroll; en cada parada se anima la capa viva protagonista con presupuesto de 2 jobs por frame (capa densa) o 4 (capa ligera). La cámara elige el cluster visible más denso de cada capa. **Medición actual `A500_debug` (`measure-fps`):** parada de flores **49,43 fps**, parada de agua **46,14 fps**, visita completa **41,05 fps** (peor ventana 34,44; incluye cursor y transiciones). Las cifras de las secciones siguientes son históricas y se conservan como referencia de las campañas de optimización.
 
-Demo T5: la base se cuece sin las celdas de `Flowers`, `Water` y `Object Layer 1`. Agua y flores se parchean por Blitter en las paradas; la fogata se precompone como BOB opaco para animarse también durante el scroll. La cámara recorre todo el mapa con paradas de 3 s. El contrato completo está en [`TILED_COOK_PLAN.md`](../../../../../docs/engine/architecture/TILED_COOK_PLAN.md).
+Demo T5: la base se cuece sin las celdas de `Flowers`, `Water` y `Object Layer 1`. La capa viva de cada parada se parchea por Blitter; la fogata se precompone como BOB opaco para animarse también durante el scroll. La cámara recorre todo el mapa con paradas de 3 s. El contrato completo está en [`TILED_COOK_PLAN.md`](../../../../../docs/engine/architecture/TILED_COOK_PLAN.md).
 
 ## Controles
 
@@ -13,8 +13,8 @@ Demo T5: la base se cuece sin las celdas de `Flowers`, `Water` y `Object Layer 1
 
 - Cook-plan validado: `Ground` es la base cocida; `Flowers`, `Water` y la fogata se emiten como overlays animados. `Road`, `Shadows`, `Object Shadows` y `RockSlopes_Auto` siguen cocidos por encima de las flores; el validador lo declara como aviso, no como error.
 - **Ninguna celda animada visible queda congelada.** Las 61 celdas de `Flowers` y las 155 de `Water` se animan. Cuando un **objeto opaco** de una capa superior (la banca junto a la fogata) cubre píxeles de una celda viva, el cooker emite una **capa de cobertura** con esos píxeles; el runtime la reestampa justo después de repintar la celda, así que el objeto sigue por encima del overlay. Las **sombras** cuentan para decidir si la celda se cuece (si la tapan casi entera, se conserva la sombra horneada) pero **no se reestampan**: reestampar el sprite de la sombra la convertía en un bloque sólido (la cuña oscura junto al tocón). El solape de borde ≤2 px se tolera. Las 7 celdas que quedan casi totalmente tapadas (<25 % de su silueta visible) se cuecen: su animación no se vería y ahorran celda viva, cobertura y jobs.
-- La visita empieza centrada en la fogata, pasa por agua y flores, recorre las cuatro esquinas y el centro, y vuelve a la fogata. Durante el desplazamiento la fogata se mueve y anima como BOB opaco; en cada parada de 3 s se recuperan **agua y flores juntas** mediante el parche de tiles.
-- `TileLayerStack` compone las celdas vivas y `XLimitedPlayfield::patch_animations` redibuja solo los grupos cuyo frame cambia. El overlay se coloca en la **columna de mundo** (`wx`) de su bloque base, no en la columna visible, y la visibilidad se decide con `sx`/`sy`.
+- La visita empieza en el cluster visible más denso de la primera capa, pasa por las demás capas vivas, recorre las cuatro esquinas y el centro, y vuelve al inicio. Durante el desplazamiento la fogata se mueve y anima como BOB opaco; en cada parada de 3 s se recupera **la capa viva protagonista** mediante el parche de tiles.
+- `TileLayerStack` compone las celdas vivas y `XLimitedPlayfield::patch_animations` redibuja solo los grupos cuyo frame cambia. El overlay se coloca en la **columna de mundo** (`wx`, la misma que usa el bloque base) y la visibilidad se decide con `sx`/`sy`.
 - `MapCellSaveCacheSet` guarda el fondo real: arena pequeña de 96 × 192 B (18 KB) para tiles y arena grande de 8 × 1,5 KB (12 KB) para sprites fusionados. Captura una vez, restaura antes del frame nuevo y libera la entrada al salir de la ventana. **El agua no la usa**: sus grupos tienen la misma máscara en todos los frames (`kTileAnimationFlagStableMask`), el cookie-cut conserva el fondo por sí solo y se repinta con un solo blit. Flores y fogata, con máscara variable, mantienen save-under.
 - **Fusión automática**: el cooker detecta clusters rectangulares de celdas contiguas con la misma cadencia y gids de un solo uso, y los emite como **un grupo de un sprite** (la fogata 2×2 pasa a 32×32). El runtime dibuja un blit enmascarado por segmento y un único save-under. La decisión no conoce la fogata: cualquier mapa que cumpla las reglas entra solo.
 - **Visibilidad cacheada**: la posición de una celda viva es fija en el mundo; su visibilidad solo cambia al mover la cámara. `rebuild_anim_visible` construye una tabla `grupo → celdas visibles (celda, target_x, ring_y)` y el parche por frame la reutiliza en vez de recalcular `wx/wy/ring_y` de todas las celdas de cada grupo cambiado.
@@ -30,14 +30,14 @@ El HUNK de la 207 (assets Chip + código + estado) no cabe en un A500 de 512 KB 
 ```bash
 WINUAE_CHIPMEM=2 bash tools/run/run-demo.sh \
   demos/techniques/amiga/playfield/207_tiled_live_layers_animation \
-  --config A500_demo_tour_stop2_debug
+  --config A500_demo_tour_stop0_debug
 ```
 
 Sin ese override el runner falla con `0x20701` (Chip libre insuficiente), no con un fallo de la demo.
 
 ## Cursor reutilizable
 
-- **207 está en la versión estable sin cursor** mientras se valida la integración; `MapCursor`, `SpriteCursor` y `MiniOsCursor` quedan disponibles para la siguiente iteración, pero no se cablean aquí hasta pasar el gate.
+- **207 usa `MapCursor`** en la build normal (canal 6, flecha/mano y terminador DMA). Las builds `DEMO_TOUR_STOP` lo desactivan para capturar solo la animación de tiles; `SpriteCursor` y `MiniOsCursor` siguen disponibles como variantes reutilizables.
 - `eng::ui::SpriteCursor` (`engine/include/eng/ui/sprite_cursor.hpp`): cursor manual sobre el `SpriteManager` de cualquier escena; canal configurable (por defecto 6), bitmap DAT/DATB y posición explícita.
 - `eng::ui::MiniOsCursor` (`engine/include/eng/ui/mini_os_cursor.hpp`): modo `MiniOs` (consume `MouseMove`/`MouseButton` de la cola del mini-SO y actualiza la posición) o `Manual` (`set_position` explícito). El mismo cursor sirve para mapas, menús o cualquier juego.
 - `eng::ui::HardwareCursor`/`eng::ui::Pointer` siguen siendo la variante de bajo nivel para la estructura DMA del `App`.
@@ -49,7 +49,7 @@ Sin ese override el runner falla con `0x20701` (Chip libre insuficiente), no con
 bash demos/techniques/amiga/playfield/207_tiled_live_layers_animation/src/verify.sh
 ```
 
-Ejecuta build, app viva, secuencia de frames, cámara fija en flores/agua, inyección de ratón y una segunda lectura semántica con Ollama. Falla si la app se congela, si los frames no avanzan o si el frame-diff de las animaciones no cambia.
+Ejecuta build, app viva, secuencia de frames, cámara fija en flores y en agua, arrastre relativo de ratón (`--mouse-drag-at`) y una segunda lectura semántica con Ollama sobre recortes ampliados de la zona animada. Falla si la app se congela, si los frames no avanzan o si el frame-diff de las animaciones no cambia.
 
 ## Pipeline
 
@@ -84,8 +84,8 @@ La paleta la genera el cooker a partir de la composición completa del mapa (inc
 La política de capas cambió para eliminar el parpadeo y el coste del parche:
 
 - **Scroll:** la fogata es un BOB opaco precompuesto; el scroll mueve sus píxeles con el anillo y solo se reescribe cuando cambia el frame de arte. El scroll puro mide 49,94 fps.
-- **Parada:** se habilitan agua y flores a la vez; el parche reparte 3 jobs por frame y ambas capas recuperan su animación, incluida la 3.ª parada (flores).
-- El parche de la capa protagonista se ejecuta cada 5 frames y el HUD cada 8.
+- **Parada:** se habilita la capa viva de la parada; el parche reparte 2 jobs por frame en capas densas y 4 en ligeras. Las builds `DEMO_TOUR_STOP=0` y `=1` fijan la cámara en flores y agua para verificarlas por separado.
+- El parche de la capa protagonista se ejecuta cada frame (2 jobs en agua, 4 en flores) y el HUD cada 8.
 
 | Caso | fps | Ciclos/frame | Campos/frame |
 |---|---:|---:|---:|
@@ -105,7 +105,7 @@ Medidas con `measure-fps.mjs` sobre `A500_release`, build del árbol de trabajo 
 - Parada de agua (`DEMO_TOUR_STOP=1`): **48,58 fps**, 146.009 ciclos/frame, 1,029 campos/frame.
 - Parada de flores (`DEMO_TOUR_STOP=2`): **48,32 fps**, 146.819 ciclos/frame, 1,035 campos/frame.
 - El objetivo de 50 Hz queda abierto en la fogata y en la peor ventana de la visita (**35,4**); agua y flores están a ~48,5. En la fogata el HUD de régimen lee `W=120.004` y `M=206.970`; el pico sigue siendo la llegada con el redraw completo, no el régimen.
-- **Fogata durante el scroll**: sus frames se precomponen una vez sobre el fondo estático de la celda (incluida la banca) y se dibujan como BOB opaco solo cuando cambia el frame de arte; el scroll mueve el bloque con el anillo. En las paradas, agua y flores se habilitan juntas y el parche reparte 3 jobs/frame; la recuperación de ambas capas se validó con `DEMO_TOUR_STOP=2` y frame-diff.
+- **Fogata durante el scroll**: sus frames se precomponen una vez sobre el fondo estático de la celda (incluida la banca) y se dibujan como BOB opaco solo cuando cambia el frame de arte; el scroll mueve el bloque con el anillo. En las paradas se habilita la capa protagonista y el parche reparte 2 jobs/frame en agua y 4 en flores; la recuperación de flores y agua se valida con `DEMO_TOUR_STOP=0` y `=1` y frame-diff.
 - **Interleaved de un solo blit (experimento)**: el banco mixto (agua planar, flores/fogata/coberturas interleaved) dio 43,48 fps en la fogata y 47,60 en la visita, sin mejora frente al planar (44,09/47,60) y con 32,8 KB más de hoja; el interleaved completo (104 KB) no deja contiguos los 104 KB de pool en el A500 de 512K. Queda como opción explícita `animations.interleaved` en el plan de cocina, por defecto apagada.
 - **Opacidad por frame y clusters**: el campo `opaque_mask` está implementado (frame opaco = copia sin restore), pero en este arte los frames opacos pertenecen a grupos ya opacos; no hay ganancia medible. Los clusters de restore no aplican: el agua es de silueta fija (sin restore) y las flores vivas no son adyacentes.
 
