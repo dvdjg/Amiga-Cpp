@@ -528,8 +528,10 @@ struct DemoGame {
 		scene_cfg.blocks_prebuilt = g_tiled_bank;
 		scene_cfg.blocks_prebuilt_size = g_tiled_bank_size;
 		scene_cfg.palette = g_palette;
+#if !defined(DEMO_NO_CURSOR)
 		scene_cfg.sprite_data_bytes = eng::ui::MapCursor::kDataBytes;
 		scene_cfg.sprites_armed = true;
+#endif
 		scene_cfg.animator = animator; // referencia no propietaria al animador de la demo
 #if defined(TILED_ANIM_COVER_LAYER) && (TILED_ANIM_COVER_LAYER != 0xffffu) && !defined(DEMO_NO_COVER)
 		// Objetos estáticos que van encima de una celda viva: el parche los
@@ -545,11 +547,13 @@ struct DemoGame {
 			eng::debug::mark_failed(g_eng_run_status, Fail::SceneBegin);
 			return;
 		}
+#if !defined(DEMO_NO_CURSOR)
 		if (!m_cursor.bind(scene.sprites(), scene.sprite_data_view(), scene.sprites().sprite_words())) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::SceneBegin);
 			return;
 		}
 		m_cursor.move(160, 128);
+#endif
 		if (!scene.fill(backend, plan)) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::Fill);
 			return;
