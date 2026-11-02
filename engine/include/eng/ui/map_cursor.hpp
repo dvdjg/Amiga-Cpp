@@ -24,14 +24,18 @@ class MapCursor {
 public:
 	static constexpr eng::u16 kSize = 16u;
 	static constexpr eng::u16 kChannel = 6u;
-	static constexpr eng::u32 kDataBytes = static_cast<eng::u32>(kSize) * 2u * 2u;
+	// 32 words DAT/DATB + 2 words de fin de estructura (AHRM 4.ª,
+	// "End-of-data Words"): el DMA lee ese par al alcanzar VSTOP y lo
+	// interpreta como POS/CTL. Sin él lee memoria ajena y corrompe el display.
+	static constexpr eng::u32 kDataWords = static_cast<eng::u32>(kSize) * 2u + 2u;
+	static constexpr eng::u32 kDataBytes = kDataWords * 2u;
 
 	enum class Shape : eng::u8 { Arrow = 0u, Hand = 1u };
 
 	[[nodiscard]] bool bind(eng::graphics::SpriteManager& sprites,
 				eng::ChipView<eng::SpriteTag> data,
 				eng::Words<eng::SpriteTag> words) noexcept {
-		if (data.size() < kDataBytes || words.size() < kDataBytes / 2u) return false;
+		if (data.size() < kDataBytes || words.size() < kDataWords) return false;
 		m_sprites = sprites;
 		m_data = data.subview(0u, kDataBytes);
 		m_words = words;
@@ -77,6 +81,8 @@ private:
 			m_words[i * 2u + 0u] = dat[i];
 			m_words[i * 2u + 1u] = datb[i];
 		}
+		m_words[kSize * 2u + 0u] = 0u;
+		m_words[kSize * 2u + 1u] = 0u;
 	}
 
 	static constexpr eng::u16 kArrowDat[kSize] = {

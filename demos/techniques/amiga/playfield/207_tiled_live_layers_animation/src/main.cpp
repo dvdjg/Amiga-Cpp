@@ -21,6 +21,10 @@
 #include <eng/field/tile_animation.hpp>
 #include <eng/field/xlimited_scene.hpp>
 #include <eng/graphics/map_sprite.hpp>
+#include <eng/ui/map_cursor.hpp>
+#include <eng/ui/keymap.hpp>
+#include <eng/os/os.hpp>
+#include <eng/platform/amiga/input_poll.hpp>
 #include <eng/platform/amiga/backend.hpp>
 
 #include <proto/exec.h>
@@ -275,6 +279,23 @@ struct DemoGame {
 	eng::u16 m_fire_cell_y = 0u;
 	eng::u16 m_fire_w = 0u;
 	eng::u16 m_fire_h = 0u;
+	eng::ui::MapCursor m_cursor {};
+	eng::amiga::MousePollState m_mouse_poll {};
+	eng::s16 m_cursor_x = 160;
+	eng::s16 m_cursor_y = 128;
+	eng::s16 m_drag_cursor_x = 0;
+	eng::s16 m_drag_cursor_y = 0;
+	eng::s32 m_drag_camera_x = 0;
+	eng::s32 m_drag_camera_y = 0;
+	eng::u16 m_key_events = 0u;
+	eng::u16 m_mouse_events = 0u;
+	eng::u16 m_last_key = 0u;
+	eng::s16 m_last_mouse_dx = 0;
+	eng::s16 m_last_mouse_dy = 0;
+	eng::u8 m_last_mouse_buttons = 0u;
+	bool m_dragging = false;
+	bool m_manual_control = false;
+	bool m_prev_left = false;
 	struct CameraStop {
 		eng::s16 x = 0;
 		eng::s16 y = 0;
@@ -501,12 +522,14 @@ struct DemoGame {
 		scene_cfg.y_mode = playfield::AxisPolicy::Ring;
 		scene_cfg.direction = playfield::DirectionPolicy::Bidirectional;
 		scene_cfg.display_height = 288u;
-		scene_cfg.max_step = 1u;
+		scene_cfg.max_step = 16u;
 		scene_cfg.map = m_layer;
 		scene_cfg.tileset_count = m_level.asset().tile_count();
 		scene_cfg.blocks_prebuilt = g_tiled_bank;
 		scene_cfg.blocks_prebuilt_size = g_tiled_bank_size;
 		scene_cfg.palette = g_palette;
+		scene_cfg.sprite_data_bytes = eng::ui::MapCursor::kDataBytes;
+		scene_cfg.sprites_armed = true;
 		scene_cfg.animator = animator; // referencia no propietaria al animador de la demo
 #if defined(TILED_ANIM_COVER_LAYER) && (TILED_ANIM_COVER_LAYER != 0xffffu) && !defined(DEMO_NO_COVER)
 		// Objetos estáticos que van encima de una celda viva: el parche los
@@ -522,6 +545,11 @@ struct DemoGame {
 			eng::debug::mark_failed(g_eng_run_status, Fail::SceneBegin);
 			return;
 		}
+		if (!m_cursor.bind(scene.sprites(), scene.sprite_data_view(), scene.sprites().sprite_words())) {
+			eng::debug::mark_failed(g_eng_run_status, Fail::SceneBegin);
+			return;
+		}
+		m_cursor.move(160, 128);
 		if (!scene.fill(backend, plan)) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::Fill);
 			return;
@@ -991,14 +1019,103 @@ struct DemoGame {
 		return true;
 	}
 
+	void handle_input() {
+		eng::os::Msg msg {};
+		while (eng::os::system_port().pop(msg)) {
+			if (msg.type == eng::os::MsgType::KeyDown || msg.type == eng::os::MsgType::KeyUp) {
+				++m_key_events;
+				m_last_key = msg.payload.key.code;
+				if (msg.type != eng::os::MsgType::KeyDown) continue;
+				const eng::u16 key = eng::ui::rawkey_to_key(
+					static_cast<eng::u8>(msg.payload.key.code & 0x7fu), false);
+				eng::s16 dx = 0;
+				eng::s16 dy = 0;
+				if (key == eng::ui::kKeyLeft || key == 'a') dx = -8;
+				else if (key == eng::ui::kKeyRight || key == 'd') dx = 8;
+				else if (key == eng::ui::kKeyUp || key == 'w') dy = -8;
+				else if (key == eng::ui::kKeyDown || key == 's') dy = 8;
+				if (dx == 0 && dy == 0) continue;
+				m_manual_control = true;
+				m_pause_frames = 0xffffu;
+				m_camera_x = wrap_camera(m_camera_x + dx, kMapW);
+				m_camera_y = wrap_camera(m_camera_y + dy, kMapH);
+				m_compose_dirty = true;
+				continue;
+			}
+			if (msg.type == eng::os::MsgType::MouseMove ||
+			    msg.type == eng::os::MsgType::MouseButton) {
+				++m_mouse_events;
+				m_last_mouse_buttons = msg.payload.mouse.buttons;
+				m_last_mouse_dx = msg.payload.mouse.dx;
+				m_last_mouse_dy = msg.payload.mouse.dy;
+			}
+		}
+	}
+
+	void handle_mouse() {
+		eng::input::MouseState mouse {};
+		eng::amiga::poll_mouse(mouse, m_mouse_poll);
+		m_cursor_x = static_cast<eng::s16>(m_cursor_x + mouse.dx);
+		m_cursor_y = static_cast<eng::s16>(m_cursor_y + mouse.dy);
+		if (m_cursor_x < 0) m_cursor_x = 0;
+		if (m_cursor_x > static_cast<eng::s16>(kViewportW - 1u))
+			m_cursor_x = static_cast<eng::s16>(kViewportW - 1u);
+		if (m_cursor_y < 0) m_cursor_y = 0;
+		if (m_cursor_y > static_cast<eng::s16>(kViewportH - 1u))
+			m_cursor_y = static_cast<eng::s16>(kViewportH - 1u);
+		if (mouse.left_button && !m_prev_left) {
+			m_manual_control = true;
+			m_dragging = true;
+			m_pause_frames = 0xffffu;
+			m_drag_cursor_x = m_cursor_x;
+			m_drag_cursor_y = m_cursor_y;
+			m_drag_camera_x = m_camera_x;
+			m_drag_camera_y = m_camera_y;
+			m_cursor.set_shape(eng::ui::MapCursor::Shape::Hand);
+			m_compose_dirty = true;
+		} else if (!mouse.left_button && m_prev_left) {
+			m_dragging = false;
+			m_cursor.set_shape(eng::ui::MapCursor::Shape::Arrow);
+			m_compose_dirty = true;
+		}
+		m_prev_left = mouse.left_button;
+		if (m_dragging) {
+			const eng::s32 target_x = wrap_camera(
+				m_drag_camera_x - static_cast<eng::s32>(m_cursor_x - m_drag_cursor_x), kMapW);
+			const eng::s32 target_y = wrap_camera(
+				m_drag_camera_y - static_cast<eng::s32>(m_cursor_y - m_drag_cursor_y), kMapH);
+			eng::s32 dx = target_x - m_camera_x;
+			eng::s32 dy = target_y - m_camera_y;
+			if (dx > kMapW / 2) dx -= kMapW;
+			if (dx < -kMapW / 2) dx += kMapW;
+			if (dy > kMapH / 2) dy -= kMapH;
+			if (dy < -kMapH / 2) dy += kMapH;
+			if (dx > 16) dx = 16;
+			if (dx < -16) dx = -16;
+			if (dy > 16) dy = 16;
+			if (dy < -16) dy = -16;
+			m_camera_x = wrap_camera(m_camera_x + dx, kMapW);
+			m_camera_y = wrap_camera(m_camera_y + dy, kMapH);
+			m_compose_dirty = true;
+		}
+		if (mouse.dx != 0 || mouse.dy != 0) {
+			m_last_mouse_dx = mouse.dx;
+			m_last_mouse_dy = mouse.dy;
+			m_compose_dirty = true;
+		}
+		m_cursor.move(m_cursor_x, m_cursor_y);
+	}
+
 	void update(eng::amiga::AmigaBackend& backend, eng::GameContext& context) {
 		if (!ready) return;
+		handle_input();
+		handle_mouse();
 		m_update_start = eng::debug::DebugPeripheral::cycle_counter();
 		DEMO_PROF_FRAME();
 		eng::debug::metrics.begin_frame(context.frame.frame_index);
 		DEMO_PROF_BEGIN(0u);
 		eng::s16 tour_dx = 0, tour_dy = 0;
-		update_tour(tour_dx, tour_dy);
+		if (!m_manual_control) update_tour(tour_dx, tour_dy);
 #if defined(DEMO_SCROLL_NOW)
 		m_pause_frames = 0u;
 #endif
@@ -1067,8 +1184,8 @@ struct DemoGame {
 		}
 		if (m_hud_pending && (!m_patch_busy || m_hud_busy_frames >= kHudMaxBusyFrames)) {
 			m_hud_busy_frames = 0u;
-		eng::util::TextLine<96> stats;
-		stats << "X=" << scene.bg().mapposx() << " Y=" << scene.bg().mapposy()
+		eng::util::TextLine<160> stats;
+		stats << "K=" << m_key_events << " MS=" << m_mouse_events << " k=" << m_last_key << " dx=" << m_last_mouse_dx << " dy=" << m_last_mouse_dy << " X=" << scene.bg().mapposx() << " Y=" << scene.bg().mapposy()
 		      << " A=" << animator.frame_of(m_hud_anim_group) << " G=" << animator.group_count()
 		      << " W=" << g_work_cycles << " M=" << g_work_max;
 #if defined(DEMO_PROF)
@@ -1123,15 +1240,24 @@ bool DemoGame::FramePass::after_actors(eng::graphics::FramePlan& plan, eng::Leve
 
 } // namespace
 
+inline void* operator new(eng::usize, void* ptr) noexcept { return ptr; }
+
+alignas(eng::amiga::AmigaBackend) static eng::u8 g_backend_storage[sizeof(eng::amiga::AmigaBackend)] {};
+alignas(DemoGame) static eng::u8 g_game_storage[sizeof(DemoGame)] {};
+
 int main() {
 	SysBase = *reinterpret_cast<struct ExecBase**>(4UL);
 	eng::debug::reset(g_eng_run_status);
-	eng::amiga::AmigaBackend backend {};
-	DemoGame game {};
+	eng::amiga::AmigaBackend& backend =
+		*::new (static_cast<void*>(g_backend_storage)) eng::amiga::AmigaBackend {};
+	DemoGame& game = *::new (static_cast<void*>(g_game_storage)) DemoGame {};
 	eng::Engine engine {backend, game};
 	// Toma de control del SO: el bucle IRQ puede usar Wait() sin que el
 	// planificador de AmigaDOS apague el latido de VBlank.
 	if (!backend.takeover_system()) return 0;
+	(void)eng::os::init(engine, static_cast<eng::u8>(eng::os::InputKeyboard | eng::os::InputMouse));
+	eng::os::set_mouse_bounds(static_cast<eng::s16>(kViewportW - 1u),
+				  static_cast<eng::s16>(kViewportH - 1u));
 	engine.run_frames(0xffffu);
 	return 0;
 }
