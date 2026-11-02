@@ -254,6 +254,7 @@ public:
                 done[i] = true;
             }
         }
+        emit_null_disabled(sched);
     }
 
     /// Emite un `HwSpriteTemplate` con multiplexado vertical y cambios de paleta.
@@ -341,6 +342,22 @@ public:
             const SpriteConfig& s = m_spr[i];
             if (!s.enabled || s.data.empty()) continue;
             arm_object(sched, i, s.data, s.hpos, s.vstart, s.height, s.attach);
+        }
+        emit_null_disabled(sched);
+    }
+
+    /// Desactiva por Copper los canales sin DATA. `SPREN` es global: un canal
+    /// habilitado cuyo puntero quedó de otra demo puede leer memoria ajena y
+    /// pintar una columna fantasma. Escribir POS/CTL a cero lo apaga de forma
+    /// segura (AHRM 4.ª, “End-of-data Words” exige estructura/terminador válidos;
+    /// no basta con no emitir el canal).
+    template <class Sched>
+    void emit_null_disabled(Sched& sched) const {
+        for (u8 i = 0u; i < 8u; ++i) {
+            const SpriteConfig& s = m_spr[i];
+            if (s.enabled && !s.data.empty()) continue;
+            sched.move(copper::sprite_pos_register(i), 0u);
+            sched.move(copper::sprite_ctl_register(i), 0u);
         }
     }
 
