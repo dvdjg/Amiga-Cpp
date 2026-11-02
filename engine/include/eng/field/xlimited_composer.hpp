@@ -266,7 +266,15 @@ private:
         h.bplcon0 = graphics::composition::bplcon0_for(graphics::composition::SceneMode::Standard,
                                                        view.planes);
         h.bplcon1 = view.bplcon1;
-        h.bplcon2 = 0x0000u;
+        // PF1P/PF2P = 100: los sprites van delante del playfield. Con `$000` el
+        // playfield tapa todos los sprites (AHRM 3.ª, tabla 7-2; el `$24` es el
+        // ejemplo canónico de `MOVE.W #$0024,BPLCON2`); sin sprites se deja `$000`
+        // para no alterar la prioridad relativa de playfields. La ruta dual ya
+        // aplica la misma regla al componer BPLCON2.
+        const bool sprites_visible =
+            !m_placements.empty() ||
+            (m_cfg.sprites.valid() && m_cfg.sprites->any_enabled());
+        h.bplcon2 = sprites_visible ? 0x0024u : 0x0000u;
         // BPLCON3 (0x106, ECS): bit 0 `ENBPLCN3` = habilita las funciones ECS extendidas
         // (AHRM Appendix C; `drawing.cpp:2999`). **No** selecciona EHB: el half-brite sale
         // de BPLCON0 (6 planos) y el bit que lo anula es `KILLEHB` (bit 9). Se escribe para
