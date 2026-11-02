@@ -4,6 +4,11 @@
 
 Demo T5: la base se cuece sin las celdas de `Flowers`, `Water` y `Object Layer 1`. Agua y flores se parchean por Blitter en las paradas; la fogata se precompone como BOB opaco para animarse también durante el scroll. La cámara recorre todo el mapa con paradas de 3 s. El contrato completo está en [`TILED_COOK_PLAN.md`](../../../../../docs/engine/architecture/TILED_COOK_PLAN.md).
 
+## Controles
+
+- **Ratón:** mueve el cursor hardware (flecha) y, con el botón izquierdo pulsado, arrastra el mapa; al soltar vuelve a flecha. El cursor usa el canal 6 porque el `DDFSTRT=$30` del scroll fino consume el slot DMA del sprite 7 (AHRM 3.ª, «Horizontal Scrolling», p. 82: *this will disable sprite 7*). No es un defecto: el sprite 7 sigue disponible para juegos con `DDFSTRT=$38` o sin scroll horizontal; Intuition usa el sprite 0 para su puntero.
+- **Teclado:** flechas o WASD desplazan la cámara 8 px por pulsación; la repetición de AmigaOS permite mantener la tecla. La primera entrada manual detiene el recorrido automático.
+
 ## Qué demuestra
 
 - Cook-plan validado: `Ground` es la base cocida; `Flowers`, `Water` y la fogata se emiten como overlays animados. `Road`, `Shadows`, `Object Shadows` y `RockSlopes_Auto` siguen cocidos por encima de las flores; el validador lo declara como aviso, no como error.
@@ -15,6 +20,37 @@ Demo T5: la base se cuece sin las celdas de `Flowers`, `Water` y `Object Layer 1
 - **Visibilidad cacheada**: la posición de una celda viva es fija en el mundo; su visibilidad solo cambia al mover la cámara. `rebuild_anim_visible` construye una tabla `grupo → celdas visibles (celda, target_x, ring_y)` y el parche por frame la reutiliza en vez de recalcular `wx/wy/ring_y` de todas las celdas de cada grupo cambiado.
 - `TileAnimationPriority` ordena `Flowers` (fondo), `Water` (decorado) y la fogata (foreground). `kBudgetedAnimations=false` mantiene las tres activas para la validación funcional.
 
+## Memoria del runner
+
+El HUNK de la 207 (assets Chip + código + estado) no cabe en un A500 de 512 KB de Chip: `configure_memory` necesita 128 KB contiguos y el cargador deja ~32 KB. Para ejecutarla:
+
+- **VS Code/F5:** `launch.json` ya fija `"chipmem": "1m"` (A500 ECS, 1 MB Chip + 512 KB Slow).
+- **run-demo:** exporta `WINUAE_CHIPMEM=2` (unidades de 512 KB) antes de lanzar:
+
+```bash
+WINUAE_CHIPMEM=2 bash tools/run/run-demo.sh \
+  demos/techniques/amiga/playfield/207_tiled_live_layers_animation \
+  --config A500_demo_tour_stop2_debug
+```
+
+Sin ese override el runner falla con `0x20701` (Chip libre insuficiente), no con un fallo de la demo.
+
+## Cursor reutilizable
+
+- **207 está en la versión estable sin cursor** mientras se valida la integración; `MapCursor`, `SpriteCursor` y `MiniOsCursor` quedan disponibles para la siguiente iteración, pero no se cablean aquí hasta pasar el gate.
+- `eng::ui::SpriteCursor` (`engine/include/eng/ui/sprite_cursor.hpp`): cursor manual sobre el `SpriteManager` de cualquier escena; canal configurable (por defecto 6), bitmap DAT/DATB y posición explícita.
+- `eng::ui::MiniOsCursor` (`engine/include/eng/ui/mini_os_cursor.hpp`): modo `MiniOs` (consume `MouseMove`/`MouseButton` de la cola del mini-SO y actualiza la posición) o `Manual` (`set_position` explícito). El mismo cursor sirve para mapas, menús o cualquier juego.
+- `eng::ui::HardwareCursor`/`eng::ui::Pointer` siguen siendo la variante de bajo nivel para la estructura DMA del `App`.
+- El arrastre usa un ancla: al pulsar se guardan posición del cursor y cámara; cada frame `camera = camera_inicial - (cursor - cursor_inicial)`, así el mapa sigue al ratón 1:1 en lugar de acumular errores.
+
+## Verificación
+
+```bash
+bash demos/techniques/amiga/playfield/207_tiled_live_layers_animation/src/verify.sh
+```
+
+Ejecuta build, app viva, secuencia de frames, cámara fija en flores/agua, inyección de ratón y una segunda lectura semántica con Ollama. Falla si la app se congela, si los frames no avanzan o si el frame-diff de las animaciones no cambia.
+
 ## Pipeline
 
 ```bash
@@ -25,7 +61,7 @@ node tools/tiled/validate-cook-plan.mjs \
 node tools/tiled/cook-map.mjs \
   "../../../Assets/2D/The Fan-tasy Tileset (Free) 1.5.9/Tiled/Tilemaps/Beginning Fields.tmx" \
   --plan tools/tiled/fixtures/beginning-fields.live-flowers.cook-plan.json \
-  --profiles ehb --dither none \
+  --profiles ehb --dither none --no-gameplay \
   --out out/assets/tiled/beginning-fields-live-flowers --select ehb
 
 bash tools/build/build-demo.sh demos/techniques/amiga/playfield/207_tiled_live_layers_animation --release
