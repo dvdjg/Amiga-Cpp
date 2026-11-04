@@ -34,7 +34,21 @@ public:
 	/// \param cycle_now reloj PAL (`prof_clock()`); `0` desactiva la ventana.
 	void tick(eng::u32 frame, eng::u32 cycle_now) noexcept {
 		eng::u32 fps10 = 0u;
-		if (m_fps.update(frame, cycle_now, fps10)) m_fps10 = fps10;
+		if (m_fps.update(frame, cycle_now, fps10)) {
+			m_fps10 = fps10;
+			m_fps_valid = true;
+		}
+	}
+
+	/// Arranca la ventana de fps con un frame conocido (normalmente el de
+	/// `mark_ready`) para que el primer `tick` no parezca una medida real de
+	/// 0,0 fps. Mientras no cierre la primera ventana, `draw` muestra `--.-`.
+	/// \param frame contador de frames que corresponde al instante de arranque.
+	/// \param cycle_now reloj PAL (`prof_clock()`); `0` deja la ventana inactiva.
+	void seed(eng::u32 frame, eng::u32 cycle_now) noexcept {
+		m_fps.reset(frame, cycle_now);
+		m_fps10 = 0u;
+		m_fps_valid = false;
 	}
 
 	/// Escribe el HUD en el overlay de depuración del host.
@@ -65,7 +79,13 @@ public:
 		m_block.clear();
 		m_block << (name != nullptr ? name : "") << ' '
 			<< eng::util::StringView(label, len)
-			<< " | F" << frame << ' ' << eng::util::scaled(m_fps10, 1u) << "FPS";
+			<< " | F" << frame << ' ';
+		if (m_fps_valid) {
+			m_block << eng::util::scaled(m_fps10, 1u);
+		} else {
+			m_block << "--.-";
+		}
+		m_block << "FPS";
 		if (stats != nullptr && *stats != '\0') {
 			m_block << " | " << stats;
 		}
@@ -92,6 +112,7 @@ public:
 private:
 	HudFpsWindow m_fps {};          ///< ventana de ~1 s para fps10
 	eng::u32 m_fps10 = 0u;          ///< última estimación fps ×10
+	bool m_fps_valid = false;       ///< ya se cerró al menos una ventana
 	eng::util::TextLine<kTextCapacity> m_block {}; ///< línea única enviada al overlay
 };
 

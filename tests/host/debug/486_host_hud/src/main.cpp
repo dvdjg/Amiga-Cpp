@@ -72,7 +72,7 @@ void test_identity_and_fps() {
 	hud.draw(overlay, "486 TEST HUD", eng::debug::Version {1u, 2u}, 0u, 1000u);
 	CHECK(overlay.text_calls == 1); // una sola línea
 	CHECK(std::strncmp(overlay.name, "486 TEST HUD v1.2.", 18u) == 0);
-	CHECK(std::strncmp(overlay.state, "F0 0.0FPS", 9u) == 0);
+	CHECK(std::strncmp(overlay.state, "F0 --.-FPS", 10u) == 0); // ventana sin cerrar
 	CHECK(overlay.clears == 1);
 
 	// 20 frames en una ventana de 1 s: fps10 = 200.
