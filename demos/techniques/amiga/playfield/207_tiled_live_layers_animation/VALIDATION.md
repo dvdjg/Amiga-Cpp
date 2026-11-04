@@ -2,7 +2,7 @@
 
 ## Estado
 
-**Funcional y validada visualmente.** `Flowers`, `Water` y la fogata se dibujan en su columna de mundo (`wx`); el cooker fusiona la fogata 2×2 en un sprite 32×32 y el fondo real de cada celda con máscara variable se restaura con `MapCellSaveCacheSet`. **Ninguna celda animada visible queda congelada**: las 61 flores y las 155 celdas de agua se animan; las 27 que quedan parcialmente bajo un **objeto opaco** llevan una capa de cobertura que se reestampa después del parche, y las 7 que quedan casi totalmente tapadas (<25 % visibles) se cuecen. Las **sombras** cuentan para esa decisión de visibilidad pero no se reestampan (su sprite sólido producía una cuña negra). El agua, con máscara idéntica en todos sus frames, se repinta con un solo blit y sin save-under; el banco guarda una sola máscara por grupo; el save-under se copia con un solo blit por fila-plano. **Rendimiento: 39,90 fps de media en la visita (mínimo 35,4) con la fogata animándose también durante el scroll; fogata 44,09; agua 48,58; flores 48,32.** Durante el desplazamiento solo se parchea la fogata (cada 5 frames); las flores y el agua se quedan en su último frame. En las paradas el presupuesto por capas congela el agua (ambiente) en los frames pesados y el anillo de `set_tick` solo visita los grupos cuyo cambio vence. El 50 Hz sigue abierto en la fogata y en la peor ventana de la visita.
+**Funcional y validada en el alcance probado (2026-11-04).** `Flowers`, `Water` y la fogata se dibujan en su columna de mundo (`wx`); el cooker fusiona la fogata 2×2 en un sprite 32×32 y el fondo real de cada celda con máscara variable se restaura con `MapCellSaveCacheSet`. Las 61 flores y las 155 celdas de agua se animan; las celdas que quedan parcialmente bajo un **objeto opaco** se excluyen del parche y la composición inicial las deja estáticas (overlay + objeto), y las 7 casi totalmente tapadas (<25 % visibles) se cuecen. Las **sombras** cuentan para esa decisión de visibilidad pero no se reestampan (su sprite sólido producía una cuña negra). El agua, con máscara idéntica en todos sus frames, se repinta con un solo blit y sin save-under; el banco guarda una sola máscara por grupo; el save-under se copia con un solo blit por fila-plano. **Rendimiento medido (2026-11-04):** fogata centrada **49,87 fps** estable con presupuesto de un solo grupo, parada stop2 **48,73 fps** estable y parada de flores **41,66 fps**; la visita completa sigue inestable por el arranque (ventanas útiles 35,3-46,9, media global 31,27). El HUD de host se alimenta cada frame, muestra `--.-` hasta cerrar la primera ventana y se redibuja cada 8 frames en parada y 16 en scroll. El 50 Hz sigue abierto en la visita completa; la fogata centrada ya está en 49,87.
 
 ## Cierre 2026-10-31
 
@@ -24,6 +24,8 @@ Medición final con `A500_release`, commit `17d9a174` + cambios de política:
 - El `DEMO_DEBUG_ONE_CELL` conserva la verificación de cookie-cut; el `after_actors` es un no-op explícito.
 
 ## Medidas
+
+> Tabla histórica: en la campaña actual `DEMO_TOUR_STOP` es 0=flores, 1=agua, 2=fogata.
 
 Medidas con `tools/debug/measure-fps.mjs` sobre `A500_release`, build del árbol de trabajo sobre el commit `33882349` (2026-10-29).
 
@@ -103,3 +105,24 @@ Secuencias de `A500_release` con paradas congeladas, 8 frames cada 250 ms:
 - **HUD**: el refresco forzado cada 8 frames con parche pendiente evita que el contador se congele; el coste está incluido en las medidas.
 - Repetir la validación de flicker de alta frecuencia cuando el coste permita una secuencia frame-step sin cuantización.
 - Mantener el tope de 8 jobs y el orden por capas si se añaden más objetos compuestos; validar que cada compuesto cabe entero en un pase.
+
+## Ajuste de interacción, HUD y fuego (2026-11-04)
+
+- **Celdas bajo objeto estático**: `XLimitedPlayfield::rebuild_anim_visible` excluye las celdas con grupo en la capa `Covers`; el parche no las toca ni reestampa el objeto. La composición inicial las deja con overlay + cobertura y permanecen estáticas. Esto elimina el flicker de no atomicidad/beam en esas celdas.
+- **Visibilidad justa**: los candidatos del parche se recorren en round-robin entre todas las capas, no capa por capa. El agua ya no puede consumir el presupuesto antes de llegar a las flores visibles. Se mantiene el cursor entre frames para no reiniciar el barrido.
+- **Ratón**: el botón izquierdo se toma del mensaje del mini-SO (con el sondeo CIA como fallback), el cursor usa la posición absoluta del mensaje, el arrastre admite hasta 16 px/eje/frame y detiene la visita automática. Durante el movimiento se suspende el parche de tiles; al soltar se reanuda. Objetivo 50 Hz para saltos <=6 px.
+- **VBlank**: la build usa `backend.set_vblank_sleep(false)` (espera activa de `VPOSR`, receta de la familia 212/DT-011 para trabajo variable bajo SO vivo); el latido sigue por IRQ. La ejecución de 8–12 s avanza frames de forma estable.
+- **Fogata lazy**: `prepare_fire_frames` puede devolver `true` sin preparar si el BOB aún no está en la ventana; `m_fire_ready` queda falso y `draw_fire` reintenta cuando entra en cámara. Antes el init fijaba `m_fire_group=0xffff` al no verla en el arranque y la desactivaba para siempre. La sonda `DEMO_FIRE_PROBE` centra la cámara en el grupo fusionado 32×32; su secuencia muestra llamas distintas y el recorte ampliado 6× responde que cambian de forma y tamaño, sin huecos ni artefactos.
+- **Presupuesto de un solo grupo (fogata)**: cuando la fogata es la protagonista y está en pantalla, `m_patch_active` se desactiva y solo se actualiza su BOB; el frame baja a **49,87 fps** (142.243 ciclos, 1,003 campos), frente a 36,52 con el parche de tiles encendido. En las paradas de flores/agua el parche sigue activo. Es una concesión explícita: agua y flores conservan su último frame durante la parada de fogata.
+- **HUD de fps**: `HostHud::tick` se llama **cada frame**. `HostHud::seed` arranca la ventana al publicar READY y `draw` muestra `--.-` hasta cerrar la primera ventana, evitando el falso `0.0FPS` inicial. En la sonda de fogata el HUD pasa de `F24 --.-FPS` a `F161 49.9FPS`. El texto se redibuja cada 8 frames en parada y 16 en scroll.
+- **Gates**: `verify.mjs` ejecuta `tests/host/debug/486_host_hud` para cubrir `host_hud.tick`, la comprobación de fogata por región y los checks de agua/cobertura. El runner valida magic, versión **y estado** de `g_eng_run_status`; una lectura basura con `state=0xF000` se descarta y la dirección se vuelve a resolver. La última pasada completa terminó en **PASS**.
+- **Medidas** (`measure-fps.mjs`, builds debug): fogata centrada **49,87 fps** estable (142.243 ciclos/frame, 1,003 campos); stop2 **48,73 fps** estable (145.712 ciclos/frame, 1,027 campos); parada de flores **41,66 fps** (170.274 ciclos/frame, 1,200 campos). La visita completa mide 31,27 fps de media global por las dos primeras ventanas de arranque; las ventanas útiles son 35,3–46,9 y no se usa la media global como presupuesto.
+- **Pendiente**: el 50 Hz sigue abierto en la visita completa; la parada de fogata ya está a 49,87 y stop2 a 48,73. Repetir la validación de flicker de alta frecuencia y medir el próximo frente de la visita (transiciones y paradas de flores/agua).
+
+## Validación visual final (2026-11-04)
+
+- **Visita completa:** secuencia de 12 frames cada 500 ms con `A500_debug`; el primer frame muestra `F12 --.-FPS` y el último `F160 41.2FPS`, con la cámara desplazándose y el mapa coherente. No aparecen huecos ni bloques negros. La pregunta amplia a Ollama describe la escena como coherente y sin artefactos, pero vuelve a dar un falso negativo sobre las animaciones de 16 px; se usa solo como comprobación de artefactos globales.
+- **Fogata centrada:** secuencia de 12 frames y recorte 6×; Ollama confirma que las llamas cambian de forma y tamaño. El frame-diff del recorte de llamas da 245 px y `measure-fps` mide **49,87 fps** estables.
+- **Stop2 (fogata protagonista):** el recorte de llamas cambia ~964 px entre frames consecutivos; HUD `F161 49.9FPS`. El parche de tiles está desactivado por diseño en esta parada, así que agua/flores conservan el último frame.
+- **Agua:** recorte de agua de stop1 con 64 px de diferencia entre extremos; Ollama responde «Sí» y señala una piedra distinta en el borde; `water.region_animate` pasa.
+- **Gate:** `verify.mjs` completo termina en **PASS** con 486_host_hud, humo/scroll, stop0, stop1, stop2, fuego, corner, cobertura y `cover_off`. Las capturas y secuencias quedan en `out/verify/` y `out/run/`.

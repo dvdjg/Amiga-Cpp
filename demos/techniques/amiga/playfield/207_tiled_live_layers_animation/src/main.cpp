@@ -196,6 +196,7 @@ constexpr eng::u16 kMapW = TILED_MAP_W * kTile;
 constexpr eng::u16 kMapH = TILED_MAP_H * kTile;
 constexpr eng::u16 kTourPauseSeconds = 3u;
 constexpr eng::s16 kTourStep = 2; // píxeles por eje y frame
+constexpr eng::s32 kDragMaxStep = 16; // arrastre manual: máximo px/eje por frame
 constexpr eng::u8 kMaxTourStops = 8u;
 constexpr eng::u8 kPlanes = TILED_MAP_PLANES;
 constexpr eng::u16 kPaletteCount = (kPlanes == 6u) ? 32u : (1u << kPlanes);
@@ -218,6 +219,7 @@ enum class Fail : eng::u32 {
 	Blitter = 0x00020710u,
 	ComposeFrame = 0x00020711u,
 	Presenter = 0x00020717u,
+	HudFps = 0x00020718u, ///< el contador de fps del HUD no se actualizó
 };
 
 volatile eng::u32 g_work_cycles = 0u; // CPU real del frame, sin espera de VBlank
@@ -270,6 +272,9 @@ struct DemoGame {
 	eng::Block<eng::BobTag, eng::MemoryKind::Chip> m_fire_frames {};
 	eng::graphics::Sprite m_fire_sprite {};
 	eng::graphics::MapSprite m_fire_map {};
+	eng::Ref<eng::amiga::AmigaBackend> m_backend {};
+	bool m_fire_ready = false;
+	bool m_fire_on_screen = false; ///< el BOB de la fogata está en la ventana actual
 	eng::u16 m_fire_group = 0xffffu;
 	eng::u16 m_fire_cell_x = 0u;
 	eng::u16 m_fire_cell_y = 0u;
@@ -279,6 +284,9 @@ struct DemoGame {
 	eng::amiga::MousePollState m_mouse_poll {};
 	eng::s16 m_cursor_x = 160;
 	eng::s16 m_cursor_y = 128;
+	eng::s16 m_msg_cursor_x = 160;
+	eng::s16 m_msg_cursor_y = 128;
+	bool m_msg_cursor_valid = false;
 	eng::s16 m_drag_cursor_x = 0;
 	eng::s16 m_drag_cursor_y = 0;
 	eng::s32 m_drag_camera_x = 0;
@@ -291,7 +299,7 @@ struct DemoGame {
 	eng::u8 m_last_mouse_buttons = 0u;
 	bool m_dragging = false;
 	bool m_manual_control = false;
-	bool m_prev_left = false;
+	bool m_drag_panned = false; ///< el cursor movió la cámara en este frame
 	struct CameraStop {
 		eng::s16 x = 0;
 		eng::s16 y = 0;
@@ -315,7 +323,8 @@ struct DemoGame {
 	eng::u8 m_hud_busy_frames = 0u; // frames seguidos con parche pendiente (tope de refresco del HUD)
 	eng::u16 m_hud_anim_group = 0u; // grupo que muestra el HUD en A= (fogata fusionada si existe)
 	eng::u32 m_frame_index = 0u; ///< frame que ve el pase (tick de animación y cadencia del parche).
-	bool m_tour_paused = false; ///< cámara detenida en una parada; habilita el parche.
+	bool m_tour_paused = false; ///< cámara detenida en una parada.
+	bool m_patch_active = false; ///< el parche puede ejecutarse (parada y sin arrastre).
 	bool m_pass_failed = false; ///< el pase no pudo encolar el parche.
 
 	static constexpr eng::s16 wrap_camera(eng::s32 value, eng::s32 span) {
@@ -466,6 +475,7 @@ struct DemoGame {
 		DEMO_STAT_NAME(4u, "groups");
 		DEMO_STAT_NAME(5u, "tick");
 		eng::debug::mark_init_started(g_eng_run_status);
+		m_backend = eng::Ref<eng::amiga::AmigaBackend> {backend};
 		// Pool de chip: bitmap corkscrew + HUD + Copper + save-under de celdas
 		// vivas (96 × 16×16 × 6 planos = 18 KB). 16K slow para el resto.
 		// La variante DEMO_DOUBLE_BUFFER reserva 256K para el segundo ring.
@@ -530,6 +540,29 @@ struct DemoGame {
 		animator.set_test_cell(kDebugCell);
 #endif
 		build_tour();
+#if defined(DEMO_FIRE_PROBE)
+		// Sonda: centra la cámara en el BOB fusionado del fuego y detiene la
+		// visita para verificar que su animación lazy entra en pantalla.
+		if (m_fire_group != 0xffffu) {
+			eng::s32 fire_cam_x = static_cast<eng::s32>(m_fire_cell_x) * kTile +
+					      static_cast<eng::s32>(m_fire_w) / 2 -
+					      static_cast<eng::s32>(kViewportW) / 2;
+			eng::s32 fire_cam_y = static_cast<eng::s32>(m_fire_cell_y) * kTile +
+					      static_cast<eng::s32>(m_fire_h) / 2 -
+					      static_cast<eng::s32>(kFieldH) / 2;
+			const eng::s32 max_x = static_cast<eng::s32>(kMapW) - kViewportW;
+			const eng::s32 max_y = static_cast<eng::s32>(kMapH) - kFieldH;
+			if (fire_cam_x < 0) fire_cam_x = 0;
+			if (fire_cam_y < 0) fire_cam_y = 0;
+			if (fire_cam_x > max_x) fire_cam_x = max_x;
+			if (fire_cam_y > max_y) fire_cam_y = max_y;
+			m_camera_x = static_cast<eng::s16>(fire_cam_x);
+			m_camera_y = static_cast<eng::s16>(fire_cam_y);
+			m_fire_on_screen = true;
+			m_pause_frames = 0xffffu;
+			m_pause_warmup = 2u;
+		}
+#endif
 #if defined(DEMO_SCROLL_NOW)
 		m_pause_frames = 0u; // diagnóstico: medir solo el tramo de scroll
 #endif
@@ -540,8 +573,8 @@ struct DemoGame {
 		m_pause_frames = 0xffffu; // congelar cámara para la celda única
 #endif
 #if defined(DEMO_TOUR_STOP)
-		// Diagnóstico: congelar la visita en una parada concreta (0=fogata,
-		// 1=agua, 2=flores, 3..=esquinas/centro) para capturar su animación.
+		// Diagnóstico: congelar la visita en una parada concreta (0=flores,
+		// 1=agua, 2=fogata, 3..=esquinas/centro) para capturar su animación.
 		constexpr eng::u8 kTourStop = static_cast<eng::u8>(DEMO_TOUR_STOP);
 		m_stop_index = kTourStop < m_stop_count
 			? static_cast<eng::u8>((kTourStop + 1u) % m_stop_count) : 0u;
@@ -691,6 +724,7 @@ struct DemoGame {
 		// recompone cuando la cámara cambia o tras un flip.
 		presenter.set_compose_each_frame(false);
 		ready = true;
+		host_hud.seed(0u, eng::debug::prof_clock());
 		eng::debug::mark_ready(g_eng_run_status, kReadyDetail);
 	}
 
@@ -806,6 +840,7 @@ struct DemoGame {
 	/// El resultado es un BOB opaco: en runtime solo se copia, sin restore ni
 	/// recaptura, y el scroll mueve sus píxeles junto con el anillo.
 	bool prepare_fire_frames(eng::amiga::AmigaBackend& backend) {
+		m_fire_ready = false;
 		if (m_fire_group == 0xffffu) return true;
 		const playfield::TileAnimationGroupView& grp = animator.group(m_fire_group);
 		if (grp.frame_stride == 0u || grp.mask_stride == 0u ||
@@ -815,7 +850,8 @@ struct DemoGame {
 		}
 		eng::u16 tx = 0u, ry = 0u;
 		if (!fire_target(tx, ry)) {
-			m_fire_group = 0xffffu; // parada de diagnóstico fuera del fuego
+			// La fogata aún no está en la ventana: se preparará en cuanto
+			// entre en cámara (el grupo sigue localizado).
 			return true;
 		}
 		const auto context = scene.sprite_context();
@@ -878,17 +914,31 @@ struct DemoGame {
 		m_fire_map.world_y = static_cast<eng::s16>(m_fire_cell_y * kTile);
 		m_fire_map.footprint_w = m_fire_w;
 		m_fire_map.footprint_h = m_fire_h;
+		m_fire_ready = true;
 		return true;
 	}
 
 	/// Copia el frame actual del BOB opaco de la fogata en el plan del pase.
 	bool draw_fire(eng::graphics::FramePlan& frame_plan) {
-		if (m_fire_group == 0xffffu) return true;
-		// El presupuesto de la parada va a su capa; la fogata conserva el frame
-		// en paradas ajenas y se anima en scroll y en la suya.
-		if (m_tour_paused && focused_layer() != fire_layer()) return true;
+#if defined(DEMO_NO_FIRE)
+		(void)frame_plan;
+		m_fire_on_screen = false;
+		return true;
+#endif
+		if (m_fire_group == 0xffffu) {
+			m_fire_on_screen = false;
+			return true;
+		}
 		eng::u16 tx = 0u, ry = 0u;
-		if (!fire_target(tx, ry)) return true;
+		m_fire_on_screen = fire_target(tx, ry);
+		// La fogata es un BOB opaco independiente del parche de tiles: se anima
+		// siempre que su frame de arte cambie, también en paradas ajenas y en
+		// scroll. No depende de `focused_layer`.
+		if (!m_fire_ready) {
+			if (!m_backend.valid() || !prepare_fire_frames(*m_backend.get())) return false;
+			if (!m_fire_ready) return true; // aún fuera de la ventana
+		}
+		if (!m_fire_on_screen) return true;
 		const auto context = scene.sprite_context();
 		const auto& target = context.targets[0];
 		const auto view = scene.map_sprite_view(target.width, target.height);
@@ -1034,7 +1084,7 @@ struct DemoGame {
 		// suma). Las celdas de silueta fija (agua) cuestan un blit. Con 6 el
 		// grupo de 4 no cabe nunca y `pass_deferred` no termina; con 12 medido
 		// peor: más jobs por frame suben el pico sin reducir el trabajo total.
-		const eng::u16 patch_jobs = m_tour_paused
+		const eng::u16 patch_jobs = m_patch_active
 			? (focused_cell_count() > 100u ? kPausePatchJobs : 4u) : 2u;
 		frame_plan.set_blit_budget_limits({16384, 65536, patch_jobs, patch_jobs});
 		// La fogata (BOB) se captura y pinta cada frame; el parche de tiles solo
@@ -1046,7 +1096,7 @@ struct DemoGame {
 		}
 		// Parche solo en parada: durante el scroll los picos del parche rompen la
 		// cadencia (43-47 fps) y compiten con el haz en buffer único.
-		const bool patch_now = m_tour_paused;
+		const bool patch_now = m_patch_active;
 		if (patch_now) {
 			++m_patch_attempts;
 #if defined(DEMO_BLIT_STATS) || defined(ENG_METRICS)
@@ -1149,22 +1199,37 @@ struct DemoGame {
 				m_last_mouse_buttons = msg.payload.mouse.buttons;
 				m_last_mouse_dx = msg.payload.mouse.dx;
 				m_last_mouse_dy = msg.payload.mouse.dy;
+				m_msg_cursor_x = msg.payload.mouse.x;
+				m_msg_cursor_y = msg.payload.mouse.y;
+				m_msg_cursor_valid = true;
 			}
 		}
 	}
 
 	void handle_mouse() {
+		m_drag_panned = false;
 		eng::input::MouseState mouse {};
 		eng::amiga::poll_mouse(mouse, m_mouse_poll);
-		m_cursor_x = static_cast<eng::s16>(m_cursor_x + mouse.dx);
-		m_cursor_y = static_cast<eng::s16>(m_cursor_y + mouse.dy);
+		if (m_msg_cursor_valid) {
+			m_cursor_x = m_msg_cursor_x;
+			m_cursor_y = m_msg_cursor_y;
+		} else {
+			m_cursor_x = static_cast<eng::s16>(m_cursor_x + mouse.dx);
+			m_cursor_y = static_cast<eng::s16>(m_cursor_y + mouse.dy);
+		}
+		// Con el mini-SO activo, el mensaje es la fuente autoritativa del botón
+		// (el registro CIA puede quedar latcheado en algunas configuraciones de
+		// WinUAE). Sin mensajes, se usa el sondeo crudo.
+		const bool left_down = m_msg_cursor_valid
+			? (m_last_mouse_buttons & 1u) != 0u
+			: mouse.left_button;
 		if (m_cursor_x < 0) m_cursor_x = 0;
 		if (m_cursor_x > static_cast<eng::s16>(kViewportW - 1u))
 			m_cursor_x = static_cast<eng::s16>(kViewportW - 1u);
 		if (m_cursor_y < 0) m_cursor_y = 0;
 		if (m_cursor_y > static_cast<eng::s16>(kViewportH - 1u))
 			m_cursor_y = static_cast<eng::s16>(kViewportH - 1u);
-		if (mouse.left_button && !m_prev_left) {
+		if (left_down && !m_dragging) {
 			m_manual_control = true;
 			m_dragging = true;
 			m_pause_frames = 0xffffu;
@@ -1174,12 +1239,11 @@ struct DemoGame {
 			m_drag_camera_y = m_camera_y;
 			m_cursor.set_shape(eng::ui::MapCursor::Shape::Hand);
 			m_compose_dirty = true;
-		} else if (!mouse.left_button && m_prev_left) {
+		} else if (!left_down && m_dragging) {
 			m_dragging = false;
 			m_cursor.set_shape(eng::ui::MapCursor::Shape::Arrow);
 			m_compose_dirty = true;
 		}
-		m_prev_left = mouse.left_button;
 		if (m_dragging) {
 			const eng::s32 target_x = wrap_camera(
 				m_drag_camera_x - static_cast<eng::s32>(m_cursor_x - m_drag_cursor_x), kMapW);
@@ -1191,12 +1255,13 @@ struct DemoGame {
 			if (dx < -kMapW / 2) dx += kMapW;
 			if (dy > kMapH / 2) dy -= kMapH;
 			if (dy < -kMapH / 2) dy += kMapH;
-			if (dx > 16) dx = 16;
-			if (dx < -16) dx = -16;
-			if (dy > 16) dy = 16;
-			if (dy < -16) dy = -16;
+			if (dx > kDragMaxStep) dx = kDragMaxStep;
+			if (dx < -kDragMaxStep) dx = -kDragMaxStep;
+			if (dy > kDragMaxStep) dy = kDragMaxStep;
+			if (dy < -kDragMaxStep) dy = -kDragMaxStep;
 			m_camera_x = wrap_camera(m_camera_x + dx, kMapW);
 			m_camera_y = wrap_camera(m_camera_y + dy, kMapH);
+			m_drag_panned = dx != 0 || dy != 0;
 			m_compose_dirty = true;
 		}
 		if (mouse.dx != 0 || mouse.dy != 0) {
@@ -1220,9 +1285,24 @@ struct DemoGame {
 #if defined(DEMO_SCROLL_NOW)
 		m_pause_frames = 0u;
 #endif
+		// Durante el arrastre no se parchea el bitmap: el scroll manual manda y
+		// el salto (hasta 16 px/eje) no compite con el Blitter de las capas
+		// vivas. Al soltar, el parche se reanuda en la misma parada. Para saltos
+		// pequeños (<=6 px) esto deja margen para mantener 50 Hz.
 		m_tour_paused = m_pause_frames != 0u;
+		// Presupuesto de un solo grupo: cuando la fogata es la protagonista y
+		// está en pantalla, su BOB ya se anima por sí solo; desactivar el parche
+		// de tiles deja el frame dentro de un campo (agua/flores conservan el
+		// último frame en esa parada). En las demás paradas el parche sigue
+		// repartiendo capas vivas.
+		bool fire_focus = focused_layer() == fire_layer();
+#if defined(DEMO_FIRE_PROBE)
+		fire_focus = true;
+#endif
+		m_patch_active = m_tour_paused && !m_drag_panned &&
+				 !(m_fire_on_screen && fire_focus);
 		m_frame_index = context.frame.frame_index;
-		apply_animation_budget(m_tour_paused);
+		apply_animation_budget(m_patch_active);
 		animator.set_tick(context.frame.frame_index);
 		// M de régimen: el primer frame de la parada incluye la pasada completa
 		// de llegada. Se mide, y desde el segundo frame se reinicia para que M
@@ -1269,15 +1349,26 @@ struct DemoGame {
 		DEMO_PROF_END(3u);
 		DEMO_PROF_BEGIN(4u);
 		// El HUD de host cambia de frame cada VBlank, pero rehacer su texto
-		// cuesta ~52k ciclos. Se refresca cada 8 frames y se evita en los frames
-		// de parche para no subir el pico; si el parche encadena más de 8 frames
-		// (parada de la fogata con agua/objetos) se fuerza uno para que el
-		// contador de frames/fps no quede congelado.
+		// cuesta ~52k ciclos. Se refresca cada 8 frames en parada y 16 en scroll
+		// y se evita en los frames de parche para no subir el pico; si el parche
+		// encadena más de 8 frames se fuerza uno para que el contador no se
+		// congele.
 		constexpr eng::u8 kHudMaxBusyFrames = 8u;
-		if ((context.frame.frame_index & 7u) == 0u) m_hud_pending = true;
-		// Durante el scroll el BOB de la fogata no deja margen para rehacer el
-		// texto del HUD; se refresca en las paradas, donde sí cabe.
-		if (!m_tour_paused) m_hud_pending = false;
+		// El HUD de host se alimenta **cada frame** para que el contador de fps
+		// sea real; el texto se redibuja a menor cadencia (16 frames en scroll,
+		// 8 en parada) para no cruzar al host en cada frame.
+		const eng::u32 hud_clock = eng::debug::prof_clock();
+		host_hud.tick(context.frame.frame_index, hud_clock);
+#if defined(DEMO_FPS_GATE)
+		// Gate de regresión: si `host_hud.tick` deja de alimentar la ventana,
+		// el contador se queda en 0.0 y la demo falla de forma controlada.
+		if (context.frame.frame_index >= 60u && host_hud.fps10() == 0u) {
+			eng::debug::mark_failed(g_eng_run_status, Fail::HudFps);
+		}
+#endif
+		// Máscaras: 7 = cada 8 frames en parada, 15 = cada 16 en scroll.
+		const eng::u32 hud_mask = m_tour_paused ? 7u : 15u;
+		if ((context.frame.frame_index & hud_mask) == 0u) m_hud_pending = true;
 		if (m_patch_busy) {
 			if (m_hud_busy_frames < kHudMaxBusyFrames) ++m_hud_busy_frames;
 		} else {
@@ -1285,40 +1376,43 @@ struct DemoGame {
 		}
 		if (m_hud_pending && (!m_patch_busy || m_hud_busy_frames >= kHudMaxBusyFrames)) {
 			m_hud_busy_frames = 0u;
-		eng::util::TextLine<160> stats;
-		stats << "K=" << m_key_events << " MS=" << m_mouse_events
-		      << " k=" << m_last_key << " dx=" << m_last_mouse_dx << " dy=" << m_last_mouse_dy
-		      << " C=" << m_cursor_x << "," << m_cursor_y
-		      << " X=" << scene.bg().mapposx() << " Y=" << scene.bg().mapposy()
-		      << " A=" << animator.frame_of(m_hud_anim_group) << " G=" << animator.group_count()
-		      << " W=" << g_work_cycles << " M=" << g_work_max;
+			eng::util::TextLine<160> stats;
+			stats << "K=" << m_key_events << " MS=" << m_mouse_events
+			      << " B=" << m_last_mouse_buttons
+			      << " d=" << (m_dragging ? 1u : 0u)
+			      << " m=" << (m_manual_control ? 1u : 0u)
+			      << " k=" << m_last_key << " dx=" << m_last_mouse_dx << " dy=" << m_last_mouse_dy
+			      << " C=" << m_cursor_x << "," << m_cursor_y
+			      << " X=" << scene.bg().mapposx() << " Y=" << scene.bg().mapposy()
+			      << " A=" << animator.frame_of(m_hud_anim_group) << " G=" << animator.group_count()
+			      << " W=" << g_work_cycles << " M=" << g_work_max;
 #if defined(DEMO_PROF)
-		// Coste medio por frame de las secciones del demo (miles de ciclos):
-		// 0=scroll+execute, 1=parche (construcción), 2=parche (execute),
-		// 3=compose, 4=HUD. Diagnóstico de reparto, no camino de producción.
-		const eng::u32 pf = eng::debug::g_eng_prof.frames != 0u
-			? eng::debug::g_eng_prof.frames : 1u;
-		stats << " P=" << (eng::debug::g_eng_prof.cycles[0] / pf / 1000u) << '/'
-		      << (eng::debug::g_eng_prof.cycles[1] / pf / 1000u) << '/'
-		      << (eng::debug::g_eng_prof.cycles[2] / pf / 1000u) << '/'
-		      << (eng::debug::g_eng_prof.cycles[3] / pf / 1000u) << '/'
-		      << (eng::debug::g_eng_prof.cycles[4] / pf / 1000u)
-		      << " Q=" << (eng::debug::g_eng_prof.max_cycles[1] / 1000u)
-		      << " N=" << eng::debug::g_eng_prof.calls[1];
+			// Coste medio por frame de las secciones del demo (miles de ciclos):
+			// 0=scroll+execute, 1=parche (construcción), 2=parche (execute),
+			// 3=compose, 4=HUD. Diagnóstico de reparto, no camino de producción.
+			const eng::u32 pf = eng::debug::g_eng_prof.frames != 0u
+				? eng::debug::g_eng_prof.frames : 1u;
+			stats << " P=" << (eng::debug::g_eng_prof.cycles[0] / pf / 1000u) << '/'
+			      << (eng::debug::g_eng_prof.cycles[1] / pf / 1000u) << '/'
+			      << (eng::debug::g_eng_prof.cycles[2] / pf / 1000u) << '/'
+			      << (eng::debug::g_eng_prof.cycles[3] / pf / 1000u) << '/'
+			      << (eng::debug::g_eng_prof.cycles[4] / pf / 1000u)
+			      << " Q=" << (eng::debug::g_eng_prof.max_cycles[1] / 1000u)
+			      << " N=" << eng::debug::g_eng_prof.calls[1];
 #endif
 #if defined(DEMO_BLIT_STATS)
-		stats << " J=" << budget.jobs << " B0=" << m_last_patch_stats.cells_patched_by_layer[0]
-		      << " B1=" << m_last_patch_stats.cells_patched_by_layer[1]
-		      << " B2=" << m_last_patch_stats.cells_patched_by_layer[2]
-		      << " S=" << m_cell_save.used() << " F=" << m_cell_save.failures();
+			stats << " J=" << budget.jobs << " B0=" << m_last_patch_stats.cells_patched_by_layer[0]
+			      << " B1=" << m_last_patch_stats.cells_patched_by_layer[1]
+			      << " B2=" << m_last_patch_stats.cells_patched_by_layer[2]
+			      << " S=" << m_cell_save.used() << " F=" << m_cell_save.failures();
 #if defined(DEMO_DEBUG_ONE_CELL)
-		stats << " M=" << g_debug_anim_blit.mismatch_count
-		      << " N=" << g_debug_anim_blit.job_count;
+			stats << " M=" << g_debug_anim_blit.mismatch_count
+			      << " N=" << g_debug_anim_blit.job_count;
 #endif
 #endif
-		host_hud.draw(backend.debug(), "207 TILED LIVE", kVersion, context.frame.frame_index,
-			      eng::debug::prof_clock(), stats.c_str());
-		m_hud_pending = false;
+			host_hud.draw(backend.debug(), "207 TILED LIVE", kVersion,
+				      context.frame.frame_index, hud_clock, stats.c_str());
+			m_hud_pending = false;
 		}
 		DEMO_PROF_END(4u);
 		m_update_cycles = eng::debug::DebugPeripheral::cycle_counter() - m_update_start;
@@ -1367,6 +1461,10 @@ int main() {
 	(void)eng::os::init(engine, static_cast<eng::u8>(eng::os::InputKeyboard | eng::os::InputMouse));
 	eng::os::set_mouse_bounds(static_cast<eng::s16>(kViewportW - 1u),
 				  static_cast<eng::s16>(kViewportH - 1u));
+	// La 207 tiene trabajo variable por frame (parche/visitante) y bajo el SO
+	// vivo el despertar por `Wait()` puede perderse (familia 212/DT-011). La
+	// espera activa de VPOSR es la receta estable; el latido sigue por IRQ.
+	backend.set_vblank_sleep(false);
 	engine.run_frames(0xffffu);
 	return 0;
 }

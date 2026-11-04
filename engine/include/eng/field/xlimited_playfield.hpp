@@ -1073,26 +1073,17 @@ private:
         return true;
     }
 
-    /// Dibuja la **cobertura** (objetos estáticos) de la celda de mapa
-    /// `(mapx,mapy)` si `m_cfg.cover_layer` la define. Se llama justo después
-    /// del overlay de esa celda para que el objeto quede por encima; añade como
-    /// máximo un job enmascarado y solo cuando la celda se repinta.
-    /// \param plan plan del frame.
-    /// \param ring_height alto del anillo.
-    /// \param x columna de mundo del destino (la misma del overlay).
-    /// \param ring_y fila del anillo del destino.
-    /// \param mapx/mapy celda lógica del mapa.
-    /// \return `false` si el plan rechaza el job.
-    [[nodiscard]] bool draw_cell_cover(graphics::FramePlan& plan, u16 ring_height, u16 x,
-                                       u16 ring_y, u16 mapx, u16 mapy) {
+    /// ¿La celda de mapa `(mapx,mapy)` está tapada por un objeto estático de la
+    /// capa de cobertura? Esas celdas **no se animan**: su overlay queda fijo y
+    /// el objeto de primer plano no necesita reestampado por frame (evita el
+    /// flicker por solape no atómico con el haz). El arte inicial sí pinta
+    /// overlay + cobertura en `draw_animation_stack`.
+    [[nodiscard]] bool cell_is_covered(u16 mapx, u16 mapy) const noexcept {
         const u8 cover = this->m_cfg.cover_layer;
-        if (cover == 0xffu || !this->m_cfg.animator.valid()) return true;
+        if (cover == 0xffu || !this->m_cfg.animator.valid()) return false;
         const TileAnimator& anim = *this->m_cfg.animator;
-        if (cover >= anim.layer_count()) return true;
-        const u16 group_plus_one = TileAnimator::cell_group(anim.layer(cover), mapx, mapy);
-        if (group_plus_one == 0u) return true;
-        return anim.draw_group(plan, m_anim_target, ring_height, x, ring_y,
-                               static_cast<u16>(group_plus_one - 1u), false);
+        if (cover >= anim.layer_count()) return false;
+        return TileAnimator::cell_group(anim.layer(cover), mapx, mapy) != 0u;
     }
 
     /// Recalcula la tabla de celdas vivas visibles, agrupada por grupo del bake.
@@ -1138,6 +1129,17 @@ private:
                  ci < static_cast<u16>(grp.first_cell + grp.cell_count); ++ci) {
                 const TileAnimationCellView& cell = anim.cell(ci); // celda (mapa/capa)
                 if (!anim.test_cell_allowed(ci)) continue;
+                if (cell_is_covered(cell.x, cell.y)) {
+                    // Bajo un objeto estático de primer plano no se parchea:
+                    // el overlay queda congelado y no se reestampa la cubierta.
+                    if (ci < kTileAnimationMaxCells) {
+                        if constexpr (!eng::util::is_same_v<Saver, NoCellSaver>) {
+                            saver.release(ci);
+                        }
+                        m_anim_cell_visible[ci] = 0u;
+                    }
+                    continue;
+                }
                 const s32 wx = static_cast<s32>(cell.x) * this->ctw(); // mundo X (px)
                 const s32 wy = static_cast<s32>(cell.y) * this->cth(); // mundo Y (px)
                 s32 sx = wx - camx_mod; // pantalla X (px) para visibilidad
@@ -1379,12 +1381,8 @@ private:
                         target_x, static_cast<u16>(ring_y), g, opaque_draw)) {
                     return false;
                 }
-                // Objeto estático que va encima de esta celda (banca, roca):
-                // se reestampa inmediatamente para respetar el orden del arte.
-                if (!draw_cell_cover(plan, static_cast<u16>(dh), target_x,
-                        static_cast<u16>(ring_y), cell.x, cell.y)) {
-                    return false;
-                }
+                // Las celdas tapadas por la capa de cobertura se excluyen de
+                // `rebuild_anim_visible`; aquí no se reestampa nada.
                 if (ci < kTileAnimationMaxCells) m_anim_cell_visible[ci] = 1u;
                 group_drawn = true;
                 if constexpr (Collect) {
@@ -1406,15 +1404,11 @@ private:
             m_anim_patch_cursor = next_group(g);
             return true;
         };
-        // Primer plano primero: la capa superior se parchea completa antes de
-        // que las capas de tiles consuman el plan (la fogata y su capa no deben
-        // quedar a medias). Dentro de cada capa el cursor reparte los grupos que
-        // no caben.
         // Un solo barrido construye la lista de candidatos: grupos con frame
         // nuevo (o todos en la pasada de entrada), sin la capa de cobertura.
-        // Antes se recorría `capas × grupos` (más caro con 113 grupos y 4 capas,
-        // aunque casi todos estuvieran quietos). El orden por capas se aplica
-        // luego sobre los candidatos, que en régimen suelen ser pocos.
+        // El parche recorre **todos los candidatos en round-robin**, no capa por
+        // capa: si el agua cambiaba cada frame consumía el presupuesto antes de
+        // llegar a las flores y éstas quedaban congeladas aunque fueran visibles.
         u16 candidates[kTileAnimationMaxGroups];
         u16 candidate_count = 0u;
         const u8 cover_layer = this->m_cfg.cover_layer;
@@ -1427,32 +1421,26 @@ private:
             if (m_redraw_visible_anim) m_redraw_visible_anim = false; // no hay nada visible
             return true;
         }
-        // Arranque round-robin dentro de la lista sin `%` (libcall): el cursor es
-        // un índice de grupo y se reduce con restas (a lo sumo `grupos` veces).
+        // Cursor de **candidato** (no de grupo): cada pase retoma el siguiente
+        // candidato, así ninguna capa puede acaparar el plan varios frames.
         u16 start = m_anim_patch_cursor;
         while (start >= candidate_count) start = static_cast<u16>(start - candidate_count);
         bool budget_full = false; // el plan ya no admite más jobs en este frame
-        for (u8 layer = anim.layer_count(); layer-- > 0u;) {
-            if (layer == cover_layer) continue;
-            for (u16 k = 0u; k < candidate_count; ++k) {
-                u16 idx = static_cast<u16>(start + k);
-                if (idx >= candidate_count) idx = static_cast<u16>(idx - candidate_count);
-                const u16 g = candidates[idx];
-                if (anim.group_layer(g) == layer) {
-                    const bool group_ok = patch_group(g);
-                    if (!group_ok) return false;
-                }
-                // Con el presupuesto lleno no cabe ningún grupo más (el mínimo
-                // es 1 job): seguir recorriendo candidatos pagaba el prólogo y
-                // el escaneo de decenas de grupos diferidos en cada frame. Los
-                // no visitados conservan `changed` y entran en el siguiente.
-                if (plan.blit_job_count() >= patch_job_limit) {
-                    budget_full = true;
-                    break;
-                }
+        u16 next_candidate = start;
+        for (u16 k = 0u; k < candidate_count; ++k) {
+            u16 idx = static_cast<u16>(start + k);
+            if (idx >= candidate_count) idx = static_cast<u16>(idx - candidate_count);
+            const u16 g = candidates[idx];
+            if (!patch_group(g)) return false;
+            next_candidate = idx + 1u >= candidate_count ? 0u : static_cast<u16>(idx + 1u);
+            // Con el presupuesto lleno no cabe ningún grupo más (el mínimo es 1
+            // job): los no visitados conservan `changed` para el siguiente pase.
+            if (plan.blit_job_count() >= patch_job_limit) {
+                budget_full = true;
+                break;
             }
-            if (budget_full) break;
         }
+        m_anim_patch_cursor = next_candidate;
         if (budget_full && m_redraw_visible_anim) pass_deferred = true;
         if (m_redraw_visible_anim && !pass_deferred) m_redraw_visible_anim = false;
         return true;
@@ -1715,7 +1703,7 @@ private:
     s32 m_last_anim_camx = 0x7fffffff;            // cámara del último parche
     s32 m_last_anim_camy = 0x7fffffff;
     bool m_redraw_visible_anim = true;            // pasada de entrada tras scroll
-    u16 m_anim_patch_cursor = 0;                  // round-robin de grupos
+    u16 m_anim_patch_cursor = 0;                  // round-robin de candidatos (índice)
     mutable u8 m_anim_cell_visible[kTileAnimationMaxCells] {};
     /// Celda viva visible de la tabla cacheada por cámara: índice de celda
     /// (clave del save-under), columna de mundo y fila del anillo ya resueltas.

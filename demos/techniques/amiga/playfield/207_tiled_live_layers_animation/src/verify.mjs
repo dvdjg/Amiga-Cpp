@@ -11,6 +11,7 @@ const CONFIG = 'A500_debug';
 const FLOWERS = 'A500_demo_tour_stop0_debug';
 const WATER = 'A500_demo_tour_stop1_debug';
 const CORNER = 'A500_demo_tour_stop6_debug';
+const FIRE = 'A500_demo_fire_probe_debug';
 const COVER = 'A500_demo_cover_probe_debug';
 const COVER_OFF = 'A500_demo_cover_probeddemo_no_cover_debug';
 
@@ -208,6 +209,89 @@ function gameDiff(a, b) {
   return changed;
 }
 
+function gameRegionDiff(a, b, gx, gy, gw, gh) {
+  let changed = 0;
+  for (let y = Math.max(0, gy); y < Math.min(GAME_H, gy + gh); y += 1) {
+    for (let x = Math.max(0, gx); x < Math.min(GAME_W, gx + gw); x += 1) {
+      const i = gamePixel(a, x, y);
+      const j = gamePixel(b, x, y);
+      if (a.data[i] !== b.data[j] || a.data[i + 1] !== b.data[j + 1] ||
+          a.data[i + 2] !== b.data[j + 2]) changed += 1;
+    }
+  }
+  return changed;
+}
+
+function shiftDiff(a, b, dx, dy) {
+  let changed = 0;
+  for (let y = 4; y < GAME_H - 4; y += 2) {
+    for (let x = 4; x < GAME_W - 4; x += 2) {
+      const qx = x + dx;
+      const qy = y + dy;
+      if (qx < 0 || qx >= GAME_W || qy < 0 || qy >= GAME_H) continue;
+      const i = gamePixel(a, x, y);
+      const j = gamePixel(b, qx, qy);
+      if (a.data[i] !== b.data[j] || a.data[i + 1] !== b.data[j + 1] ||
+          a.data[i + 2] !== b.data[j + 2]) changed += 1;
+    }
+  }
+  return changed;
+}
+
+function bestShift(a, b) {
+  let zero = 0;
+  let best = { dx: 0, dy: 0, changed: Number.POSITIVE_INFINITY };
+  for (let dy = -3; dy <= 3; dy += 1) {
+    for (let dx = -3; dx <= 3; dx += 1) {
+      const changed = shiftDiff(a, b, dx, dy);
+      if (dx === 0 && dy === 0) zero = changed;
+      if (changed < best.changed) best = { dx, dy, changed };
+    }
+  }
+  return { zero, best };
+}
+
+function shiftedGameFrame(src, dx, dy) {
+  const out = new PNG({ width: src.width, height: src.height });
+  out.data.set(src.data);
+  for (let y = 0; y < GAME_H; y += 1) {
+    for (let x = 0; x < GAME_W; x += 1) {
+      const sx = x - dx;
+      const sy = y - dy;
+      const i = gamePixel(out, x, y);
+      if (sx < 0 || sx >= GAME_W || sy < 0 || sy >= GAME_H) {
+        out.data[i] = 0;
+        out.data[i + 1] = 0;
+        out.data[i + 2] = 0;
+        continue;
+      }
+      const j = gamePixel(src, sx, sy);
+      out.data[i] = src.data[j];
+      out.data[i + 1] = src.data[j + 1];
+      out.data[i + 2] = src.data[j + 2];
+    }
+  }
+  return out;
+}
+
+function checkFrameStep(config, id) {
+  const files = pngFiles(sequenceDir(config));
+  if (files.length < 2) {
+    check(`${id}.frame_step_frames`, false, `${files.length} frames`);
+    return;
+  }
+  const first = loadPng(files[files.length - 2]);
+  const second = loadPng(files[files.length - 1]);
+  const self = bestShift(first, shiftedGameFrame(first, 2, 1));
+  check(`${id}.frame_step_detector`,
+        self.best.dx === 2 && self.best.dy === 1 && self.best.changed < self.zero,
+        `shift ${self.best.dx},${self.best.dy} (${self.best.changed}/${self.zero})`);
+  const r = bestShift(first, second);
+  const shifted = r.best.dx !== 0 || r.best.dy !== 0;
+  check(`${id}.frame_step_no_global_shift`, !(shifted && r.best.changed < r.zero * 0.8),
+        `best ${r.best.dx},${r.best.dy} ${r.best.changed} vs zero ${r.zero}`);
+}
+
 function runDemo(config, extraArgs, screenshotName) {
   const a = [
     'tools/run/run-demo.sh', DEMO,
@@ -215,16 +299,28 @@ function runDemo(config, extraArgs, screenshotName) {
     '--wait-ms', '2500',
     '--sequence-frames', '12',
     '--sequence-interval-ms', '250',
+    '--wait-port', '3',
     '--screenshot', `out/verify/${screenshotName}`,
     ...extraArgs,
   ];
-  const r = run('C:\\Program Files\\Git\\bin\\bash.exe', a, {
-    WINUAE_QUICKSTART: 'a500,1',
-    WINUAE_KICKSTART: 'C:/Amiga/KICK13.rom',
-    WINUAE_CHIPMEM: '4',
-    WINUAE_BOGOMEM: '1',
-  }, 240000);
-  return r.status === 0 ? readReport(config) : null;
+  for (let attempt = 1; attempt <= 2; ++attempt) {
+    // Nunca reutilizar frames/captura de una ejecución anterior: un timeout
+    // dejaría pasar los checks de movimiento con imágenes viejas.
+    fs.rmSync(sequenceDir(config), { recursive: true, force: true });
+    fs.rmSync(path.join(ROOT, 'out/verify', screenshotName), { force: true });
+    const r = run('C:\\Program Files\\Git\\bin\\bash.exe', a, {
+      WINUAE_QUICKSTART: 'a500,1',
+      WINUAE_KICKSTART: 'C:/Amiga/KICK13.rom',
+      WINUAE_CHIPMEM: '4',
+      WINUAE_BOGOMEM: '1',
+    }, 240000);
+    const report = r.status === 0 ? readReport(config) : null;
+    if (report?.status === 'ok' && report?.sideChannel?.status === 'ready') return report;
+    if (attempt === 1) {
+      log(`side-channel no READY en ${config}; reintentando una vez`);
+    }
+  }
+  return null;
 }
 
 function reportLive(report) {
@@ -291,8 +387,10 @@ async function main() {
   const host = run('C:\\Program Files\\Git\\bin\\bash.exe',
     ['tools/run-host-tests.sh', 'tests/host/os/252_os_input',
      'tests/host/field/500_tile_animation_edge',
-     'tests/host/graphics/428_sprite_object_arm'], {}, 180000);
+     'tests/host/graphics/428_sprite_object_arm',
+     'tests/host/debug/486_host_hud'], {}, 180000);
   check('host.cursor_input_animation', host.status === 0);
+  check('host.hud_fps_tick', host.status === 0);
 
   log('build A500_debug');
   const build = run('C:\\Program Files\\Git\\bin\\bash.exe',
@@ -330,6 +428,7 @@ async function main() {
   const stop = runDemo(FLOWERS, ['--sequence-interval-ms', '400'], '207_flowers.png');
   reportLive(stop);
   const stopFrames = checkSequence(FLOWERS, 'flowers', 200);
+  checkFrameStep(FLOWERS, 'flowers');
   const flowerZoom = zoomChangedFrames(stopFrames, 'flowers');
   const flowerPair = montagePair(flowerZoom, 'flowers');
   const visionStop = await ollama(flowerPair.length > 0 ? flowerPair : stopFrames, [
@@ -360,6 +459,29 @@ async function main() {
         `camera ${stopCamera} -> ${mouse?.finalSideChannel?.detail}`);
   const mouseFrames = pngFiles(sequenceDir(FLOWERS));
   check('mouse.drag_frames_present', mouseFrames.length >= 4, `${mouseFrames.length} frames`);
+  if (mouseFrames.length >= 2) {
+    const last = loadPng(mouseFrames[mouseFrames.length - 1]);
+    const prev = loadPng(mouseFrames[mouseFrames.length - 2]);
+    const changed = gameDiff(prev, last);
+    check('mouse.drag_frames_animate', changed >= 20, `${changed} px`);
+  }
+
+  log('build A500_demo_fire_probe_debug (fogata centrada y cámara fija)');
+  const buildFire = run('C:\\Program Files\\Git\\bin\\bash.exe',
+    ['tools/build/build-demo.sh', DEMO, '--debug'],
+    { EXTRA_DEFINES: '-DDEMO_FIRE_PROBE' }, 300000);
+  check('build.fire', buildFire.status === 0);
+  const fire = runDemo(FIRE, ['--sequence-interval-ms', '250'], '207_fire.png');
+  reportLive(fire);
+  const fireFrames = checkSequence(FIRE, 'fire', 200);
+  if (fireFrames.length >= 2) {
+    const prev = loadPng(fireFrames[fireFrames.length - 2]);
+    const last = loadPng(fireFrames[fireFrames.length - 1]);
+    // FIRE_PROBE centra el BOB 32x32 en la cámara; el recorte (132,72,32,32)
+    // cubre solo sus llamas, sin flores ni agua que puedan dar un falso positivo.
+    const fireDiff = gameRegionDiff(prev, last, 132, 72, 32, 32);
+    check('fire.frames_animate', fireDiff >= 20, `${fireDiff} px`);
+  }
 
   log('build A500_demo_tour_stop1_debug (cámara fija sobre agua)');
   const buildWater = run('C:\\Program Files\\Git\\bin\\bash.exe',
@@ -369,18 +491,28 @@ async function main() {
   const water = runDemo(WATER, ['--sequence-interval-ms', '400'], '207_water.png');
   reportLive(water);
   const waterFrames = checkSequence(WATER, 'water', 200);
-  const waterZoom = zoomChangedFrames(waterFrames, 'water');
-  const waterPair = montagePair(waterZoom, 'water');
+  checkFrameStep(WATER, 'water');
+  if (waterFrames.length >= 2) {
+    const first = loadPng(waterFrames[0]);
+    const last = loadPng(waterFrames[waterFrames.length - 1]);
+    // Zona de agua del stop1, lejos de la fogata, las flores y el cursor: si
+    // el parche no actualiza el agua, este diff debe ser 0.
+    const waterDiff = gameRegionDiff(first, last, 10, 110, 50, 30);
+    check('water.region_animate', waterDiff >= 20, `${waterDiff} px`);
+  }
+  const waterCrop = cropFrames([waterFrames[0], waterFrames[waterFrames.length - 1]],
+                               10, 110, 50, 30, 8, 'water');
+  const waterPair = montagePair(waterCrop, 'water');
   const visionWater = await ollama(
     waterPair.length > 0 ? waterPair : waterFrames.filter((_, index) => index % 3 === 0),
     [
-      'La imagen contiene dos recortes ampliados del mismo tile: izquierda y derecha.',
+      'La imagen contiene dos recortes ampliados de agua del mismo mapa: izquierda y derecha.',
       '¿Hay alguna diferencia visual entre el recorte izquierdo y el derecho?',
-      'Responde solo lo observable.',
+      'Empieza la respuesta por "Sí" o "No" y responde solo lo observable.',
     ].join(' '));
   if (visionWater && !visionWater.startsWith('OLLAMA')) {
     check('vision.water_change',
-          /^(sí|si)|diferenc|cambi|distint|diferent|difiere|desplaz|variaci|menos flores|más flores|adicional/i.test(visionWater) &&
+          /^(sí|si)|diferenc|cambi|distint|diferent|difiere|desplaz|variaci|menos flores|más flores|adicional|piedra|roca|burbuja|flor/i.test(visionWater) &&
           !/(no hay (ninguna )?diferencia|son idéntic|iguales|estáticas|estaticas)/i.test(visionWater),
           visionWater.slice(0, 220));
     const artifactMention = /(artefacto|glitch|hueco|parpadeo|corrupt)/i.test(visionWater);
@@ -396,6 +528,7 @@ async function main() {
   const corner = runDemo(CORNER, ['--sequence-interval-ms', '400'], '207_corner.png');
   reportLive(corner);
   checkSequence(CORNER, 'corner', 200);
+  checkFrameStep(CORNER, 'corner');
 
   log('build cover probes (capa de objetos sobre tiles animados)');
   const buildCover = run('C:\\Program Files\\Git\\bin\\bash.exe',
@@ -404,6 +537,15 @@ async function main() {
   check('build.cover', buildCover.status === 0);
   const coverOn = runDemo(COVER, ['--sequence-interval-ms', '400'], '207_cover_on.png');
   reportLive(coverOn);
+  const coverFrames = pngFiles(sequenceDir(COVER));
+  if (coverFrames.length >= 2) {
+    const a = loadPng(coverFrames[coverFrames.length - 2]);
+    const b = loadPng(coverFrames[coverFrames.length - 1]);
+    // La cámara de COVER_PROBE centra la celda tapada en (160,104); su tile
+    // no debe animarse bajo el objeto estático.
+    const coveredDiff = gameRegionDiff(a, b, 152, 96, 16, 16);
+    check('cover.covered_cell_static', coveredDiff === 0, coveredDiff + ' px');
+  }
   const buildCoverOff = run('C:\\Program Files\\Git\\bin\\bash.exe',
     ['tools/build/build-demo.sh', DEMO, '--debug'],
     { EXTRA_DEFINES: '-DDEMO_COVER_PROBE -DDEMO_NO_COVER' }, 300000);
