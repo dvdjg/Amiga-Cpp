@@ -1397,7 +1397,10 @@ struct DemoGame {
 		if (m_hud_pending && (!m_patch_busy || m_hud_busy_frames >= kHudMaxBusyFrames)) {
 			m_hud_busy_frames = 0u;
 			eng::util::TextLine<160> stats;
-			stats << "O=" << m_object_count
+			stats << "V=" << scene.bg().visible_anim_cells()
+			      << " Q=" << scene.bg().anim_index_queries()
+			      << " R=" << scene.bg().anim_index_added()
+			      << " O=" << m_object_count
 			      << " X=" << scene.bg().mapposx() << " Y=" << scene.bg().mapposy()
 			      << " A=" << animator.frame_of(m_hud_anim_group) << " G=" << animator.group_count()
 			      << " W=" << g_work_cycles << " M=" << g_work_max;

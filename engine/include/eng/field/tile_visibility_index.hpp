@@ -222,6 +222,8 @@ public:
 	}
 	/// Número de celdas visibles.
 	[[nodiscard]] u16 visible_count() const noexcept { return m_visible_count; }
+	/// Actualiza la fila de display sin reconstruir los buckets.
+	void set_display_offset(u16 offset) noexcept { m_config.display_offset = offset; }
 	/// Contadores acumulados.
 	[[nodiscard]] const Stats& stats() const noexcept { return m_stats; }
 	/// Número de buckets creados (tiles con al menos una celda animada).

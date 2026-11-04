@@ -8,6 +8,7 @@
 #include <eng/core/util/type_traits.hpp>
 #include <eng/field/actor_target.hpp>
 #include <eng/field/tile_animation.hpp>
+#include <eng/field/tile_visibility_index.hpp>
 
 #include <eng/field/tile_layer_stack.hpp>
 #include <eng/graphics/map_sprite.hpp>
@@ -483,7 +484,30 @@ graphics::BlitJob draw_block_job(u16 screen_x_px, u16 planeline_y, u16 map_cell_
     /// Overlays animados de la celda de mapa (mapx,mapy) en el destino físico
     /// (x, y_planeline). Se pinta después del bloque base y comparte su destino.
     /// \param animator overlay animado opcional (Ref no propietario; vacío = sin overlay).
-    void set_animator(eng::Ref<const TileAnimator> animator) { this->m_cfg.animator = animator; }
+    void set_animator(eng::Ref<const TileAnimator> animator) {
+        this->m_cfg.animator = animator;
+        m_anim_index_ready = false;
+    }
+
+    /// Celdas vivas visibles en la última reconstrucción de la tabla.
+    [[nodiscard]] u16 visible_anim_cells() const noexcept {
+        return m_anim_visible_total;
+    }
+    /// Recalcula la tabla de visibilidad sin tocar el save-under. Útil cuando
+    /// el parche está desactivado pero se quiere telemetría/consulta coherente.
+    void refresh_animation_visibility() {
+        if (!this->m_cfg.animator.valid()) return;
+        NoCellSaver none {};
+        (void)rebuild_anim_visible_indexed(none);
+    }
+    /// Consultas de bucket acumuladas del índice espacial (diagnóstico).
+    [[nodiscard]] u32 anim_index_queries() const noexcept {
+        return m_anim_index.stats().bucket_queries;
+    }
+    /// Celdas que entraron en la ventana acumuladas (diagnóstico).
+    [[nodiscard]] u32 anim_index_added() const noexcept {
+        return m_anim_index.stats().cells_added;
+    }
 
     /// Dibuja un bloque del mapa en el bitmap de destination.
     /// \param plan destino de los trabajos.
@@ -1086,6 +1110,98 @@ private:
         return TileAnimator::cell_group(anim.layer(cover), mapx, mapy) != 0u;
     }
 
+    /// Rellena la tabla visible desde el índice espacial. Devuelve `false` si
+    /// el índice no puede usarse en esta configuración; el llamador cae al
+    /// barrido completo.
+    template <class Saver>
+    bool rebuild_anim_visible_indexed(Saver& saver) noexcept {
+        const TileAnimator& anim = *this->m_cfg.animator;
+        if (!anim.configured()) return false;
+        if (!m_anim_index_ready) {
+            m_anim_index_cell_count = anim.cell_count() < kTileAnimationMaxCells
+                ? static_cast<u16>(anim.cell_count())
+                : kTileAnimationMaxCells;
+            for (u16 i = 0u; i < m_anim_index_cell_count; ++i) {
+                m_anim_index_cells[i] = anim.cell(i);
+            }
+            AnimationIndex::Config cfg {};
+            cfg.map_tiles_w = static_cast<u16>(this->map_width_blocks());
+            cfg.map_tiles_h = static_cast<u16>(this->map_height_blocks());
+            cfg.tile_w = static_cast<u16>(this->ctw());
+            cfg.tile_h = static_cast<u16>(this->cth());
+            cfg.viewport_w = this->m_cfg.viewport_w;
+            cfg.viewport_h = this->m_cfg.viewport_h;
+            cfg.ring_height = this->m_display_height;
+            cfg.display_offset = this->display_offset();
+            cfg.cell_y_offset = static_cast<u16>(this->cth());
+            cfg.wrap_x = this->m_cfg.map.wrap_x != 0u;
+            cfg.wrap_y = this->m_cfg.map.wrap_y != 0u;
+            if (!m_anim_index.configure(
+                    {m_anim_index_cells, m_anim_index_cell_count}, cfg)) {
+                return false;
+            }
+            m_anim_index_ready = true;
+        }
+        m_anim_index.set_display_offset(this->display_offset());
+        if (!m_anim_index.update_camera(m_scroll.state().mapposx,
+                                         m_scroll.state().mapposy)) {
+            return false;
+        }
+        for (u16 i = 0u; i < m_anim_index_cell_count; ++i) {
+            m_anim_index_selected[i] = 0u;
+        }
+        for (const VisibilityCell& vc : m_anim_index.visible()) {
+            if (vc.cell >= m_anim_index_cell_count) continue;
+            const TileAnimationCellView& cell = anim.cell(vc.cell);
+            if (cell_is_covered(cell.x, cell.y) ||
+                !anim.test_cell_allowed(vc.cell) ||
+                !anim.layer_animation_enabled(cell.layer)) {
+                continue;
+            }
+            m_anim_index_selected[vc.cell] = 1u;
+        }
+        for (u16 i = 0u; i < m_anim_index_cell_count; ++i) {
+            if (m_anim_cell_visible[i] != 0u && m_anim_index_selected[i] == 0u) {
+                if constexpr (!eng::util::is_same_v<Saver, NoCellSaver>) {
+                    saver.release(i);
+                }
+                m_anim_cell_visible[i] = 0u;
+            }
+        }
+        u16 counts[kTileAnimationMaxGroups] {};
+        for (const VisibilityCell& vc : m_anim_index.visible()) {
+            if (vc.cell >= m_anim_index_cell_count ||
+                m_anim_index_selected[vc.cell] == 0u) {
+                continue;
+            }
+            const u16 group = anim.group_for_cell(vc.cell);
+            if (group < kTileAnimationMaxGroups) ++counts[group];
+        }
+        u16 total = 0u;
+        for (u16 g = 0u; g < anim.group_count() && g < kTileAnimationMaxGroups; ++g) {
+            m_anim_visible_first[g] = total;
+            m_anim_visible_by_group[g] = counts[g];
+            total = static_cast<u16>(total + counts[g]);
+        }
+        u16 cursor[kTileAnimationMaxGroups] {};
+        for (u16 g = 0u; g < kTileAnimationMaxGroups; ++g) {
+            cursor[g] = m_anim_visible_first[g];
+        }
+        for (const VisibilityCell& vc : m_anim_index.visible()) {
+            if (vc.cell >= m_anim_index_cell_count ||
+                m_anim_index_selected[vc.cell] == 0u) {
+                continue;
+            }
+            const u16 group = anim.group_for_cell(vc.cell);
+            if (group >= kTileAnimationMaxGroups) continue;
+            m_anim_visible[cursor[group]++] = AnimVisibleCell {
+                vc.cell, vc.target_x, vc.ring_y};
+        }
+        m_anim_visible_total = total;
+        m_anim_visible_valid = true;
+        return true;
+    }
+
     /// Recalcula la tabla de celdas vivas visibles, agrupada por grupo del bake.
     ///
     /// La visibilidad de un overlay se decide por su columna/fila de MUNDO, que no
@@ -1100,6 +1216,7 @@ private:
     ///        compilación.
     template <class Saver>
     void rebuild_anim_visible(Saver& saver) {
+        if (rebuild_anim_visible_indexed(saver)) return;
         const TileAnimator& anim = *this->m_cfg.animator;
         const s32 camx = m_scroll.state().mapposx;
         const s32 camy = m_scroll.state().mapposy;
@@ -1718,6 +1835,12 @@ private:
     u16 m_anim_visible_by_group[kTileAnimationMaxGroups] {};
     u16 m_anim_visible_total = 0u;      ///< celdas válidas en `m_anim_visible`
     bool m_anim_visible_valid = false;  ///< tabla coherente con la cámara actual
+    using AnimationIndex = TileVisibilityIndex<kTileAnimationMaxCells, 1024u>;
+    AnimationIndex m_anim_index {};
+    TileAnimationCellView m_anim_index_cells[kTileAnimationMaxCells] {};
+    u16 m_anim_index_cell_count = 0u;
+    mutable u8 m_anim_index_selected[kTileAnimationMaxCells] {};
+    bool m_anim_index_ready = false;
     u8 m_max_step = 1;                            // salto máx. px/frame por eje (config)
 };
 
