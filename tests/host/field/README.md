@@ -56,3 +56,5 @@ Categoría `field` de la batería host (L1). El índice de categorías está en 
 | HOST-514 | [polygon_collision](514_polygon_collision/README.md) | `eng/map/polygon_collision.hpp`: polígonos externos, AABB hash, point-in-polygon y `Level::bind_polygons`/`rect_free`. |
 | HOST-515 | [tile_page_prefetch](515_tile_page_prefetch/README.md) | `eng/map/tile_page_prefetcher.hpp`: cola RAM→Chip, copia por slices y transición Pending/Ready de `TilePageCache`. |
 | HOST-516 | [tile_page_policy](516_tile_page_policy/README.md) | eng/map/tile_page_policy.hpp: chunks, lookahead y alimentación de TilePagePrefetcher. |
+| HOST-517 | [tile_visibility_index](517_tile_visibility_index/README.md) | `eng/field/tile_visibility_index.hpp`: índice de celdas por tile, actualización incremental, wrap y refresco sub-tile. |
+| HOST-518 | [animated_object_metadata](518_animated_object_metadata/README.md) | `eng/field/animated_object.hpp`: grupos fusionados de tamaño variable, modo opaco/enmascarado y truncado. |
