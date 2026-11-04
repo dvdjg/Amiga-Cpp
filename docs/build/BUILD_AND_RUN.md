@@ -180,7 +180,7 @@ runtime que expone WinUAE-DBG por el canal lateral y espera estados cortos:
 
 Esto evita usar capturas como única senal de vida. Las capturas siguen siendo la
 evidencia visual final, pero el runner ya sabe si el programa llego a READY antes
-de pedir la imagen.
+de pedir la imagen. Además, una lectura solo se acepta si el magic y la versión coinciden **y** el estado pertenece a `RunState`; una copia accidental del magic con `state=0xF000` se descarta y la dirección se vuelve a resolver en el siguiente sondeo, en vez de provocar un timeout falso.
 
 Opciones utiles:
 

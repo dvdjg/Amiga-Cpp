@@ -906,6 +906,20 @@ function resolveRuntimeSymbolAddress(linkedSymbol, mapSections, runtimeSections)
   return parseHexNumber(runtimeSections[hunkIndex]) + (linkedSymbol - section.start);
 }
 
+/// Valida una lectura de `g_eng_run_status` completa, no solo el magic.
+///
+/// Una copia del literal `run_status_magic` en `.rodata`/`.bss` puede coincidir
+/// con el magic y la versión y dejar pasar una lectura basura (p. ej. state
+/// `0xF000`). Solo se aceptan los estados que define `RunState`.
+function isPlausibleRunStatus(status) {
+  if (!status || status.ok === false) return false;
+  const magic = typeof status.magic === 'string' ? parseHexNumber(status.magic) : status.magic;
+  const version = typeof status.version === 'string' ? Number(status.version) : status.version;
+  const state = typeof status.state === 'string' ? Number(status.state) : status.state;
+  return magic === 0x454e4752 && version === 1 &&
+    (state === 0 || state === 1 || state === 2 || state === 3 || state === 0xffff);
+}
+
 /// Resuelve la dirección runtime de `g_eng_run_status` de forma robusta.
 ///
 /// El camino normal valida el mapeo de secciones y conserva el escaneo histórico.
@@ -928,7 +942,7 @@ async function resolveRunStatusAddress(client, linkedSymbol, mapSections, runtim
           `[run-demo] A1200 .data hunk ${data.dataIndex}/${data.hunkCount} base=0x${data.dataBase.toString(16)} ` +
             `runstatus=0x${data.address.toString(16)} state=${status?.state ?? '?'} frame=${status?.frame ?? '?'}`,
         );
-        if (status && status.ok && status.magic === '0x454e4752' && status.version === 1) {
+        if (isPlausibleRunStatus(status)) {
           return data.address;
         }
       } catch { /* noop */ }
@@ -941,7 +955,7 @@ async function resolveRunStatusAddress(client, linkedSymbol, mapSections, runtim
   if (resolved !== null && resolved > 0) {
     try {
       const status = await client.command(`runstatus ${resolved.toString(16)}`, 1500);
-      if (status && status.ok && status.magic === '0x454e4752' && status.version === 1) {
+      if (isPlausibleRunStatus(status)) {
         return resolved;
       }
     } catch { /* noop */ }
@@ -954,7 +968,7 @@ async function resolveRunStatusAddress(client, linkedSymbol, mapSections, runtim
       if (!addr) continue;
       try {
         const status = await client.command(`runstatus ${addr.toString(16)}`, 1500);
-        if (status && status.ok && status.magic === '0x454e4752' && status.version === 1) {
+        if (isPlausibleRunStatus(status)) {
           return addr;
         }
       } catch { /* noop */ }
@@ -979,7 +993,7 @@ async function resolveRunStatusAddress(client, linkedSymbol, mapSections, runtim
             if ((idx & 1) === 0) {
               const candidate = base + off + (idx >> 1);
               const status = await client.command(`runstatus ${candidate.toString(16)}`, 1500);
-              if (status && status.ok && status.magic === '0x454e4752' && status.version === 1) {
+              if (isPlausibleRunStatus(status)) {
                 return candidate;
               }
             }
@@ -990,9 +1004,9 @@ async function resolveRunStatusAddress(client, linkedSymbol, mapSections, runtim
     }
   }
 
-  // Sin match: devuelve la resolución exacta (aunque su magic no haya validado)
-  // para no romper el resto del flujo.
-  return resolved;
+  // Sin candidato plausible: devolver null para que el bucle READY vuelva a
+  // resolver cuando la demo publique el run status real.
+  return null;
 }
 
 function parseTextOffset(reply) {
@@ -1034,7 +1048,7 @@ async function waitForRunStatus(protocol, address, timeoutMs) {
     const status = decodeRunStatus(bytes);
     last = status;
 
-    if (status && status.magic === 0x454e4752 && status.version === 1) {
+    if (isPlausibleRunStatus(status)) {
       if (status.state === 3) {
         return { status: 'ready', value: status };
       }
@@ -1194,7 +1208,7 @@ async function waitForSideChannelRunStatus({ linkedSymbol, mapSections, timeoutM
       if (runtimeAddress !== null && runtimeAddress > 0) {
         const status = await client.command(`runstatus ${runtimeAddress.toString(16)}`, 1500).catch(() => null);
         last = { state, status, runtimeAddress };
-        if (status && status.ok && status.magic === '0x454e4752' && status.version === 1) {
+        if (isPlausibleRunStatus(status)) {
           if (status.state === 3) {
             return { status: 'ready', value: status, runtimeAddress, state };
           }
