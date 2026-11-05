@@ -48,8 +48,9 @@ struct MapSpritePlacement {
 ///
 /// `world_x/world_y` son el punto de mundo que se alinea con el ancla;
 /// `anchor_x/anchor_y` se restan para obtener la esquina superior izquierda del
-/// arte. El sprite se considera visible solo cuando cabe completo en la ventana
-/// horizontal/vertical; el recorte parcial queda fuera de este contrato.
+/// arte. El sprite se considera visible cuando su caja **solapa** la ventana
+/// horizontal/vertical: puede entrar/salir parcialmente por un borde y el
+/// Blitter pinta la parte que cae dentro del bitmap destino.
 ///
 /// \param world_x X de mundo del punto de referencia.
 /// \param world_y Y de mundo del punto de referencia.
@@ -81,8 +82,16 @@ struct MapSpritePlacement {
 	out.target_y = static_cast<s16>(wrap(static_cast<s32>(world_y) - anchor_y, view.target_height));
 	out.target_fits = static_cast<s32>(out.target_x) + static_cast<s32>(w) <=
 			  static_cast<s32>(view.target_width);
-	out.visible = out.target_fits && vx + w <= view.viewport_w &&
-		      vy + h <= view.viewport_h;
+	// Solape parcial: el sprite puede entrar por un borde. `target_fits` sigue
+	// siendo obligatorio para que el blit no escriba fuera del bitmap destino;
+	// el recorte visual lo hace la ventana del campo.
+	const s32 vxs = static_cast<s32>(vx);
+	const s32 vys = static_cast<s32>(vy);
+	const s32 vws = static_cast<s32>(view.viewport_w);
+	const s32 vhs = static_cast<s32>(view.viewport_h);
+	out.visible = out.target_fits &&
+		      vxs < vws && vxs + static_cast<s32>(w) > 0 &&
+		      vys < vhs && vys + static_cast<s32>(h) > 0;
 	return out;
 }
 

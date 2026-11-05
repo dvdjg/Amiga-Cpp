@@ -563,6 +563,24 @@ struct DemoGame {
 			m_pause_warmup = 2u;
 		}
 #endif
+#if defined(DEMO_FIRE_EDGE_PROBE)
+		// Sonda de borde: deja visible solo la franja izquierda de la fogata
+		// para comprobar que entra parcialmente y no aparece de golpe.
+		if (m_fire_group != 0xffffu) {
+			m_camera_x = wrap_camera(
+				static_cast<eng::s32>(m_fire_cell_x) * kTile -
+				static_cast<eng::s32>(kViewportW) + 10,
+				kMapW);
+			m_camera_y = wrap_camera(
+				static_cast<eng::s32>(m_fire_cell_y) * kTile +
+				static_cast<eng::s32>(m_fire_h) / 2 -
+				static_cast<eng::s32>(kFieldH) / 2,
+				kMapH);
+			m_fire_on_screen = true;
+			m_pause_frames = 0xffffu;
+			m_pause_warmup = 2u;
+		}
+#endif
 #if defined(DEMO_SCROLL_NOW)
 		m_pause_frames = 0u; // diagnóstico: medir solo el tramo de scroll
 #endif
@@ -824,10 +842,14 @@ struct DemoGame {
 		if (camy < 0) camy += kMapH;
 		eng::s32 sx = wx - camx;
 		if (sx < 0) sx += kMapW;
-		if (sx + static_cast<eng::s32>(m_fire_w) > kViewportW) return false;
+		// Solape parcial: la fogata entra/sale por el borde sin aparecer de golpe
+		// cuando el rectángulo completo cabe en la ventana.
+		if (sx >= static_cast<eng::s32>(kViewportW) ||
+		    sx + static_cast<eng::s32>(m_fire_w) <= 0) return false;
 		eng::s32 sy = wy - camy - static_cast<eng::s32>(kTile);
 		if (sy < 0) sy += kMapH;
-		if (sy + static_cast<eng::s32>(m_fire_h) > kFieldH) return false;
+		if (sy >= static_cast<eng::s32>(kFieldH) ||
+		    sy + static_cast<eng::s32>(m_fire_h) <= 0) return false;
 		const eng::s32 dh = static_cast<eng::s32>(scene.bg().display_height());
 		eng::s32 ry = static_cast<eng::s32>(scene.bg().display_offset()) + sy;
 		if (ry >= dh) ry -= dh;
