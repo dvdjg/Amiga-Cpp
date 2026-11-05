@@ -10,6 +10,7 @@
 - El cooker conserva el camino de cobertura separada solo para grupos de un frame; Beginning Fields no tiene ninguno. Las celdas animadas usan su frame y máscara originales.
 - El asset regenerado tiene 71 grupos, 220 frames y 217 celdas (61 Flowers + 155 Water + 1 objeto); `anim_sheet.bin` 46.848 B y `anim_masks.bin` 5.408 B. No hay capa `Covers`.
 - `flowers.cells_animate` comprueba las 18 celdas vivas visibles de stop0; las capturas no muestran manchas oscuras sobre las flores.
+- `DEMO_FIRE_EDGE_PROBE` deja la fogata parcialmente visible en un borde; Ollama confirma que la llama aparece recortada, no completa de golpe. `HOST-519` valida el solape parcial de `MapSprite`.
 
 ## Cierre 2026-10-31
 
