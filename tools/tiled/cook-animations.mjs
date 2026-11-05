@@ -623,14 +623,18 @@ export function cookAnimations({ ir, plan, paletteFile, planes, tile: requestedT
 					    (stats.opaque - stats.overlap) * 100 < stats.opaque * kMinVisibleOpaquePercent) {
 						continue; // mayormente tapada: se cuece y no gasta celda viva ni cobertura
 					}
+					const frames = animationFrames(ir, gid) ?? (policy === 'live' ? [{ gid, ticks: 0 }] : null);
 					if (!addCell(out, { x, y }, gid, policy === 'live', shadowDither && /shadow|sombra/i.test(layerName(layer)))) continue;
-					// Cobertura solo con objetos opacos: las sombras se quedan en el
-					// bake (arriba se usaron para decidir si la celda merece animarse).
+					// Cobertura solo con objetos opacos y celdas de un frame: las
+					// celdas animadas conservan sus flores visibles y no incorporan
+					// píxeles de objetos estáticos (evita tintes/manchas ajenos al
+					// asset de tiles). Las sombras se quedan en el bake.
 					const propOccluders = occluders.filter((occluder) => !occluder.shadow);
 					const propCoverage = propOccluders.length !== 0
 						? cellOccluderCoverage(x, y, propOccluders) : null;
 					const propStats = propCoverage != null ? occluderStats(propCoverage, gid) : null;
-					if (propStats != null && propStats.overlap > kMaxOccluderOverlapPx) {
+					if (propStats != null && propStats.overlap > kMaxOccluderOverlapPx &&
+					    frames != null && frames.length <= 1) {
 						coverCells.push({
 							x, y,
 							frame: packCoverFrame({ occluders: propOccluders, cellX: x, cellY: y, colors, planes: p, tile, shadowIndex }),

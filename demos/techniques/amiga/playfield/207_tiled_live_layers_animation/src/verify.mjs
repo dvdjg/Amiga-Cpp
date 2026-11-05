@@ -12,8 +12,6 @@ const FLOWERS = 'A500_demo_tour_stop0_debug';
 const WATER = 'A500_demo_tour_stop1_debug';
 const CORNER = 'A500_demo_tour_stop6_debug';
 const FIRE = 'A500_demo_fire_probe_debug';
-const COVER = 'A500_demo_cover_probe_debug';
-const COVER_OFF = 'A500_demo_cover_probeddemo_no_cover_debug';
 
 const OLLAMA = process.env.OLLAMA_BASE || 'http://127.0.0.1:11434';
 const VL_MODEL = process.env.OLLAMA_VL_MODEL || 'gemma3:12b';
@@ -82,6 +80,94 @@ function gamePixel(png, gx, gy) {
   const x = GAME_LEFT + gx * GAME_SCALE;
   const y = GAME_TOP + gy * GAME_SCALE;
   return (y * png.width + x) * 4;
+}
+
+const ANIM_HEADER = path.join(ROOT,
+  'out/assets/tiled/beginning-fields-live-flowers/selected/animations.h');
+
+/// Celdas de la capa `Flowers` cuyo grupo tiene más de un frame. La tabla
+/// `kTiledAnimCells` está ordenada por grupo; se cruza con `first_cell`/
+/// `cell_count` para descartar los grupos de un solo frame.
+function animatedFlowerCells() {
+  const text = fs.readFileSync(ANIM_HEADER, 'utf8');
+  const groupsBlock = text.split('kTiledAnimGroups')[1].split('};')[0];
+  const groupLines = groupsBlock.split('\n').filter((line) => line.trim().startsWith('{'));
+  const groups = groupLines.map((line) => {
+    const values = [...line.matchAll(/\d+/g)].map((m) => Number(m[0]));
+    return { frameCount: values[1], firstCell: values[3], cellCount: values[4] };
+  });
+  const cellsBlock = text.split('kTiledAnimCells')[1].split('};')[0];
+  const cells = [...cellsBlock.matchAll(/\{(\d+)u, (\d+)u, (\d+)u, \d+u\}/g)]
+    .map((m) => ({ x: Number(m[1]), y: Number(m[2]), layer: Number(m[3]) }));
+  const out = [];
+  for (let g = 0; g < groups.length; g += 1) {
+    const group = groups[g];
+    if (group.frameCount <= 1) continue;
+    for (let ci = group.firstCell; ci < group.firstCell + group.cellCount; ci += 1) {
+      if (cells[ci]?.layer === 0) out.push({ cell: ci, ...cells[ci] });
+    }
+  }
+  return out;
+}
+
+/// Fine scroll efectivo del display: `fine = 15 - ((camx + 15) & 15)`.
+function fineScrollX(camx) {
+  return (16 - ((camx + 15) & 15)) & 15;
+}
+
+function cellTileDiff(files, cell, camx, camy) {
+  let sx = cell.x * 16 - camx - fineScrollX(camx);
+  sx = sx < 0 ? sx + 640 : sx;
+  let sy = cell.y * 16 - camy - 16;
+  sy = sy < 0 ? sy + 640 : sy;
+  if (sx < 0 || sx >= GAME_W || sy < 0 || sy >= GAME_H) return null;
+  const frames = files.slice(0, 20).map(loadPng);
+  let diff = 0;
+  for (let f = 1; f < frames.length; f += 1) {
+    let changed = 0;
+    for (let y = 0; y < 16; y += 1) {
+      for (let x = 0; x < 16; x += 1) {
+        const i = gamePixel(frames[f - 1], sx + x, sy + y);
+        const j = gamePixel(frames[f], sx + x, sy + y);
+        if (frames[f - 1].data[i] !== frames[f].data[j] ||
+            frames[f - 1].data[i + 1] !== frames[f].data[j + 1] ||
+            frames[f - 1].data[i + 2] !== frames[f].data[j + 2]) {
+          changed += 1;
+        }
+      }
+    }
+    diff = Math.max(diff, changed);
+  }
+  return { diff, sx, sy };
+}
+
+function checkFlowerCells(files, report) {
+  if (files.length < 2) {
+    check('flowers.cells_animate', false, 'faltan frames');
+    return;
+  }
+  const detail = report?.finalSideChannel?.detail;
+  if (!Number.isInteger(detail)) {
+    check('flowers.cells_animate', false, 'sin detail de cámara');
+    return;
+  }
+  const camx = Math.floor(detail / 65536);
+  const camy = detail & 0xffff;
+  const cells = animatedFlowerCells();
+  const visible = [];
+  const staticCells = [];
+  for (const cell of cells) {
+    const result = cellTileDiff(files, cell, camx, camy);
+    if (result == null) continue;
+    visible.push({ ...cell, ...result });
+    if (result.diff === 0) staticCells.push(`${cell.x},${cell.y}`);
+  }
+  check('flowers.cells_present', visible.length >= 16,
+        `${visible.length} celdas vivas visibles`);
+  check('flowers.cells_animate', visible.length > 0 && staticCells.length === 0,
+        staticCells.length === 0
+          ? `${visible.length}/${visible.length} celdas cambian`
+          : `quietas: ${staticCells.join(' ')}`);
 }
 
 function cropFrames(files, gx, gy, gw, gh, scale, prefix) {
@@ -429,6 +515,7 @@ async function main() {
   reportLive(stop);
   const stopFrames = checkSequence(FLOWERS, 'flowers', 200);
   checkFrameStep(FLOWERS, 'flowers');
+  checkFlowerCells(stopFrames, stop);
   const flowerZoom = zoomChangedFrames(stopFrames, 'flowers');
   const flowerPair = montagePair(flowerZoom, 'flowers');
   const visionStop = await ollama(flowerPair.length > 0 ? flowerPair : stopFrames, [
@@ -493,11 +580,15 @@ async function main() {
   const waterFrames = checkSequence(WATER, 'water', 200);
   checkFrameStep(WATER, 'water');
   if (waterFrames.length >= 2) {
-    const first = loadPng(waterFrames[0]);
-    const last = loadPng(waterFrames[waterFrames.length - 1]);
-    // Zona de agua del stop1, lejos de la fogata, las flores y el cursor: si
-    // el parche no actualiza el agua, este diff debe ser 0.
-    const waterDiff = gameRegionDiff(first, last, 10, 110, 50, 30);
+    // Zona de agua del stop1, lejos de la fogata, las flores y el cursor. Se
+    // compara cada par consecutivo: con una cadencia de 400 ms el primer y el
+    // último frame pueden coincidir aunque el agua haya cambiado en medio.
+    let waterDiff = 0;
+    for (let i = 1; i < waterFrames.length; i += 1) {
+      waterDiff = Math.max(waterDiff,
+        gameRegionDiff(loadPng(waterFrames[i - 1]), loadPng(waterFrames[i]),
+                       10, 110, 50, 30));
+    }
     check('water.region_animate', waterDiff >= 20, `${waterDiff} px`);
   }
   const waterCrop = cropFrames([waterFrames[0], waterFrames[waterFrames.length - 1]],
@@ -529,35 +620,6 @@ async function main() {
   reportLive(corner);
   checkSequence(CORNER, 'corner', 200);
   checkFrameStep(CORNER, 'corner');
-
-  log('build cover probes (capa de objetos sobre tiles animados)');
-  const buildCover = run('C:\\Program Files\\Git\\bin\\bash.exe',
-    ['tools/build/build-demo.sh', DEMO, '--debug'],
-    { EXTRA_DEFINES: '-DDEMO_COVER_PROBE' }, 300000);
-  check('build.cover', buildCover.status === 0);
-  const coverOn = runDemo(COVER, ['--sequence-interval-ms', '400'], '207_cover_on.png');
-  reportLive(coverOn);
-  const coverFrames = pngFiles(sequenceDir(COVER));
-  if (coverFrames.length >= 2) {
-    const a = loadPng(coverFrames[coverFrames.length - 2]);
-    const b = loadPng(coverFrames[coverFrames.length - 1]);
-    // La cámara de COVER_PROBE centra la celda tapada en (160,104); su tile
-    // no debe animarse bajo el objeto estático.
-    const coveredDiff = gameRegionDiff(a, b, 152, 96, 16, 16);
-    check('cover.covered_cell_static', coveredDiff === 0, coveredDiff + ' px');
-  }
-  const buildCoverOff = run('C:\\Program Files\\Git\\bin\\bash.exe',
-    ['tools/build/build-demo.sh', DEMO, '--debug'],
-    { EXTRA_DEFINES: '-DDEMO_COVER_PROBE -DDEMO_NO_COVER' }, 300000);
-  check('build.cover_off', buildCoverOff.status === 0);
-  const coverOffReport = runDemo(COVER_OFF, ['--sequence-interval-ms', '400'], '207_cover_off.png');
-  reportLive(coverOffReport);
-  const coverImage = path.join(ROOT, 'out/verify/207_cover_on.png');
-  const coverOffImage = path.join(ROOT, 'out/verify/207_cover_off.png');
-  if (fs.existsSync(coverImage) && fs.existsSync(coverOffImage)) {
-    const diff = gameDiff(loadPng(coverImage), loadPng(coverOffImage));
-    check('cover.layer_present', diff >= 50, `${diff} px (>= 50)`);
-  }
 
   writeOutputs(`${visionBase}
 

@@ -2,7 +2,14 @@
 
 ## Estado
 
-**Funcional y validada en el alcance probado (2026-11-04).** `Flowers`, `Water` y la fogata se dibujan en su columna de mundo (`wx`); el cooker fusiona la fogata 2×2 en un sprite 32×32 y el fondo real de cada celda con máscara variable se restaura con `MapCellSaveCacheSet`. Las 61 flores y las 155 celdas de agua se animan; las celdas que quedan parcialmente bajo un **objeto opaco** se excluyen del parche y la composición inicial las deja estáticas (overlay + objeto), y las 7 casi totalmente tapadas (<25 % visibles) se cuecen. Las **sombras** cuentan para esa decisión de visibilidad pero no se reestampan (su sprite sólido producía una cuña negra). El agua, con máscara idéntica en todos sus frames, se repinta con un solo blit y sin save-under; el banco guarda una sola máscara por grupo; el save-under se copia con un solo blit por fila-plano. **Rendimiento medido (2026-11-04):** fogata centrada **49,87 fps** estable con presupuesto de un solo grupo, parada stop2 **48,73 fps** estable y parada de flores **41,66 fps**; la visita completa sigue inestable por el arranque (ventanas útiles 35,3-46,9, media global 30,11). El HUD de host se alimenta cada frame, muestra `--.-` hasta cerrar la primera ventana y se redibuja cada 8 frames en parada y 16 en scroll. El 50 Hz sigue abierto en la visita completa; la fogata centrada ya está en 49,87.
+**Funcional y validada en el alcance probado (2026-11-05).** Las celdas vivas **no incorporan píxeles de objetos estáticos**: la cobertura precompuesta se retiró porque inyectaba manchas oscuras sobre flores que no pertenecen al asset de tiles. El asset actual tiene **71 grupos, 220 frames, 217 celdas y 3 capas** (61 `Flowers`, 155 `Water`, 1 objeto), sin capa `Covers`; las flores visibles se animan y la máscara original no se altera. El agua conserva su máscara fija y un solo blit; las sombras no se reestampan. **Rendimiento medido (2026-11-05, `A500_debug`):** stop0 de flores **41,62 fps** (170.455 ciclos/frame, 1,201 campos), stop1 de agua **43,55 fps** (162.886, 1,148), visita 207 **30,27 fps** (234.364, 1,652; ventanas útiles 32,9-43,6), 214 full **29,96 fps** y 214 stop2 **49,87 fps**. `verify.mjs` pasa completo, incluido el gate por celda `flowers.cells_animate` (18/18).
+
+## Cierre sin coberturas inventadas (2026-11-05)
+
+- La cobertura precompuesta de celdas vivas se retiró: metía píxeles de objetos estáticos (manchas oscuras) dentro de frames de flores que no los contienen. No se usa en este mapa.
+- El cooker conserva el camino de cobertura separada solo para grupos de un frame; Beginning Fields no tiene ninguno. Las celdas animadas usan su frame y máscara originales.
+- El asset regenerado tiene 71 grupos, 220 frames y 217 celdas (61 Flowers + 155 Water + 1 objeto); `anim_sheet.bin` 46.848 B y `anim_masks.bin` 5.408 B. No hay capa `Covers`.
+- `flowers.cells_animate` comprueba las 18 celdas vivas visibles de stop0; las capturas no muestran manchas oscuras sobre las flores.
 
 ## Cierre 2026-10-31
 
@@ -70,10 +77,10 @@ Medición nueva con `measure-fps.mjs` sobre `A500_release`, commit `39855a07` (e
 
 - `tools/tiled/validate-cook-plan.mjs` valida el plan `beginning-fields.live-flowers`: `baked_through=Ground`, `ok=true` y avisos por `Road`, `Shadows`, `Object Shadows` y `RockSlopes_Auto` cocidos por encima de `Flowers`.
 - Las celdas animadas usan el mismo destino que el bloque base: `target_x = wx` (mundo sin envolver), `ring_y = (display_offset + sy) mod display_height`; `sx`/`sy` sólo deciden visibilidad.
-- **Coberturas**: para cada celda viva, el cooker compara la cobertura real de los objetos estáticos de capas superiores (alfa > 0, con flips) con la unión de píxeles opacos de sus frames para decidir si la celda se cuece (sombras incluidas). La cobertura se emite solo con **objetos opacos** cuyo solape supera 2 px: un grupo de 1 frame 16×16 en la capa `Covers` (`TILED_ANIM_COVER_LAYER=3`). El runtime la dibuja justo después de la celda que tapa (`cover_layer` del campo), no como capa normal. El bbox del objeto ya no congela celdas; las sombras no se reestampan.
+- **Coberturas**: no se emiten para celdas animadas en este mapa. El cooker solo conserva la cobertura separada para grupos de un frame (ninguno en Beginning Fields); las celdas animadas se dibujan con su frame y máscara originales, sin píxeles de objetos estáticos.
 - `MapCellSaveCacheSet<96, 8>`: arena pequeña de 96 × 192 B (18 KB) y arena grande de 8 × 1,5 KB (12 KB) para sprites fusionados; captura una vez, restaura antes de repintar y libera al salir de la ventana. Las celdas de silueta fija no lo usan.
 - El cooker fusiona clusters rectangulares de celdas contiguas con la misma cadencia y gids de un solo uso; la fogata 2×2 se emite como un grupo de 32×32.
-- Assets: `out/assets/tiled/beginning-fields-live-flowers/selected/` (98 grupos, 247 frames, 244 celdas: 61 `Flowers`, 155 `Water`, 1 fogata y 27 coberturas de objetos opacos; `anim_sheet.bin` 50,8 KB y `anim_masks.bin` 6,1 KB). La máscara de silueta fija se emite una sola vez por grupo (`kTileAnimationFlagSharedMask`); la regla de visibilidad (sombras incluidas) cuece las 7 celdas con <25 % de silueta visible.
+- Assets: `out/assets/tiled/beginning-fields-live-flowers/selected/` (71 grupos, 220 frames, 217 celdas: 61 `Flowers`, 155 `Water` y 1 objeto; `anim_sheet.bin` 46.848 B y `anim_masks.bin` 5.408 B). No hay capa `Covers`.
 - `HOST-499` valida `TileLayerStack`; `HOST-500` la geometría del anillo con un job por segmento; `HOST-502` el ciclo de vida y la geometría de `MapCellSaveCache`. `tools/tiled/test-cook.mjs` cubre el cooker, incluida la fusión.
 
 ## Secuencia
@@ -95,20 +102,20 @@ Secuencias de `A500_release` con paradas congeladas, 8 frames cada 250 ms:
 ## Telemetría Tiled
 
 - Build `-DENG_METRICS=1`: `node tools/debug/metrics-report.mjs 207_tiled_live_layers_animation A500_eng_metrics1_release` lee el bloque `g_eng_metrics`.
-- Build `-DDEMO_BLIT_STATS=1`: el HUD añade `J`, `B0/B1/B2` y `S/F` (entradas y fallos del cache). `DEMO_TOUR_STOP=N` congela una parada; `DEMO_NO_COVER=1` desactiva las coberturas y `DEMO_NO_LIVE=1` deja solo la base cocida (referencia del pase de artefactos base-vs-vivo).
+- Build `-DDEMO_BLIT_STATS=1`: el HUD añade `J`, `B0/B1/B2` y `S/F` (entradas y fallos del cache). `DEMO_TOUR_STOP=N` congela una parada `DEMO_NO_LIVE=1` deja solo la base cocida (referencia del pase de artefactos base-vs-vivo).
 - `DEMO_DEBUG_ONE_CELL` mantiene la comprobación de un cookie-cut contra el valor esperado en `g_debug_anim_blit`.
 
 ## Deuda
 
 - **50 Hz abierto**: la visita baja a **35,4** fps en su peor ventana (39,9 de media) por la fogata animada durante el scroll; la fogata se queda en **44,1** y agua/flores en ~48,5. El parche de la fogata en scroll es ahora el mayor coste; los siguientes frentes son el **scheduler de BOBs por deadlines de haz** ([`beam-safe-bobs.md`](../../../../../docs/reference/amiga/techniques/beam-safe-bobs.md)), un parche de un solo grupo con tabla incremental para la fogata, el deadline/prioridad a nivel de engine, el canal C del Blitter y el doble buffer opcional (256 KB). Los clusters de restore, la opacidad por frame y los frames interleaved se midieron y no pagan en este mapa (ver arriba).
-- **Coberturas**: 27 celdas, solo objetos opacos, solape de borde tolerado ≤2 px; las sombras cuentan para cocer las celdas mayormente tapadas pero no se reestampan. Para objetos que cubren mucho más que un borde, la cobertura es estática (no un occluder dinámico); si un actor pasa por debajo, el pase `after_actors` de 208 es el camino, no esta capa.
+- **Coberturas**: no hay grupos precompuestos en este mapa. Las flores visibles se animan con su arte original; si en el futuro se recupera una cobertura, debe validarse contra el asset de Tiled y no inyectar píxeles ajenos.
 - **HUD**: el refresco forzado cada 8 frames con parche pendiente evita que el contador se congele; el coste está incluido en las medidas.
 - Repetir la validación de flicker de alta frecuencia cuando el coste permita una secuencia frame-step sin cuantización.
 - Mantener el tope de 8 jobs y el orden por capas si se añaden más objetos compuestos; validar que cada compuesto cabe entero en un pase.
 
 ## Ajuste de interacción, HUD y fuego (2026-11-04)
 
-- **Celdas bajo objeto estático**: `XLimitedPlayfield::rebuild_anim_visible` excluye las celdas con grupo en la capa `Covers`; el parche no las toca ni reestampa el objeto. La composición inicial las deja con overlay + cobertura y permanecen estáticas. Esto elimina el flicker de no atomicidad/beam en esas celdas.
+- **Celdas bajo objeto estático**: no se inyectan píxeles de objetos en las celdas vivas. La cobertura precompuesta se retiró después de reproducir manchas oscuras sobre flores; el overlay conserva su máscara original y el save-under.
 - **Visibilidad justa**: los candidatos del parche se recorren en round-robin entre todas las capas, no capa por capa. El agua ya no puede consumir el presupuesto antes de llegar a las flores visibles. Se mantiene el cursor entre frames para no reiniciar el barrido.
 - **Ratón**: el botón izquierdo se toma del mensaje del mini-SO (con el sondeo CIA como fallback), el cursor usa la posición absoluta del mensaje, el arrastre admite hasta 16 px/eje/frame y detiene la visita automática. Durante el movimiento se suspende el parche de tiles; al soltar se reanuda. Objetivo 50 Hz para saltos <=6 px.
 - **VBlank**: la build usa `backend.set_vblank_sleep(false)` (espera activa de `VPOSR`, receta de la familia 212/DT-011 para trabajo variable bajo SO vivo); el latido sigue por IRQ. La ejecución de 8–12 s avanza frames de forma estable.
@@ -116,7 +123,7 @@ Secuencias de `A500_release` con paradas congeladas, 8 frames cada 250 ms:
 - **Presupuesto de un solo grupo (fogata)**: cuando la fogata es la protagonista y está en pantalla, `m_patch_active` se desactiva y solo se actualiza su BOB; el frame baja a **49,87 fps** (142.243 ciclos, 1,003 campos), frente a 36,52 con el parche de tiles encendido. En las paradas de flores/agua el parche sigue activo. Es una concesión explícita: agua y flores conservan su último frame durante la parada de fogata.
 - **HUD de fps**: `HostHud::tick` se llama **cada frame**. `HostHud::seed` arranca la ventana al publicar READY y `draw` muestra `--.-` hasta cerrar la primera ventana, evitando el falso `0.0FPS` inicial. En la sonda de fogata el HUD pasa de `F24 --.-FPS` a `F161 49.9FPS`. El texto se redibuja cada 8 frames en parada y 16 en scroll.
 - **Gates**: `verify.mjs` ejecuta `tests/host/debug/486_host_hud` para cubrir `host_hud.tick`, la comprobación de fogata por región y los checks de agua/cobertura. El runner valida magic, versión **y estado** de `g_eng_run_status`; una lectura basura con `state=0xF000` se descarta y la dirección se vuelve a resolver. La última pasada completa terminó en **PASS**.
-- **Medidas** (`measure-fps.mjs`, builds debug): fogata centrada **49,87 fps** estable (142.243 ciclos/frame, 1,003 campos); stop2 **48,73 fps** estable (145.712 ciclos/frame, 1,027 campos); parada de flores **41,66 fps** (170.274 ciclos/frame, 1,200 campos). La visita completa mide 30,11 fps de media global por las dos primeras ventanas de arranque; las ventanas útiles son 35,3–46,9 y no se usa la media global como presupuesto.
+- **Medidas** (`measure-fps.mjs`, builds debug): stop0 de flores **41,62 fps** (170.455 ciclos/frame, 1,201 campos), stop1 de agua **43,55 fps** (162.886, 1,148), visita 207 **30,27 fps** (234.364, 1,652; ventanas útiles 32,9-43,6), 214 full **29,96 fps** y 214 stop2 **49,87 fps**.
 - **Pendiente**: el 50 Hz sigue abierto en la visita completa; la parada de fogata ya está a 49,87 y stop2 a 48,73. Repetir la validación de flicker de alta frecuencia y medir el próximo frente de la visita (transiciones y paradas de flores/agua).
 
 ## Validación visual final (2026-11-04)
