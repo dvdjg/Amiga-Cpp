@@ -8,7 +8,7 @@ HUD de la visita completa: `V=10 Q=294 R=10 O=1`, cámara `X=104 Y=120`.
 
 ## Medidas
 
-- `A500_debug`, visita completa: **30,02 fps**, 236.291 ciclos/frame, 1,665 campos/frame; ventanas útiles 33,7-44,8.
+- `A500_debug`, visita completa: **30,03 fps**, 236.212 ciclos/frame, 1,665 campos/frame; ventanas útiles 33,7-44,8.
 - `A500_demo_tour_stop2_debug`: **49,87 fps** estables, 142.243 ciclos/frame, 1,003 campos/frame; ventanas 49,5-50,3.
 - HOST-517: índice incremental contra barrido completo, 2.048 celdas, mapa 128×128, wrap y movimiento sub-tile.
 - HOST-518: grupos fusionados de 32×32, 48×16 y 16×32, modos opaco/enmascarado y truncado.
