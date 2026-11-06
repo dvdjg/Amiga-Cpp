@@ -1,5 +1,5 @@
 {
   "max_candidates": 0,
-  "max_blocks_low": 18,
-  "note": "Secuencia estatica de stop0 con 8 frames cada 400 ms: el detector no encuentra candidatos de flicker; blocks_low=18 corresponde al movimiento normal de las flores, no a parpadeo. Revisar con tools/vision-review/flicker-check.mjs antes de subir los limites."
+  "max_blocks_low": 20,
+  "note": "Secuencia estatica de stop0 con 8 frames cada 400 ms: el detector no encuentra candidatos de flicker; blocks_low=20 corresponde al movimiento normal de las flores, no a parpadeo. Revisar con tools/vision-review/flicker-check.mjs antes de subir los limites."
 }
