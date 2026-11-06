@@ -197,6 +197,7 @@ constexpr eng::u16 kMapW = TILED_MAP_W * kTile;
 constexpr eng::u16 kMapH = TILED_MAP_H * kTile;
 constexpr eng::u16 kTourPauseSeconds = 3u;
 constexpr eng::s16 kTourStep = 2; // píxeles por eje y frame
+constexpr eng::s32 kFirePreloadMargin = 32; // prepara el BOB antes de que asome
 constexpr eng::s32 kDragMaxStep = 16; // arrastre manual: máximo px/eje por frame
 constexpr eng::u8 kMaxTourStops = 8u;
 constexpr eng::u8 kPlanes = TILED_MAP_PLANES;
@@ -838,7 +839,8 @@ struct DemoGame {
 	}
 
 	/// Resuelve la posición del BOB de la fogata en el anillo actual.
-	[[nodiscard]] bool fire_target(eng::u16& target_x, eng::u16& ring_y) const noexcept {
+	[[nodiscard]] bool fire_target(eng::u16& target_x, eng::u16& ring_y,
+				       eng::s32 margin = 0) const noexcept {
 		const eng::s32 wx = static_cast<eng::s32>(m_fire_cell_x) * kTile;
 		const eng::s32 wy = static_cast<eng::s32>(m_fire_cell_y) * kTile;
 		eng::s32 camx = scene.bg().mapposx() % kMapW;
@@ -849,11 +851,11 @@ struct DemoGame {
 		if (sx < 0) sx += kMapW;
 		// Solape parcial: la fogata entra/sale por el borde sin aparecer de golpe
 		// cuando el rectángulo completo cabe en la ventana.
-		if (sx >= static_cast<eng::s32>(kViewportW) ||
+		if (sx >= static_cast<eng::s32>(kViewportW) + margin ||
 		    sx + static_cast<eng::s32>(m_fire_w) <= 0) return false;
 		eng::s32 sy = wy - camy - static_cast<eng::s32>(kTile);
 		if (sy < 0) sy += kMapH;
-		if (sy >= static_cast<eng::s32>(kFieldH) ||
+		if (sy >= static_cast<eng::s32>(kFieldH) + margin ||
 		    sy + static_cast<eng::s32>(m_fire_h) <= 0) return false;
 		const eng::s32 dh = static_cast<eng::s32>(scene.bg().display_height());
 		eng::s32 ry = static_cast<eng::s32>(scene.bg().display_offset()) + sy;
@@ -876,9 +878,9 @@ struct DemoGame {
 			return false;
 		}
 		eng::u16 tx = 0u, ry = 0u;
-		if (!fire_target(tx, ry)) {
-			// La fogata aún no está en la ventana: se preparará en cuanto
-			// entre en cámara (el grupo sigue localizado).
+		if (!fire_target(tx, ry, kFirePreloadMargin)) {
+			// La fogata aún no está en la ventana (ni en el margen de
+			// preload): se preparará cuando asome, antes de ser visible.
 			return true;
 		}
 		const auto context = scene.sprite_context();
