@@ -275,6 +275,11 @@ public:
 	[[nodiscard]] constexpr u16 group_count() const noexcept {
 		return static_cast<u16>(m_groups.size());
 	}
+	/// Grupos configurados, para consumidores genéricos que necesitan
+	/// `collect_animated_objects` sin conocer el almacenamiento interno.
+	[[nodiscard]] constexpr Span<const TileAnimationGroupView> groups() const noexcept {
+		return m_groups;
+	}
 	[[nodiscard]] constexpr u16 layer_count() const noexcept {
 		return static_cast<u16>(m_layers.size());
 	}
@@ -434,6 +439,10 @@ public:
 
 	}
 	[[nodiscard]] constexpr u16 cell_count() const noexcept { return static_cast<u16>(m_cells.size()); }
+	/// Celdas configuradas, expuestas para el colector genérico de objetos.
+	[[nodiscard]] constexpr Span<const TileAnimationCellView> cells() const noexcept {
+		return m_cells;
+	}
 
 	/// Filtro de diagnóstico: si `cell` está en rango, solo se pinta/parchea
 	/// esa celda. `0xffff` desactiva el filtro.

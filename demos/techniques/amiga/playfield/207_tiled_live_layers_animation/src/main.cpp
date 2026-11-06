@@ -17,6 +17,7 @@
 #include <eng/debug/prof.hpp>
 #include <eng/debug/run_status.hpp>
 #include <eng/debug/version.hpp>
+#include <eng/field/animated_object.hpp>
 #include <eng/field/level_presenter.hpp>
 #include <eng/field/tile_animation.hpp>
 #include <eng/field/xlimited_scene.hpp>
@@ -280,6 +281,8 @@ struct DemoGame {
 	eng::u16 m_fire_cell_y = 0u;
 	eng::u16 m_fire_w = 0u;
 	eng::u16 m_fire_h = 0u;
+	playfield::AnimatedObjectView m_objects[4] {};
+	eng::u16 m_object_count = 0u;
 	eng::ui::MapCursor m_cursor {};
 	eng::amiga::MousePollState m_mouse_poll {};
 	eng::s16 m_cursor_x = 160;
@@ -806,13 +809,15 @@ struct DemoGame {
 	/// Localiza el primer grupo mayor que un tile (objeto fusionado en el bake)
 	/// y prepara su BOB. No depende de una capa ni de un índice concretos.
 	bool setup_fire_bob(eng::amiga::AmigaBackend& backend) {
-		for (eng::u16 g = 0u; g < animator.group_count(); ++g) {
-			if (animator.group_pixel_width(g) <= animator.tile() ||
-			    animator.group_pixel_height(g) <= animator.tile()) continue;
-			m_fire_group = g;
-			break;
-		}
-		if (m_fire_group == 0xffffu) return true;
+		// Detección genérica de objetos fusionados del bake. Cualquier grupo con
+		// ancho/alto mayor que el tile entra por el mismo contrato que la fogata;
+		// no se busca un índice, un nombre ni un tamaño concreto.
+		m_object_count = playfield::collect_animated_objects<4>(
+			animator.groups(), animator.cells(), animator.tile(),
+			{ m_objects, 4u });
+		if (m_object_count == 0u) return true;
+		const playfield::AnimatedObjectView& object = m_objects[0];
+		m_fire_group = object.group;
 		const playfield::TileAnimationGroupView& grp = animator.group(m_fire_group);
 		if (grp.first_cell >= animator.cell_count()) return false;
 		const playfield::TileAnimationCellView& cell = animator.cell(grp.first_cell);
@@ -1407,6 +1412,8 @@ struct DemoGame {
 			      << " C=" << m_cursor_x << "," << m_cursor_y
 			      << " X=" << scene.bg().mapposx() << " Y=" << scene.bg().mapposy()
 			      << " A=" << animator.frame_of(m_hud_anim_group) << " G=" << animator.group_count()
+			      << " O=" << m_object_count
+			      << " V=" << scene.bg().visible_anim_cells()
 			      << " W=" << g_work_cycles << " M=" << g_work_max;
 #if defined(DEMO_PROF)
 			// Coste medio por frame de las secciones del demo (miles de ciclos):
