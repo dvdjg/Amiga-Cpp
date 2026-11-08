@@ -123,7 +123,7 @@ Una celda animada puede quedar debajo de un objeto estático posterior (por ejem
 
 - `render.bake_animated_first_frame: true` incluye el primer frame de las capas animadas en la base; el overlay vivo se pinta encima y el objeto horneado quedaría debajo.
 - Para cada celda viva, el cooker compara la cobertura real de **todos** los objetos estáticos de capas superiores (alfa > 0, con flips) con la unión de píxeles opacos de todos los frames de la celda. Si el solape supera el **75 %** de la silueta, la celda se cuece (primer frame) y no se anima.
-- Para las celdas que sí se animan, el cooker **no inyecta píxeles de objetos estáticos** en sus frames: el overlay conserva su arte y su máscara originales. La cobertura separada (`Covers`) solo se conserva para grupos de un frame; una celda animada no se congela ni recibe píxeles ajenos al asset.
+- Para las celdas que sí se animan, el cooker **no inyecta píxeles de objetos estáticos** en sus frames: el overlay conserva su arte y su máscara originales. El cooker **no emite la capa `Covers`**; el runtime conserva ese camino solo como legacy para assets externos y una celda animada no se congela ni recibe píxeles ajenos al asset.
 - Las **sombras estáticas** cuentan para la regla de visibilidad (si tapan la celda, se conserva su bake) pero **no se reestampan**: su sprite es sólido y reestamparlo convertía la sombra horneada (mezcla suave) en un bloque oscuro (la cuña de 196 px junto al tocón). La sombra se conserva en la base bajo los píxeles transparentes del overlay y por el save-under.
 - Un solape de borde ≤2 px se tolera: cubrir un par de píxeles del sprite es menos grave que dejar una flor/ola sin animación.
 

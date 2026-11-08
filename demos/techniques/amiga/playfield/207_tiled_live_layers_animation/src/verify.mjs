@@ -110,6 +110,34 @@ function animatedFlowerCells() {
   return out;
 }
 
+/// Auditoría estructural de todo el asset, no solo de la cámara actual:
+/// las 61 celdas de `Flowers` deben pertenecer a grupos con más de un frame.
+function flowerAssetAudit() {
+  const text = fs.readFileSync(ANIM_HEADER, 'utf8');
+  const groupsBlock = text.split('kTiledAnimGroups')[1].split('};')[0];
+  const groupLines = groupsBlock.split('\n').filter((line) => line.trim().startsWith('{'));
+  const groups = groupLines.map((line) => {
+    const values = [...line.matchAll(/\d+/g)].map((m) => Number(m[0]));
+    return { frameCount: values[1], firstCell: values[3], cellCount: values[4] };
+  });
+  const cellsBlock = text.split('kTiledAnimCells')[1].split('};')[0];
+  const cells = [...cellsBlock.matchAll(/\{(\d+)u, (\d+)u, (\d+)u, \d+u\}/g)]
+    .map((m) => ({ x: Number(m[1]), y: Number(m[2]), layer: Number(m[3]) }));
+  const animated = new Set();
+  for (const group of groups) {
+    if (group.frameCount <= 1) continue;
+    for (let ci = group.firstCell; ci < group.firstCell + group.cellCount; ci += 1) {
+      if (cells[ci]?.layer === 0) animated.add(ci);
+    }
+  }
+  const flowerCells = cells.map((cell, i) => ({ cell: i, ...cell }))
+    .filter((cell) => cell.layer === 0);
+  return {
+    total: flowerCells.length,
+    animated: flowerCells.filter((cell) => animated.has(cell.cell)).length,
+  };
+}
+
 /// Fine scroll efectivo del display: `fine = 15 - ((camx + 15) & 15)`.
 function fineScrollX(camx) {
   return (16 - ((camx + 15) & 15)) & 15;
@@ -142,6 +170,10 @@ function cellTileDiff(files, cell, camx, camy) {
 }
 
 function checkFlowerCells(files, report) {
+  const audit = flowerAssetAudit();
+  check('flowers.asset_all_animated',
+        audit.total > 0 && audit.animated === audit.total,
+        `${audit.animated}/${audit.total} celdas de Flowers tienen grupo animado`);
   if (files.length < 2) {
     check('flowers.cells_animate', false, 'faltan frames');
     return;

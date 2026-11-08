@@ -114,7 +114,7 @@ Medidas con `measure-fps.mjs` sobre `A500_release`, build del árbol de trabajo 
 
 ## Alcance y deuda
 
-- **Cobertura de objetos**: no se emite para celdas animadas en este mapa. El cooker solo conserva la cobertura separada para grupos de un frame (ninguno en Beginning Fields); las celdas animadas se dibujan sin píxeles de objetos estáticos. Las sombras siguen contando para la regla de visibilidad pero no se incorporan a la flor.
+- **Cobertura de objetos**: no se emite para celdas animadas en este mapa. El cooker no emite la capa Covers; el runtime conserva ese camino solo como legacy para assets externos; las celdas animadas se dibujan sin píxeles de objetos estáticos. Las sombras siguen contando para la regla de visibilidad pero no se incorporan a la flor.
 - **Silueta fija**: el agua se repinta con 1 blit y sin save-under porque su máscara no cambia entre frames. Es una propiedad del arte, no de la capa; el cooker la deduce comparando las máscaras y la registra en `animations.json`.
 - **Save-under y fondo**: el fondo real de cada celda con máscara variable se captura una vez en `MapCellSaveCacheSet`; nunca se reconstruye con `add_draw` ni con el tile del bake. La captura se libera al salir de la ventana (sin restaurar: el scroll repinta la columna).
 - **Solape estático**: el bake incluye el primer frame de las capas animadas, de modo que las celdas bajo un objeto quedan con agua/flores + objeto desde el arranque. Las celdas animadas no incorporan el objeto: el overlay usa su frame original y no se reestampa ningún objeto estático.

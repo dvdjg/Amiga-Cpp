@@ -22,6 +22,7 @@
 #include <eng/api/framebuffer.hpp>
 #include <eng/api/scene.hpp>
 #include <eng/api/screen.hpp>
+#include <eng/api/tiled.hpp>
 #include <eng/core/util/sequence.hpp>
 #include <eng/scene/entity_pool.hpp>
 #include <eng/scene/formation.hpp>

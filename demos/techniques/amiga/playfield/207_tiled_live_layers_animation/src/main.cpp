@@ -17,9 +17,7 @@
 #include <eng/debug/prof.hpp>
 #include <eng/debug/run_status.hpp>
 #include <eng/debug/version.hpp>
-#include <eng/field/animated_object.hpp>
 #include <eng/field/level_presenter.hpp>
-#include <eng/field/tile_animation.hpp>
 #include <eng/field/xlimited_scene.hpp>
 #include <eng/graphics/map_sprite.hpp>
 #include <eng/ui/map_cursor.hpp>
@@ -238,8 +236,8 @@ void build_palette(const eng::Level& level) {
 struct DemoGame {
 	eng::Level m_level {};
 	eng::Level::LayerView m_layer {};
-	playfield::TileAnimator animator {};
-	playfield::TileLayerBinding m_layer_bindings[playfield::kTileAnimationMaxLayers] {};
+	eng::TiledAnimator animator {};
+	eng::TiledLayerBinding m_layer_bindings[eng::kTiledAnimationMaxLayers] {};
 	eng::u8 m_layer_binding_count = 0u;
 
 	using Scene = playfield::XlimitedScene<kScrollConsts, eng::Level::LayerView>;
@@ -282,7 +280,7 @@ struct DemoGame {
 	eng::u16 m_fire_cell_y = 0u;
 	eng::u16 m_fire_w = 0u;
 	eng::u16 m_fire_h = 0u;
-	playfield::AnimatedObjectView m_objects[4] {};
+	eng::TiledAnimatedObject m_objects[4] {};
 	eng::u16 m_object_count = 0u;
 	eng::ui::MapCursor m_cursor {};
 	eng::amiga::MousePollState m_mouse_poll {};
@@ -343,7 +341,7 @@ struct DemoGame {
 	/// dentro de una ventana del tamaño del viewport. Es genérico para cualquier
 	/// mapa: solo usa las celdas y el wrap declarados por el animador.
 	bool camera_for_layer(eng::u8 layer, eng::s16& x, eng::s16& y) const {
-		const playfield::TileAnimationLayerView& view = animator.layer(layer);
+		const eng::TiledAnimationLayer& view = animator.layer(layer);
 		const eng::s32 wrap_w = view.wrap_x != 0u
 			? static_cast<eng::s32>(view.wrap_x) : static_cast<eng::s32>(view.width);
 		const eng::s32 wrap_h = view.wrap_y != 0u
@@ -354,11 +352,11 @@ struct DemoGame {
 		eng::u16 best_score = 0u;
 		eng::s32 best_x = 0, best_y = 0;
 		for (eng::u16 i = 0u; i < animator.cell_count(); ++i) {
-			const playfield::TileAnimationCellView& center = animator.cell(i);
+			const eng::TiledAnimationCell& center = animator.cell(i);
 			if (center.layer != layer) continue;
 			eng::u16 score = 0u;
 			for (eng::u16 j = 0u; j < animator.cell_count(); ++j) {
-				const playfield::TileAnimationCellView& cell = animator.cell(j);
+				const eng::TiledAnimationCell& cell = animator.cell(j);
 				if (cell.layer != layer) continue;
 				eng::s32 dx = static_cast<eng::s32>(cell.x) - static_cast<eng::s32>(center.x);
 				eng::s32 dy = static_cast<eng::s32>(cell.y) - static_cast<eng::s32>(center.y);
@@ -607,7 +605,7 @@ struct DemoGame {
 #endif
 #if defined(DEMO_COVER_PROBE)
 		for (eng::u16 i = 0u; i < animator.cell_count(); ++i) {
-			const playfield::TileAnimationCellView& cell = animator.cell(i);
+			const eng::TiledAnimationCell& cell = animator.cell(i);
 			if (!is_cover_layer(cell.layer)) continue;
 			m_camera_x = wrap_camera(
 				static_cast<eng::s32>(cell.x) * kTile + kTile / 2 -
@@ -632,15 +630,15 @@ struct DemoGame {
 		for (eng::u8 layer = 0u; layer < layer_count; ++layer) {
 			if (layer == cover_layer) continue;
 			const auto priority = (layer == 0u)
-				? playfield::TileAnimationPriority::Background
+				? eng::TiledAnimationPriority::Background
 				: ((layer + 1u == layer_count)
-					? playfield::TileAnimationPriority::Foreground
-					: playfield::TileAnimationPriority::Decor);
-			m_layer_bindings[m_layer_binding_count++] = playfield::TileLayerBinding {
-				layer, playfield::TileLayerMode::AnimatedOverlay, false,
+					? eng::TiledAnimationPriority::Foreground
+					: eng::TiledAnimationPriority::Decor);
+			m_layer_bindings[m_layer_binding_count++] = eng::TiledLayerBinding {
+				layer, eng::TiledLayerMode::AnimatedOverlay, false,
 				static_cast<eng::u8>(priority)};
 		}
-		m_level.configure_layers(eng::Span<const playfield::TileLayerBinding> {
+		m_level.configure_layers(eng::Span<const eng::TiledLayerBinding> {
 			m_layer_bindings, m_layer_binding_count});
 
 		scene_cfg.viewport_w = kViewportW;
@@ -813,15 +811,15 @@ struct DemoGame {
 		// Detección genérica de objetos fusionados del bake. Cualquier grupo con
 		// ancho/alto mayor que el tile entra por el mismo contrato que la fogata;
 		// no se busca un índice, un nombre ni un tamaño concreto.
-		m_object_count = playfield::collect_animated_objects<4>(
+		m_object_count = eng::collect_tiled_objects<4>(
 			animator.groups(), animator.cells(), animator.tile(),
 			{ m_objects, 4u });
 		if (m_object_count == 0u) return true;
-		const playfield::AnimatedObjectView& object = m_objects[0];
+		const eng::TiledAnimatedObject& object = m_objects[0];
 		m_fire_group = object.group;
-		const playfield::TileAnimationGroupView& grp = animator.group(m_fire_group);
+		const eng::TiledAnimationGroup& grp = animator.group(m_fire_group);
 		if (grp.first_cell >= animator.cell_count()) return false;
-		const playfield::TileAnimationCellView& cell = animator.cell(grp.first_cell);
+		const eng::TiledAnimationCell& cell = animator.cell(grp.first_cell);
 		m_fire_cell_x = cell.x;
 		m_fire_cell_y = cell.y;
 		m_fire_w = animator.group_pixel_width(m_fire_group);
@@ -871,7 +869,7 @@ struct DemoGame {
 	bool prepare_fire_frames(eng::amiga::AmigaBackend& backend) {
 		m_fire_ready = false;
 		if (m_fire_group == 0xffffu) return true;
-		const playfield::TileAnimationGroupView& grp = animator.group(m_fire_group);
+		const eng::TiledAnimationGroup& grp = animator.group(m_fire_group);
 		if (grp.frame_stride == 0u || grp.mask_stride == 0u ||
 		    (grp.flags & playfield::kTileAnimationFlagInterleaved) != 0u ||
 		    grp.frame_count == 0u) {
@@ -1004,7 +1002,7 @@ struct DemoGame {
 		g_debug_anim_blit.row_bytes = target.row_bytes;
 		g_debug_anim_blit.planes = target.plane_count;
 
-		const eng::playfield::TileAnimationCellView& cell = animator.cell(kDebugCell);
+		const eng::eng::TiledAnimationCell& cell = animator.cell(kDebugCell);
 		const eng::s32 wx = static_cast<eng::s32>(cell.x) * kTile;
 		const eng::s32 wy = static_cast<eng::s32>(cell.y) * kTile;
 		eng::s32 sx = (wx - scene.bg().mapposx()) % kMapW;

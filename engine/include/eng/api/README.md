@@ -5,7 +5,7 @@ Un solo `#include <eng/api/api.hpp>` para el código de juego/demo: reúne las c
 contrato de juego (`Engine`/`GameContext`), escena y composición (`scene::Scene`/`compose`),
 dibujo (`playfield::Surface`/`DrawTarget`/`graphics::FramePlan`), rasterizado CPU/Blitter
 (`playfield::Rasterizer`/`RasterOp`), **scroll de juego** (`api/scroll.hpp`: el vocabulario
-`ScrollSpec`/`Camera2D` y los motores de tiras/corcóscru), paleta, entrada
+`ScrollSpec`/`Camera2D` y `api/tiled.hpp` (`TiledAnimator`, grupos/celdas y `collect_tiled_objects`) y los motores de tiras/corcóscru), paleta, entrada
 (`input::InputAggregator`), tareas de fondo (`task::BackgroundQueue`) y los valores preparados de
 Blitter (`graphics::OrBob`/`LineEor`/`C2p4`).
 

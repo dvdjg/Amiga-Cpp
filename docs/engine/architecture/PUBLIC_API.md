@@ -47,6 +47,10 @@ en `Screen::blit`; la fachada todavía no cumple el contrato para un juego compl
   (single/DPF/HAM/chunky). Esas decisiones son del planner interno.
 - El backend y la composición son los **únicos** que ven el hardware.
 
+## 2.1 Animaciones Tiled
+
+La fachada de animaciones Tiled vive en `engine/include/eng/api/tiled.hpp` y se incluye desde `api.hpp`. Expone `eng::TiledAnimator`, `TiledAnimationGroup`, `TiledAnimationCell`, `TiledAnimationLayer`, `TiledAnimatedObject`, `TiledObjectMode`, la pila `TiledLayerStack` y `collect_tiled_objects`; el render por parche, save-under y BOBs sigue siendo interno. Un juego puede detectar y consultar animaciones cocinadas sin incluir `eng/field/`.
+
 ## 3. Modelo de alto nivel
 
 ```cpp

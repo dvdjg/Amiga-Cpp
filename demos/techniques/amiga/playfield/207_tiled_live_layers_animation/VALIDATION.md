@@ -7,7 +7,7 @@
 ## Cierre sin coberturas inventadas (2026-11-05)
 
 - La cobertura precompuesta de celdas vivas se retiró: metía píxeles de objetos estáticos (manchas oscuras) dentro de frames de flores que no los contienen. No se usa en este mapa.
-- El cooker conserva el camino de cobertura separada solo para grupos de un frame; Beginning Fields no tiene ninguno. Las celdas animadas usan su frame y máscara originales.
+- El cooker no emite la capa Covers; el runtime conserva ese camino solo como legacy para assets externos. Las celdas animadas usan su frame y máscara originales.
 - El asset regenerado tiene 71 grupos, 220 frames y 217 celdas (61 Flowers + 155 Water + 1 objeto); `anim_sheet.bin` 46.848 B y `anim_masks.bin` 5.408 B. No hay capa `Covers`.
 - `flowers.cells_animate` comprueba las 18 celdas vivas visibles de stop0; las capturas no muestran manchas oscuras sobre las flores.
 - `DEMO_FIRE_EDGE_PROBE` deja la fogata parcialmente visible en un borde; Ollama confirma que la llama aparece recortada, no completa de golpe. `HOST-519` valida el solape parcial de `MapSprite`.
@@ -78,7 +78,7 @@ Medición nueva con `measure-fps.mjs` sobre `A500_release`, commit `39855a07` (e
 
 - `tools/tiled/validate-cook-plan.mjs` valida el plan `beginning-fields.live-flowers`: `baked_through=Ground`, `ok=true` y avisos por `Road`, `Shadows`, `Object Shadows` y `RockSlopes_Auto` cocidos por encima de `Flowers`.
 - Las celdas animadas usan el mismo destino que el bloque base: `target_x = wx` (mundo sin envolver), `ring_y = (display_offset + sy) mod display_height`; `sx`/`sy` sólo deciden visibilidad.
-- **Coberturas**: no se emiten para celdas animadas en este mapa. El cooker solo conserva la cobertura separada para grupos de un frame (ninguno en Beginning Fields); las celdas animadas se dibujan con su frame y máscara originales, sin píxeles de objetos estáticos.
+- **Coberturas**: no se emiten para celdas animadas en este mapa. El cooker no emite la capa Covers; el runtime conserva ese camino solo como legacy para assets externos; las celdas animadas se dibujan con su frame y máscara originales, sin píxeles de objetos estáticos.
 - `MapCellSaveCacheSet<96, 8>`: arena pequeña de 96 × 192 B (18 KB) y arena grande de 8 × 1,5 KB (12 KB) para sprites fusionados; captura una vez, restaura antes de repintar y libera al salir de la ventana. Las celdas de silueta fija no lo usan.
 - El cooker fusiona clusters rectangulares de celdas contiguas con la misma cadencia y gids de un solo uso; la fogata 2×2 se emite como un grupo de 32×32.
 - Assets: `out/assets/tiled/beginning-fields-live-flowers/selected/` (71 grupos, 220 frames, 217 celdas: 61 `Flowers`, 155 `Water` y 1 objeto; `anim_sheet.bin` 46.848 B y `anim_masks.bin` 5.408 B). No hay capa `Covers`.
