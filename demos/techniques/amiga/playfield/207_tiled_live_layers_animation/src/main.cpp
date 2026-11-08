@@ -583,6 +583,15 @@ struct DemoGame {
 			m_pause_warmup = 2u;
 		}
 #endif
+#if defined(DEMO_FLOWER_QUADRANT)
+		// Auditoría visual de las 61 flores: rejilla 3×4 de cámaras fijas.
+		static_assert(DEMO_FLOWER_QUADRANT >= 0 && DEMO_FLOWER_QUADRANT < 12,
+			      "DEMO_FLOWER_QUADRANT debe estar en 0..11");
+		m_camera_x = static_cast<eng::s32>(DEMO_FLOWER_QUADRANT % 3) * 160;
+		m_camera_y = static_cast<eng::s32>(DEMO_FLOWER_QUADRANT / 3) * 144;
+		m_pause_frames = 0xffffu;
+		m_pause_warmup = 2u;
+#endif
 #if defined(DEMO_SCROLL_NOW)
 		m_pause_frames = 0u; // diagnóstico: medir solo el tramo de scroll
 #endif
