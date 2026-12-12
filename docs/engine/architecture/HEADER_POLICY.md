@@ -33,3 +33,12 @@ Sin ese paso, una unidad de dominio en `.cpp` incumple la regla de cierre de [`.
 ## 4. Cabeceras gigantes: partir por tema, no por `.cpp`
 
 Una cabecera de cientos de líneas se arregla **partiéndola por tema** en varias cabeceras con una **cabecera de familia** que las incluya (patrón de `ENGINE_STRUCTURE_REVIEW.md` §D3), no moviéndola a `.cpp`. Así se conserva el inline y no se rompen consumidores. Ya troceadas: `composition/compose.hpp` (`scene.hpp` + `stages.hpp`), `field/xlimited_playfield.hpp` (`xlimited_mapping.hpp`) y `sim/world.hpp` (`world_core.hpp`). Lo vigilan `tools/check/header-impl.mjs --strict` (falla por encima de **850 líneas** o por funciones no-`inline` a nivel de espacio de nombres; la deuda aceptada va en `header-impl-baseline.txt`) y `tools/check/engine-tree.mjs` (estructura temática de `eng/`).
+
+## 5. Coste de compilación y fachadas
+
+La política se completa con el plan [`ROADMAP_COMPILATION.md`](../../guides/roadmap/ROADMAP_COMPILATION.md). Reglas de organización:
+
+- La fachada pública se divide por tema (`api/core`, `api/render`, `api/world`, `api/audio`, `api/ui`, `api/debug`); `api.hpp` queda como paraguas de compatibilidad y no es la vía de una demo nueva.
+- Un tipo concreto, frío y no dependiente de plantilla puede separar declaración e implementación (`engine/src/<área>/`) **después** de que `tools/build/build-host-lib.sh` permita cubrirlo en host; no se mueve una ruta caliente ni una plantilla solo para reducir líneas.
+- Los objetos del engine se comparten por configuración; una cabecera común no debe obligar a recompilar el engine completo para cada demo.
+- La decisión se verifica con `-ftime-report`, el número de dependencias transitivas (`-M`) y builds limpios/repetidos; una cabecera grande se parte por tema antes de considerar `.cpp`.

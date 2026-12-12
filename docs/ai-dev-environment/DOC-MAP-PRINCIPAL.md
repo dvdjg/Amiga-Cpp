@@ -40,6 +40,7 @@ Cuando termine la lectura contextual, puede abrir solo los enlaces que necesite.
 | Estructura del repo (dónde va cada cosa) | [docs/STRUCTURE.md](../STRUCTURE.md) |
 | Capas de plataforma y contrato de backend (dominio ↔ chipset ↔ backend) | [PLATFORM_LAYERS.md](../engine/architecture/PLATFORM_LAYERS.md) |
 | Política de cabeceras (header-only vs `.cpp`) | [HEADER_POLICY.md](../engine/architecture/HEADER_POLICY.md) |
+| Compilación lenta / organizar cabeceras (caché del engine, fachada granular, código concreto a `.cpp`) | [ROADMAP_COMPILATION.md](../guides/roadmap/ROADMAP_COMPILATION.md) |
 | Taxonomía de tests (plataforma/nivel/categoría) | [testing/TAXONOMY.md](../testing/TAXONOMY.md) |
 | Organización de demos (techniques/features, variantes, numeración) | [PLAN_ORGANIZACION_DEMOS.md](../guides/roadmap/PLAN_ORGANIZACION_DEMOS.md) |
 | Arquitectura del engine C++ | [docs/engine/architecture/](../engine/README.md) y sus subcarpetas |
