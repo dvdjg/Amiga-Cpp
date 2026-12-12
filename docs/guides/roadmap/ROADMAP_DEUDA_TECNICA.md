@@ -655,11 +655,13 @@ Referencias: `docs/debugging/investigaciones/consultas/consulta-224-intena-vertb
 
 **Plan:** conectar GDB antes de `app.start` (o instrumentar sus etapas con un breakpoint) y capturar PC/SSP/postmortem en la primera instrucción que no progresa; comparar con el A500 y con el camino DK. Revisar en particular la composición con `GameDisplay::limits`, el takeover del display y la instalación del raster en AGA. Gate de cierre: `games/000_template` y la Caverna llegan a READY y miden 50 fps en el runner A1200.
 
-## DT-050 - Flota de demos: 6 fallos de compilación en playfield - ABIERTA
+## DT-050 - Flota de demos: 6 fallos de compilación en playfield - RESUELTA
 
-**Síntoma:** `build-all-demos.sh -j 8 --release` deja **164 OK / 6 FAIL**. Los fallos no vienen de la caché de objetos ni de las fachadas temáticas: 202, 206, 208, 209 y 213 no encuentran sus cabeceras de assets generados (`out/assets/tiled/...`), y 107 usa `dbg_ink_visible`/`dbg_ink_visible_row` y un `fill_screen` const que ya no coinciden con `XLimitedPlayfield`.
+**Síntoma:** `build-all-demos.sh -j 8 --release` dejaba **164 OK / 6 FAIL**. Los fallos no venían de la caché de objetos ni de las fachadas temáticas: 202, 206, 208, 209 y 213 no encontraban sus cabeceras de assets generados (`out/assets/tiled/...`), y 107 usaba `dbg_ink_visible`/`dbg_ink_visible_row` y un `fill_screen` const que ya no coincidían con `XLimitedPlayfield`.
 
 **Evidencia:** logs en `out/build-all-demos/*.log`; el resumen queda en `summary.txt`.
 
-**Plan:** regenerar los assets de las demos Tiled en su prebuild (o corregir la ruta relativa) y actualizar 107 a la API actual de `XLimitedPlayfield`. Gate de cierre: `build-all-demos.sh -j 8 --release` sin FAIL.
+**Resolución:** el prebuild de 202 regenera `const_202.h` cuando el generador/atlas es más reciente; 107 elimina el diagnóstico obsoleto y `XLimitedPlayfield::fill_screen` deja de ser const; 213 apunta a `beginning-fields-band`; 206/208/209 y 213 regeneran sus assets Tiled con los comandos de sus README. Gate de cierre: `build-all-demos.sh -j 8 --release` da **170 OK / 0 FAIL**.
+
+**Nota:** los assets Tiled viven en `out/` y no se versionan; un `out/` limpio requiere repetir el pipeline documentado en cada README (202 ya lo automatiza en su prebuild). No es deuda de compilación del engine.
 
