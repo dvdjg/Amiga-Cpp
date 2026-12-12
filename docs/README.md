@@ -22,7 +22,7 @@ repositorio mantiene dos flujos claramente separados:
 1. **Reglas operativas y orden de lectura (obligatorio)**: [AGENTS.md](../AGENTS.md) — único punto de arranque: reglas generales, router de tareas y checklist de cierre.
 2. **Organización del repo**: [STRUCTURE.md](STRUCTURE.md).
 3. **Navegación IA → documentación**: [ai-dev-environment/DOC-MAP-PRINCIPAL.md](ai-dev-environment/DOC-MAP-PRINCIPAL.md).
-4. **Estado y continuidad**: [CONTINUATION_CONTEXT.md](CONTINUATION_CONTEXT.md) (puntero al estado vigente) y [roadmap unificado](guides/roadmap/ROADMAP_UNIFICADO.md).
+4. **Estado y continuidad**: [CONTINUATION_CONTEXT.md](CONTINUATION_CONTEXT.md) (puntero al estado vigente) y [roadmap unificado](guides/roadmap/ROADMAP_UNIFICADO.md); para el cierre del API de juego 2D, [análisis y plan J0–J6](guides/roadmap/analisis-cierre-api-juego.md).
 5. **Para operar build/run/analyze**: [build/BUILD_AND_RUN.md](build/BUILD_AND_RUN.md) y la **guía transversal del entorno Amiga** (toolchain, compilar A500/A1200/A4000/CD32, WinUAE, GDB/canal lateral, MCP, capturas, perfil, Ollama): [ai-dev-environment/AMIGA_DEV_GUIDE.md](ai-dev-environment/AMIGA_DEV_GUIDE.md).
 6. **Para usar el engine (tutoriales + referencia)**: [engine/manual/README.md](engine/manual/README.md).
 7. **Para entender el engine (diseño/decisión)**: [engine/README.md](engine/README.md).
