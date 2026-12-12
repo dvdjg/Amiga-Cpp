@@ -7,6 +7,7 @@ límite de instancias).
 ## Qué valida
 
 - `SampleBank`: registrar y buscar por `id`, ids inexistentes o fuera de rango.
+- `SampleBank` por **nombre**: registro, búsqueda, actualización sin duplicar y rechazo de nombre/muestra vacíos.
 - `allow_trigger`: primer disparo siempre permitido, cooldown (bloquea disparos
   cercanos), y límite de instancias simultáneas (0 = sin límite).
 

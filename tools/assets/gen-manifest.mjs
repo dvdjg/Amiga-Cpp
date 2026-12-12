@@ -24,11 +24,14 @@
 //         "width":32, "height":16, "planes":5, "frames":6, "frame_stride":640,
 //         "layout":"interleaved", "draw":"cookie_cut", "mask_pack":"interleaved_pair" },
 //       { "name":"mod", "kind":"music",   "path":"assets/amiga/audio/testmod.p61" },
+//       { "name":"boom", "kind":"sample", "path":"assets/amiga/audio/boom.raw", "voices":4 },
 //       { "name":"pal", "kind":"palette", "path":"assets/.../abyss.pal", "colors":32 }
 //     ]
 //   }
 //
 // `bytes` (opcional) fija el tamaño esperado del blob; si el fichero no cuadra, el generador falla.
+// `sample` exige longitud múltiplo de 4 B y, si se declara `voices` (voces simultáneas máximas),
+// valida el pico contra floor(127/voices): el contrato del `SfxMixer` (`AUDIO_MIXER.md`).
 
 import * as fs from 'fs';
 import * as path from 'path';
@@ -66,6 +69,17 @@ function blobBytes(p) {
   }
   return fs.statSync(abs).size;
 }
+// Pico absoluto de una muestra PCM 8-bit con signo (para validar el contrato del mixer).
+function signedPeak(p) {
+  const buf = fs.readFileSync(path.resolve(ROOT, p));
+  let peak = 0;
+  for (const b of buf) {
+    const v = b > 127 ? b - 256 : b;
+    const a = Math.abs(v);
+    if (a > peak) peak = a;
+  }
+  return peak;
+}
 for (const a of manifest.assets) {
   const bytes = blobBytes(a.path);
   const expected = a.bytes;
@@ -89,6 +103,22 @@ for (const a of manifest.assets) {
     const stride = a.frame_stride || (bytes / frames);
     if (stride * frames !== bytes) {
       console.error(`[gen-manifest] ${a.name}: sprite ${frames} frames × ${stride} B ≠ ${bytes} B.`);
+      process.exit(1);
+    }
+  } else if (a.kind === 'sample') {
+    if (bytes === 0 || bytes % 4 !== 0) {
+      console.error(`[gen-manifest] ${a.name}: la muestra debe medir un múltiplo de 4 B, mide ${bytes}.`);
+      process.exit(1);
+    }
+    const voices = a.voices ?? 1;
+    if (!Number.isInteger(voices) || voices < 1) {
+      console.error(`[gen-manifest] ${a.name}: "voices" debe ser un entero >= 1 (es ${a.voices}).`);
+      process.exit(1);
+    }
+    const limit = Math.floor(127 / voices);
+    const peak = signedPeak(a.path);
+    if (peak > limit) {
+      console.error(`[gen-manifest] ${a.name}: pico ${peak} supera el límite ${limit} para ${voices} voces.`);
       process.exit(1);
     }
   } else if (a.kind !== 'music') {
@@ -167,6 +197,8 @@ for (const a of manifest.assets) {
     L.push(`\tif (!a.add_sprite("${a.name}", ${a.name}_data(), ${a.name}_size(), ${a.name}_desc())) return false;`);
   } else if (a.kind === 'music') {
     L.push(`\tif (!a.template add<eng::MusicTag>("${a.name}", ${a.name}_data(), ${a.name}_size())) return false;`);
+  } else if (a.kind === 'sample') {
+    L.push(`\tif (!a.add_sample("${a.name}", ${a.name}_data(), ${a.name}_size())) return false;`);
   } else if (a.kind === 'palette') {
     L.push(`\tif (!a.template add<eng::PaletteTag>("${a.name}", reinterpret_cast<const eng::u8*>(${a.name}_words()), ${a.name}_size())) return false;`);
   }

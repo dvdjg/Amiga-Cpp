@@ -284,6 +284,23 @@ public:
 		return m_table.template get<eng::AudioTag>(name).raw();
 	}
 
+	/// **Registra una muestra SFX** por nombre. Exige el contrato del `SfxMixer`: longitud no nula
+	/// y múltiplo de 4 B (`AUDIO_MIXER.md`); el banco/política de voces los pone el juego.
+	/// `false` si el nombre existe, la muestra está vacía o la longitud no está alineada.
+	[[nodiscard]] bool add_sample(eng::util::StringView name, const eng::u8* data,
+				      eng::usize size) noexcept {
+		if (name.empty() || data == nullptr || size == 0u || (size & 3u) != 0u ||
+		    m_table.has(name)) {
+			return false;
+		}
+		return add<eng::AudioTag>(name, data, size);
+	}
+
+	/// **Muestra SFX tipada** por nombre (dominio `AudioTag`), lista para `SfxDef::data`.
+	[[nodiscard]] eng::AudioSample sample(eng::util::StringView name) const noexcept {
+		return m_table.template get<eng::AudioTag>(name);
+	}
+
 	/// **Paleta** (palabras COLOR) por nombre. Los blobs se registran como bytes; aquí se releen
 	/// como palabras (frontera bytes→`u16`, como el `PaletteWords` de la escena).
 	[[nodiscard]] eng::Span<const eng::u16> palette(eng::util::StringView name) const noexcept {

@@ -78,6 +78,13 @@ public:
 		return ch;
 	}
 
+	/// Dispara el sonido registrado con `name` (ver `SampleBank::add(StringView, ...)`).
+	/// Misma política y telemetría que `play(id, frame)`; `-1` si no está registrado o se rechaza.
+	SfxChannel play(eng::util::StringView name, u32 frame) {
+		const u8 id = m_bank.find_id(name);
+		return id == kSfxInvalid ? -1 : play(id, frame);
+	}
+
 	/// Presupuesto de voces compartido por un grupo (0 = sin límite). Los sonidos
 	/// con `SfxDef::group == group` comparten este límite de instancias.
 	void set_group_budget(u8 group, u8 max) {

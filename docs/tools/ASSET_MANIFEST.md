@@ -30,14 +30,15 @@ Game::init:  if (!ns::register_assets(m_assets)) { falla }
       "width": 32, "height": 16, "planes": 5, "frames": 6, "frame_stride": 640,
       "layout": "interleaved", "draw": "cookie_cut", "mask_pack": "interleaved_pair" },
     { "name": "mod", "kind": "music",   "path": "assets/amiga/audio/testmod.p61" },
+    { "name": "boom", "kind": "sample", "path": "assets/amiga/audio/boom.raw", "voices": 4 },
     { "name": "pal", "kind": "palette", "path": "assets/amiga/sprites/abyss/abyss.pal",
       "colors": 32 }
   ]
 }
 ```
 
-- **`kind`**: `bitmap` (imagen planar), `sprite` (hoja de BOB), `music` (módulo) o `palette`
-  (palabras COLOR). Cada tipo exige su geometría y se valida contra el tamaño real del blob.
+- **`kind`**: `bitmap` (imagen planar), `sprite` (hoja de BOB), `music` (módulo), `sample` (muestra SFX 8-bit con signo) o `palette` (palabras COLOR). Cada tipo exige su geometría y se valida contra el tamaño real del blob.
+- **`sample`**: exige longitud múltiplo de 4 B (contrato del `SfxMixer`). `voices` (opcional, por defecto 1) declara cuántas voces software pueden sonar a la vez y valida el pico contra `floor(127/voices)`; una muestra que compartirá la mezcla con otras tres debe declarar `voices: 4` y medir como máximo ±31.
 - **`path`**: ruta **relativa a la raíz del repo** (la que usa `INCBIN` en el build).
 - **`bytes`** (opcional): tamaño esperado del fichero; el generador falla si no cuadra. Para
   `bitmap`/`palette` el tamaño se deduce de la geometría; `sprite` valida `frames × frame_stride`.
@@ -47,11 +48,7 @@ Game::init:  if (!ns::register_assets(m_assets)) { falla }
 Por cada asset, un accesor (`<name>_data()`/`<name>_size()`; `<name>_words()` para paletas;
 `<name>_desc()` con la geometría del sprite) y, además:
 
-- `namespace <ns>::register_assets(Assets&)` — registra **todos** los assets en el `Assets` del
-  juego **con su geometría** en una llamada. Es plantilla (`template <class Assets>`) para no
-  acoplar el header a `eng/api/assets.hpp`: lo incluye el juego. `bitmap` usa `add_bitmap`, `sprite`
-  usa `add_sprite` (el engine **guarda** la geometría, y `m_assets.sprite("bob")` la recupera sin
-  volver a pasarla).
+- `namespace <ns>::register_assets(Assets&)` — registra **todos** los assets en el `Assets` del juego **con su geometría** en una llamada. Es plantilla (`template <class Assets>`) para no acoplar el header a `eng/api/assets.hpp`: lo incluye el juego. `bitmap` usa `add_bitmap`, `sprite` usa `add_sprite` (el engine **guarda** la geometría, y `m_assets.sprite("bob")` la recupera sin volver a pasarla), `sample` usa `add_sample` (valida la alineación del mixer) y `music` se registra como `MusicTag`. La muestra se recupera tipada con `m_assets.sample("boom")` (`AudioSample`) y se registra en el banco de SFX por nombre (`audio.bank().add("boom", {...})`).
 
 ## Generación y gate
 

@@ -49,6 +49,35 @@ void test_bank() {
 	CHECK(bank.find(200) == nullptr); // id fuera de rango
 }
 
+void test_named_bank() {
+	std::printf("audio: SampleBank registra y busca por nombre\n");
+	const eng::u8 sample[16] {};
+	SampleBank bank {};
+
+	SfxDef boom { eng::Span<const eng::u8>(sample, 16), 3, 4, 6, true };
+	CHECK(bank.add("boom", boom));
+	CHECK(bank.find("boom") != nullptr);
+	CHECK(bank.find("boom")->priority == 3);
+	CHECK(bank.find_id("boom") == 0u);
+	CHECK(!bank.add("", boom));            // nombre vacío
+	CHECK(!bank.add("empty", SfxDef {}));  // muestra vacía
+	CHECK(bank.find("missing") == nullptr);
+
+	// Registrar el mismo nombre actualiza la entrada (no duplica).
+	SfxDef softer { eng::Span<const eng::u8>(sample, 16), 1, 1, 0, false };
+	CHECK(bank.add("boom", softer));
+	CHECK(bank.find_id("boom") == 0u);
+	CHECK(bank.find("boom")->priority == 1);
+	CHECK(!bank.find("boom")->duck_music);
+
+	// Un id explícito ocupa su hueco; el nombre toma el siguiente libre.
+	bank.add(0, SfxDef { eng::Span<const eng::u8>(sample, 16) });
+	CHECK(bank.add("laser", boom));
+	CHECK(bank.find_id("laser") == 1u);
+	CHECK(bank.find("laser")->priority == 3);
+	CHECK(bank.find("boom") != nullptr); // el nombre previo ahora resuelve al id 0 explícito
+}
+
 void test_first_trigger_always_allowed() {
 	std::printf("audio: el primer disparo siempre se permite (sin cooldown)\n");
 	const eng::u8 sample[16] {};
@@ -103,6 +132,7 @@ int main() {
 	std::printf("=========================\n");
 
 	test_bank();
+	test_named_bank();
 	test_first_trigger_always_allowed();
 	test_cooldown();
 	test_max_instances();

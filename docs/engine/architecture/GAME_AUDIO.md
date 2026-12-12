@@ -72,6 +72,8 @@ audio.update_music();            // avanza música (solo P61; Protracker es por 
 
 `play()` devuelve el canal (>=0) o -1 si se rechazó (cooldown/límite/sin voz libre).
 
+**Registro por nombre.** El banco también indexa por nombre: `audio.bank().add("boom", {muestra, ...})` (el nombre es una vista no propietaria: literal o tabla del manifiesto) y `audio.play("boom", frame)`. `Assets::sample(name)` entrega la muestra tipada (`AudioSample`) del manifiesto, y `Assets::add_sample` exige longitud múltiplo de 4 B (contrato del mixer). El id numérico sigue disponible para telemetría y para código que prefiera índices.
+
 La parte pura (`SampleBank` + `allow_trigger`) está validada por el test host
 HOST-008; la orquestación con hardware, por la demo `062_game_audio`.
 

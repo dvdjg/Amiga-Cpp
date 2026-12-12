@@ -1,0 +1,3 @@
+# gcc 15 m68k a -O2 en el TU de esta demo deja el arranque en InitStarted (familia de
+# codegen DT-038/DT-040; -O1 llega a READY). El engine conserva el -O2 de release.
+DEMO_OPT=-O1

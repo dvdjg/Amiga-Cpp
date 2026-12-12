@@ -51,9 +51,8 @@ constexpr eng::u32 kSampleOffset = 2108;
 constexpr eng::u32 kSampleLen = 256;
 constexpr eng::u32 kAlarmLen = 1024;
 constexpr eng::u32 kBeepLen = 128;
-
-constexpr eng::u8 kSfxBeep = 0;
-constexpr eng::u8 kSfxAlarm = 1;
+/// Etapa de init: el banco de SFX no pudo registrar sus entradas.
+constexpr eng::u32 kFailSfxBank = 0x00006206u;
 
 struct GameAudioDemo {
 	void init(eng::amiga::AmigaBackend& backend, eng::GameContext&) {
@@ -92,16 +91,18 @@ struct GameAudioDemo {
 		// El mixer usa AUD0; la música AUD1 (módulo con la nota en el canal 1).
 		m_audio.set_music_channel_mask(0x01u);
 
-		// Banco: beep (cooldown 4 frames, max 2) y alarma (bucle, ducking).
-		m_audio.bank().add(kSfxBeep, {
+		// Banco por **nombre**: beep (cooldown 4 frames, max 2) y alarma (bucle, ducking).
+		// Es la vía de juego: ni ids numéricos ni canales a la vista.
+		const bool beep_ok = m_audio.bank().add("beep", {
 			eng::Span<const eng::u8>(m_beep_block.view.as_const().data(), kBeepLen),
 			3, 2, 4, false
 		});
-		m_audio.bank().add(kSfxAlarm, {
+		const bool alarm_ok = m_audio.bank().add("alarm", {
 			eng::Span<const eng::u8>(m_alarm_block.view.as_const().data(), kAlarmLen),
 			1, 1, 0, true // duck_music
 		});
-		m_alarm_ch = m_audio.play(kSfxAlarm, 0);
+		if (!beep_ok || !alarm_ok) { eng::debug::mark_failed(g_eng_run_status, kFailSfxBank); return; }
+		m_alarm_ch = m_audio.play("alarm", 0);
 
 		m_init_ok = true;
 	}
@@ -117,7 +118,7 @@ struct GameAudioDemo {
 		eng::amiga::GameInput gin;
 		eng::amiga::poll_input(gin);
 		if (gin.port0 != 0u) {
-			m_audio.play(kSfxBeep, context.frame.frame_index);
+			m_audio.play("beep", context.frame.frame_index);
 		}
 
 		if (context.frame.frame_index == 100u) {
