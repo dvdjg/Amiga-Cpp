@@ -1,0 +1,10 @@
+{
+  "core": 33,
+  "debug": 17,
+  "audio": 56,
+  "ui": 100,
+  "render": 127,
+  "world": 184,
+  "game": 190,
+  "api": 279
+}

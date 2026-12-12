@@ -76,9 +76,9 @@ Evaluar una cabecera precompilada por configuración para la fachada de juego y,
 
 ### C5 — Gates y documentación
 
-Estado: `build-all-demos.sh -j 8 --release` compila **170/170 demos** con la caché compartida. La flota quedó verde tras regenerar los assets Tiled de 206/208/209/213, corregir la ruta de 213 y migrar 107 a la API actual de `XLimitedPlayfield`; la reproducibilidad de esos assets generados sigue documentada en los README de cada demo. El gate de presupuesto de dependencias queda pendiente.
+Estado: `build-all-demos.sh -j 8 --release` compila **170/170 demos** con la caché compartida. La flota quedó verde tras regenerar los assets Tiled de 206/208/209/213, corregir la ruta de 213 y migrar 107 a la API actual de `XLimitedPlayfield`; la reproducibilidad de esos assets generados sigue documentada en los README de cada demo. El gate `api-deps` está implementado con baseline (`core=33`, `debug=17`, `audio=56`, `ui=100`, `render=127`, `world=184`, `game=190`, `api=279`) y se ejecuta en la pasada completa de host tests; la suite completa sigue detenida por la deuda de casts preexistente (`tile_visibility_index`, `map_sprite`, cursores).
 
-- Gate de presupuesto de dependencias por demo (o informe `-M`) con umbral por fachada.
+- Gate de presupuesto de dependencias por fachada: **hecho** en `tools/check/api-deps.mjs` + `api-deps-baseline.json`, integrado en la pasada completa de host tests; el guard de casts sigue siendo deuda previa.
 - `api-facade` actualizado para aceptar las fachadas temáticas y evitar que código nuevo vuelva al paraguas por comodidad.
 - Medición de build limpio y de segunda demo en cada fase, registrada en este roadmap o en el `VALIDATION.md` correspondiente.
 - `HEADER_POLICY.md` y `BUILD_AND_RUN.md` enlazan este plan.

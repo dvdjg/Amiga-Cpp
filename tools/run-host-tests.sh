@@ -200,6 +200,16 @@ if [ "${#ARGS[@]}" -eq 0 ] && [ -z "$CATEGORY" ]; then
 			exit 1
 		fi
 	fi
+	# Presupuesto de dependencias de las fachadas publicas: una fachada no puede
+	# crecer por encima de su baseline sin revisar el coste de compilacion.
+	API_DEPS_CHECK="$ROOT/tools/check/api-deps.mjs"
+	if [ -f "$API_DEPS_CHECK" ] && command -v node >/dev/null 2>&1; then
+		echo "== api-deps =="
+		if ! CXX="$CXX" node "$API_DEPS_CHECK"; then
+			echo "api-deps fallo: una fachada publica creció; revisa el include o actualiza el baseline con justificacion." >&2
+			exit 1
+		fi
+	fi
 	MATH_DIAG="$ROOT/tools/check/math-diagnostics.sh"
 	if [ -f "$MATH_DIAG" ]; then
 		echo "== math-diagnostics =="
