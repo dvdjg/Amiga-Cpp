@@ -321,9 +321,9 @@ struct BobObjectsDemo {
 					     cy +
 					     kSin[static_cast<eng::u8>((ph + 21u) & 63u)] * 12 / 64));
 		}
-		m_layer.emit(m_queue);
+		const eng::u16 emitted_count = m_layer.emit(m_queue);
 		m_queue.flush();
-		emitted = m_layer.count();
+		emitted = emitted_count;
 #else
 		// Camino de ACTORES (por defecto).
 		for (eng::u8 i = 0; i < kBobCount; ++i) {

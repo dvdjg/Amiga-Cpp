@@ -6,6 +6,7 @@
 //   CXX=<g++> bash tools/run-host-tests.sh tests/host/graphics/368_intent_queue
 
 #include <eng/graphics/intent_queue.hpp>
+#include <eng/field/contiguous_playfield.hpp>
 #include <eng/scene/layer.hpp>
 
 #include <cstdio>
@@ -45,6 +46,18 @@ struct FakeDone {
 		++*n;
 	}
 };
+
+/// Via que **pide reintento** (devuelve `false`) hasta que se le habilita: valida que el frente
+/// se queda pendiente sin marcar `Done` y sin bloquear `flush`.
+struct RetryExec {
+	int attempts = 0;
+	bool allow = false;
+	bool ready() { return true; }
+	bool run(const DrawIntent&) {
+		++attempts;
+		return allow;
+	}
+};
 } // namespace
 
 int main() {
@@ -74,7 +87,35 @@ int main() {
 	q.wait(t3);
 	check(done_last == t3 && ex.ran == 3, "wait(t) espera a que t se ejecute");
 
-	// 4) Receta precompilada (setup): el bucle la reproduce con trabajo minimo (encolar + flush).
+	// 4) Capacidad y reintento: llenar la cola NO bloquea (ticket invalido) y un ejecutor que
+	//    pide reintento deja el frente pendiente sin marcar Done.
+	{
+		RetryExec rex;
+		int rdone = 0;
+		Ticket rlast = 0;
+		DrawQueue<4u, RetryExec, FakeDone> rq;
+		rq.bind(rex);
+		rq.bind_done(FakeDone {&rdone, &rlast});
+		const Ticket a = rq.enqueue(DrawIntent {DrawKind::Rect});
+		const Ticket b = rq.enqueue(DrawIntent {DrawKind::Rect});
+		const Ticket c = rq.enqueue(DrawIntent {DrawKind::Rect});
+		check(a != eng::kInvalidTicket && b != eng::kInvalidTicket && c != eng::kInvalidTicket,
+		      "la cola admite N-1 peticiones");
+		check(rq.capacity() == 3u && rq.pending() == 3u, "capacidad util y pendientes");
+		const Ticket d = rq.enqueue(DrawIntent {DrawKind::Rect});
+		check(d == eng::kInvalidTicket, "cola llena: enqueue rechaza sin bloquear");
+		check(rq.pending() == 3u, "el rechazo no altera la cola");
+		rq.flush();
+		check(rex.attempts == 2 && rdone == 0 && rq.pending() == 3u,
+		      "ejecutor que pide reintento: no marca Done y deja el frente");
+		rex.allow = true;
+		rq.flush();
+		check(rdone == 3 && rq.pending() == 0u && rex.attempts == 5,
+		      "al aceptar, drena en orden y avisa una vez por ticket");
+		check(rlast == c, "la completacion conserva el ticket de la ultima peticion");
+	}
+
+	// 5) Receta precompilada (setup): el bucle la reproduce con trabajo minimo (encolar + flush).
 	{
 		eng::graphics::DrawRecipe<4u> recipe;
 		recipe.add(DrawIntent {DrawKind::Rect, 0, 0, 8u, 8u, 0, 0, 1u, 0u});
@@ -87,13 +128,19 @@ int main() {
 		DrawQueue<4u, FakeExec, FakeDone> q2;
 		q2.bind(r2);
 		q2.bind_done(FakeDone {&dn2, &dl2});
-		recipe.emit(q2);
+		check(recipe.emit(q2) == 2u, "la receta encola sus dos intenciones");
 		check(!q2.empty() && r2.ran == 0, "emit solo encola (no ejecuta)");
 		q2.flush();
 		check(r2.ran == 2 && dn2 == 2, "la receta se ejecuta en el frame");
+
+		RetryExec r3;
+		eng::graphics::DrawQueue<2u, RetryExec, eng::NoDone> q3;
+		q3.bind(r3);
+		check(recipe.emit(q3) == 1u && q3.pending() == 1u,
+		      "la receta se detiene sin bloquear si la cola se llena");
 	}
 
-	// 5) DrawLayer (scene): setup (forma+posicion) + frame (mover) — emit solo toca lo dinamico.
+	// 6) DrawLayer (scene): setup (forma+posicion) + frame (mover) — emit solo toca lo dinamico.
 	{
 		eng::scene::DrawLayer<4u> layer;
 		layer.add(DrawIntent {DrawKind::Sprite, 0, 0, 0u, 0u, 0, 0, 0u, 1u}, 10, 20);
@@ -119,13 +166,13 @@ int main() {
 		Cap cap;
 		eng::graphics::DrawQueue<4u, Cap, eng::NoDone> lq;
 		lq.bind(cap);
-		layer.emit(lq);
+		check(layer.emit(lq) == 2u, "la capa encola sus dos objetos");
 		lq.wait_all();
 		check(cap.x0 == 11 && cap.y0 == 21 && cap.x1 == 30 && cap.y1 == 40,
 		      "emit aplica el dato dinamico del frame (objeto movido + quieto)");
 	}
 
-	// 6) Intencion de dibujo (Sprite) -> plan: la ruta del PLANNER produce el mismo trabajo que el
+	// 7) Intencion de dibujo (Sprite) -> plan: la ruta del PLANNER produce el mismo trabajo que el
 	//    camino directo (`Sprite::draw`), sin coste anadido del bucle (recorrido + encolar).
 	{
 		using eng::graphics::BlitJobKind;
@@ -135,7 +182,6 @@ int main() {
 		using eng::graphics::FramePlan;
 		using eng::graphics::Sprite;
 		using eng::scene::DrawLayer;
-		using eng::scene::SpritePlanExecutor;
 		static eng::u16 sheet[64] {};
 		Bob bob {};
 		bob.sheet = eng::ChipView<eng::BobTag> {
@@ -162,16 +208,19 @@ int main() {
 			  5, 2);
 
 		FramePlan plan;
-		SpritePlanExecutor exec {plan, target};
-		eng::graphics::DrawQueue<4u, SpritePlanExecutor, eng::NoDone> dq;
-		dq.bind(exec);
-		layer.emit(dq);
-		dq.wait_all();
+		eng::os::MsgPort<8u> port;
+		eng::scene::DrawPlanner<4u, 8u> planner {plan, target, port};
+		check(planner.emit(layer) == 1u, "DrawPlanner encola la capa");
+		planner.flush();
+		check(planner.empty(), "DrawPlanner drena al plan sin bloquear");
 		check(plan.blit_job_count() == 1u && plan.blit_job(0u).kind == BlitJobKind::OrBlob,
 		      "la intencion de dibujo -> el mismo job en el plan que el camino directo");
+		eng::os::Msg msg;
+		check(port.pop(msg) && msg.type == eng::os::MsgType::IntentDone,
+		      "DrawPlanner postea IntentDone al ejecutar");
 	}
 
-	// 7) Save-under por INTENCION: el ejecutor recuerda el rectangulo previo (por `id`) y emite
+	// 8) Save-under por INTENCION: el ejecutor recuerda el rectangulo previo (por `id`) y emite
 	//    restore(prev) + save(nuevo) + draw; el primer frame (sin prev) solo save + draw. Es la
 	//    misma secuencia que el camino de actor (`BackgroundPolicy::SaveUnder`, HOST-072).
 	{
@@ -219,7 +268,7 @@ int main() {
 		dq.bind(exec);
 
 		plan.clear();
-		layer.emit(dq);
+		check(layer.emit(dq) == 1u, "la capa encola su sprite en cada frame");
 		dq.wait_all();
 		check(plan.blit_job_count() == 2u && plan.blit_job(0u).kind == BlitJobKind::CopyRect &&
 			      plan.blit_job(1u).kind == BlitJobKind::OrBlob,
@@ -227,12 +276,54 @@ int main() {
 
 		layer.move(0u, 7, 2);
 		plan.clear();
-		layer.emit(dq);
+		check(layer.emit(dq) == 1u, "la capa encola su sprite en cada frame");
 		dq.wait_all();
 		check(plan.blit_job_count() == 3u && plan.blit_job(0u).kind == BlitJobKind::RestoreRect &&
 			      plan.blit_job(1u).kind == BlitJobKind::CopyRect &&
 			      plan.blit_job(2u).kind == BlitJobKind::OrBlob,
 		      "save-under frame 2: restaura prev + guarda nuevo + dibuja");
+	}
+
+	// 9) Primitivas de la capa A: Rect/Line via DrawPlanner -> DrawTarget (CPU), sin plan de
+	//    blits y con completacion por evento. Valida que el vocabulario no solo encola.
+	{
+		using eng::graphics::BobTarget;
+		using eng::graphics::FramePlan;
+		using eng::playfield::ContiguousPlayfield;
+		using eng::playfield::DrawTarget;
+		using eng::playfield::Surface;
+		using eng::playfield::SurfaceRect;
+		using eng::scene::DrawLayer;
+		alignas(2) static eng::u8 pixels[256] {};
+		ContiguousPlayfield field;
+		check(field.bind_raw(pixels, sizeof(pixels), 64u, 32u, 1u), "playfield CPU ligado");
+		FramePlan plan;
+		Surface surface {field, SurfaceRect {0, 0, 64, 32}};
+		DrawTarget target {surface, {}, plan};
+		BobTarget no_bob {};
+		eng::os::MsgPort<8u> port;
+		eng::scene::DrawPlanner<4u, 8u> planner {plan, no_bob, port};
+		planner.bind_draw_target(target);
+
+		DrawLayer<4u> layer;
+		layer.add(DrawIntent {DrawKind::Rect, 0, 0, 16u, 8u, 0, 0, 1u, 0u}, 4, 4);
+		layer.add(DrawIntent {DrawKind::Line, 0, 0, 0u, 0u, 31, 0, 1u, 0u}, 0, 0);
+		check(planner.emit(layer) == 2u, "DrawPlanner encola Rect+Line");
+		planner.flush();
+		check(planner.empty(), "las primitivas se consumen en el DrawTarget");
+		auto bit = [&](eng::u16 x, eng::u16 y) {
+			const eng::u32 i = static_cast<eng::u32>(y) * 4u + (x >> 4u);
+			const eng::u16 w = reinterpret_cast<const eng::u16*>(pixels)[i];
+			return (w & static_cast<eng::u16>(0x8000u >> (x & 15u))) != 0u;
+		};
+
+		check(bit(4, 4) && bit(19, 11) && !bit(3, 4), "Rect relleno en el clip");
+		check(bit(0, 0) && bit(31, 0), "Line trazada en el clip");
+		eng::os::Msg m1;
+		eng::os::Msg m2;
+		check(port.pop(m1) && port.pop(m2) && m1.type == eng::os::MsgType::IntentDone &&
+			      m2.type == eng::os::MsgType::IntentDone,
+		      "cada primitiva completada postea IntentDone");
 	}
 
 	if (g_fail != 0) {
