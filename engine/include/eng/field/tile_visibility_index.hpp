@@ -11,6 +11,7 @@
 /// visibles se refrescan porque `ring_y` depende del píxel de cámara.
 
 #include <eng/core/data/sort.hpp>
+#include <eng/core/types/ptr.hpp>
 #include <eng/core/types/span.hpp>
 #include <eng/core/types/types.hpp>
 #include <eng/field/tile_animation.hpp>
@@ -274,7 +275,7 @@ private:
 		return lo < count && keys[lo] == key;
 	}
 
-	[[nodiscard]] const Bucket* find_bucket(u32 key) noexcept {
+	[[nodiscard]] eng::Ref<const Bucket> find_bucket(u32 key) noexcept {
 		++m_stats.bucket_queries;
 		u16 lo = 0u;
 		u16 hi = m_bucket_count;
@@ -287,12 +288,12 @@ private:
 			}
 		}
 		return lo < m_bucket_count && m_buckets[lo].key == key
-			? &m_buckets[lo] : nullptr;
+			? eng::Ref<const Bucket> {m_buckets[lo]} : nullptr;
 	}
 
 	void add_bucket(u32 key) noexcept {
-		const Bucket* bucket = find_bucket(key);
-		if (bucket == nullptr) return;
+		const eng::Ref<const Bucket> bucket = find_bucket(key);
+		if (!bucket) return;
 		for (u16 i = 0u; i < bucket->count; ++i) {
 			++m_stats.bucket_cells;
 			const u16 cell = m_entries[bucket->first + i].cell;
@@ -305,8 +306,8 @@ private:
 	}
 
 	void remove_bucket(u32 key) noexcept {
-		const Bucket* bucket = find_bucket(key);
-		if (bucket == nullptr) return;
+		const eng::Ref<const Bucket> bucket = find_bucket(key);
+		if (!bucket) return;
 		for (u16 i = 0u; i < bucket->count; ++i) {
 			++m_stats.bucket_cells;
 			const u16 cell = m_entries[bucket->first + i].cell;
