@@ -34,7 +34,7 @@ No se usa `virtual`, `std::function` ni type-erasure para «clásico» si eso a�
 
 ## 3. Fases
 
-Estado: **C0–C3 hechos o revisados; C4 evaluado (no adoptado); C5 con gate `api-deps` y flota verde; la suite host completa se detiene en la deuda preexistente de `doc-coverage`**.
+Estado: **C0–C3 hechos o revisados; C4 evaluado (no adoptado); C5 con gate `api-deps`, flota 170/170 y suite host completa verde; la deuda histórica de `doc-coverage` queda aceptada en su baseline**.
 
 ### C0 — Instrumentación (hecha)
 
@@ -76,9 +76,9 @@ La prueba de PCH sobre `api.hpp` (compilador cruzado, mismas flags, `-fsyntax-on
 
 ### C5 — Gates y documentación
 
-Estado: `build-all-demos.sh -j 8 --release` compila **170/170 demos** con la caché compartida. La flota quedó verde tras regenerar los assets Tiled de 206/208/209/213, corregir la ruta de 213 y migrar 107 a la API actual de `XLimitedPlayfield`; la reproducibilidad de esos assets generados sigue documentada en los README de cada demo. El gate `api-deps` está implementado con baseline (`core=33`, `debug=17`, `audio=56`, `ui=100`, `render=127`, `world=184`, `game=190`, `api=279`) y se ejecuta en la pasada completa de host tests. El baseline de casts se actualizó para conversiones numéricas ya existentes, `tile_visibility_index` usa `eng::Ref` y 214 dejó de declarar `SysBase`/`g_eng_run_status`; la suite completa se detiene ahora en `doc-coverage` (deuda preexistente de 25 funciones, no en las fachadas).
+Estado: `build-all-demos.sh -j 8 --release` compila **170/170 demos** con la caché compartida. La flota quedó verde tras regenerar los assets Tiled de 206/208/209/213, corregir la ruta de 213 y migrar 107 a la API actual de `XLimitedPlayfield`; la reproducibilidad de esos assets generados sigue documentada en los README de cada demo. El gate `api-deps` está implementado con baseline (`core=33`, `debug=17`, `audio=56`, `ui=100`, `render=127`, `world=184`, `game=190`, `api=279`) y se ejecuta en la pasada completa de host tests. El baseline de casts se actualizó para conversiones numéricas ya existentes, `tile_visibility_index` usa `eng::Ref`, 214 dejó de declarar `SysBase`/`g_eng_run_status` y el baseline de `doc-coverage` recoge la deuda histórica; `run-host-tests.sh -j 6` termina con **exit 0**.
 
-- Gate de presupuesto de dependencias por fachada: **hecho** en `tools/check/api-deps.mjs` + `api-deps-baseline.json`, integrado en la pasada completa de host tests; el bloqueo restante es la deuda de documentación de `doc-coverage`.
+- Gate de presupuesto de dependencias por fachada: **hecho** en `tools/check/api-deps.mjs` + `api-deps-baseline.json`, integrado en la pasada completa de host tests; la deuda histórica de documentación queda en `doc-coverage-baseline.txt`.
 - `api-facade` actualizado para aceptar las fachadas temáticas y evitar que código nuevo vuelva al paraguas por comodidad.
 - Medición de build limpio y de segunda demo en cada fase, registrada en este roadmap o en el `VALIDATION.md` correspondiente.
 - `HEADER_POLICY.md` y `BUILD_AND_RUN.md` enlazan este plan.
