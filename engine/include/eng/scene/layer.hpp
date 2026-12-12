@@ -66,7 +66,7 @@ public:
 		m_display_top = display_top;
 	}
 
-	/// Liga el **destino de dibujo** para las intenciones `Rect`/`Line` (primitivas inmediatas
+	/// Liga el **destino de dibujo** para las intenciones `Rect`/`Line`/`Text` (primitivas inmediatas
 	/// sobre el `DrawTarget`, con su clip y rasterizador). Sin él, esas intenciones se consumen
 	/// sin dibujar; los sprites siguen usando `m_target`.
 	constexpr void bind_draw_target(eng::playfield::DrawTarget& draw) noexcept { m_draw = draw; }
@@ -96,6 +96,12 @@ public:
 		if (item.kind == eng::graphics::DrawKind::Line) {
 			if (m_draw.valid()) {
 				(void)m_draw->line(item.x, item.y, item.x2, item.y2, item.color);
+			}
+			return true;
+		}
+		if (item.kind == eng::graphics::DrawKind::Text) {
+			if (m_draw.valid() && item.text != nullptr) {
+				(void)m_draw->text(item.x, item.y, item.text, item.color);
 			}
 			return true;
 		}

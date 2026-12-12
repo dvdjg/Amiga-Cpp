@@ -199,6 +199,6 @@ Un API del planner que **recorra o reconstruya** la escena cada frame **viola** 
 
 - Declarar una intención **no** bloquea (medible: el `enqueue` no espera al Blitter/Paula).
 - La completación llega **como evento** al puerto, con el `ticket` correcto.
-- El **mismo** vocabulario sirve con la vía CPU y la de Blitter/Copper (políticas); `DrawPlanner` ejecuta `Rect`/`Line` por `DrawTarget` y `Sprite` por `FramePlan`.
+- El **mismo** vocabulario sirve con la vía CPU y la de Blitter/Copper (políticas); `DrawPlanner` ejecuta `Rect`/`Line`/`Text` por `DrawTarget` y `Sprite` por `FramePlan`.
 - El juego **no** nombra hardware, planos, `BlitJob` ni tipos del backend.
 - En un **presupuesto** excedido, el planner **rechaza/acumula** de forma controlada (nunca corrompe): cola llena → `kInvalidTicket`; vía ocupada o sin recurso → reintento en el frente.

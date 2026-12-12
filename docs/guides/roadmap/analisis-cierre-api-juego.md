@@ -36,7 +36,7 @@ En una frase: **la técnica de animación está esencialmente resuelta para A500
 | Bucle y fachada | `App` con `init/update/render`, escenas apiladas, input, `present`, modo async de blits, perfil de memoria | `games/000_template`, `games/500_caverna`, HOST-234/240/494 |
 | Display y composición | `GameDisplay` declarativo, DPF 3+3, bandas, `copper::Plan`, doble buffer, perfiles de límites | demos 202/203/204/205/213, 500_caverna |
 | Dibujo | `Screen` con primitivas, sprites BOB, bitmap planar, C2P, texto/HUD | HOST-232/324; demos 117/122/213 |
-| Intención / planner | `IntentQueue` no bloqueante (ticket inválido/retry), `DrawRecipe`/`DrawLayer` con backpressure, `DrawPlanner` (Rect/Line/Sprite) + `SoundPlanner` + `IntentDone` | HOST-368/369/495 |
+| Intención / planner | `IntentQueue` no bloqueante (ticket inválido/retry), `DrawRecipe`/`DrawLayer` con backpressure, `DrawPlanner` (Rect/Line/Text/Sprite) + `SoundPlanner` + `IntentDone` | HOST-368/369/495 |
 | Sprites HW y BOBs | `SpriteDirector` + allocator exacto por línea, attached, cadenas DMA, rearme vertical, palette bands, parcheo por placement, alta dinámica por `request_emit` | HOST-003/416/427/428/485; demos 214/216/217/219/221; 500_caverna con proyectiles (49,59 fps) |
 | Capa de juego de sprites | Actores compuestos, trayectorias/formaciones/pool, mecanismos, FastCopy, secuenciador | HOST-429…438; demos 063/064/065/126/064 |
 | Scroll y tilemaps | `ScrollSpec`, tiras y corcóscru, `Level`/`MapBundle`, objetos, colisión, paginación | HOST-244/405…413; demos 203/204/205/206/207/208/213 |

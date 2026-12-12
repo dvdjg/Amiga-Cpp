@@ -308,7 +308,12 @@ int main() {
 		DrawLayer<4u> layer;
 		layer.add(DrawIntent {DrawKind::Rect, 0, 0, 16u, 8u, 0, 0, 1u, 0u}, 4, 4);
 		layer.add(DrawIntent {DrawKind::Line, 0, 0, 0u, 0u, 31, 0, 1u, 0u}, 0, 0);
-		check(planner.emit(layer) == 2u, "DrawPlanner encola Rect+Line");
+		DrawIntent text {};
+		text.kind = DrawKind::Text;
+		text.color = 1u;
+		text.text = "A";
+		layer.add(text, 0, 16);
+		check(planner.emit(layer) == 3u, "DrawPlanner encola Rect+Line+Text");
 		planner.flush();
 		check(planner.empty(), "las primitivas se consumen en el DrawTarget");
 		auto bit = [&](eng::u16 x, eng::u16 y) {
@@ -316,13 +321,15 @@ int main() {
 			const eng::u16 w = reinterpret_cast<const eng::u16*>(pixels)[i];
 			return (w & static_cast<eng::u16>(0x8000u >> (x & 15u))) != 0u;
 		};
-
 		check(bit(4, 4) && bit(19, 11) && !bit(3, 4), "Rect relleno en el clip");
 		check(bit(0, 0) && bit(31, 0), "Line trazada en el clip");
 		eng::os::Msg m1;
 		eng::os::Msg m2;
-		check(port.pop(m1) && port.pop(m2) && m1.type == eng::os::MsgType::IntentDone &&
-			      m2.type == eng::os::MsgType::IntentDone,
+		eng::os::Msg m3;
+		check(port.pop(m1) && port.pop(m2) && port.pop(m3) &&
+			      m1.type == eng::os::MsgType::IntentDone &&
+			      m2.type == eng::os::MsgType::IntentDone &&
+			      m3.type == eng::os::MsgType::IntentDone,
 		      "cada primitiva completada postea IntentDone");
 	}
 

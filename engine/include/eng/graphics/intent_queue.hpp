@@ -22,6 +22,7 @@ enum class DrawKind : eng::u8 {
 	Rect,   ///< relleno `(x,y,w,h,color)`
 	Line,   ///< trazo `(x,y)->(x2,y2,color)`
 	Sprite, ///< `(x,y,frame)`
+	Text,   ///< `(x,y,text,color)`
 };
 
 /// Una intención de dibujo (valor pequeño y copiable). El planner la compila a `BlitOp`.
@@ -46,6 +47,9 @@ struct DrawIntent {
 	/// **Necesidades de Copper** del objeto (líneas RELATIVAS a su Y): el ejecutor las ancla a la
 	/// línea del objeto en el `copper::Plan`. Vacío = sin copper propio.
 	eng::Span<const CopperIntent> copper {};
+	/// **Texto** (`DrawKind::Text`): cadena NUL-terminada, no propietaria; debe sobrevivir a la
+	/// ejecución de la intención (literal o buffer estable del juego).
+	const char* text = nullptr;
 };
 
 /// La cola de dibujo del juego: `Item = DrawIntent` (mecanismo genérico de `eng/core/util`).
