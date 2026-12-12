@@ -70,6 +70,7 @@ eng/api/game.hpp:template:Game
 eng/api/game.hpp:template:Ladder
 eng/api/game.hpp:template:N
 eng/api/game.hpp:template:Scene
+eng/api/tiled.hpp:template:MaxObjects
 eng/assets/uaf.hpp:template:S
 eng/assets/uaf.hpp:template:Tag
 eng/audio/acp1_stream.hpp:template:NumBuffers
