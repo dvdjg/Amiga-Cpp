@@ -101,6 +101,7 @@ public:
 		out.mask_offset = eng::read_be32(m_data.data() + at + 28u);
 		out.mask_stride = eng::read_be32(m_data.data() + at + 32u);
 		out.opaque_mask = m_data[at + 36u];
+		out.phase = m_data[at + 37u];
 		return out;
 	}
 

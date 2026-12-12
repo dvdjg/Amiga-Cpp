@@ -257,6 +257,27 @@ void test_opaque_group() {
 	check(job.minterm == 0x00f0u, "opaco: minterm de copia");
 }
 
+void test_phase() {
+	FramePlan plan {};
+	// Dos frames de 2 ticks con phase=1: el primer cambio vence en tick 1,
+	// no en tick 2 como un grupo sin desfase.
+	const TileAnimationGroupView group {
+		0u, 2u, 1u, 0u, 1u, {2u, 2u, 0u, 0u, 0u, 0u, 0u, 0u},
+		0u, 0u, 0u, 0u, 0u, 32u, 0u, 1u};
+	const TileAnimationLayerView layer {nullptr, 0u, 0u, 0u, 0u};
+	const TileAnimationCellView cell {0u, 0u, 0u, 0u};
+	TileAnimator animator = make_animator(&group, &layer, &cell);
+	(void)plan;
+
+	check(animator.configured(), "phase: configuracion valida");
+	animator.set_tick(1u);
+	check(animator.group_changed(0u), "phase=1: el cambio vence en tick 1");
+	check(animator.changed_groups().size() == 1u,
+	      "changed_groups: lista compacta con un grupo");
+	animator.set_tick(3u);
+	check(animator.group_changed(0u), "phase=1: siguiente cambio vence en tick 3");
+}
+
 } // namespace
 
 int main() {
@@ -268,6 +289,7 @@ int main() {
 	test_tile_32();
 	test_fused_group();
 	test_opaque_group();
+	test_phase();
 	if (g_failures != 0) {
 		std::printf("HOST-500: %d fallos\n", g_failures);
 		return 1;

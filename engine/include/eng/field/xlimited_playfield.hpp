@@ -1529,10 +1529,21 @@ private:
         u16 candidates[kTileAnimationMaxGroups];
         u16 candidate_count = 0u;
         const u8 cover_layer = this->m_cfg.cover_layer;
-        for (u16 g = 0u; g < group_count; ++g) {
-            if (anim.group_layer(g) == cover_layer) continue;
-            if (!m_redraw_visible_anim && !anim.group_changed(g)) continue;
-            candidates[candidate_count++] = g;
+        // Sin movimiento de cámara, solo los grupos con frame nuevo son
+        // candidatos; el animador mantiene una lista compacta de cambios y evita
+        // barrer los 71 grupos (agua/flores) en cada pase. En la pasada de
+        // entrada (`m_redraw_visible_anim`) sí hay que revisar todos.
+        if (!m_redraw_visible_anim) {
+            for (const u16 g : anim.changed_groups()) {
+                if (g >= group_count || anim.group_layer(g) == cover_layer) continue;
+                if (!anim.group_changed(g)) continue;
+                candidates[candidate_count++] = g;
+            }
+        } else {
+            for (u16 g = 0u; g < group_count; ++g) {
+                if (anim.group_layer(g) == cover_layer) continue;
+                candidates[candidate_count++] = g;
+            }
         }
         if (candidate_count == 0u) {
             if (m_redraw_visible_anim) m_redraw_visible_anim = false; // no hay nada visible

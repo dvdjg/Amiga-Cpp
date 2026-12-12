@@ -77,6 +77,12 @@ struct TileAnimationGroupView {
 	/// opaco se dibuja con copia y no hace falta restaurar el fondo de la celda:
 	/// el frame cubre la celda entera. 0 si el bake no lo declaró (conservador).
 	u8 opaque_mask = 0u;
+	/// Desfase en ticks de juego respecto al reloj global (0 = sin desfase).
+	/// El cooker lo deriva de la posición de la primera celda del grupo para que
+	/// celdas de una misma capa (agua, flores) no cambien de frame a la vez. El
+	/// periodo del grupo no cambia: `frame(tick)` equivale a evaluar el ciclo en
+	/// `tick + phase`; un juego puede dejarlo a 0 para sincronizar una animación.
+	u8 phase = 0u;
 };
 
 /// Celda animada dispersa: coordenada de mapa y capa (índice en `layers`).
@@ -163,8 +169,10 @@ public:
 		for (u8 i = 0u; i < kTileAnimationMaxGroups; ++i) {
 			m_frame[i] = 0u;
 			m_changed[i] = 0u;
+			m_changed_listed[i] = 0u;
 			m_group_layer[i] = 0u;
 		}
+		m_changed_groups_count = 0u;
 		for (u8 i = 0u; i < kTileAnimationMaxLayers; ++i) m_layer_enabled[i] = 1u;
 		for (u16 g = 0u; g < groups.size() && g < kTileAnimationMaxGroups; ++g) {
 			const TileAnimationGroupView& grp = groups[g];
@@ -338,12 +346,19 @@ public:
 	}
 	[[nodiscard]] constexpr bool any_changed() const noexcept { return m_any_changed; }
 	[[nodiscard]] constexpr u16 changed_count() const noexcept { return m_changed_count; }
+	/// Grupos que cambiaron desde el último `clear_group`/`clear_changes`, en
+	/// orden de cambio. Puede contener entradas ya limpiadas (se comprueba con
+	/// `group_changed`); el parche evita barrer todos los grupos cada frame.
+	[[nodiscard]] constexpr Span<const u16> changed_groups() const noexcept {
+		return eng::Span<const u16> {m_changed_groups, m_changed_groups_count};
+	}
 	[[nodiscard]] constexpr bool group_changed(u16 group) const noexcept {
 		return group < m_groups.size() && m_changed[group] != 0u;
 	}
 	void clear_group(u16 g) const noexcept {
 		if (g >= kTileAnimationMaxGroups || m_changed[g] == 0u) return;
 		m_changed[g] = 0u;
+		m_changed_listed[g] = 0u;
 		// `m_changed_count` lo mantiene `set_tick`; recalcularlo aquí recorriendo
 		// todos los grupos convertía el parche en O(grupos²) por frame.
 		if (m_changed_count != 0u) --m_changed_count;
@@ -352,7 +367,11 @@ public:
 	void clear_changes() const noexcept {
 		m_any_changed = false;
 		m_changed_count = 0u;
-		for (u8 i = 0u; i < m_groups.size() && i < kTileAnimationMaxGroups; ++i) m_changed[i] = 0u;
+		m_changed_groups_count = 0u;
+		for (u8 i = 0u; i < m_groups.size() && i < kTileAnimationMaxGroups; ++i) {
+			m_changed[i] = 0u;
+			m_changed_listed[i] = 0u;
+		}
 	}
 	/// Fija el tick absoluto de juego y recalcula el frame de cada grupo.
 	/// En el camino por frame solo se visitan los grupos cuyo cambio vence en
@@ -364,16 +383,35 @@ public:
 		if (!m_primed) {
 			clear_schedule();
 			for (u16 g = 0u; g < m_groups.size() && g < kTileAnimationMaxGroups; ++g) {
-				m_frame[g] = 0u;
 				const TileAnimationGroupView& grp = m_groups[g];
-				if (grp.frame_count <= 1u) continue;
-				const u16 d = grp.durations[0] != 0u ? grp.durations[0] : 1u;
-				schedule(g, static_cast<u8>(tick + d));
+				if (grp.frame_count == 0u) {
+					m_frame[g] = 0u;
+					continue;
+				}
+				u32 period = 0u;
+				for (u8 f = 0u; f < grp.frame_count; ++f) {
+					period += grp.durations[f] != 0u ? grp.durations[f] : 1u;
+				}
+				u32 local = period != 0u ? (tick + grp.phase) % period : 0u;
+				u8 frame = 0u;
+				while (frame + 1u < grp.frame_count) {
+					const u8 d = grp.durations[frame] != 0u ? grp.durations[frame] : 1u;
+					if (local < d) break;
+					local -= d;
+					++frame;
+				}
+				m_frame[g] = frame;
+				if (grp.frame_count > 1u) {
+					const u16 d = grp.durations[frame] != 0u ? grp.durations[frame] : 1u;
+					const u32 delay = d > local ? d - local : 1u;
+					schedule(g, static_cast<u8>(tick + delay));
+				}
 			}
 			m_primed = true;
 			m_tick = tick;
 			m_any_changed = false;
 			m_changed_count = 0u;
+			m_changed_groups_count = 0u;
 			return;
 		}
 		if (tick == m_tick + 1u) {
@@ -386,9 +424,7 @@ public:
 				const TileAnimationGroupView& grp = m_groups[g];
 				m_frame[g] = m_frame[g] + 1u;
 				if (m_frame[g] >= grp.frame_count) m_frame[g] = 0u;
-				m_changed[g] = 1u;
-				m_any_changed = true;
-				++m_changed_count;
+				mark_changed(g);
 				const u16 d = grp.durations[m_frame[g]] != 0u ? grp.durations[m_frame[g]] : 1u;
 				schedule(g, static_cast<u8>(tick + d));
 			}
@@ -396,15 +432,14 @@ public:
 			return;
 		}
 		// Salto de reloj (reset/carga): reconstruye frames y anillo.
-		m_any_changed = false;
-		m_changed_count = 0u;
+		clear_changes();
 		clear_schedule();
 		for (u16 g = 0u; g < m_groups.size() && g < kTileAnimationMaxGroups; ++g) {
 			const TileAnimationGroupView& grp = m_groups[g];
 			if (grp.frame_count == 0u) continue;
 			u32 period = 0u;
 			for (u8 f = 0u; f < grp.frame_count; ++f) period += grp.durations[f] != 0u ? grp.durations[f] : 1u;
-			u32 local = period != 0u ? tick % period : 0u;
+			u32 local = period != 0u ? (tick + grp.phase) % period : 0u;
 			u8 frame = 0u;
 			while (frame + 1u < grp.frame_count) {
 				const u8 d = grp.durations[frame] != 0u ? grp.durations[frame] : 1u;
@@ -412,8 +447,7 @@ public:
 				local -= d;
 				++frame;
 			}
-			m_changed[g] = frame != m_frame[g] ? 1u : 0u;
-			if (m_changed[g]) { m_any_changed = true; ++m_changed_count; }
+			if (frame != m_frame[g]) mark_changed(g);
 			m_frame[g] = frame;
 			if (grp.frame_count > 1u) {
 				const u16 d = grp.durations[frame] != 0u ? grp.durations[frame] : 1u;
@@ -618,6 +652,30 @@ public:
 	}
 
 private:
+	/// Anota un grupo como cambiado y lo añade a la lista compacta. La lista
+	/// puede tener entradas ya limpiadas; el consumidor comprueba
+	/// `group_changed` y así no barre los 255 grupos en cada frame.
+	void mark_changed(u16 g) noexcept {
+		if (g >= kTileAnimationMaxGroups || m_changed[g] != 0u) return;
+		m_changed[g] = 1u;
+		m_changed_listed[g] = 1u;
+		m_any_changed = true;
+		++m_changed_count;
+		if (m_changed_groups_count >= kTileAnimationMaxGroups) {
+			u16 n = 0u;
+			for (u16 i = 0u; i < m_changed_groups_count; ++i) {
+				const u16 item = m_changed_groups[i];
+				if (item < kTileAnimationMaxGroups && m_changed[item] != 0u &&
+				    m_changed_listed[item] != 0u) {
+					m_changed_groups[n++] = item;
+				}
+			}
+			m_changed_groups_count = n;
+		}
+		if (m_changed_groups_count < kTileAnimationMaxGroups) {
+			m_changed_groups[m_changed_groups_count++] = g;
+		}
+	}
 	/// Inserta `group` en el bucket de vencimiento `bucket` (byte bajo del tick).
 	void schedule(u16 group, u8 bucket) noexcept {
 		m_link[group] = m_head[bucket];
@@ -657,6 +715,9 @@ private:
 	mutable u8 m_changed[kTileAnimationMaxGroups] {};
 	mutable bool m_any_changed = false;
 	mutable u16 m_changed_count = 0u;
+	u16 m_changed_groups[kTileAnimationMaxGroups] {};
+	mutable u16 m_changed_groups_count = 0u;
+	mutable u8 m_changed_listed[kTileAnimationMaxGroups] {};
 	u8 m_group_layer[kTileAnimationMaxGroups] {};
 	u8 m_layer_enabled[kTileAnimationMaxLayers] {};
 	u16 m_head[kTileAnimationBuckets] {}; // grupo+1 por bucket de vencimiento

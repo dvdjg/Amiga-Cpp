@@ -218,6 +218,13 @@ export function validateCookPlan(ir, plan = {}) {
 	if (!['baked', 'dither', 'bitplane', 'ehb'].includes(shadowMode)) {
 		errors.push(`render.shadow_mode desconocido "${shadowMode}"`);
 	}
+	const occlusion = plan?.animations?.occlusion ?? 'threshold';
+	if (!['threshold', 'skip', 'skip_all'].includes(occlusion)) {
+		errors.push(`animations.occlusion desconocido "${occlusion}"`);
+	} else if ((occlusion === 'skip' || occlusion === 'skip_all') &&
+		   plan?.render?.bake_animated_first_frame !== true) {
+		warnings.push(`animations.occlusion=${occlusion} sin render.bake_animated_first_frame=true: la celda saltada puede quedar vacía`);
+	}
 	const shadowColor = plan?.render?.shadow_color;
 	if (shadowColor != null && !(typeof shadowColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(shadowColor))) {
 		errors.push(`render.shadow_color debe ser "#rrggbb" (recibido ${JSON.stringify(shadowColor)})`);

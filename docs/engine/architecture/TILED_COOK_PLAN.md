@@ -127,11 +127,27 @@ Una celda animada puede quedar debajo de un objeto estático posterior (por ejem
 - Las **sombras estáticas** cuentan para la regla de visibilidad (si tapan la celda, se conserva su bake) pero **no se reestampan**: su sprite es sólido y reestamparlo convertía la sombra horneada (mezcla suave) en un bloque oscuro (la cuña de 196 px junto al tocón). La sombra se conserva en la base bajo los píxeles transparentes del overlay y por el save-under.
 - Un solape de borde ≤2 px se tolera: cubrir un par de píxeles del sprite es menos grave que dejar una flor/ola sin animación.
 
-En Beginning Fields, las 61 celdas de Flowers y las 155 de Water se animan sin cobertura inyectada; las celdas con <25 % de silueta visible se cuecen (sombras incluidas).
+En Beginning Fields, sin política de oclusión se animan 61 celdas de Flowers y 155 de Water sin cobertura inyectada; las celdas con <25 % de silueta visible se cuecen (sombras incluidas). El plan `beginning-fields.live-flowers` usa `skip` y conserva 43/137 celdas animadas; el resto queda con el primer frame del bake.
+
+### 4.2 Fase visual por grupo
+
+Los grupos que comparten la misma línea temporal (por ejemplo, las celdas de agua o los grupos de flores) no deben cambiar de frame exactamente en el mismo tick: se percibe como una capa que pulsa en bloque. El cooker emite `phase` (0..255 ticks) a partir de la posición de la primera celda, la capa y el `gid`; el runtime evalúa el ciclo en `tick + phase`. El periodo y la duración de Tiled no cambian, y una animación que deba ir sincronizada puede dejar `phase = 0`. Es una regla del cooker genérica: no conoce nombres como `Water` ni `Flowers`. El campo viaja en el byte reservado del grupo EANM (40 B) y en `TileAnimationGroupView`, por lo que un `MapBundle` y una cabecera generada usan el mismo contrato. HOST-500 cubre el desplazamiento del primer cambio con `phase=1`.
 
 ## 4.2 Máscara solo si hace falta
 
-El cooker inspecciona todas las máscaras de un grupo: `TileAnimationGroupView.flags & kTileAnimationFlagMasked` solo se activa si algún frame tiene un bit transparente. Un grupo opaco usa CopyRect, no cookie-cut, y el parche no captura/restaura save-under para sus celdas. Si además la máscara es **idéntica en todos los frames** (`kTileAnimationFlagStableMask`), el cookie-cut conserva por sí solo el fondo de los píxeles transparentes: no hace falta save-under ni `restore` y la celda se repinta con 1 blit. En Beginning Fields, los grupos de agua (155 celdas vivas) cumplen la silueta fija; flores y fogata tienen máscara variable y conservan save-under; no se inyectan píxeles de objetos estáticos en las celdas vivas. La decisión se registra en `animations.json` (flags) y se prueba en HOST-500.
+## 4.3 Máscara solo si hace falta
+
+El cooker inspecciona todas las máscaras de un grupo: `TileAnimationGroupView.flags & kTileAnimationFlagMasked` solo se activa si algún frame tiene un bit transparente. Un grupo opaco usa CopyRect, no cookie-cut, y el parche no captura/restaura save-under para sus celdas. Si además la máscara es **idéntica en todos los frames** (`kTileAnimationFlagStableMask`), el cookie-cut conserva por sí solo el fondo de los píxeles transparentes: no hace falta save-under ni `restore` y la celda se repinta con 1 blit. En Beginning Fields, los grupos de agua cumplen la silueta fija; flores y fogata tienen máscara variable y conservan save-under; no se inyectan píxeles de objetos estáticos en las celdas vivas. La decisión se registra en `animations.json` (flags) y se prueba en HOST-500.
+
+## 4.4 Oclusión superior: animar o congelar
+
+Cuando una celda viva queda debajo de una capa superior (copa de árbol, prop, tejado), animarla sin repintar la capa superior la borra y produce flicker. Repintar esa capa en cada frame es caro; el cook-plan ofrece una política explícita en `animations.occlusion`:
+
+- `"threshold"` (por defecto): anima si la silueta visible supera el 25 %; las celdas restantes se cuecen. Mantiene la compatibilidad con los assets anteriores.
+- `"skip"`: no anima celdas con **cualquier sprite/objeto estático superior** (las sombras no cuentan como copa opaca). La celda queda con el primer frame del bake y la capa superior no se recompone por frame; elimina el flicker a costa de congelar esas celdas.
+- `"skip_all"`: como `skip`, pero también considera capas de tiles estáticas superiores. Es la variante más conservadora para mapas con overlays de tiles opacos.
+
+`skip` y `skip_all` requieren `render.bake_animated_first_frame: true` para que la celda congelada conserve una imagen; el validador avisa si falta. La decisión es por celda y genérica: no depende del nombre de la capa ni del tileset. En Beginning Fields, el plan `live-flowers` usa `"skip"`: el asset actual conserva 43 celdas de Flowers y 137 de Water animadas (frente a 61/155 antes), y `verify.mjs` pasa sin flicker de copas.
 
 ## 5. Objetos en una sola capa
 

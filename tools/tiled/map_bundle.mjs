@@ -201,6 +201,10 @@ export function packAnimationChunk(tables) {
 		buf.writeUInt32BE(g.mask_offset ?? 0, at + 28);
 		buf.writeUInt32BE(g.mask_stride ?? 0, at + 32);
 		buf[at + 36] = g.opaque_mask ?? 0;
+		// Byte reservado del grupo: desfase de fase para no sincronizar todas
+		// las celdas de una capa. Mantiene ANIM_GROUP_SIZE=40 y compatibilidad
+		// con bundles previos (byte 0 = sin desfase).
+		buf[at + 37] = g.phase ?? 0;
 	}
 	for (let i = 0; i < layers.length; ++i) {
 		const layer = layers[i];

@@ -121,6 +121,35 @@ function opaqueMask(frames) {
 	return mask;
 }
 
+/// Desfase determinista de un grupo dentro de su propio periodo.
+///
+/// El arte de agua/flores suele compartir la misma línea temporal entre celdas;
+/// si todas las celdas empiezan en el tick 0, la capa entera pulsa a la vez. El
+/// cooker deriva un desfase de la posición de la primera celda y del gid, sin
+/// conocer el nombre de la capa ni del tileset. El periodo no cambia; el runtime
+/// evalúa el ciclo en `tick + phase`.
+/// \param {object} group grupo con `frames`, `cells` y `gid`.
+/// \param {Array<object>} layers capas del mapa, para separar animaciones de
+///        capas distintas que ocupan la misma celda.
+/// \returns {number} desfase en ticks (0..255; 0 si solo hay un frame).
+function groupPhase(group, layers) {
+	if (!group.frames || group.frames.length <= 1) return 0;
+	let period = 0;
+	for (const frame of group.frames) {
+		period += Math.max(1, Number(frame.ticks) || 0);
+	}
+	if (period <= 1) return 0;
+	const cell = group.cells?.[0] ?? { x: 0, y: 0 };
+	const layer = layers.indexOf(cell.layer);
+	const hash = (
+		(Math.imul(cell.x + 1, 73856093) ^
+		 Math.imul(cell.y + 1, 19349663) ^
+		 Math.imul(layer + 1, 83492791) ^
+		 Math.imul(Number(group.gid) || 0, 2654435761)) >>> 0
+	);
+	return hash % Math.min(period, 256);
+}
+
 function packFrame(ir, frameGid, flags, cache, colors, planes, tile, dither = false, shadowIndex = -1) {
 	const image = resolveTileImage(ir, frameGid, cache, { useFirstFrame: false });
 	if (image.error != null) throw new Error(image.error);
@@ -427,6 +456,10 @@ export function cookAnimations({ ir, plan, paletteFile, planes, tile: requestedT
 	const layerPolicy = plan?.layers ?? {};
 	const animLayers = new Set(plan?.animations?.layers ?? []);
 	const animObjects = new Set(plan?.animations?.objects ?? []);
+	const occlusionPolicy = plan?.animations?.occlusion ?? 'threshold';
+	if (occlusionPolicy !== 'threshold' && occlusionPolicy !== 'skip' && occlusionPolicy !== 'skip_all') {
+		throw new Error(`animations.occlusion desconocido "${occlusionPolicy}"; usa threshold, skip o skip_all`);
+	}
 	const objectPolicy = plan?.objects ?? {};
 	const shadowDither = plan?.render?.shadow_mode === 'dither';
 	const palette = JSON.parse(fs.readFileSync(paletteFile, 'utf8'));
@@ -496,6 +529,50 @@ export function cookAnimations({ ir, plan, paletteFile, planes, tile: requestedT
 			// Las capas de tiles estaticas pueden tener pixeles transparentes; no
 			// se suprimen celdas enteras por ellas. El solape que rompe el agua
 			// es el de los objetos/sprites (p. ej. la copa del arbol).
+		}
+		return covered;
+	};
+	/// Celdas de una capa de tiles estática por encima de la capa viva.
+	///
+	/// Es la opción conservadora para mapas con copas/objetos tile encima del
+	/// agua: si una celda superior escribe cualquier píxel, la celda viva se
+	/// cuece y no se parchea. La decisión se toma a nivel de celda, sin intentar
+	/// recomponer la capa superior en cada frame (que causaba flicker). Las capas
+	/// superiores vivas no entran: el runtime ya las repinta.
+	const staticTileCellsAbove = (fromIndex) => {
+		const covered = new Set();
+		const tileAlphaCache = new Map();
+		const tileHasVisiblePixels = (gid) => {
+			const key = gid >>> 0;
+			if (tileAlphaCache.has(key)) return tileAlphaCache.get(key);
+			const image = resolveTileImage(ir, gid, cache, { useFirstFrame: true });
+			let visible = true;
+			if (image.error == null) {
+				visible = false;
+				for (let y = 0; y < image.sh && !visible; ++y) {
+					for (let x = 0; x < image.sw; ++x) {
+						const alpha = image.png.data[
+							((image.sy + y) * image.png.width + image.sx + x) * 4 + 3];
+						if (alpha !== 0) { visible = true; break; }
+					}
+				}
+			}
+			tileAlphaCache.set(key, visible);
+			return visible;
+		};
+		for (let i = fromIndex + 1; i < flat.length; ++i) {
+			const above = flat[i];
+			if (above.kind !== 'tile') continue;
+			const name = layerName(above);
+			const policy = layerPolicy[name];
+			if (policy === 'overlay' || policy === 'animated' || policy === 'live' ||
+			    policy === 'occluder' || animLayers.has(name)) continue;
+			for (let y = 0; y < above.height; ++y) {
+				for (let x = 0; x < above.width; ++x) {
+					const gid = above.data?.cells?.[y * above.width + x] ?? 0;
+					if (gid !== 0 && tileHasVisiblePixels(gid)) covered.add(`${x},${y}`);
+				}
+			}
 		}
 		return covered;
 	};
@@ -611,6 +688,7 @@ export function cookAnimations({ ir, plan, paletteFile, planes, tile: requestedT
 				throw new Error(`${layerName(layer)}: capa ${layer.width}x${layer.height}, mapa ${width}x${height}`);
 			}
 			const occluders = occludersAbove(li);
+			const staticTilesAbove = occlusionPolicy === 'skip_all' ? staticTileCellsAbove(li) : null;
 			const out = { name: layerName(layer), width, height, cells: new Array(width * height).fill(null) };
 			for (let y = 0; y < height; ++y) {
 				for (let x = 0; x < width; ++x) {
@@ -618,6 +696,16 @@ export function cookAnimations({ ir, plan, paletteFile, planes, tile: requestedT
 					if (gid === 0) continue;
 					if (policy !== 'live' && !tileHasAnimation(ir, gid) && !animLayers.has(layerName(layer))) continue;
 					const coverage = occluders.length !== 0 ? cellOccluderCoverage(x, y, occluders) : null;
+					if (occlusionPolicy === 'skip' || occlusionPolicy === 'skip_all') {
+						// Opción conservadora: no animar bajo una capa superior.
+						// `skip` considera objetos/sprites superiores (las sombras
+						// no cuentan: son un tinte del bake, no una copa opaca);
+						// `skip_all` añade también las capas de tiles estáticas.
+						const solidOccluders = occluders.filter((o) => !o.shadow);
+						const solidCoverage = solidOccluders.length !== 0
+							? cellOccluderCoverage(x, y, solidOccluders) : null;
+						if (staticTilesAbove?.has(`${x},${y}`) || solidCoverage != null) continue;
+					}
 					const stats = coverage != null ? occluderStats(coverage, gid) : null;
 					if (stats != null && stats.opaque > 0 &&
 					    (stats.opaque - stats.overlap) * 100 < stats.opaque * kMinVisibleOpaquePercent) {
@@ -635,13 +723,15 @@ export function cookAnimations({ ir, plan, paletteFile, planes, tile: requestedT
 			const policy = objectPolicy[layerName(layer)];
 			if (policy !== 'overlay' && policy !== 'animated' && policy !== 'live' && !animObjects.has(layerName(layer))) continue;
 			const suppressed = staticOverlapCells(li);
+			const staticTilesAbove = occlusionPolicy === 'skip_all' ? staticTileCellsAbove(li) : null;
 			const out = { name: layerName(layer), width, height, cells: new Array(width * height).fill(null) };
 			for (const object of layer.objects ?? []) {
 				if (object.gid == null) continue;
 				if (policy !== 'live' && !tileHasAnimation(ir, object.gid) && !animObjects.has(layerName(layer))) continue;
 				const cell = objectCell(ir, object, cache, tile);
 
-				if (cell == null || suppressed.has(`${cell.x},${cell.y}`)) continue;
+				if (cell == null || suppressed.has(`${cell.x},${cell.y}`) ||
+				    staticTilesAbove?.has(`${cell.x},${cell.y}`)) continue;
 
 				addCell(out, cell, object.gid, policy === 'live', shadowDither && /shadow|sombra/i.test(layerName(layer)));
 			}
@@ -817,6 +907,7 @@ export function cookAnimations({ ir, plan, paletteFile, planes, tile: requestedT
 			mask_offset: layout.maskOffset,
 			mask_stride: layout.maskStride,
 			opaque_mask: layout.opaque_mask ?? 0,
+			phase: groupPhase(group, layers),
 		};
 	}
 	for (let i = 0; i < groupList.length; ++i) {
@@ -863,6 +954,7 @@ export function cookAnimations({ ir, plan, paletteFile, planes, tile: requestedT
 			mask_offset: maskOffset,
 			mask_stride: frames[0].mask.length,
 			opaque_mask: opaqueMask(packed),
+			phase: groupPhase(group, layers),
 			fused: `${group.fused.minx},${group.fused.miny} ${widthPx}x${heightPx}`,
 			duplicate_bytes: group.fused.duplicate_bytes,
 			jobs_saved: group.fused.jobs_saved,
@@ -962,7 +1054,7 @@ export function cookAnimations({ ir, plan, paletteFile, planes, tile: requestedT
 	for (const group of groupMeta) {
 		const durations = group.durations;
 		const padded = [...durations, ...new Array(MAX_FRAMES - durations.length).fill(0)];
-		lines.push(`  {${group.first_frame}u, ${group.frame_count}u, ${group.flags}u, ${group.first_cell}u, ${group.cell_count}u, {${padded.map((v) => `${v}u`).join(',')}}, ${group.pixel_width}u, ${group.pixel_height}u, ${group.sheet_offset}u, ${group.frame_stride}u, ${group.mask_offset}u, ${group.mask_stride}u, ${group.opaque_mask ?? 0}u},`);
+		lines.push(`  {${group.first_frame}u, ${group.frame_count}u, ${group.flags}u, ${group.first_cell}u, ${group.cell_count}u, {${padded.map((v) => `${v}u`).join(',')}}, ${group.pixel_width}u, ${group.pixel_height}u, ${group.sheet_offset}u, ${group.frame_stride}u, ${group.mask_offset}u, ${group.mask_stride}u, ${group.opaque_mask ?? 0}u, ${group.phase ?? 0}u},`);
 	}
 	lines.push('};');
 	lines.push('');
