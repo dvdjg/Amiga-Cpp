@@ -5,7 +5,7 @@
  * Verifica que las ondas generadas tienen la amplitud y frecuencia esperadas, y
  * que el analizador las recupera (cruces por cero -> frecuencia).
  */
-import { analyzeWave, generateWave } from './wave.js';
+import { analyzeWave, generateWave, padToMultiple, validateMixerSample } from './wave.js';
 
 let failures = 0;
 function check(cond: boolean, msg: string) {
@@ -46,9 +46,29 @@ function testZeroCrossingsMatchesFrequency() {
 	}
 }
 
+function testMixerContract() {
+	console.log('wave: contrato del SfxMixer (amplitud por voces y longitud múltiplo de 4)');
+	const tooLoud = padToMultiple(generateWave('square', 440, SR, 0.01, 127), 4);
+	const bad = validateMixerSample(tooLoud, 4);
+	check(!bad.ok, 'una muestra a ±127 no debe pasar el contrato de 4 voces');
+	check(bad.peak === 127, `el pico debe medirse (fue ${bad.peak})`);
+	check(bad.limit === 31, `el límite para 4 voces debe ser 31 (fue ${bad.limit})`);
+
+	const scaled = padToMultiple(generateWave('square', 440, SR, 0.01, 31), 4);
+	const good = validateMixerSample(scaled, 4);
+	check(good.ok, `una muestra a ±31 debe cumplir el contrato (pico ${good.peak})`);
+	check(scaled.length % 4 === 0, `la longitud debe ser múltiplo de 4 (fue ${scaled.length})`);
+
+	const odd = generateWave('sine', 440, SR, 0.0001, 31); // 1 muestra
+	const padded = padToMultiple(odd, 4);
+	check(padded.length === 4, `1 muestra se rellena a 4 B (fue ${padded.length})`);
+	check(validateMixerSample(padded, 4).lengthOk, 'la muestra rellenada debe ser válida en longitud');
+}
+
 testSine();
 testSquare();
 testZeroCrossingsMatchesFrequency();
+testMixerContract();
 
 if (failures === 0) {
 	console.log('OK: generador/analizador de ondas validado.');

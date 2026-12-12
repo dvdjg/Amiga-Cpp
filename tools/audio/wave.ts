@@ -48,6 +48,40 @@ export function generateWave(
 	return out;
 }
 
+/** Rellena con ceros hasta un múltiplo de `multiple` (el mixer exige múltiplos de 4 B). */
+export function padToMultiple(data: Int8Array, multiple = 4): Int8Array {
+	const rem = data.length % multiple;
+	if (rem === 0) return data;
+	const out = new Int8Array(data.length + (multiple - rem));
+	out.set(data);
+	return out;
+}
+
+/** Informe del contrato de muestra del mixer (amplitud y alineación de longitud). */
+export interface MixerSampleReport {
+	ok: boolean;
+	peak: number;
+	limit: number;
+	lengthOk: boolean;
+}
+
+/**
+ * Valida una muestra para `SfxMixer`: pico absoluto <= floor(127 / voices) y longitud
+ * múltiplo del mínimo (4 B). `voices` es el número máximo de voces software que pueden
+ * sonar a la vez (4 en la configuración por defecto de `mixer_config.i`).
+ */
+export function validateMixerSample(data: Int8Array | Uint8Array, voices = 4): MixerSampleReport {
+	const limit = Math.floor(127 / Math.max(1, voices));
+	let peak = 0;
+	for (let i = 0; i < data.length; i++) {
+		const v = data[i] > 127 ? data[i] - 256 : data[i];
+		const a = Math.abs(v);
+		if (a > peak) peak = a;
+	}
+	const lengthOk = data.length > 0 && data.length % 4 === 0;
+	return { ok: lengthOk && peak <= limit, peak, limit, lengthOk };
+}
+
 export interface WaveReport {
 	count: number;
 	min: number;

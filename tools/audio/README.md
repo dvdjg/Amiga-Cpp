@@ -19,10 +19,12 @@ real o sintético en los `.raw` de **8 bits con signo** que el mixer del engine 
 ```bash
 npm run build   # compila tools/ a dist/ (tsc -p tsconfig.json)
 
-node dist/tools/audio/gen-wave.js    <sine|square|...> <freq> <rate> <segundos> <salida>
+node dist/tools/audio/gen-wave.js    <sine|square|...> <freq> <rate> <segundos> <salida> [amplitud] [voces]
 node dist/tools/audio/prep-sample.js <in.wav> <out.raw> [rate=11025] [voices=4] [peak=120]
 node dist/tools/audio/raw-to-header.js <in.raw> <out.h> <nombre>
 ```
+
+`gen-wave` aplica el contrato del `SfxMixer`: con `voces` escala el pico a `floor(127/voces)`, rellena la muestra a múltiplo de 4 B y aborta si no se cumple.
 
 La salida de los pipelines del repo va **siempre a `out/`** (gitignored); nunca a `assets/`.
 

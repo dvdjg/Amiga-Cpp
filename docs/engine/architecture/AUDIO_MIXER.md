@@ -129,6 +129,8 @@ node dist/tools/audio/prep-sample.js <in.wav> <out.raw> [rate=11025] [voices=4] 
 - **Normaliza** al pico `peak` y divide por `voices` (suma sin desbordar).
 - Rellena a múltiplo de 4.
 
+El generador de ondas de prueba (`tools/audio/gen-wave.ts`) aplica el mismo contrato: con un número de `voces` escala el pico a `floor(127/voces)`, rellena a múltiplo de 4 y **aborta** si la muestra no lo cumple. `tools/audio/gen-demo-assets.sh` lo usa con `voces=4` para las percusiones que pueden sonar juntas (demos 074 y 076); una muestra a ±127 compartiendo voz satura la suma del mixer y las voces dejan de distinguirse aunque el reparto de canales sea correcto.
+
 Luego el `.raw` se incrusta con `incbin` en una sección `.MEMF_CHIP` (ver
 `demos/techniques/amiga/audio/072_sample_channel` y `073_sample_mixer`).
 

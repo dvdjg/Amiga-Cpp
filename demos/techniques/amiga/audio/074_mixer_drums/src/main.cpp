@@ -66,8 +66,6 @@ constexpr eng::u32 kPlaneBytes = static_cast<eng::u32>(kBytesPerRow) * 256u;
 constexpr eng::u32 kBitplaneBytes = kPlaneBytes * kPlanes;
 
 constexpr eng::u16 kStepTicks = 6;   // ~122 BPM (semicorcheas) a ~49 Hz
-constexpr eng::u16 kTickHz = 49;     // aprox., para la duración de cada golpe
-constexpr eng::u32 kSampleRate = 11025;
 
 struct DrumsDemo {
 	void init(eng::amiga::AmigaBackend& backend, eng::GameContext&) {
@@ -95,11 +93,6 @@ struct DrumsDemo {
 		m_data[1] = g_snare; m_len[1] = static_cast<eng::u32>(g_snare_end - g_snare);
 		m_data[2] = g_hihat; m_len[2] = static_cast<eng::u32>(g_hihat_end - g_hihat);
 		m_data[3] = g_claps; m_len[3] = static_cast<eng::u32>(g_claps_end - g_claps);
-		for (eng::u32 k = 0; k < 4u; ++k) {
-			// Duración natural del sample en ticks del mixer (mínimo 1).
-			eng::u32 g = (m_len[k] * kTickHz) / kSampleRate;
-			m_gate_len[k] = static_cast<eng::u16>(g == 0u ? 1u : g);
-		}
 
 		m_init_ok = true;
 	}
@@ -205,10 +198,6 @@ private:
 	eng::u16 m_tick = 0;
 	eng::u16 m_last = 0;
 	eng::u16 m_copper_words = 0;
-	bool m_on[4] = { false, false, false, false };
-	eng::u16 m_gate[4] = { 0, 0, 0, 0 };
-	eng::u16 m_gate_len[4] = { 1, 1, 1, 1 };
-	eng::audio::SfxChannel m_ch[4] = { -1, -1, -1, -1 };
 	const eng::u8* m_data[4] = { nullptr, nullptr, nullptr, nullptr };
 	eng::u32 m_len[4] = { 0, 0, 0, 0 };
 	eng::ChipView<eng::CopperTag> m_copper_view {};
