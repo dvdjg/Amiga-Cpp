@@ -127,7 +127,7 @@ Una celda animada puede quedar debajo de un objeto estático posterior (por ejem
 - Las **sombras estáticas** cuentan para la regla de visibilidad (si tapan la celda, se conserva su bake) pero **no se reestampan**: su sprite es sólido y reestamparlo convertía la sombra horneada (mezcla suave) en un bloque oscuro (la cuña de 196 px junto al tocón). La sombra se conserva en la base bajo los píxeles transparentes del overlay y por el save-under.
 - Un solape de borde ≤2 px se tolera: cubrir un par de píxeles del sprite es menos grave que dejar una flor/ola sin animación.
 
-En Beginning Fields, sin política de oclusión se animan 61 celdas de Flowers y 155 de Water sin cobertura inyectada; las celdas con <25 % de silueta visible se cuecen (sombras incluidas). El plan `beginning-fields.live-flowers` usa `skip` y conserva 43/137 celdas animadas; el resto queda con el primer frame del bake.
+En Beginning Fields, sin política de oclusión se animan 61 celdas de Flowers y 155 de Water sin cobertura inyectada; las celdas con <25 % de silueta visible se cuecen (sombras incluidas). El plan `beginning-fields.live-flowers` usa `skip_all` y conserva 43/137 celdas animadas; el resto queda con el primer frame del bake.
 
 ### 4.2 Fase visual por grupo
 
@@ -147,7 +147,7 @@ Cuando una celda viva queda debajo de una capa superior (copa de árbol, prop, t
 - `"skip"`: no anima celdas con **cualquier sprite/objeto estático superior** (las sombras no cuentan como copa opaca). La celda queda con el primer frame del bake y la capa superior no se recompone por frame; elimina el flicker a costa de congelar esas celdas.
 - `"skip_all"`: como `skip`, pero también considera capas de tiles estáticas superiores. Es la variante más conservadora para mapas con overlays de tiles opacos.
 
-`skip` y `skip_all` requieren `render.bake_animated_first_frame: true` para que la celda congelada conserve una imagen; el validador avisa si falta. La decisión es por celda y genérica: no depende del nombre de la capa ni del tileset. En Beginning Fields, el plan `live-flowers` usa `"skip"`: el asset actual conserva 43 celdas de Flowers y 137 de Water animadas (frente a 61/155 antes), y `verify.mjs` pasa sin flicker de copas.
+`skip` y `skip_all` requieren `render.bake_animated_first_frame: true` para que la celda congelada conserve una imagen; el validador avisa si falta. La decisión es por celda y genérica: no depende del nombre de la capa ni del tileset. En Beginning Fields, el plan `live-flowers` usa `"skip_all"`: el asset actual conserva 43 celdas de Flowers y 137 de Water animadas (frente a 61/155 antes), y `verify.mjs` pasa sin flicker de copas.
 
 ## 5. Objetos en una sola capa
 

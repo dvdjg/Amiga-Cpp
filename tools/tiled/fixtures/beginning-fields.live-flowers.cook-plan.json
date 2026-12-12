@@ -34,7 +34,7 @@
     "mode": "live",
     "layers": ["Flowers", "Water"],
     "objects": ["Object Layer 1"],
-    "occlusion": "skip",
+    "occlusion": "skip_all",
     "max_visible_cells": 256
   },
   "flips": "prebake-used",
