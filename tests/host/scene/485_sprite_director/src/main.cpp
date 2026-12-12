@@ -396,6 +396,20 @@ void test_refresh_animation() {
 		dir.placements()[0].data.address(0).cptr());
 	check(data0b == simple_pixels, "refresh: DATA vuelve al frame 0");
 
+	// Alta dinámica: un segundo actor visible no tiene placement del frame anterior, así
+	// que `refresh_positions` debe rechazar y el llamador recompone con `emit`.
+	eng::scene::SpriteDesc ds2 = ds;
+	ds2.x = 96;
+	ds2.y = 64;
+	ds2.animation = nullptr;
+	const auto actor2 = dir.add(ds2);
+	check(actor2.valid(), "refresh: alta dinámica de un segundo actor");
+	check(!dir.refresh_positions(ctx), "refresh: el actor nuevo obliga a emit completo");
+	plan.clear();
+	const auto dynamic = dir.emit(plan, ctx);
+	check(dynamic.ok && dynamic.hw == 2u, "refresh: emit tras alta dinámica");
+	check(dir.placements().size() == 2u, "refresh: dos placements tras el alta");
+
 	// --- Par attached animado: 2 frames de 16x8 y 4 planos (planar, 32 words/frame). ---
 	eng::u16 pair_pixels[64] {};
 	for (eng::u16 plane = 0u; plane < 4u; ++plane) {
