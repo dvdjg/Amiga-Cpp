@@ -21,13 +21,13 @@ El API 2D de A500 está en **beta usable**: existe un camino canónico completo 
 
 No está todavía **cerrado ni es robusto para cualquier juego**. Faltan tres bloqueos de producto y dos frentes de plataforma:
 
-1. **Ciclo de vida dinámico de actores**: crear sprites/BOBs durante `update` no está resuelto (investigación de la demo 064); los juegos funcionan con pools fijos. Sin esto no hay balas, enemigos, partículas ni jefes dinámicos.
+1. **Ciclo de vida dinámico de actores**: el camino canónico (`SpriteDirectorPass` + `request_emit`) ya publica altas/bajas (proyectiles de la Caverna a 49,59 fps); queda la prueba de estrés, la colisión de proyectiles y el camino legacy de la 064.
 2. **Assets de juego completos**: el manifiesto cubre bitmap, sprite y música, pero no hay tipo `sfx`/muestra, ni `tilemap` como asset de fachada, ni decodificación tipada `app.load<T>`.
 3. **Sonido de juego cerrado**: el bug de one-shot del mixer (074), el coste medido del mixer en emulador, el ritmo de IRQ del streaming y el cuelgue de OctaMED siguen abiertos; `GameAudio` no está integrado en `App` y el mixer es de configuración fija.
 4. **Gestión de recursos no exigible**: hay modelo y presupuestos, pero `App::start()` fija el perfil OCS/A500, no hay matriz de Chip RAM por modo, ni informe de presupuesto unificado por frame, ni degradación automática al superarlo.
 5. **A1200/AGA sin validar en el API de juego**: el build 68020/AGA, el runner A1200 y el perfil `aga_a1200` existen, pero la fachada compone siempre con `ocs_a500` y solo el port DK se ha verificado en A1200.
 
-En una frase: **la técnica de animación está esencialmente resuelta para A500; lo que falta es el ciclo de vida, el contenido y el sonido, más la exigibilidad de presupuestos y la validación A1200.**
+En una frase: **la técnica de animación está esencialmente resuelta para A500; lo que falta es el contenido, el sonido, la exigibilidad de presupuestos y la validación A1200.**
 
 ## 2. Lo que ya está cerrado y con evidencia
 
@@ -36,7 +36,7 @@ En una frase: **la técnica de animación está esencialmente resuelta para A500
 | Bucle y fachada | `App` con `init/update/render`, escenas apiladas, input, `present`, modo async de blits, perfil de memoria | `games/000_template`, `games/500_caverna`, HOST-234/240/494 |
 | Display y composición | `GameDisplay` declarativo, DPF 3+3, bandas, `copper::Plan`, doble buffer, perfiles de límites | demos 202/203/204/205/213, 500_caverna |
 | Dibujo | `Screen` con primitivas, sprites BOB, bitmap planar, C2P, texto/HUD | HOST-232/324; demos 117/122/213 |
-| Sprites HW y BOBs | `SpriteDirector` + allocator exacto por línea, attached, cadenas DMA, rearme vertical, palette bands, parcheo por placement | HOST-003/416/427/428/485; demos 214/216/217/219/221 |
+| Sprites HW y BOBs | `SpriteDirector` + allocator exacto por línea, attached, cadenas DMA, rearme vertical, palette bands, parcheo por placement, alta dinámica por `request_emit` | HOST-003/416/427/428/485; demos 214/216/217/219/221; 500_caverna con proyectiles (49,59 fps) |
 | Capa de juego de sprites | Actores compuestos, trayectorias/formaciones/pool, mecanismos, FastCopy, secuenciador | HOST-429…438; demos 063/064/065/126/064 |
 | Scroll y tilemaps | `ScrollSpec`, tiras y corcóscru, `Level`/`MapBundle`, objetos, colisión, paginación | HOST-244/405…413; demos 203/204/205/206/207/208/213 |
 | Audio (base) | Modos y cuotas de canales, mixer Photon, P61/Protracker, codecs (ZX0, aPLib, FibDelta, ADPCM, ACP1), streaming por piezas, mensajes | HOST-005/239/257/269/270/271/357…361; demos 058–062/216/217/277/278 |
@@ -47,11 +47,9 @@ En una frase: **la técnica de animación está esencialmente resuelta para A500
 
 ### B1 — Ciclo de vida dinámico de actores
 
-Un actor de sprite creado en `update` produce placements correctos (contadores, canal y DATA coherentes) pero **no se publica en pantalla**; los mismos actores creados en `init` sí se ven. La demo 064 lo esquiva con un pool fijo reciclado y la Caverna usa actores fijos. La investigación está abierta en `docs/debugging/investigaciones/064-sprite-hw-creado-en-update-no-publica.md` y la fase de sprites lo registra como hallazgo asociado.
+**El camino canónico ya publica altas dinámicas.** La Caverna dispara proyectiles con `m_dir.add` dentro de `update` + `SpriteDirectorPass::request_emit`; la pasada recompone y el compositor reemite al cambiar la estructura. Medido con `--joy 1:fire`: **49,59 fps emulados, 143 037 ciclos/frame, 1,008 campos, `stable=true`**; la secuencia canónica muestra los proyectiles sin artefactos. HOST-485 verifica que `refresh_positions` rechaza un actor nuevo no representado y obliga a `emit`.
 
-Impacto: sin alta/baja en runtime no hay disparos, proyectiles, explosiones, pickups, oleadas ni jefes; es el hueco más grande entre «puedo pintar sprites» y «puedo hacer un juego».
-
-Cierre exigible: sonda mínima que reproduzca el fallo, arreglo en el compositor/emisión y demo de regresión con **stream vertical de balas en un canal** y alta/baja dinámica a 50 fps; test host que verifique que un actor añadido en `update` aparece en el campo siguiente. Retirar el workaround de la 064.
+El fallo de la 064 queda acotado al camino **legacy** (`SpriteScene` directo y su publicación de copperlist), no al API de juego. Cierre que queda: prueba de estrés de alta/baja (varias balas, muerte y reutilización de canal), colisión de proyectiles y retirar el workaround de la 064 o declararlo explícitamente legacy.
 
 ### B2 — Assets de juego completos
 
@@ -154,9 +152,9 @@ Orden por dependencia y valor. Cada fase debe respetar los gates de la 500_caver
 
 | Fase | Entregable | Gate de cierre | Depende de |
 |---|---|---|---|
-| **J0 — ciclo de vida dinámico** | Alta/baja de actores en `update` publicada; retirada del workaround 064 | Sonda + demo de balas en 1 canal a 50 fps; HOST de alta en `update` | — |
+| **J0 — ciclo de vida dinámico** | Alta/baja canónica entregada (Caverna: proyectiles con `request_emit`; HOST-485); estrés y camino legacy 064 | Balas en 1 canal a 50 fps (49,59 medidos), alta/baja y colisión de proyectiles | — |
 | **J1 — assets de juego** | `sample` y `tilemap` en manifiesto; `Assets::sfx/tilemap`; `SampleBank` desde manifiesto | Caverna carga todo por manifiesto; HOST del generador | — |
-| **J2 — audio de juego** | `app.play_sfx`, `GameAudio` en `App`; fix 074; medición real; decisión OctaMED/AHX | 1 música + 4 SFX, 0 underrun en 12 s, 50 fps; informe de voces | J1 |
+| **J2 — audio de juego** | Muestras del mixer ya conformes (074); `app.play_sfx`, `GameAudio` en `App`; medición real; decisión OctaMED/AHX | 1 música + 4 SFX, 0 underrun en 12 s, 50 fps; informe de voces | J1 |
 | **J3 — slice V4/V5** | Audio, plataformas ricas, dead-zone, reacción de enemigos, latencia, sin placeholders | Presupuesto congelado: 50 fps, ≤55k ciclos, ≤160 KiB Chip, ≤8k palabras, 0 heap/frame | J0–J2 |
 | **J4 — presupuesto exigible** | Perfil por `HwInfo`/target, informe único de frame, matriz Chip, contrato de parcheo seguro | Informe dentro de umbral y fallo rápido si no cabe; HOST de parcheo | J3 |
 | **J5 — A1200/AGA** | Display AGA en el camino de juego (`FMODE`, 8 planos, `aga_a1200`), bus A1200, slice en runner A1200 | Misma slice a 50 fps en A1200 (o suelo documentado) con visión | J3/J4 |

@@ -159,12 +159,7 @@ Orden por **dependencia y valor para juego**. Cada fase declara objetivo, contra
 | F7 paleta de sprites | **Hecha**: planificador (HOST-433) + integración (`ActorDesc::sprite_palette`, `compose_sprites`) + demo 221. Pendiente declarado: arbitraje con escena en 5+ planos/EHB. |
 | F8 secuenciador (timeline) | **Hecho**: `core/util/sequence.hpp` (HOST-431); demo **064_shmup_wave** dirigida por timeline (ráfagas) validada con visión. |
 
-**Hallazgo abierto asociado**: el alta dinámica de actores de sprite desde `update` (no desde
-`init`) produce placements correctos pero no se publica en target; evidencia, descartes y plan en
-`docs/debugging/investigaciones/064-sprite-hw-creado-en-update-no-publica.md`. La demo 064 lo
-esquiva con un pool fijo reciclado por posición. Además, `bob_draw`/`bob_erase_box`/
-`bob_save_box`/`bob_restore_box` rechazan ahora cajas con `y < 0` (antes envolvían el offset y
-escribían fuera del bitmap; caso visto en la 064).
+**Hallazgo acotado al camino legacy**: el alta dinámica en el camino canónico (`SpriteDirectorPass` + `request_emit`) sí se publica; HOST-485 cubre que `refresh_positions` rechaza un actor nuevo y `games/500_caverna` valida proyectiles dinámicos a 49,59 fps. El fallo de la 064 queda en `SpriteScene` directo y la publicación de su copperlist; evidencia y plan en `docs/debugging/investigaciones/064-sprite-hw-creado-en-update-no-publica.md`. La demo 064 mantiene el pool fijo reciclado. Además, `bob_draw`/`bob_erase_box`/`bob_save_box`/`bob_restore_box` rechazan ahora cajas con `y < 0` (antes envolvían el offset y escribían fuera del bitmap; caso visto en la 064).
 
 ### F1. Actores compuestos (personajes, vehículos, jefes)
 

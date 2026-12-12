@@ -50,3 +50,7 @@ bajo GDB.
 - `engine/include/eng/scene/sprite_scene.hpp`, `engine/include/eng/scene/actor_sprite.hpp`,
   `engine/include/eng/graphics/sprite_manager.hpp` (`emit_placements_into`).
 - `docs/reference/emulators/winuae/sprite-dma.md` (estructura DMA y rearme).
+
+## Estado: acotado al camino legacy
+
+El **camino canónico del API de juego** (`SpriteDirector` + `SpriteDirectorPass`) no reproduce este fallo: `refresh_positions` detecta un actor nuevo visible que no tenía placement en el frame anterior y devuelve `false`, y la pasada hace `emit`; el compositor reemite al cambiar la estructura. HOST-485 lo cubre y `games/500_caverna` valida proyectiles dinámicos en WinUAE/A500 a **49,59 fps** (143 037 ciclos/frame, 1,008 campos, `stable=true`). Este documento queda como hallazgo del camino **legacy** `SpriteScene` directo y de la publicación de su copperlist; el workaround de la 064 sigue siendo válido para esa demo.
