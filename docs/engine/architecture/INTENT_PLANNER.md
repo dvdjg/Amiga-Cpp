@@ -63,6 +63,8 @@ api.wait(t);                      // SOLO si el juego lo pide (equivalente a glF
 
 - **Capacidad fija** (sin heap), **FIFO** por subsistema; IRQ-safe en la escritura/lectura.
 - `enqueue` devuelve un **`Ticket`** (un entero generacional) que identifica la petición.
+- **`enqueue` nunca bloquea**: si la cola sigue llena tras avanzar lo que la vía admita, devuelve `kInvalidTicket` (`0`), no encola y no emite completación; `pending()`/`capacity()` permiten aplicar backpressure desde el juego.
+- Un ejecutor puede devolver `false` para pedir **reintento**: la petición se queda en el frente, no se marca hecha y `flush()` sigue siendo no bloqueante. `wait(t)`/`wait_all()` son la espera **explícita** (y el único punto donde el reintento puede durar más de un frame).
 - El **único** bloqueo es `wait(ticket)` — y **solo** si el juego lo pide. También `wait_all()` en
   el commit del frame si la app lo necesita (el bucle normal del mini-SO **no** lo necesita).
 
@@ -133,6 +135,7 @@ Un **solo** sumidero recibe las intenciones de todos los productores y las gobie
   emite **desde el drenaje**, no desde la ISR si el cuerpo no es trivial.
 - **Políticas, no subsistemas.** CPU-ventana-segura y Copper son **políticas** de la misma cola
   (`BlitQueue<N, Executor>`); cambiar de vía **no** cambia el vocabulario.
+- **Fachadas simétricas.** `scene::DrawPlanner<N, PortN>` une `DrawQueue`, `SpritePlanExecutor` (con `bind_draw_target` para `Rect`/`Line`) e `IntentDonePoster`; `audio::SoundPlanner` hace lo mismo con `SoundQueue`/`AudioPlan`. El juego declara con `declare`/`emit` sin bloquear y drena con `flush()`; las dos fachadas comparten el mismo mecanismo y completan con `Msg IntentDone`.
 - **Sin punteros a función ni `void*`** en el dominio: todo **tabla/plantilla** (CODING_STYLE).
 
 ## 7. Relación con lo que ya existe
@@ -196,6 +199,6 @@ Un API del planner que **recorra o reconstruya** la escena cada frame **viola** 
 
 - Declarar una intención **no** bloquea (medible: el `enqueue` no espera al Blitter/Paula).
 - La completación llega **como evento** al puerto, con el `ticket` correcto.
-- El **mismo** vocabulario sirve con la vía CPU y la de Blitter/Copper (políticas).
+- El **mismo** vocabulario sirve con la vía CPU y la de Blitter/Copper (políticas); `DrawPlanner` ejecuta `Rect`/`Line` por `DrawTarget` y `Sprite` por `FramePlan`.
 - El juego **no** nombra hardware, planos, `BlitJob` ni tipos del backend.
-- En un **presupuesto** excedido, el planner **rechaza/acumula** de forma controlada (nunca corrompe).
+- En un **presupuesto** excedido, el planner **rechaza/acumula** de forma controlada (nunca corrompe): cola llena → `kInvalidTicket`; vía ocupada o sin recurso → reintento en el frente.

@@ -36,8 +36,8 @@ verdad necesita el resultado.
 2. **`BlitQueue<N, Executor>`** (`graphics/blit_queue.hpp`) — es una `IntentQueue` genérica
    (`eng/core/util/intent_queue.hpp`) con `Item = BlitOp` y `Done = NoDone`. Métodos de intención
    (`fill`/`stamp`/`masked_stamp`) + `all(Span<const BlitOp>)`. **Sin heap**, capacidad fija.
-   `enqueue` (no espera) / `flush` (avanza sin esperar) / `wait` (único bloqueo) / `wait_all`.
-3. **La vía de ejecución** (`Executor` con `{ bool ready(); void run(const BlitOp&); }`):
+   `enqueue` (no espera; si la cola sigue llena devuelve `kInvalidTicket`) / `flush` (avanza sin esperar) / `wait` (único bloqueo) / `wait_all`.
+3. **La vía de ejecución** (`Executor` con `{ bool ready(); run(const BlitOp&); }`; si `run` devuelve `bool`, `false` pide reintento y el frente no se marca `Done`):
    - **`PlanExecutor<Sink>`** — vuelca cada `BlitOp` al **`FramePlan`** vía `blit_job_from` (el
      sumidero único del frame; orden/presupuesto/ejecución siguen en el plan). Es la vía normal.
    - **`CopperBlitterExecutor<Sched>`** — emite instrucciones de **Copper** que programan el
@@ -99,11 +99,7 @@ el control homogéneo ya está saturado (112/112), así que el orden agrupado so
 
 ## 5. Completación: evento, no callback
 
-Declarar **no bloquea**; cuando una petición llega a su punto se **avisa** por la política `Done`.
-En el engine real es un **`Msg` del mini-SO** (`MsgType::IntentDone`) con el **`ticket`**
-(`IntentDonePoster`, `eng/os/intent_done.hpp`); el juego lo atiende en su tabla de despacho. `wait()`
-sigue siendo el único bloqueo y **solo** si el juego lo pide (`BlitQueue` usa `NoDone`; el aviso
-real del planner va por la `DrawQueue`). Ver [`INTENT_PLANNER.md`](INTENT_PLANNER.md) §5.
+Declarar **no bloquea**; cuando una petición llega a su punto se **avisa** por la política `Done`. En el engine real es un **`Msg` del mini-SO** (`MsgType::IntentDone`) con el **`ticket`** (`IntentDonePoster`, `eng/os/intent_done.hpp`); el juego lo atiende en su tabla de despacho. `wait()` sigue siendo el único bloqueo y **solo** si el juego lo pide (`BlitQueue` usa `NoDone`; el aviso real del planner va por la `DrawQueue`). Ver [`INTENT_PLANNER.md`](INTENT_PLANNER.md) §5. Una vía ocupada o sin recurso puede devolver `false` en `run`: la petición se queda en el frente y se reintenta, sin bloquear `flush()` y sin emitir `IntentDone` prematuro.
 
 ## 6. Feeder: liberar la CPU del bucle (estado real)
 
