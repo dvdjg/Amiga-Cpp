@@ -82,11 +82,11 @@ __attribute__((used)) volatile eng::debug::RunStatus g_eng_run_status {
 #define K_086_STATIC_COPPER 1
 #endif
 // 1 = camino del **PLANNER** para los BOB: `scene::DrawLayer` + `DrawQueue` +
-// `SpritePlanExecutor` (mismo `FramePlan` que el camino de actores) + completaciones
-// `Msg IntentDone`. 0 = camino de actores (por defecto). Mismo trabajo de Blitter; sirve
-// para medir que el bucle de intencion no anade ciclos.
+// `scene::DrawPlanner` (mismo `FramePlan` que el camino de actores) + completaciones
+// `Msg IntentDone`. 1 = camino de intención (por defecto); 0 = camino de actores para A/B.
+// Mismo trabajo de Blitter; sirve para medir que el bucle de intención no añade ciclos.
 #ifndef K_086_PLANNER
-#define K_086_PLANNER 0
+#define K_086_PLANNER 1
 #endif
 
 namespace {
@@ -249,20 +249,20 @@ struct BobObjectsDemo {
 			return;
 		}
 #if K_086_PLANNER
-		// El ejecutor y la cola son PERSISTENTES (recuerdan el rectángulo previo por objeto: sin
-		// esto no se borra la posición anterior y quedan estelas). Se ligan una vez, ya reservada
-		// la memoria (el buffer de save-under).
-		m_exec.bind(m_blits, m_target,
-			    eng::Span<eng::u16> {reinterpret_cast<eng::u16*>(m_save.view.data()), kSaveWords},
-			    3u, kObjH);
+		// El planner es PERSISTENTE (recuerda el rectángulo previo por objeto: sin esto no se
+		// borra la posición anterior y quedan estelas). Se liga una vez, ya reservada la memoria.
+		m_planner.bind(m_blits, m_target, m_port,
+			       eng::ChipView<eng::BobTag> {
+				       eng::Address<eng::MemoryKind::Chip>::from_storage(
+					       m_save.view.data()),
+				       static_cast<eng::usize>(kSaveWords) * 2u},
+			       3u, kObjH);
 #if K_086_STATIC_COPPER == 0
-		// Copper por OBJETO desde la intención: el ejecutor ancla las `DrawIntent::copper` a la Y
+		// Copper por OBJETO desde la intención: el planner ancla las `DrawIntent::copper` a la Y
 		// de cada BOB directamente en `m_plan` durante el `emit` del frame. Requiere re-emitir la
 		// lista cada frame (`K_086_STATIC_COPPER=0`): por eso solo se liga en ese modo.
-		m_exec.bind_copper(m_plan, kFirstLine);
+		m_planner.bind_copper(m_plan, kFirstLine);
 #endif
-		m_queue.bind(m_exec);
-		m_queue.bind_done(eng::os::IntentDonePoster<32u> {&m_port});
 #endif
 		if (!build_frame()) {
 			eng::debug::mark_failed(g_eng_run_status, 0x00008605u);
@@ -321,8 +321,8 @@ struct BobObjectsDemo {
 					     cy +
 					     kSin[static_cast<eng::u8>((ph + 21u) & 63u)] * 12 / 64));
 		}
-		const eng::u16 emitted_count = m_layer.emit(m_queue);
-		m_queue.flush();
+		const eng::u16 emitted_count = m_planner.emit(m_layer);
+		m_planner.flush();
 		emitted = emitted_count;
 #else
 		// Camino de ACTORES (por defecto).
@@ -696,8 +696,7 @@ private:
 	graphics::Sprite m_sprites[kPlanCount] {};
 	scene::DrawLayer<kPlanCount> m_layer {};
 	eng::os::MsgPort<32u> m_port {};
-	scene::SpritePlanExecutor m_exec {};
-	graphics::DrawQueue<16u, scene::SpritePlanExecutor, eng::os::IntentDonePoster<32u>> m_queue {};
+	scene::DrawPlanner<16u, 32u> m_planner {};
 #endif
 };
 

@@ -2,10 +2,10 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-10-18T19:27:43.683Z
+- Fecha: 2026-12-12T20:24:27.757Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
-- Frames: frame_000.png, frame_002.png, frame_004.png, frame_005.png, frame_007.png, frame_009.png (6)
-- Secuencia: `out/run/086_bob_objects/A500_debug/sequence`
+- Frames: frame_000.png, frame_001.png, frame_002.png, frame_003.png, frame_004.png, frame_005.png (6)
+- Secuencia: `out/run/086_bob_objects/A500_release/sequence`
 
 ## Prompt (canónico, tools/analyze/vision-prompt.txt)
 
@@ -18,39 +18,42 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 **Descripción de las imágenes en orden temporal:**
 
 **Imagen 1:**
-- **Fondo:** Un cielo con bandas horizontales de color que van del azul oscuro en la parte superior al rojo naranja en la base. En la parte inferior, una franja naranja representa el suelo.
+- **Fondo:** Cielo con bandas horizontales de color que van del azul oscuro (arriba) al rojo/anaranjado (abajo). Suelo naranja en la base.
 - **Elementos fijos:**
-  - Una franja verde oscura en la parte inferior central, que parece un terreno o una pared.
-  - Sobre esta franja, tres montañas triangulares de color marrón, dispuestas en fila.
-  - Cuatro postes verticales marrones, dos entre las montañas y uno en cada extremo, que parecen sostener la franja verde.
-- **Elementos móviles (en el cielo):**
-  - Un círculo rojo a la izquierda.
-  - Un círculo verde y un círculo cian (azul verdoso) en el centro, superpuestos.
-  - Un círculo amarillo con una semicircunferencia roja en su lado derecho, a la derecha del centro.
-  - Un círculo naranja en la esquina superior derecha.
-- **Estado de los objetos móviles:** Todos los círculos están completos y sin artefactos. El fondo alrededor de cada círculo es el cielo con bandas, sin restos de su posición anterior ni halos.
+  - Un terreno verde rectangular en la parte inferior.
+  - Tres montañas triangulares marrones sobre el terreno.
+  - Una línea de postes marrones verticales, uno entre cada montaña y dos más a los extremos.
+- **Elementos móviles (en el cielo, de izquierda a derecha):**
+  - Un objeto rojo (casi completamente visible, con una parte cortada por la izquierda).
+  - Un objeto verde (completamente visible).
+  - Un objeto cian (completamente visible).
+  - Un objeto amarillo (completamente visible).
+  - Un objeto blanco (completamente visible).
+  - Un objeto naranja (completamente visible, en la esquina superior derecha).
+- **Observaciones:** Todos los objetos tienen contornos limpios, sin halos ni píxeles cortados. El fondo detrás de cada objeto es el cielo con bandas, sin artefactos.
 
 **Imagen 2:**
 - **Fondo y elementos fijos:** Igual que en la imagen 1.
 - **Cambio en los objetos móviles:**
-  - El círculo rojo a la izquierda se ha desplazado ligeramente hacia la derecha.
-  - El círculo cian (azul verdoso) ha desaparecido.
-  - El círculo verde ha desaparecido.
-  - El círculo amarillo ha desaparecido.
-  - El círculo naranja en la esquina superior derecha permanece.
-  - Aparece un nuevo círculo blanco, de tamaño similar al amarillo, a la derecha del círculo naranja.
-- **Estado de los objetos móviles:** El círculo rojo tiene un contorno limpio. El círculo blanco es nuevo y tiene un contorno limpio. El fondo alrededor de los círculos nuevos es el cielo con bandas, sin artefactos.
+  - El objeto rojo ha cambiado de posición: ahora está más a la izquierda, y su contorno es limpio.
+  - El objeto cian ha cambiado de posición: ahora está más a la izquierda, y su contorno es limpio.
+  - El objeto amarillo ha cambiado de posición: ahora está más a la izquierda, y su contorno es limpio.
+  - El objeto blanco ha cambiado de posición: ahora está más a la izquierda, y su contorno es limpio.
+  - El objeto naranja y el objeto verde permanecen en la misma posición que en la imagen 1.
+- **Observaciones:** Todos los objetos tienen contornos limpios, sin halos ni píxeles cortados. El fondo detrás de cada objeto es el cielo con bandas, sin artefactos.
 
 **Imagen 3:**
 - **Fondo y elementos fijos:** Igual que en la imagen 1.
 - **Cambio en los objetos móviles:**
-  - El círculo rojo a la izquierda se ha desplazado ligeramente hacia la derecha.
-  - El círculo verde ha reaparecido, ahora parcialmente superpuesto sobre el círculo cian (azul verdoso), que ha desaparecido.
-  - El círculo amarillo ha reaparecido, ahora parcialmente superpuesto sobre el círculo blanco, que ha desaparecido.
-  - El círculo naranja en la esquina superior derecha permanece.
-- **Estado de los objetos móviles:** Los círculos tienen contornos limpios. El fondo alrededor de los círculos es el cielo con bandas, sin artefactos.
+  - El objeto rojo ha cambiado de posición: ahora está más a la izquierda, y su contorno es limpio.
+  - El objeto verde ha cambiado de posición: ahora está más a la izquierda, y su contorno es limpio.
+  - El objeto amarillo ha cambiado de posición: ahora está más a la izquierda, y su contorno es limpio.
+  - El objeto blanco ha cambiado de posición: ahora está más a la izquierda, y su contorno es limpio.
+  - El objeto naranja y el objeto cian permanecen en la misma posición que en la imagen 1.
+- **Observaciones:** Todos los objetos tienen contornos limpios, sin halos ni píxeles cortados. El fondo detrás de cada objeto es el cielo con bandas, sin artefactos.
 
-**Observaciones:**
-- Los objetos móviles cambian de posición y de presencia entre imágenes, pero siempre mantienen un contorno limpio y no dejan artefactos en el fondo.
-- No hay elementos superpuestos de forma incoherente ni recortes.
-- El fondo permanece constante en todas las imágenes.
+**Resumen de cambios:**
+- En cada imagen, los objetos móviles se desplazan hacia la izquierda en comparación con la imagen anterior.
+- El objeto rojo, verde, amarillo y blanco se mueven en conjunto hacia la izquierda en cada paso.
+- El objeto naranja y el objeto cian permanecen fijos en la imagen 3.
+- Todos los objetos tienen contornos limpios y no hay artefactos visibles.
