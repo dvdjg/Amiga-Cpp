@@ -21,8 +21,8 @@ El mapa es `FixedTileLayerMap<256>` y la cámara se conduce por la fachada. El d
 - colisión de la caja 16×16 del jugador contra los tiles sólidos del mapa (suelo, colinas y pilares);
 - gravedad y aterrizaje; el salto por joystick/ratón existe en el código, pero su confirmación visual automática sigue pendiente (ver abajo);
 - nueve actores (jugador + ocho enemigos) con arte legible, tipos y poses diferenciadas, patrulla cada frame y animación de arte cada 8 frames; el director reparte canales y culled los actores fuera del clip;
-- **proyectiles dinámicos**: el fuego da de alta hasta seis balas de 16×16 con arte propio (slot 9), las mueve en mundo a 4 px/frame y las retira por vida/salida con `m_dir.remove` + `request_emit`; la secuencia canónica los muestra y la medición con fuego mantenido queda en 49,59 fps;
-- `SpriteDirectorPass` conduce el director desde el `App` antes del scroll; `refresh_positions` actualiza X/Y, alto y DATA animada y el compositor parchea POS/CTL **por placement** (también los rearmes de un canal reutilizado); `SpriteBank` ya no se usa en Caverna;
+- **proyectiles dinámicos**: el fuego da de alta hasta seis balas de 16×16 con arte propio (slot 9), las mueve en mundo a 4 px/frame y las retira por vida/salida con `DpfWorld::remove_actor` (emisión automática); la secuencia canónica los muestra y la medición con fuego mantenido queda en 49,67 fps;
+- `scene::DpfWorld` registra la capa de scroll y la pasada de actores en el `App`; conduce el director antes del scroll; `refresh_positions` actualiza X/Y, alto y DATA animada y el compositor parchea POS/CTL **por placement** (también los rearmes de un canal reutilizado); `SpriteBank` ya no se usa en Caverna;
 - fix de scroll: el walk horizontal lee hasta la fila de staging 17. Con filas 14..19 de PF2 vacías (`caverna_art.cpp`) y anillo de 240 px, no aparece el bloque de terreno que se veía en la parte alta al desplazar la cámara; verificado con captura paso a paso antes/después;
 - HUD de host con `CAVERNA DEMO 500`, versión, frame y fps;
 - sin audio ni pitidos;
