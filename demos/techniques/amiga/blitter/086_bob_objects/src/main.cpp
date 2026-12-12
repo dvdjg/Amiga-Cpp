@@ -714,7 +714,9 @@ int main() {
 	}
 	BobObjectsDemo game {};
 	eng::App app {backend, game};
-	app.run(0xffffu);
+	// Polling (familia 212/DT-011): bajo un SO vivo la espera por señal puede perder el latido
+	// y el engine la rechaza con 0xE212; el sondeo es la variante estable del runner.
+	app.run_polling(0xffffu);
 
 	return 0;
 }

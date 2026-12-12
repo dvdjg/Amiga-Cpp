@@ -22,3 +22,4 @@ Respuesta cruda en `src/VISION.md`. Observado: cielo con bandas (degradado por l
 
 - La captura por paso de este entorno puede congelar el vídeo (DT-035): la secuencia de visión usa captura por intervalos.
 - La demo no pinta texto en pantalla (anterior a la norma de versión en pantalla); su depuración va por la **ventana de debug** (run-status con `detail` + contadores `fps10`/`bob_ok`/`bob_bad`), alternativa admitida por AGENTS §0.
+- La demo usa `App::run_polling` para ser estable bajo un SO vivo (`0xE212` de la espera por señal); medida `A500_release`, 12 s: **49,92 fps**, 142 102 ciclos/frame, 1,002 campos, `stable=true`.
