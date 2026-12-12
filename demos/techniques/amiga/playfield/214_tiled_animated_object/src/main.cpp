@@ -26,16 +26,11 @@
 #include <eng/platform/amiga/input_poll.hpp>
 #include <eng/platform/amiga/backend.hpp>
 
-#include <proto/exec.h>
-#include <exec/execbase.h>
-
-#include "support/gcc8_c_support.h"
-
 #include "../../../../../../out/assets/tiled/beginning-fields-live-flowers/selected/map_bundle.h"
 #include "../../../../../../out/assets/tiled/beginning-fields-live-flowers/selected/tiled_map.h"
 #include "../../../../../../out/assets/tiled/beginning-fields-live-flowers/selected/animations.h"
 
-struct ExecBase* SysBase = nullptr;
+using eng::debug::g_eng_run_status;
 
 #if defined(DEMO_DEBUG_ONE_CELL)
 #ifndef DEMO_DEBUG_CELL
@@ -104,13 +99,6 @@ __attribute__((used)) DebugAnimBlit g_debug_anim_blit {};
 #endif
 
 extern "C" {
-__attribute__((used)) volatile eng::debug::RunStatus g_eng_run_status {
-	eng::debug::run_status_magic,
-	eng::debug::run_status_version,
-	static_cast<eng::u16>(eng::debug::RunState::Cold),
-	0,
-	0,
-};
 #if defined(DEMO_BLIT_STATS)
 __attribute__((used)) volatile eng::debug::FrameTelemetry g_eng_frame_telemetry { 0xffffffffu, 0u, 0u, 0u, 0u, { 0u, 0u, 0u } };
 #endif
@@ -1465,7 +1453,6 @@ alignas(eng::amiga::AmigaBackend) static eng::u8 g_backend_storage[sizeof(eng::a
 alignas(DemoGame) static eng::u8 g_game_storage[sizeof(DemoGame)] {};
 
 int main() {
-	SysBase = *reinterpret_cast<struct ExecBase**>(4UL);
 	eng::debug::reset(g_eng_run_status);
 	eng::amiga::AmigaBackend& backend =
 		*::new (static_cast<void*>(g_backend_storage)) eng::amiga::AmigaBackend {};
