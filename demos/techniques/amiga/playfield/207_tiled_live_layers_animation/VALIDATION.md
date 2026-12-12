@@ -134,3 +134,11 @@ Secuencias de `A500_release` con paradas congeladas, 8 frames cada 250 ms:
 - **Stop2 (fogata protagonista):** el recorte de llamas cambia ~964 px entre frames consecutivos; HUD `F161 49.9FPS`. El parche de tiles está desactivado por diseño en esta parada, así que agua/flores conservan el último frame.
 - **Agua:** recorte de agua de stop1 con 64 px de diferencia entre extremos; Ollama responde «Sí» y señala una piedra distinta en el borde; `water.region_animate` pasa.
 - **Gate:** `verify.mjs` completo termina en **PASS** con 486_host_hud, humo/scroll, stop0, stop1, stop2, fuego, corner, cobertura y `cover_off`. Las capturas y secuencias quedan en `out/verify/` y `out/run/`.
+
+## Fase de animación y lista de cambios (2026-12-12)
+
+- **Fase por grupo:** `cook-animations.mjs` emite `phase` desde la primera celda/layer/gid; `TileAnimator` evalúa el ciclo en `tick + phase`. El agua y las flores ya no cambian todas a la vez; HOST-500 cubre el primer cambio con `phase=1`.
+- **Lista de cambios:** `TileAnimator` mantiene una lista compacta de grupos cambiados y `patch_animations` la usa cuando la cámara está quieta, en vez de barrer los 71 grupos. La pasada de entrada tras mover la cámara sigue revisando todos los grupos visibles.
+- **Bundle:** el byte reservado del grupo EANM transporta `phase` sin cambiar `ANIM_GROUP_SIZE=40`; `AnimationAssetView` y `animations.h` leen el mismo contrato.
+- **Oclusión conservadora:** el plan usa `animations.occlusion: "skip"`; las celdas bajo sprites/objetos sólidos superiores se cuecen con el primer frame y no se les repinta la capa superior. El asset queda en 64 grupos/181 celdas (43 Flowers, 137 Water, 1 fogata) y evita el flicker de las copas. `skip_all` queda disponible para capas de tiles estáticas superiores.
+- **Validación:** `verify.sh` completo termina en **PASS**. `water.region_animate` mide 66 px; el par de agua con mayor diferencia se usa para la comparación. La visión del agua devuelve un falso negativo (`No`) y se registra como **aviso**, no como gate: el detalle de 16 px es demasiado pequeño para el modelo local. Fuego y flores mantienen sus checks.

@@ -151,3 +151,7 @@ node tools/debug/metrics-report.mjs <demo> A500_eng_metrics1_release
 ```
 
 La demo abre el `MapBundle` v2 con `eng::Level`, configura su `TileLayerStack` y usa `present_live_layers` para la pasada inicial; el animador y el save-under siguen siendo expl?citos.
+
+## Oclusión conservadora (sin flicker)
+
+El plan `beginning-fields.live-flowers` usa `animations.occlusion: "skip"`: las celdas vivas bajo un sprite/objeto estático superior se cuecen con el primer frame y no se parchean. No se repinta la copa del árbol en cada frame, que era la fuente del flicker y del coste. El asset resultante conserva **64 grupos, 220 frames y 181 celdas** (43 `Flowers`, 137 `Water`, 1 fogata); las celdas descartadas siguen visibles con su frame horneado. `skip_all` añade las capas de tiles estáticas superiores; `threshold` mantiene el comportamiento anterior para otros mapas.
