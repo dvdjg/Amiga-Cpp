@@ -262,6 +262,18 @@ bool pixel_bit(const u8* base, u32 plane_bytes, u16 row_bytes, u8 plane, u16 x, 
 } // namespace
 
 int main() {
+	{
+		// Perfil de display: el GameDisplay por defecto es OCS/A500; `aga_a1200` es opt-in.
+		GameDisplay ocs {};
+		ocs.color_depth = 8u;
+		check(!graphics::composition::validate(scene_resources(ocs), ocs.limits).ok(),
+		      "el perfil OCS rechaza 8 planos");
+		GameDisplay aga {};
+		aga.color_depth = 8u;
+		aga.limits = graphics::composition::aga_a1200;
+		check(graphics::composition::validate(scene_resources(aga), aga.limits).ok(),
+		      "el perfil AGA acepta 8 planos");
+	}
 	for (usize i = 0u; i < sizeof(g_bitmap_background); ++i) g_bitmap_background[i] = 2u;
 	for (usize i = 0u; i < sizeof(g_interleaved_bitmap_src); ++i)
 		g_interleaved_bitmap_src[i] = static_cast<u8>(i / 40u);

@@ -106,6 +106,7 @@ composición) puede ser lento; lo resoluble en compilación se resuelve con C++2
   declara como `GameDisplay::intents` (etapa `composition::intents`), sin que el juego vea la
   copperlist. ⏳ el `GameDisplay` cubre un display planar base; multi-capa (DPF), tilemaps y el
   reparto de recursos siguen en el planner pendiente (§7).
+- **Perfil de display**: `GameDisplay::limits` declara el **perfil de hardware** que valida `App::start` (OCS/A500 por defecto; `aga_a1200` opt-in y pendiente de validar en el runner A1200).
 
 ## 4. Assets tipados con formato resuelto
 
@@ -130,7 +131,8 @@ composición) puede ser lento; lo resoluble en compilación se resuelve con C++2
    ya el manifiesto generado (misma imagen, READY en WinUAE) y el gate `tools/check/asset-manifests.mjs`
    garantiza que el header no diverge del JSON (corre en `run-host-tests.sh`/`test-regression.sh`). Detalle:
    `docs/tools/ASSET_MANIFEST.md`. ⏳ falta el **pipeline binario cocinado** (UAF-R) para que el `path` sea un
-   asset empaquetado en vez de un `.bpl` suelto (hoy `INCBIN`), y geometría de audio si un juego la necesita.
+   asset empaquetado en vez de un `.bpl` suelto (hoy `INCBIN`).
+- **Muestras SFX en el manifiesto**: `kind:"sample"` valida longitud múltiplo de 4 B y, si se declara `voices`, el pico contra `floor(127/voices)`; `Assets::add_sample`/`sample(name)` las registran/entregan tipadas y `SampleBank` las indexa por **nombre** (`audio.bank().add("boom", ...)`, `audio.play("boom", frame)`).
 - **Decisión (geometría del sprite)**: el `desc` (ancho/alto/planos/frames/stride) **viaja en el manifiesto**
    (JSON) y el engine lo guarda al registrar (`Assets::add_sprite`); el código de juego no lo escribe. El formato
    binario de los blobs sigue siendo el del pipeline (UAF-R aparte).

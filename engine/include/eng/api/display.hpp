@@ -21,6 +21,15 @@
 
 namespace eng {
 
+/// **Perfil de display por defecto**: OCS/A500, el modo validado por el camino de juego. Un juego
+/// puede declarar `GameDisplay::limits = aga_a1200` cuando su escena AGA esté validada en el runner
+/// A1200; no se activa por target de compilación para no cambiar el comportamiento de un binario
+/// 68020 que todavía use un display OCS. El perfil decide los límites de `App::start` (planos, DPF,
+/// fetch, registros válidos) y el preflight de bus (OCS/A500; el modelo A1200 es deuda declarada).
+[[nodiscard]] constexpr graphics::composition::DisplayLimits default_display_limits() noexcept {
+	return graphics::composition::ocs_a500;
+}
+
 /// Descripción declarativa del display que `App::start()` compone y posee.
 struct GameDisplay {
 	static constexpr u8 kMaxColorDepth = 8u;
@@ -35,6 +44,10 @@ struct GameDisplay {
 	u8 color_depth = kDefaultColorDepth;
 	u8 buffers = kDefaultBufferCount;
 	graphics::PlaneLayout layout = graphics::PlaneLayout::Contiguous;
+	/// **Perfil de hardware** que valida `App::start()` (por defecto OCS/A500, el camino validado).
+	/// Declarar `aga_a1200` habilita planos/DPF/fetch AGA cuando la escena se valide en el runner
+	/// A1200; el preflight de bus sigue siendo el modelo OCS/A500 (deuda declarada).
+	graphics::composition::DisplayLimits limits = default_display_limits();
 	Palette32 palette = kBlackPalette;
 	/// **Efectos de Copper por línea** (opcional): gradientes, zonas de paleta, etc. El juego los
 	/// declara como intenciones de dominio; `App::start()` los compone sin que el juego vea

@@ -121,20 +121,23 @@ public:
 	}
 
 	/// Compone una escena propia desde el gestor de memoria preconfigurado por el composition root.
-	/// El perfil de display es OCS/A500. Una composición que no cabe no deja recursos parciales y
+	/// El perfil de display es el de `GameDisplay::limits` (por defecto OCS/A500; `aga_a1200` es
+	/// opt-in hasta validar la composición AGA en el runner). Una composición que no cabe no deja recursos parciales y
 	/// puede corregirse antes de reintentar. NO VERIFICADA en hardware; HOST-234 prueba ownership y errores.
 	[[nodiscard]] util::Expected<void, StartError> start() {
 		if (m_started) return util::unexpected(StartError::AlreadyStarted);
 		if (!m_memory.valid() || !m_memory->configured())
 			return util::unexpected(StartError::MemoryUnavailable);
 		const auto resources = scene_resources(m_display);
-		if (!graphics::composition::validate(resources, graphics::composition::ocs_a500).ok())
+		if (!graphics::composition::validate(resources, m_display.limits).ok())
 			return util::unexpected(StartError::InvalidDisplay);
 		if (graphics::composition::chip_bytes_for(resources) > m_memory->chip().free_bytes())
 			return util::unexpected(StartError::OutOfMemory);
 		// Preflight del **bus DMA**: si la escena declarada (display + Blitter/Copper/CPU) agota el
 		// bus del A500, falla rápido antes de componer (ver `eng/hw/bus_budget.hpp`/`BUS_BUDGET.md`).
-		if (hw::amiga500_bus_budget(bus_budget_input(m_display)).remaining_slots < 0)
+		// El modelo es solo OCS/A500; en AGA se omite hasta que exista el modelo A1200 (ROADMAP J5).
+		if (!m_display.limits.supports_aga &&
+		    hw::amiga500_bus_budget(bus_budget_input(m_display)).remaining_slots < 0)
 			return util::unexpected(StartError::BusOverBudget);
 		// **Puntero de hardware** (`GameDisplay::hardware_cursor`): la estructura DMA vive en un
 		// buffer **estático alineado** del propio ejecutable (el binario de las demos se carga en
@@ -163,10 +166,10 @@ public:
 		// el juego los declaró (`GameDisplay::intents`).
 		const bool composed = m_display.intents.empty()
 			? graphics::composition::compose(m_owned_scene, *m_memory.get(), resources,
-							 graphics::composition::ocs_a500, display_stage,
+							 m_display.limits, display_stage,
 							 palette_stage, cursor_stage)
 			: graphics::composition::compose(m_owned_scene, *m_memory.get(), resources,
-							 graphics::composition::ocs_a500, display_stage,
+							 m_display.limits, display_stage,
 							 palette_stage, cursor_stage,
 							 graphics::composition::intents(m_display.intents));
 		if (!composed) {

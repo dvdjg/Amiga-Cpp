@@ -18,6 +18,7 @@ dibujo de alto nivel (análogo al `RastPort`).
 9. `App` libera los buffers de escena al destruirse, sin liberar el pool que pertenece al composition root.
 10. `run(n)` finito detiene el display al terminar, antes del teardown de la escena.
 11. `App::add_background()` conserva capas Fill; el materializador de `App` verifica scroll de cámara, recorte y orden de profundidad antes de `Game::render`.
+12. `GameDisplay::limits`: el perfil por defecto OCS/A500 rechaza 8 planos y `aga_a1200` (opt-in) los acepta.
 
 El backend de prueba es mínimo (`boot` + `wait_vblank`), sin `execute_frame_plan`: `App::present`
 lo omite con `if constexpr` (el juego normal no lo ve).
