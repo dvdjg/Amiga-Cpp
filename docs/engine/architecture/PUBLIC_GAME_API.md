@@ -205,6 +205,8 @@ m_cam_x += vx;  m_cam_y += vy;             // el vocabulario de juego
 
 Un mapa **acotado** usa `follow_camera(layer->camera())` (`scene::Camera2D` recorta a sus límites); un mapa **toroidal** usa `track_camera` con una posición `s32` sin recortar (el motor envuelve). Elegir la representación de cámara por tipo de mapa es la línea que cierra el **planner de cámara/tilemap** (`ROADMAP_GAME_API.md` §7); hasta entonces el juego elige el motor y declara su cámara con el tipo que le corresponde. Gates: `204_app_strip_scroll` (App + capa de tiras, validada con Ollama) y `205_xy_limited_scroll` (corcóscru).
 
+**Mundo DPF de juego (`scene::DpfWorld`)**: para el caso canónico de A500 con **BG de tiles con scroll + capa FG + actores**, la fachada nivel A posee `XlimitedScene`, su `ScrollLayer` y el `SpriteDirector`/pasada, y los registra en el `App` con `begin(app, plan)`. El juego usa `add_actor`/`remove_actor`/`move_actor`/`set_camera`/`advance_animations` y consulta `report()`; `scene()`/`director()` son el escape. Contrato completo: [`DPF_WORLD.md`](DPF_WORLD.md). La Caverna está migrada y mide 49,67 fps.
+
 #### Planner de escena: vocabulario + estrategias (`eng/scene/plan.hpp`)
 
 Para **componer la pantalla** sin bajar al metal, el juego declara una **escena** como lista de capas

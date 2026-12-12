@@ -12,7 +12,7 @@ Juego
         │
         ▼
 Fachada (eng::api)
-  App + Game, SpriteDirector, SpriteBank, Screen, XlimitedScene
+  App + Game, SpriteDirector, SpriteBank, Screen, DpfWorld
         │
         ▼
 Resolución (engine)
@@ -118,6 +118,27 @@ view.publish(scene); // solo cuando cambie la estructura/posición de slots
 
 `config()` devuelve una vista vacía para un índice fuera de capacidad; no recorta silenciosamente al último slot. No hay una segunda fachada de vista: para control de slots se usa directamente `SpriteBank`.
 
+## 4.1 Mundo DPF con scroll y varias capas: `DpfWorld`
+
+Para un juego de A500 con **fondo de tiles con scroll + capa FG + actores**, la fachada de nivel A es `eng::scene::DpfWorld<Backend, MapView, ScrollConsts, MaxActors, MaxVisuals, …>` (en [`api.hpp`](../../engine/include/eng/api/api.hpp) y documentada en [`DPF_WORLD.md`](../engine/architecture/DPF_WORLD.md)). El juego declara un plan de dos capas, rellena mapas/callbacks, arranca con `world.begin(app, plan)` y usa `add_actor`/`move_actor`/`set_camera`; no monta `XlimitedScene`, `SpriteDirectorPass`, el compositor ni la copperlist.
+
+```cpp
+eng::scene::DpfWorld<eng::amiga::AmigaBackend, MapView, kScroll, 16u, 10u> world;
+eng::scene::ScenePlan<2u> plan {};
+(void)plan.add(eng::scene::LayerRole::Background, {}, bg_scroll);
+(void)plan.add(eng::scene::LayerRole::Foreground, eng::scene::LayerPlacement {0u, 0u, 2u}, fg_scroll);
+world.config().map.cells = bg_cells;
+world.config().map2.cells = fg_cells;
+world.config().fg_row_fn = &cave_row;
+world.config().bg_row_fn = &terrain_row;
+if (!world.begin(app, plan)) { /* fallo de arranque */ }
+world.set_camera(0, 0);                     // px de mundo
+m_hero = world.add_actor(hero_desc);         // alta con emisión automática
+world.move_actor(m_hero, x, y);              // camino rápido por refresh
+```
+
+`world.scene()`/`world.director()`/`world.config()` son el escape para animador de tiles, bandas de paleta o presupuesto de sprites. El planner que elige Single/Dpf/Bands automáticamente sigue siendo deuda de `ROADMAP_GAME_API.md` §7; `DpfWorld` es la estrategia Dpf canónica.
+
 ## 5. Plantillas: capacidad fija y coste
 
 Todas las plantillas del camino de juego reservan en BSS y no usan heap. Elegir capacidades ajustadas reduce memoria y trabajo de inicialización.
@@ -130,6 +151,7 @@ Todas las plantillas del camino de juego reservan en BSS y no usan heap. Elegir 
 | `CompositeScene<MaxActors, MaxIntents>` | actores compuestos e intenciones | partes/secuencias compuestas |
 | `XlimitedScene<Consts, Map, Profile>` | geometría, mapa, perfil | playfield de scroll/corcóscru |
 | `TileScroll<Backend, W, H, Planes, YTravel, Period>` | viewport, planos, recorrido, período | capa de tiras |
+| `DpfWorld<Backend, Map, Consts, Actores, Visuales, …>` | geometría DPF y capacidades de actores/placements | BG con scroll + FG + actores; registra capa y pasada |
 | `TextLine<N>` / `StaticString<N>` | capacidad con terminador | HUD/diagnóstico sin heap |
 | `FramePlan` y planes Copper | capacidad fija/arena | trabajo por frame |
 
@@ -147,7 +169,7 @@ Regla práctica: no dimensionar `SpriteDirector` al máximo si el juego usa ocho
 
 ## 7. Niveles de acceso
 
-**Nivel A — juego normal:** `App`, `Screen`, `World`, `SpriteDirector`, `SpriteDirectorPass`, `SpriteBank`, `TextLine`, `HostHud`.
+**Nivel A — juego normal:** `App`, `Screen`, `World`, `DpfWorld` (BG con scroll + FG + actores), `SpriteDirector`, `SpriteDirectorPass`, `SpriteBank`, `TextLine`, `HostHud`.
 
 **Nivel B — control de escena:** `XlimitedScene`, `XlimitedScrollLayer`, `ScenePlan`, `ScrollPlan`, `Camera2D`, `SpriteBudget`, `FramePlan`.
 

@@ -178,6 +178,7 @@ composición) puede ser lento; lo resoluble en compilación se resuelve con C++2
 - **Problema**: `XlimitedScene`/`field` son potentísimos pero de bajo nivel (scroll, modulos, EHB).
 - **Salida**: un `Tilemap`/`Camera` de juego que por debajo use ese motor; el juego escribe `camera.move(dx,dy)` y
   `map.tile(x,y)`.
+- **Fachada DPF entregada**: `scene::DpfWorld` (`eng/scene/dpf_world.hpp`, en `api.hpp`) posee BG con scroll + capa FG + actores, registra capa y pasada en `App` y expone cámara/actores/animación/reporte; la Caverna está migrada y mide **49,67 fps** (142 805 ciclos/frame, `stable=true`). El planner que elige Single/Dpf/Bands y la geometría por datos siguen pendientes.
 - **Progreso (interfaz de scroll)**: el vocabulario de juego ya no baja al metal. La capa declara su
   scroll con `scene::ScrollSpec` (técnica + **período del mapa** en words + velocidad) vía
   `Layer::set_scroll_spec(...)`; `scene::plan_region` deduce coste/memoria y el anillo correcto

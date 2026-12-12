@@ -39,7 +39,7 @@ En una frase: **la técnica de animación está esencialmente resuelta para A500
 | Intención / planner | `IntentQueue` no bloqueante (ticket inválido/retry), `DrawRecipe`/`DrawLayer` con backpressure, `DrawPlanner` (Rect/Line/Text/Sprite) + `SoundPlanner` + `IntentDone` | HOST-368/369/495 |
 | Sprites HW y BOBs | `SpriteDirector` + allocator exacto por línea, attached, cadenas DMA, rearme vertical, palette bands, parcheo por placement, alta dinámica por `request_emit` | HOST-003/416/427/428/485; demos 214/216/217/219/221; 500_caverna con proyectiles (49,59 fps) |
 | Capa de juego de sprites | Actores compuestos, trayectorias/formaciones/pool, mecanismos, FastCopy, secuenciador | HOST-429…438; demos 063/064/065/126/064 |
-| Scroll y tilemaps | `ScrollSpec`, tiras y corcóscru, `Level`/`MapBundle`, objetos, colisión, paginación | HOST-244/405…413; demos 203/204/205/206/207/208/213 |
+| Scroll y tilemaps | `ScrollSpec`, tiras y corcóscru, `Level`/`MapBundle`, objetos, colisión, paginación, **`scene::DpfWorld`** (BG+FG+actores) | HOST-244/405…413; demos 203/204/205/206/207/208/213; 500_caverna 49,67 fps |
 | Audio (base) | Modos y cuotas de canales, mixer Photon, P61/Protracker, codecs (ZX0, aPLib, FibDelta, ADPCM, ACP1), streaming por piezas, mensajes | HOST-005/239/257/269/270/271/357…361; demos 058–062/216/217/277/278 |
 | Recursos | `AssetCache` con LRU/prioridad/refcount, VFS, `.engz`, HUNK/`.englib` con ownership | HOST-245/246/254/258/400…410; demos 211/212 |
 | Presupuesto de frame | Camino de coste cero, `FramePlan`/`BlitBudget`, `AudioBudget`, `SpriteBudget`, modelo de bus A500 | HOST-388/439; 213 a 49,92 fps; [ZERO_COST_FRAME_PATH.md](../../engine/architecture/ZERO_COST_FRAME_PATH.md) |
