@@ -34,7 +34,7 @@ No se usa `virtual`, `std::function` ni type-erasure para «clásico» si eso a�
 
 ## 3. Fases
 
-Estado: **C0–C2 hechos; C3 revisado y limitado a medida; C4–C5 pendientes**.
+Estado: **C0–C3 hechos o revisados; C4 evaluado (no adoptado); C5 con gate `api-deps` y flota verde; queda la deuda de casts que detiene la suite host completa**.
 
 ### C0 — Instrumentación (hecha)
 
@@ -72,7 +72,7 @@ C3 queda como una revisión por medida, no como una mudanza masiva: solo se move
 
 ### C4 — PCH e instanciación explícita, solo con medida
 
-Evaluar una cabecera precompilada por configuración para la fachada de juego y, si el `-ftime-report` lo justifica, instanciaciones explícitas de plantillas de capacidad fija (`DrawPlanner`, `SoundPlanner` y similares). No se adopta PCH ni instanciación explícita antes de que C1–C3 estén medidos.
+La prueba de PCH sobre `api.hpp` (compilador cruzado, mismas flags, `-fsyntax-only`) reduce la TU de **531 ms a 82 ms**, a cambio de **1,16 s** de construcción del `.gch` por configuración. La ganancia es real para la flota, pero exige que el PCH se incluya como preludio y que cualquier cambio de flags/cabeceras lo invalide; no se adopta en `build-demo.sh` hasta que C1–C3 estén cerrados y exista un gate de frescura. La instanciación explícita de plantillas queda aplazada: no hay evidencia de que el codegen sea el cuello. No se adopta PCH ni instanciación explícita antes de que C1–C3 estén medidos.
 
 ### C5 — Gates y documentación
 
