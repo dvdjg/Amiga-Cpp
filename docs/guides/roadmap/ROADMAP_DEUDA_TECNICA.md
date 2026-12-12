@@ -645,12 +645,12 @@ Referencias: `docs/debugging/investigaciones/consultas/consulta-224-intena-vertb
 
 **Estado: RESUELTA (2026-10-31).** `210_beam_aware_bobs` y `211_plane_bob_teleport` ya no incluyen `support/gcc8_c_support.h`, no declaran `SysBase` ni definen `g_eng_run_status`: usan los símbolos débiles del engine (`amiga_boot.cpp`) y `eng::debug::g_eng_run_status`. Gate de cierre: `node tools/check/demo-ergonomics.mjs` en verde (170 apps, 139 históricas).
 
-## DT-049 - 500_caverna A1200: no alcanza READY con el runner A1200 - ABIERTA
+## DT-049 - Fachada `App::start` en A1200: no alcanza READY - ABIERTA
 
-**Síntoma:** el build A1200/68020 de games/500_caverna no llega a READY en un-demo-a1200.sh: el canal lateral lee state=2 (InitStarted) con rame=0 y no avanza; el mismo juego en A500 alcanza READY y se mantiene a 49,8 fps.
+**Síntoma:** los builds A1200/68020 de `games/500_caverna` y de la plantilla mínima `games/000_template` no llegan a READY con `run-demo-a1200.sh`: el canal lateral lee `state=2` (`InitStarted`) y no avanza. El mismo binario 68000 en A500 alcanza READY y la Caverna se mantiene a 49,59 fps.
 
-**Evidencia:** build con 	ools/build/build-demo-a1200.sh (engine -O0) y ejecución con A1200_release; se probó con el perfil de display por defecto (OCS/A500) y con ga_a1200, con el mismo resultado, así que no es el perfil de App::start. El runner A1200 sí está validado con el port DK; la Caverna es el primer consumidor de la fachada de juego en esa máquina.
+**Evidencia:** build con `tools/build/build-demo-a1200.sh` (engine `-O0`) y ejecución con `A1200_release`. Marcadores temporales en `run_demo_impl` sitúan el último punto alcanzado tras construir `App` y antes de que `app.start()` retorne (detalle `0x6A04`); no hay marcador de fallo, y el PC acaba en ROM con `state=2`. La plantilla mínima reproduce el mismo punto, así que no es la Caverna, los proyectiles ni el estado del juego en pila/BSS. El runner A1200 sí está validado con el port DK, que compone el display por el camino de bajo nivel (no por `App::start`).
 
-**Impacto:** bloquea el criterio J5 del [análisis de cierre del API de juego](analisis-cierre-api-juego.md) (misma slice en A1200) y deja el soporte A1200 en «compila», no en «API validada».
+**Impacto:** bloquea el criterio J5 del [análisis de cierre del API de juego](analisis-cierre-api-juego.md) (misma slice en A1200) y deja el soporte A1200 de la fachada en «compila», no en «API validada».
 
-**Plan:** conectar GDB con el emulador vivo y capturar PC/SSP/postmortem en InitStarted; comparar el arranque con el 500 (memoria, configure_game_memory, App::start, un_demo/VblankWait::Polling) y con el DK A1200; registrar la primera instrucción que no progresa. Gate de cierre: la Caverna (o una slice mínima equivalente) llega a READY y mide 50 fps en el runner A1200.
+**Plan:** conectar GDB antes de `app.start` (o instrumentar sus etapas con un breakpoint) y capturar PC/SSP/postmortem en la primera instrucción que no progresa; comparar con el A500 y con el camino DK. Revisar en particular la composición con `GameDisplay::limits`, el takeover del display y la instalación del raster en AGA. Gate de cierre: `games/000_template` y la Caverna llegan a READY y miden 50 fps en el runner A1200.
