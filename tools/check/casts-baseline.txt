@@ -134,6 +134,7 @@
   0    27  engine/include/eng/core/util/grid.hpp
   2    10  engine/include/eng/core/util/hash.hpp
   4     0  engine/include/eng/core/util/heap_alloc.hpp
+  0     3  engine/include/eng/core/util/intent_queue.hpp
   0     4  engine/include/eng/core/util/interval.hpp
   0    12  engine/include/eng/core/util/intmath.hpp
   0    39  engine/include/eng/core/util/pathfinding.hpp
@@ -188,6 +189,7 @@
   0     5  engine/include/eng/field/tile_layer_stack.hpp
   0     2  engine/include/eng/field/tile_map.hpp
   0     8  engine/include/eng/field/tile_source.hpp
+  0    30  engine/include/eng/field/tile_visibility_index.hpp
   0     1  engine/include/eng/field/world_layer.hpp
   0     2  engine/include/eng/field/xlimited_base.hpp
   0    39  engine/include/eng/field/xlimited_composer.hpp
@@ -224,7 +226,7 @@
   0     4  engine/include/eng/graphics/font8.hpp
   1    17  engine/include/eng/graphics/frame_plan.hpp
   3    28  engine/include/eng/graphics/glyph_cache.hpp
-  0    53  engine/include/eng/graphics/map_sprite.hpp
+  0    59  engine/include/eng/graphics/map_sprite.hpp
   0     8  engine/include/eng/graphics/mesh_renderer.hpp
   0    13  engine/include/eng/graphics/palette_generator.hpp
   0     7  engine/include/eng/graphics/palette.hpp
@@ -328,6 +330,7 @@
   0    18  engine/include/eng/scene/composite_actor.hpp
   0    19  engine/include/eng/scene/composite_scene.hpp
   0    42  engine/include/eng/scene/display.hpp
+  0     1  engine/include/eng/scene/dpf_world.hpp
   0    23  engine/include/eng/scene/formation.hpp
   0     7  engine/include/eng/scene/layer.hpp
   0    32  engine/include/eng/scene/mechanisms.hpp
@@ -396,11 +399,14 @@
   0    41  engine/include/eng/ui/interaction.hpp
   0    34  engine/include/eng/ui/layout.hpp
   0    24  engine/include/eng/ui/list.hpp
+  0     4  engine/include/eng/ui/map_cursor.hpp
+  0     1  engine/include/eng/ui/mini_os_cursor.hpp
   0     1  engine/include/eng/ui/msg_adapter.hpp
   0     2  engine/include/eng/ui/painter.hpp
   0    10  engine/include/eng/ui/pointer.hpp
   0    24  engine/include/eng/ui/scroll.hpp
   0    12  engine/include/eng/ui/slider.hpp
+  0     8  engine/include/eng/ui/sprite_cursor.hpp
   5    14  engine/include/eng/ui/text.hpp
   0     4  engine/include/eng/ui/ui_bridge.hpp
   0     6  engine/include/eng/ui/widget.hpp
