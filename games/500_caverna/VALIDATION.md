@@ -5,14 +5,14 @@
 ```text
 500_caverna/A500_release (estático)              | emulado=49,82 fps | 142384 ciclos/frame | 1,004 campos/frame | stable=true
 500_caverna/A500_release (joystick der., 2 px/f) | emulado=49,87 fps | 142242 ciclos/frame | 1,003 campos/frame | stable=true
-500_caverna/A500_release (fuego mantenido)        | emulado=49,59 fps | 143037 ciclos/frame | 1,008 campos/frame | stable=true
+500_caverna/A500_release (fuego mantenido)        | emulado=49,67 fps | 142805 ciclos/frame | 1,007 campos/frame | stable=true
 ```
 
-La tercera fila mide el ciclo de vida **dinámico**: `--joy 1:fire` durante 12 s mantiene proyectiles activos (alta en `update`, `request_emit`, movimiento y baja por vida/salida). El director pasa de nueve actores persistentes a nueve + hasta seis proyectiles; el compositor reemite al cambiar la estructura. La ventana es `measure-fps --duration-ms 12000 --joy 1:fire`.
+La tercera fila mide el ciclo de vida **dinámico** sobre la fachada `scene::DpfWorld`: `--joy 1:fire` durante 12 s mantiene proyectiles activos (`add_actor`/`remove_actor` con emisión completa automática, `move_actor` por refresh y baja por vida/salida). El director pasa de nueve actores persistentes a nueve + hasta seis proyectiles; el compositor reemite al cambiar la estructura. La ventana es `measure-fps --duration-ms 12000 --joy 1:fire`. Las filas estática y de joystick son la medición previa del mismo motor antes de la fachada y no se han repetido con el código final.
 
 Ventana de 20 s; `measure-fps`. La fila en movimiento se midió con **entrada real sostenida** (`measure-fps --joy 1:right`, misma ruta de eventos que `run-demo --joy`), no con auto-scroll: 49,87 fps con el jugador avanzando 2 px/frame y la cámara siguiendo. La tabla de parcheo por placement permite que un canal reutilizado por multiplexado vertical (nueve actores) siga parcheando POS/CTL en vez de reemitir la copperlist completa.
 
-El mapa es `FixedTileLayerMap<256>` y la cámara se conduce por la fachada. El display es **DPF 3+3** de 320×208; actores: jugador + ocho enemigos (nueve entidades de `SpriteDirector`). El anillo usa `display_height=240` (`viewport_h + 2·tile`) para el staging del walk horizontal.
+El mapa es `FixedTileLayerMap<256>` y la cámara se conduce por la fachada. El display es **DPF 3+3** de 320×208; la fachada `DpfWorld` posee el fondo con scroll, la capa FG y el director de actores (jugador + ocho enemigos). El anillo usa `display_height=240` (`viewport_h + 2·tile`) para el staging del walk horizontal.
 
 ## Alcance verificado
 

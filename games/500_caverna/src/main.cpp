@@ -2,10 +2,10 @@
 //   & 'C:\Program Files\Git\bin\bash.exe' ./tools/build/build-demo.sh games/500_caverna --release
 //   & 'C:\Program Files\Git\bin\bash.exe' ./tools/run/run-demo.sh games/500_caverna --config A500_release
 
-// 500 Caverna: primer consumidor jugable de la fachada de juego. El juego declara
-// un motor de scroll conocido (`XlimitedScene`, corcóscru DPF 3+3) y lo registra
-// con `app.add_scroll_layer`; el `App` lo arranca y lo conduce por frame. La lógica
-// no ve `FramePlan`, planos, Copper ni el backend.
+// 500 Caverna: primer consumidor jugable de la fachada de juego. El juego declara un
+// `scene::DpfWorld` (BG con scroll + capa FG + actores) y lo registra/arranca con
+// `world.begin(app, plan)`; el `App` conduce la capa y la pasada de sprites por frame.
+// La lógica no ve `XlimitedScene`, `FramePlan`, planos, Copper ni el backend.
 //
 // El arte es procedural y vive en `caverna_art.cpp`: este fichero solo contiene la
 // lógica de juego (entrada, física, cámara, actores y HUD), que es lo que un lector
@@ -14,12 +14,9 @@
 
 #include <eng/api/api.hpp>
 #include <eng/debug/host_hud.hpp>
-#include <eng/field/xlimited_scene.hpp>
-#include <eng/field/xlimited_scroll_layer.hpp>
 #include <eng/os/os.hpp>
 #include <eng/platform/amiga/entry.hpp>
 #include <eng/platform/amiga/input_poll.hpp>
-#include <eng/scene/dpf_plan.hpp>
 #include <eng/scene/plan.hpp>
 
 #include "caverna_art.hpp"
@@ -43,7 +40,6 @@ constexpr eng::u16 kTilesetCount = 128u;
 constexpr playfield::ScrollConsts kScroll {
 	kTile, kTile, kRingHeight, static_cast<eng::u32>(kRingHeight) * kPlanes, kPlanes};
 using MapView = eng::playfield::FixedTileLayerMap<kMapWidth>;
-using Profile = playfield::ScrollProgressive;
 
 constexpr eng::u16 kSolidFirst = 2u;
 constexpr eng::u16 kSolidLast = 13u;
@@ -85,14 +81,13 @@ constexpr eng::s16 kBulletSpeed = 4;
 constexpr eng::u16 kBulletLife = 40u;
 
 struct CavernaGame {
-	playfield::XlimitedScene<kScroll, MapView, Profile> scene {};
-	// Adapta la escena a la interfaz `ScrollLayer` que conduce el `App` (tipada, sin `void*`).
-	playfield::XlimitedScrollLayer<playfield::XlimitedScene<kScroll, MapView, Profile>,
-				       eng::amiga::AmigaBackend> layer {scene};
-	playfield::XlimitedSceneConfigT<MapView> config {};
-	// Cámara del motor (posición px que conduce el `App`).
-	eng::s32 cam_x = 0;
-	eng::s32 cam_y = 0;
+	static constexpr eng::u8 kSpriteCount = static_cast<eng::u8>(kActorCount + 1u);
+	static constexpr eng::u16 kSpriteBytes = 64u;
+	// Fachada de juego: capa BG con scroll + capa FG + actores, todo conducido por el App.
+	using World = eng::scene::DpfWorld<eng::amiga::AmigaBackend, MapView, kScroll,
+					  static_cast<eng::u16>(kActorCount + kMaxBullets),
+					  static_cast<eng::u16>(kSpriteCount), 1u, 1u, 32u, 4u>;
+	World m_world {};
 	eng::s16 player_wx = 152; // posición de mundo, no de pantalla
 	eng::s16 player_y = 144;
 	eng::s16 player_vy = 0;
@@ -104,17 +99,6 @@ struct CavernaGame {
 	eng::s16 enemy_y[kEnemyCount] {96, 72, 112, 80, 64, 120, 88, 104};
 	eng::s16 enemy_base_y[kEnemyCount] {96, 72, 112, 80, 64, 120, 88, 104};
 	eng::s8 enemy_dx[kEnemyCount] {2, -1, 2, -2, 1, -1, 2, -1};
-	static constexpr eng::u8 kSpriteCount = static_cast<eng::u8>(kActorCount + 1u);
-	static constexpr eng::u16 kSpriteBytes = 64u;
-	using Director = eng::scene::SpriteDirector<static_cast<eng::u16>(kActorCount + kMaxBullets),
-					    static_cast<eng::u16>(kSpriteCount), 1u, 1u, 32u, 4u>;
-	Director m_dir {};
-	// Pasada de sprites que conduce el `App` antes del scroll: emite/refresca los actores
-	// y entrega placements + plan de BOB a la escena. No es una capa visual: el director
-	// decide HW/BOB/CPU y la prioridad PF es `SpriteHint::sprite_priority` por actor.
-	using SpritePass = eng::scene::SpriteDirectorPass<Director, decltype(scene),
-							   eng::amiga::AmigaBackend>;
-	SpritePass m_sprite_pass {m_dir, scene};
 	eng::scene::SpriteId m_actor_ids[kActorCount] {};
 	eng::scene::VisualId m_visuals[kSpriteCount] {};
 	eng::scene::VisualId m_bullet_visual {};
@@ -139,7 +123,7 @@ struct CavernaGame {
 	bool ready = false;
 
 	[[nodiscard]] eng::s16 player_screen_x() const {
-		const eng::s32 sx = static_cast<eng::s32>(player_wx) - cam_x;
+		const eng::s32 sx = static_cast<eng::s32>(player_wx) - m_world.camera_x();
 		if (sx < 0) return 0;
 		if (sx > static_cast<eng::s32>(kWidth - kPlayerSize)) {
 			return static_cast<eng::s16>(kWidth - kPlayerSize);
@@ -148,12 +132,11 @@ struct CavernaGame {
 	}
 
 	[[nodiscard]] eng::s16 enemy_screen_x(eng::u8 i) const {
-		return static_cast<eng::s16>(enemy_x[i] - cam_x);
+		return static_cast<eng::s16>(enemy_x[i] - m_world.camera_x());
 	}
 
 	void init_sprites() {
-		auto words = scene.sprites().sprite_words();
-		m_sprite_words = eng::Span<eng::u16> {words.data(), words.size()};
+		m_sprite_words = m_world.sprite_words();
 		m_sprite_words.fill(0u);
 		// Slot 0: jugador; 1..8: los tres tipos de enemigo; 9: proyectil.
 		for (eng::u8 slot = 0u; slot < kSpriteCount; ++slot) {
@@ -169,7 +152,7 @@ struct CavernaGame {
 			visual.w = 16u;
 			visual.h = 16u;
 			visual.bitplanes = 2u;
-			m_visuals[slot] = m_dir.add_visual(visual);
+			m_visuals[slot] = m_world.add_visual(visual);
 		}
 		m_bullet_visual = m_visuals[kBulletSpriteSlot];
 		for (eng::u8 slot = 0u; slot < kActorCount; ++slot) {
@@ -182,13 +165,12 @@ struct CavernaGame {
 			desc.x = slot == 0u ? player_screen_x()
 					    : enemy_screen_x(static_cast<eng::u8>(slot - 1u));
 			desc.y = slot == 0u ? player_y : enemy_y[slot - 1u];
-			m_actor_ids[slot] = m_dir.add(desc);
+			m_actor_ids[slot] = m_world.add_actor(desc);
 			if (!m_actor_ids[slot].valid()) {
 				eng::amiga::mark_failed(eng::debug::BootFail::Game);
 				return;
 			}
 		}
-		m_sprite_pass.request_emit();
 	}
 
 	/// Mantiene al jugador en una posición estable de pantalla y desplaza el
@@ -199,14 +181,13 @@ struct CavernaGame {
 		if (target < 0) target = 0;
 		const eng::s32 max_x = static_cast<eng::s32>(kMapWidth * kTile) - kWidth;
 		if (target > max_x) target = max_x;
-		cam_x = target;
-		cam_y = 0;
+		m_world.set_camera(target, 0);
 	}
 
 	void place_player() {
 		const eng::s16 sx = player_screen_x();
 		if (sx == m_player_sx && player_y == m_player_sy) return;
-		if (!m_dir.set_position(m_actor_ids[0], sx, player_y)) return;
+		if (!m_world.move_actor(m_actor_ids[0], sx, player_y)) return;
 		m_player_sx = sx;
 		m_player_sy = player_y;
 	}
@@ -238,7 +219,7 @@ struct CavernaGame {
 			}
 			const eng::u8 bob = static_cast<eng::u8>((frame + static_cast<eng::u32>(i) * 3u) & 7u);
 			enemy_y[i] = static_cast<eng::s16>(enemy_base_y[i] + kBob[bob]);
-			(void)m_dir.set_position(m_actor_ids[static_cast<eng::u8>(i + 1u)],
+			(void)m_world.move_actor(m_actor_ids[static_cast<eng::u8>(i + 1u)],
 						 enemy_screen_x(i), enemy_y[i]);
 		}
 	}
@@ -263,7 +244,7 @@ struct CavernaGame {
 		Bullet& b = m_bullets[m_next_bullet];
 		if (++m_next_bullet >= kMaxBullets) m_next_bullet = 0u;
 		if (b.id.valid()) {
-			(void)m_dir.remove(b.id);
+			(void)m_world.remove_actor(b.id);
 			b.id = {};
 		}
 		if (!m_bullet_visual.valid()) return;
@@ -272,17 +253,15 @@ struct CavernaGame {
 		desc.hint.policy = eng::scene::SpritePolicy::Sprite;
 		desc.x = static_cast<eng::s16>(player_screen_x() + 8);
 		desc.y = static_cast<eng::s16>(player_y + 4);
-		b.id = m_dir.add(desc);
+		b.id = m_world.add_actor(desc);
 		b.wx = static_cast<eng::s16>(player_wx + 8);
 		b.y = static_cast<eng::s16>(player_y + 4);
 		b.life = kBulletLife;
-		m_sprite_pass.request_emit();
 	}
 
 	/// Avanza los proyectiles en mundo, recicla los que salen o caducan y refresca su
 	/// posición de pantalla con la cámara de este frame.
 	void update_bullets() {
-		bool changed = false;
 		for (eng::u8 i = 0u; i < kMaxBullets; ++i) {
 			Bullet& b = m_bullets[i];
 			if (!b.id.valid()) continue;
@@ -291,14 +270,12 @@ struct CavernaGame {
 			const bool out = b.life == 0u ||
 				b.wx > static_cast<eng::s16>(kMapWidth * kTile - 8u);
 			if (out) {
-				(void)m_dir.remove(b.id);
+				(void)m_world.remove_actor(b.id);
 				b.id = {};
-				changed = true;
 				continue;
 			}
-			(void)m_dir.set_position(b.id, static_cast<eng::s16>(b.wx - cam_x), b.y);
+			(void)m_world.move_actor(b.id, static_cast<eng::s16>(b.wx - m_world.camera_x()), b.y);
 		}
-		if (changed) m_sprite_pass.request_emit();
 	}
 
 	/// Inicializa el arte, la escena y los actores, y registra la capa en el `App`.
@@ -321,42 +298,30 @@ struct CavernaGame {
 		(void)plan.add(eng::scene::LayerRole::Background, eng::scene::LayerPlacement {}, bg);
 		(void)plan.add(eng::scene::LayerRole::Foreground,
 			       eng::scene::LayerPlacement {0u, 0u, 2u}, fg);
-		if (!eng::scene::apply_dpf_plan(config, plan)) {
-			eng::amiga::mark_failed(eng::debug::BootFail::Game);
-			return;
-		}
-		// Específico del corcóscru: política de ejes, mapa y generador de filas.
-		config.y_mode = playfield::AxisPolicy::Off;
-		config.direction = playfield::DirectionPolicy::Bidirectional;
-		config.max_step = 2u;
+		// El plan siembra geometría/paleta/roles al arrancar; los mapas y callbacks son del juego.
+		m_world.config().y_mode = playfield::AxisPolicy::Off;
+		m_world.config().direction = playfield::DirectionPolicy::Bidirectional;
+		m_world.config().max_step = 2u;
 		// map = PF1 (cueva de fondo); map2 = PF2 (terreno delante).
-		config.map.cells = caverna_art::background_cells();
-		config.map.height = kMapHeight;
-		config.map.wrap_x = 0u;
-		config.map.wrap_y = 0u;
-		config.map.empty_tile = 15u;
-		config.map2.cells = caverna_art::map_cells();
-		config.map2.height = kMapHeight;
-		config.map2.wrap_x = 0u;
-		config.map2.wrap_y = 0u;
-		config.map2.empty_tile = 0u; // el tile 0 de PF2 es transparente
-		config.tileset_count = kTilesetCount;
-		config.fg_row_fn = &caverna_art::cave_row;    // PF1: muro de cueva
-		config.bg_row_fn = &caverna_art::terrain_row; // PF2: terreno
-		config.sprite_data_bytes = kSpriteCount * kSpriteBytes;
-		config.sprites_armed = true;
-		scene.set_config(config);
-		scene.track_camera(&cam_x, &cam_y);
-		if (!app.add_scroll_layer(layer, eng::scene::LayerRole::Background,
-					  eng::scene::LayerPlacement {})) {
+		m_world.config().map.cells = caverna_art::background_cells();
+		m_world.config().map.height = kMapHeight;
+		m_world.config().map.wrap_x = 0u;
+		m_world.config().map.wrap_y = 0u;
+		m_world.config().map.empty_tile = 15u;
+		m_world.config().map2.cells = caverna_art::map_cells();
+		m_world.config().map2.height = kMapHeight;
+		m_world.config().map2.wrap_x = 0u;
+		m_world.config().map2.wrap_y = 0u;
+		m_world.config().map2.empty_tile = 0u; // el tile 0 de PF2 es transparente
+		m_world.config().tileset_count = kTilesetCount;
+		m_world.config().fg_row_fn = &caverna_art::cave_row;    // PF1: muro de cueva
+		m_world.config().bg_row_fn = &caverna_art::terrain_row; // PF2: terreno
+		m_world.config().sprite_data_bytes = kSpriteCount * kSpriteBytes;
+		if (!m_world.begin(app, plan)) {
 			eng::amiga::mark_failed(eng::debug::BootFail::Game);
 			return;
 		}
 		init_sprites();
-		if (!app.add_sprite_pass(m_sprite_pass)) {
-			eng::amiga::mark_failed(eng::debug::BootFail::Game);
-			return;
-		}
 		ready = true;
 		eng::amiga::mark_ready();
 	}

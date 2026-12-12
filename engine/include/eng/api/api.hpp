@@ -62,6 +62,7 @@
 #include <eng/res/budget.hpp>
 #include <eng/res/load.hpp>
 #include <eng/scene/actor.hpp>
+#include <eng/scene/dpf_world.hpp>
 #include <eng/scene/layer.hpp>
 #include <eng/scene/sprite_bank.hpp>
 #include <eng/scene/sprite_director.hpp>
