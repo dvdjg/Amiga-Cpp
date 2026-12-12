@@ -194,7 +194,12 @@ constexpr eng::u16 kFieldH = kViewportH - 48u;
 constexpr eng::u16 kMapW = TILED_MAP_W * kTile;
 constexpr eng::u16 kMapH = TILED_MAP_H * kTile;
 constexpr eng::u16 kTourPauseSeconds = 3u;
-constexpr eng::s16 kTourStep = 2; // píxeles por eje y frame
+#ifndef DEMO_TOUR_STEP
+#define DEMO_TOUR_STEP 2
+#endif
+static_assert(DEMO_TOUR_STEP >= 1 && DEMO_TOUR_STEP <= 4,
+	      "DEMO_TOUR_STEP debe estar en 1..4 (requisito de scroll de la demo)");
+constexpr eng::s16 kTourStep = static_cast<eng::s16>(DEMO_TOUR_STEP); // px por eje y frame
 constexpr eng::s32 kFirePreloadMargin = 32; // prepara el BOB antes de que asome
 constexpr eng::s32 kDragMaxStep = 16; // arrastre manual: máximo px/eje por frame
 constexpr eng::u8 kMaxTourStops = 8u;

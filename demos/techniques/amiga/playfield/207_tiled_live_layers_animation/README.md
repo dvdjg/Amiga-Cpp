@@ -8,6 +8,7 @@ Demo T5: la base se cuece sin las celdas de `Flowers`, `Water` y `Object Layer 1
 
 - **Ratón:** mueve el cursor hardware (flecha) y, con el botón izquierdo pulsado, arrastra el mapa; al soltar vuelve a flecha. El cursor usa el canal 6 porque el `DDFSTRT=$30` del scroll fino consume el slot DMA del sprite 7 (AHRM 3.ª, «Horizontal Scrolling», p. 82: *this will disable sprite 7*). No es un defecto: el sprite 7 sigue disponible para juegos con `DDFSTRT=$38` o sin scroll horizontal; Intuition usa el sprite 0 para su puntero.
 - **Teclado:** flechas o WASD desplazan la cámara 8 px por pulsación; la repetición de AmigaOS permite mantener la tecla. La primera entrada manual detiene el recorrido automático.
+- **Paso del tour:** `DEMO_TOUR_STEP` acepta 1..4 (por defecto 2 para conservar la cadencia de 50 Hz); el arrastre manual permite hasta 16 px/eje. Un build con `EXTRA_DEFINES="-DDEMO_TOUR_STEP=4"` valida el límite de 4 px en cualquier dirección, pero el scroll sostenido a 4 px no entra en el presupuesto de 50 Hz de la visita con dos playfields.
 
 ## Qué demuestra
 
