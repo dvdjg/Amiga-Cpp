@@ -43,6 +43,8 @@ Test-Path "$env:AMIGA_BIN_PATH/opt/bin/m68k-amiga-elf-g++.exe" # debe devolver T
 & 'C:\Program Files\Git\bin\bash.exe' ./tools/build/build-demo.sh demos/techniques/amiga/setup/000_toolchain_cpp23 --debug --clean
 ```
 
+Los objetos del engine se comparten por configuración en `obj/engine/<CONFIG_ID>_<OPT>_fs<N>_v<schema>`: una segunda demo de la misma configuración muestra `C++ ... (cache)` en las fuentes del engine. `--clean` limpia los objetos y la salida de la demo, no la caché compartida; cualquier cambio en `engine/src` o `engine/include` la invalida. Ver `docs/guides/roadmap/ROADMAP_COMPILATION.md`.
+
 **Gate «compilar la flota»** (DT-010): compila **todas** las demos sin ejecutarlas; falla si alguna no compila (deriva de API acumulada) y deja el detalle en `out/build-all-demos/`:
 
 ```bash

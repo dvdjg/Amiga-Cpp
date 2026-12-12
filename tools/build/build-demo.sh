@@ -363,6 +363,16 @@ cpp_flags_for() {
 }
 ENGINE_CPP_FLAGS="$(cpp_flags_for "$ENGINE_OPT")"
 DEMO_CPP_FLAGS="$(cpp_flags_for "$DEMO_OPT")"
+# Los objetos del engine no dependen de la demo: se comparten por configuración
+# (máquina + defines + modo + optimización + pila). Un cambio en el engine los
+# invalida a todos; una demo distinta de la misma configuración los reutiliza.
+ENGINE_OPT_TOKEN="$(echo "$ENGINE_OPT" | tr -cd 'A-Za-z0-9_')"
+# Subir CACHE_SCHEMA al cambiar flags del engine (no los de la demo) garantiza
+# que una caché vieja no se reutilice con una configuración distinta.
+ENGINE_CACHE_SCHEMA=1
+ENGINE_CACHE_ID="${CONFIG_ID}_${ENGINE_OPT_TOKEN}_fs${FAST_STACK:-0}_v${ENGINE_CACHE_SCHEMA}"
+ENGINE_OBJ_DIR="$ROOT/obj/engine/$ENGINE_CACHE_ID"
+mkdir -p "$ENGINE_OBJ_DIR"
 # `DEMO_FLAGS`: flags extra SOLO para el TU de la demo (p. ej. limites de constexpr).
 if [ -n "${DEMO_FLAGS:-}" ]; then
 	DEMO_CPP_FLAGS="$DEMO_CPP_FLAGS $DEMO_FLAGS"
@@ -389,13 +399,57 @@ object_path() {
 	echo "$OBJ_DIR/${rel//[:\/\\]/_}.o"
 }
 
+# Objeto del engine en la caché compartida por configuración.
+engine_object_path() {
+	local source="$1"
+	local rel="${source#"$ROOT"/}"
+	echo "$ENGINE_OBJ_DIR/${rel//[:\/\\]/_}.o"
+}
+
+# Invalida un objeto del engine si falta o si alguna fuente/cabecera del engine
+# es más reciente. Se comprueba contra todo `engine/src` e `engine/include`
+# para no depender de parsear los `.d` con rutas de Windows.
+engine_object_stale() {
+	local obj="$1"
+	if [ ! -f "$obj" ]; then
+		return 0
+	fi
+	if [ -n "$(find "$ROOT/engine/src" "$ROOT/engine/include" -type f -newer "$obj" -print -quit 2>/dev/null)" ]; then
+		return 0
+	fi
+	return 1
+}
+
+# La caché del engine es compartida: `build-all-demos.sh -j N` puede lanzar
+# varias demos a la vez. Un lock por configuración serializa solo la fase de
+# compilación del engine; la compilación de la demo y el enlazado siguen en
+# paralelo.
+ENGINE_LOCK_DIR="$ENGINE_OBJ_DIR/.lock"
+_lock_tries=0
+while ! mkdir "$ENGINE_LOCK_DIR" 2>/dev/null; do
+	_lock_tries=$((_lock_tries + 1))
+	if [ "$_lock_tries" -gt 600 ]; then
+		# Lock huérfano (>60 s): se retira para no bloquear una flota.
+		rmdir "$ENGINE_LOCK_DIR" 2>/dev/null || true
+		_lock_tries=0
+	fi
+	sleep 0.1
+done
+trap 'rmdir "$ENGINE_LOCK_DIR" 2>/dev/null || true' EXIT
+
 echo "[build-demo] $DEMO_NAME"
 for src in $(find "$ROOT/engine/src" -name '*.cpp' | sort); do
-	obj="$(object_path "$src")"
+	obj="$(engine_object_path "$src")"
 	OBJECTS+=("$obj")
-	echo "  C++   $src"
-	"$GXX" ${ENGINE_CPP_FLAGS} -c -o "$obj" "$src"
+	if engine_object_stale "$obj"; then
+		echo "  C++   $src"
+		"$GXX" ${ENGINE_CPP_FLAGS} -c -o "$obj" "$src"
+	else
+		echo "  C++   $src (cache)"
+	fi
 done
+rmdir "$ENGINE_LOCK_DIR" 2>/dev/null || true
+trap - EXIT
 for src in $(find "$DEMO_PATH/src" -name '*.cpp' | sort); do
 	obj="$(object_path "$src")"
 	OBJECTS+=("$obj")
