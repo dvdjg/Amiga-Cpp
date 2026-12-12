@@ -53,16 +53,6 @@ extern "C" {
 __attribute__((used)) volatile eng::u8 g_automation_keycode = 0xffu;
 }
 
-// DIAGNÓSTICO del bug "tile pintado dentro del área visible": el host/DAP puede
-// poner un watchpoint (src=cpu) en `g_eng_diag_hit`; se escribe SÓLO en los frames
-// que pintan un bloque de relleno sobre la ventana visible.
-//   byte0 = ink (1)
-//   byte1 = fila del bucle donde cayó (0..255)
-//   byte2 = display_offset d = (videoposy+16)%display_height
-extern "C" {
-__attribute__((used)) volatile eng::u32 g_eng_diag_hit = 0;
-}
-
 namespace {
 
 namespace playfield = eng::playfield;
@@ -1043,13 +1033,9 @@ scene_cfg.max_step = kStepMax;
             if (!ok) { /* borde sin recorrido: no avanza este frame */ }
         }
 
-        // DIAG (bug tiles->visible): materializa el hit para watchpoint del host.
-        if (scene.bg().dbg_ink_visible()) {
-            const eng::u32 d = static_cast<eng::u32>(scene.bg().display_offset());
-            g_eng_diag_hit = 0x01000000u |
-                (static_cast<eng::u32>(scene.bg().dbg_ink_visible_row()) << 16u) |
-                (d & 0xffu);
-        }
+        // DIAG (bug tiles->visible): el bloque se retiró al simplificar la API de
+        // `XLimitedPlayfield`; la telemetría de `mark_ready` sigue publicando la
+        // posición y el offset del anillo.
 
         // HUD: el BOB (blit) se encola en el plan y se ejecuta con el scroll.
         // Las primitivas CPU van a `render()` (vblank) para no competir con el DMA.
@@ -1082,11 +1068,8 @@ scene_cfg.max_step = kStepMax;
         // Telemetría (F1): byte0=mapposx · byte1=fila del bucle donde cayó ink · byte2=d
         // (display_offset) · byte3=0x10|técnica · bit31=¿se pintó en lo visible?
         const auto& f = scene.bg();
-        auto view = f.hardware_view();
-        const eng::u32 marker = (f.dbg_ink_visible() ? 0x80000000u : 0u) |
-            ((0x10u | (m_current & 0x0fu)) << 24) |
+        const eng::u32 marker = ((0x10u | (m_current & 0x0fu)) << 24) |
             (static_cast<eng::u32>(f.mapposx() & 0xff)) |
-            (static_cast<eng::u32>(f.dbg_ink_visible_row() & 0xff) << 8) |
             (static_cast<eng::u32>(f.display_offset() & 0xff) << 16);
         eng::debug::mark_ready(g_eng_run_status, marker);
     }

@@ -14,13 +14,17 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../../.." && pwd)"
 OUT="$ROOT/out/assets/demo202"
 CONST="$OUT/const_202.h"
+GENERATOR="$ROOT/tools/demo202/emit-202.mjs"
+TILE_TOOL="$ROOT/tools/amiga-tiles/amiga-tiles.mjs"
+PNG="$ROOT/assets/amiga/tiles-reference/Beginning Fields.png"
 
-if [ -f "$CONST" ]; then
+# Regenerar si falta o si el generador/atlas fuente es más reciente: un
+# `const_202.h` viejo puede incluir cabeceras que ya no existen.
+if [ -f "$CONST" ] && [ "$CONST" -nt "$GENERATOR" ] && [ "$CONST" -nt "$TILE_TOOL" ] && [ "$CONST" -nt "$PNG" ]; then
 	exit 0
 fi
 
-PNG="$ROOT/assets/amiga/tiles-reference/Beginning Fields.png"
 mkdir -p "$OUT/bg"
-node "$ROOT/tools/amiga-tiles/amiga-tiles.mjs" "$PNG" \
+node "$TILE_TOOL" "$PNG" \
 	--colors 8 --xlimited --palette mediancut --dither atkinson --tile 16 --out "$OUT/bg"
-node "$ROOT/tools/demo202/emit-202.mjs"
+node "$GENERATOR"

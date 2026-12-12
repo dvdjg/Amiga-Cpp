@@ -15,7 +15,7 @@
 #include <eng/platform/amiga/backend.hpp>
 
 
-#include "../../../../../../out/assets/tiled/beginning-fields-band-x/map_bundle.h"
+#include "../../../../../../out/assets/tiled/beginning-fields-band/map_bundle.h"
 
 
 // Banco de slots (Chip, 2 páginas de 320 tiles).

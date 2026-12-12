@@ -362,7 +362,7 @@ m_scroll.state().previous_xdirection = 0; // DIRECTION_IGNORE (0=ignore, 1=left,
     /// Rellena la pantalla completa del anillo (blit de fondo por plano) en `plan`.
     /// \param plan  plan del frame.
     /// \return `false` si la capa no está inicializada.
-    bool fill_screen(graphics::FramePlan& plan) const {
+    bool fill_screen(graphics::FramePlan& plan) {
         if (!this->m_initialized) return false;
         const u16 cols = this->m_bitmap_blocks_per_row;
         const u16 visibleRows = static_cast<u16>(this->m_cfg.viewport_h / this->cth());
