@@ -45,11 +45,13 @@ public:
 	/// Limpia el plan del frame (canales y presupuesto).
 	void begin_frame() noexcept { m_mixer.begin_frame(); }
 
-	/// **Declara** un sonido (no bloquea). Devuelve el ticket de la petición.
+	/// **Declara** un sonido (no bloquea). Devuelve el ticket de la petición, o
+	/// `eng::kInvalidTicket` si la cola está llena (no se encola ni se completa).
 	[[nodiscard]] Ticket declare(const SampleEvent& item) noexcept { return m_queue.enqueue(item); }
 
 	/// Drena la cola al `AudioPlan` (postea `IntentDone` por petición ejecutada) y reporta el flanco
-	/// de `AudioUnderrun`. Llamar una vez por frame desde el **bucle** (no la ISR).
+	/// de `AudioUnderrun`. Llamar una vez por frame desde el **bucle** (no la ISR). Un sonido que no
+	/// encuentra voz se queda en el frente y se reintenta en el frame siguiente (sin bloquear).
 	void flush() noexcept {
 		m_queue.flush();
 		const AudioMsgOut out = m_edges.on_tick(false, m_underrun_now);

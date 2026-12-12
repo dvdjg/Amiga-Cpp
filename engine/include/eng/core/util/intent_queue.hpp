@@ -6,6 +6,10 @@
 /// avanza sin esperar; `wait(ticket)` es el **único** bloqueo, y solo si se pide. Al ejecutarse una
 /// petición se **avisa** por la política `Done` (en el engine real: un `Msg IntentDone`).
 ///
+/// Si la cola sigue llena tras avanzar lo que la vía admita, `enqueue` devuelve `kInvalidTicket`
+/// (`0`) sin bloquear ni completar. Un ejecutor que devuelve `false` pide **reintento**: el frente
+/// se queda pendiente y `flush()` no se bloquea.
+///
 /// Vive en `eng/core/util` porque es **puro** (tipos + `Ref`, sin vocabulario): el **vocabulario** de
 /// dibujo (`DrawIntent`/`DrawQueue`) está en `eng/graphics/intent_queue.hpp` y el de audio
 /// (`SoundIntent`/`SoundQueue`) en `eng/audio/sound_queue.hpp`. Así la cola la comparten blit y
@@ -20,6 +24,11 @@ namespace eng {
 /// Identificador de una petición encolada: correlaciona la **completación**. Es un contador
 /// creciente que el `Done` devuelve tal cual; el juego lo resuelve (p. ej. en su tabla de eventos).
 using Ticket = eng::u32;
+
+/// Ticket inválido: `enqueue` lo devuelve cuando la cola está llena y no hay hueco ni tras
+/// avanzar lo que la vía admita. La petición **no** se encola y **no** se emite `Done`; el
+/// llamador decide si reintenta en el frame siguiente o degrada.
+constexpr Ticket kInvalidTicket = 0u;
 
 /// Contrato de la **vía de ejecución**: dice si admite trabajo (`ready`) y ejecuta una petición
 /// (`run`). Es **el mismo** para blit, dibujo y audio — una sola forma de encolar en el engine.
@@ -54,13 +63,14 @@ public:
 	/// propio — si no, el aviso incrementaría una copia.
 	constexpr void bind_done(Done done) noexcept { m_done = done; }
 
-	/// **Declara** una intención: la encola y devuelve su `Ticket`. **NO** espera.
+	/// **Declara** una intención: la encola y devuelve su `Ticket`. **NO espera**: si la cola
+	/// sigue llena tras avanzar lo que la vía admita, devuelve `kInvalidTicket` y no encola.
 	Ticket enqueue(const Item& item) noexcept {
 		if (full()) {
-			pump(); // avanza lo que la vía admita (sin bloquear si va al día)
+			pump(); // avanza lo que la vía admita (sin bloquear)
 		}
 		if (full()) {
-			drain(); // último recurso: la capacidad es fija
+			return kInvalidTicket;
 		}
 		m_items[m_head] = item;
 		const Ticket t = ++m_seq;
@@ -73,44 +83,62 @@ public:
 	void flush() noexcept { pump(); }
 
 	/// **Único** punto de bloqueo: espera a que `t` se haya ejecutado (como `glFinish`).
+	/// Un ticket inválido o ya resuelto retorna de inmediato.
 	void wait(Ticket t) noexcept {
-		while (m_done_seq < t && !empty()) {
-			drain();
+		if (t == kInvalidTicket) {
+			return;
+		}
+		while (m_done_seq < t && !empty() && m_exec.valid()) {
+			if (!m_exec->ready()) {
+				continue; // la vía está ocupada: espera explícita
+			}
+			(void)run_one();
 		}
 	}
 
 	/// **Punto de dependencia** total: vacía la cola (espera a que la vía admita cada petición).
 	void wait_all() noexcept {
-		while (!empty()) {
-			drain();
+		while (!empty() && m_exec.valid()) {
+			if (!m_exec->ready()) {
+				continue;
+			}
+			(void)run_one();
 		}
 	}
 
 	[[nodiscard]] bool empty() const noexcept { return m_head == m_tail; }
 	[[nodiscard]] bool full() const noexcept { return ((m_head + 1u) & (N - 1u)) == m_tail; }
+	/// Peticiones pendientes (la capacidad real es `N - 1`).
+	[[nodiscard]] eng::u16 pending() const noexcept {
+		return static_cast<eng::u16>((m_head + N - m_tail) & (N - 1u));
+	}
+	[[nodiscard]] static constexpr eng::u16 capacity() noexcept { return N - 1u; }
 
 private:
-	/// Avanza la cola **sin bloquear**: ejecuta mientras la vía esté lista.
+	/// Avanza la cola **sin bloquear**: ejecuta mientras la vía esté lista y acepte el frente.
 	void pump() noexcept {
-		while (!empty() && m_exec->ready()) {
-			run_one();
-		}
-	}
-	/// Vacía la cola sondeando: último recurso cuando la capacidad fija se llena.
-	void drain() noexcept {
-		while (!empty()) {
-			if (!m_exec->ready()) {
-				continue; // la vía está ocupada: se reintenta (poll)
+		while (!empty() && m_exec.valid() && m_exec->ready()) {
+			if (!run_one()) {
+				break; // la vía pide reintento: se queda en el frente
 			}
-			run_one();
 		}
 	}
 	/// Ejecuta la petición del frente, marca su ticket como hecho y **avisa** (`Done`).
-	void run_one() noexcept {
-		m_exec->run(m_items[m_tail]);
+	/// \return `false` si el ejecutor pide reintento; la petición **no** se marca hecha.
+	bool run_one() noexcept {
+		if constexpr (requires(Executor& e, const Item& i) {
+			static_cast<bool>(e.run(i));
+		}) {
+			if (!static_cast<bool>(m_exec->run(m_items[m_tail]))) {
+				return false;
+			}
+		} else {
+			m_exec->run(m_items[m_tail]);
+		}
 		m_done_seq = m_tickets[m_tail];
 		m_done(m_tickets[m_tail]); // aviso (evento): la petición llegó a su punto
 		m_tail = (m_tail + 1u) & (N - 1u);
+		return true;
 	}
 
 	Item m_items[N] {};

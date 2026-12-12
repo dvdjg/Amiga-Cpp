@@ -1,13 +1,6 @@
 # `eng::api` — fachada pública del engine
 
-Un solo `#include <eng/api/api.hpp>` para el código de juego/demo: reúne las cabeceras
-**estables** de la API sin definir tipos nuevos (no duplica la verdad). Incluye bucle y
-contrato de juego (`Engine`/`GameContext`), escena y composición (`scene::Scene`/`compose`),
-dibujo (`playfield::Surface`/`DrawTarget`/`graphics::FramePlan`), rasterizado CPU/Blitter
-(`playfield::Rasterizer`/`RasterOp`), **scroll de juego** (`api/scroll.hpp`: el vocabulario
-`ScrollSpec`/`Camera2D` y `api/tiled.hpp` (`TiledAnimator`, grupos/celdas y `collect_tiled_objects`) y los motores de tiras/corcóscru), paleta, entrada
-(`input::InputAggregator`), tareas de fondo (`task::BackgroundQueue`) y los valores preparados de
-Blitter (`graphics::OrBob`/`LineEor`/`C2p4`).
+Un solo `#include <eng/api/api.hpp>` para el código de juego/demo: reúne las cabeceras **estables** de la API sin definir tipos nuevos (no duplica la verdad). Incluye bucle y contrato de juego (`Engine`/`GameContext`), escena y composición (`scene::Scene`/`compose`), dibujo (`playfield::Surface`/`DrawTarget`/`graphics::FramePlan`), rasterizado CPU/Blitter (`playfield::Rasterizer`/`RasterOp`), **intención** (`graphics::DrawRecipe`/`DrawIntent` y `scene::DrawPlanner` sobre `IntentQueue` no bloqueante), **scroll de juego** (`api/scroll.hpp`: el vocabulario `ScrollSpec`/`Camera2D` y `api/tiled.hpp` (`TiledAnimator`, grupos/celdas y `collect_tiled_objects`) y los motores de tiras/corcóscru), paleta, entrada (`input::InputAggregator`), tareas de fondo (`task::BackgroundQueue`) y los valores preparados de Blitter (`graphics::OrBob`/`LineEor`/`C2p4`).
 
 **No incluye el backend** (`eng/platform/amiga/backend.hpp`): se instancia en `main()` y se
 pasa a `eng::Engine`. Un juego portable incluye solo esta fachada; una demo Amiga añade su

@@ -78,11 +78,18 @@ public:
 
 	/// **Reproduce** la receta en la cola (una vez por frame): recorrido mínimo, sin bloquear.
 	/// \param queue  cola destino (recibe cada intención por `enqueue`).
+	/// \return número de intenciones encoladas; si la cola se llena, se detiene y no encola el
+	///         resto (el llamador puede reintentar en el frame siguiente).
 	template <class Queue>
-	void emit(Queue& queue) const noexcept {
+	[[nodiscard]] eng::u16 emit(Queue& queue) const noexcept {
+		eng::u16 n = 0u;
 		for (eng::u16 i = 0u; i < m_count; ++i) {
-			queue.enqueue(m_items[i]);
+			if (queue.enqueue(m_items[i]) == eng::kInvalidTicket) {
+				break;
+			}
+			++n;
 		}
+		return n;
 	}
 
 private:

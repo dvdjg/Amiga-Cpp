@@ -12,9 +12,12 @@
 /// Ver `docs/engine/architecture/INTENT_PLANNER.md` §9.
 
 #include <eng/core/types/types.hpp>
+#include <eng/core/util/noncopyable.hpp>
+#include <eng/field/draw_target.hpp>
 #include <eng/graphics/copper/plan.hpp>
 #include <eng/graphics/intent_queue.hpp>
 #include <eng/graphics/sprite_asset.hpp>
+#include <eng/os/intent_done.hpp>
 
 namespace eng::scene {
 
@@ -63,18 +66,47 @@ public:
 		m_display_top = display_top;
 	}
 
-	[[nodiscard]] constexpr bool ready() const noexcept { return m_plan.valid(); }
+	/// Liga el **destino de dibujo** para las intenciones `Rect`/`Line` (primitivas inmediatas
+	/// sobre el `DrawTarget`, con su clip y rasterizador). Sin él, esas intenciones se consumen
+	/// sin dibujar; los sprites siguen usando `m_target`.
+	constexpr void bind_draw_target(eng::playfield::DrawTarget& draw) noexcept { m_draw = draw; }
 
-	/// Compila una intención de dibujo al plan (`Sprite::draw`); `false` si no es un sprite válido.
+	/// ¿Puede ejecutar ya? Requiere el plan del frame y al menos una geometría de destino
+	/// (BOBs o `DrawTarget`).
+	[[nodiscard]] constexpr bool ready() const noexcept {
+		return m_plan.valid() && (m_target.valid() || m_draw.valid());
+	}
+
+	/// Compila una intención al plan o al `DrawTarget`; devuelve `false` **solo** si la vía pide
+	/// reintento (plan/destino aún no disponible). Una primitiva recortada o un sprite fuera de
+	/// pantalla se considera **consumida** (no bloquea la cola).
 	///
 	/// La **política** viaja en la intención: `erase` (fondo) restaura/borra la caja previa y `draw`
 	/// (transparencia) elige el minterm; el asset solo aporta la hoja/geometría.
 	bool run(const DrawIntent& item) noexcept {
-		if (!m_plan.valid() || !m_target.valid()) {
+		if (!m_plan.valid()) {
 			return false;
 		}
-		if (item.kind != eng::graphics::DrawKind::Sprite || !item.sheet.valid()) {
-			return false;
+		if (item.kind == eng::graphics::DrawKind::Rect) {
+			if (m_draw.valid()) {
+				(void)m_draw->fill(eng::Box {item.x, item.y, item.w, item.h}, item.color);
+			}
+			return true; // recortada o sin destino: consumida, no reintento
+		}
+		if (item.kind == eng::graphics::DrawKind::Line) {
+			if (m_draw.valid()) {
+				(void)m_draw->line(item.x, item.y, item.x2, item.y2, item.color);
+			}
+			return true;
+		}
+		if (item.kind != eng::graphics::DrawKind::Sprite) {
+			return true; // vocabulario futuro: consumido sin efecto
+		}
+		if (!item.sheet.valid()) {
+			return true; // sprite inválido: consumido, no bloquea
+		}
+		if (!m_target.valid()) {
+			return false; // falta geometría de destino: reintento cuando el host la ligue
 		}
 		eng::graphics::Bob bob = item.sheet->bob();
 		bob.draw = item.draw;
@@ -89,12 +121,12 @@ public:
 			    !eng::graphics::bob_restore_box(*m_plan, bob, prev.width(), prev.height(),
 							    prev.left, prev.top, *m_target, m_save,
 							    m_save_words_per_row, m_save_height)) {
-				return false;
+				return true; // recurso insuficiente: consumido
 			}
 			if (!eng::graphics::bob_save_box(*m_plan, bob, cur.width(), cur.height(), cur.left,
 							 cur.top, *m_target, m_save, m_save_words_per_row,
 							 m_save_height)) {
-				return false;
+				return true;
 			}
 			m_prev[item.id] = cur;
 		} else if (track && item.erase == eng::graphics::BobErase::ClearRect) {
@@ -102,7 +134,7 @@ public:
 			if (prev.valid() &&
 			    !eng::graphics::bob_erase_box(*m_plan, bob, prev.width(), prev.height(), prev.left,
 							  prev.top, *m_target)) {
-				return false;
+				return true;
 			}
 			m_prev[item.id] = cur;
 		}
@@ -112,7 +144,8 @@ public:
 					       static_cast<eng::s32>(m_display_top) + item.y, 0u,
 					       static_cast<eng::u8>(item.id));
 		}
-		return eng::graphics::bob_draw(*m_plan, bob, item.frame, item.x, item.y, *m_target);
+		(void)eng::graphics::bob_draw(*m_plan, bob, item.frame, item.x, item.y, *m_target);
+		return true; // recortado/fuera: consumido
 	}
 
 private:
@@ -122,6 +155,7 @@ private:
 	eng::u16 m_save_words_per_row = 0u;
 	eng::u16 m_save_height = 0u;
 	eng::Ref<eng::copper::Plan> m_copper {};
+	eng::Ref<eng::playfield::DrawTarget> m_draw {};
 	eng::s16 m_display_top = 0;
 	eng::graphics::DirtyRect m_prev[kMaxObjects] {};
 };
@@ -156,15 +190,22 @@ public:
 
 	/// **Frame**: reproduce la capa en la cola con las posiciones actuales (recorrido mínimo).
 	/// \tparam Queue tipo de cola de trabajos
+	/// \return número de intenciones encoladas; si la cola se llena, se detiene (sin bloquear) y
+	///         el resto queda para el frame siguiente.
 	template <class Queue>
-	void emit(Queue& queue) const noexcept {
+	[[nodiscard]] eng::u16 emit(Queue& queue) const noexcept {
+		eng::u16 n = 0u;
 		for (eng::u16 i = 0u; i < m_count; ++i) {
 			DrawIntent d = m_shape[i];
 			d.x = m_x[i];
 			d.y = m_y[i];
 			d.id = static_cast<eng::u8>(i); // slot para el estado previo del ejecutor
-			queue.enqueue(d);
+			if (queue.enqueue(d) == eng::kInvalidTicket) {
+				break;
+			}
+			++n;
 		}
+		return n;
 	}
 
 private:
@@ -172,6 +213,60 @@ private:
 	eng::s16 m_x[N] {};
 	eng::s16 m_y[N] {};
 	eng::u16 m_count = 0u;
+};
+
+/// **Planner de dibujo** de la capa A: une la **cola de intención** (`DrawQueue`), la **vía**
+/// (`SpritePlanExecutor` → `FramePlan`/`DrawTarget`) y la **completación** (`IntentDonePoster` →
+/// `Msg`) en un objeto, como `audio::SoundPlanner` hace con el plan de audio. El juego declara
+/// sin bloquear y drena en el bucle; no ve `BlitJob`/registros.
+///
+/// \tparam N     capacidad de la cola (potencia de dos; capacidad útil `N-1`).
+/// \tparam PortN capacidad del puerto de completaciones.
+template <eng::u16 N = 16u, eng::u16 PortN = 32u>
+class DrawPlanner : public eng::util::Noncopyable {
+	static_assert((N & (N - 1u)) == 0u, "DrawPlanner: N potencia de dos");
+
+public:
+	/// Liga el plan del frame, la geometría de destino de los BOBs y el puerto de eventos.
+	/// No propietario: plan, target y puerto deben vivir más que el planner.
+	DrawPlanner(eng::graphics::FramePlan& plan, const eng::graphics::BobTarget& target,
+		    eng::os::MsgPort<PortN>& port, eng::ChipView<eng::BobTag> save = {},
+		    eng::u16 save_words_per_row = 0u, eng::u16 save_height = 0u) noexcept
+		: m_exec(plan, target, save, save_words_per_row, save_height) {
+		m_queue.bind(m_exec);
+		m_queue.bind_done(eng::os::IntentDonePoster<PortN> {&port});
+	}
+
+	/// Liga el `DrawTarget` para las intenciones `Rect`/`Line`.
+	void bind_draw_target(eng::playfield::DrawTarget& draw) noexcept { m_exec.bind_draw_target(draw); }
+	/// Liga el plan de Copper opcional para las necesidades ancladas de los actores.
+	void bind_copper(eng::copper::Plan& plan, eng::s16 display_top) noexcept {
+		m_exec.bind_copper(plan, display_top);
+	}
+
+	/// Declara una intención sin esperar; `eng::kInvalidTicket` si la cola está llena.
+	[[nodiscard]] Ticket declare(const DrawIntent& item) noexcept { return m_queue.enqueue(item); }
+
+	/// Reproduce una capa/receta en la cola; devuelve cuántas intenciones entraron.
+	/// \tparam Layer tipo con `emit(Queue&)` (p. ej. `DrawLayer`/`DrawRecipe`).
+	template <class Layer>
+	[[nodiscard]] eng::u16 emit(const Layer& layer) noexcept {
+		return layer.emit(m_queue);
+	}
+
+	/// Drena la cola al plan/destino (no bloquea) y postea `IntentDone` por petición ejecutada.
+	void flush() noexcept { m_queue.flush(); }
+	/// Espera explícita a que la cola se vacíe (como `glFinish`; no usar en el bucle normal).
+	void wait_all() noexcept { m_queue.wait_all(); }
+
+	[[nodiscard]] bool empty() const noexcept { return m_queue.empty(); }
+	[[nodiscard]] eng::u16 pending() const noexcept { return m_queue.pending(); }
+	[[nodiscard]] SpritePlanExecutor& executor() noexcept { return m_exec; }
+	[[nodiscard]] const SpritePlanExecutor& executor() const noexcept { return m_exec; }
+
+private:
+	SpritePlanExecutor m_exec {};
+	eng::graphics::DrawQueue<N, SpritePlanExecutor, eng::os::IntentDonePoster<PortN>> m_queue {};
 };
 
 } // namespace eng::scene
