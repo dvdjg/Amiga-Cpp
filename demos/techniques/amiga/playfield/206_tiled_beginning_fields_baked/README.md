@@ -21,6 +21,8 @@ bash tools/build/build-demo.sh demos/techniques/amiga/playfield/206_tiled_beginn
 bash tools/run/run-demo.sh demos/techniques/amiga/playfield/206_tiled_beginning_fields_baked
 ```
 
+Para regenerar de una vez los assets de 206/207/208/209/213 desde un `out/` limpio (con el TMX externo disponible), usa `bash tools/tiled/prepare-beginning-fields-assets.sh`.
+
 La propuesta automática queda en `out/assets/tiled/beginning-fields/proposal.md`; `selected/` contiene `map.bundle` (v2 con catálogo), `tiled_map.h`, `tilebank_indexed.h`, `tilebank.xlimited.bin` y `collision.bin`/`collision.h`. La demo abre el bundle con `eng::Level`; cambiar 8c/16c/32c/EHB o imponer una paleta no requiere tocar el juego.
 
 ## Perfiles medidos
