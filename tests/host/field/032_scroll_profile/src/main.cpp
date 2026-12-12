@@ -19,6 +19,7 @@ using eng::playfield::ScrollProgressive;
 using eng::playfield::ScrollFast1;
 using eng::playfield::ScrollFast2;
 using eng::playfield::ScrollFast4;
+using eng::playfield::ScrollSubTile4;
 using eng::playfield::ScrollSubTile8;
 using eng::playfield::ScrollSubTile16;
 using eng::playfield::ScrollProfile;
@@ -66,6 +67,9 @@ int main() {
 	check(ScrollSubTile16::sub_px == 16 && ScrollSubTile16::fill_tiles == 0 &&
 	      !ScrollSubTile16::prefill,
 	      "subtile16: paso 16 px, sin snap a frontera");
+	check(ScrollSubTile4::sub_px == 4 && ScrollSubTile4::max_step_px(16) == 4 &&
+	      ScrollSubTile4::guard_px(16) == 16,
+	      "subtile4: paso 4 px y guarda de un tile");
 	check(ScrollSubTile16::max_step_px(32) == 16 && ScrollSubTile16::max_step_px(16) == 16,
 	      "subtile16: paso 16 px sea cual sea el tile");
 	check(ScrollSubTile8::max_step_px(32) == 8, "subtile8: paso 8 px");

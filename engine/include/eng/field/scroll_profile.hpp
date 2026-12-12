@@ -120,6 +120,7 @@ using ScrollFast1 = ScrollProfile<TileBurstFill<1>, GuardTiles<2>, true>;
 using ScrollFast2 = ScrollProfile<TileBurstFill<2>, GuardTiles<3>, true>;
 using ScrollFast4 = ScrollProfile<TileBurstFill<4>, GuardTiles<5>, true>;
 /// Paso sub-tile (progresivo) para **tiles grandes** (32×32) con avance ≤ 16 px/frame.
+using ScrollSubTile4 = ScrollProfile<SubTileFill<4>, GuardTiles<1>>;
 using ScrollSubTile8 = ScrollProfile<SubTileFill<8>, GuardTiles<0>>;
 using ScrollSubTile16 = ScrollProfile<SubTileFill<16>, GuardTiles<0>>;
 
