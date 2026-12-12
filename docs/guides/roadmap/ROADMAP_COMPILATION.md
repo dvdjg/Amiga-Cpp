@@ -76,7 +76,7 @@ Evaluar una cabecera precompilada por configuración para la fachada de juego y,
 
 ### C5 — Gates y documentación
 
-Estado: `build-all-demos.sh -j 8 --release` compila **164 demos** con la caché compartida; quedan **6 fallos preexistentes** de playfield (107, 202, 206, 208, 209 y 213) por APIs de `XLimitedPlayfield` y cabeceras de assets generados, ajenos a la caché y a las fachadas. El gate de presupuesto de dependencias y la limpieza de esos fallos quedan pendientes.
+Estado: `build-all-demos.sh -j 8 --release` compila **164 demos** con la caché compartida; quedan **6 fallos preexistentes** de playfield (107, 202, 206, 208, 209 y 213) por APIs de `XLimitedPlayfield` y cabeceras de assets generados, registrados como **DT-050**, ajenos a la caché y a las fachadas. El gate de presupuesto de dependencias y la limpieza de esos fallos quedan pendientes.
 
 - Gate de presupuesto de dependencias por demo (o informe `-M`) con umbral por fachada.
 - `api-facade` actualizado para aceptar las fachadas temáticas y evitar que código nuevo vuelva al paraguas por comodidad.
