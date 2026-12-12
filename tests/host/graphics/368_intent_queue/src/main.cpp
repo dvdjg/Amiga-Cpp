@@ -209,7 +209,10 @@ int main() {
 
 		FramePlan plan;
 		eng::os::MsgPort<8u> port;
-		eng::scene::DrawPlanner<4u, 8u> planner {plan, target, port};
+		// Planner vacio + bind: el patron de miembro persistente que usa la demo 086.
+		eng::scene::DrawPlanner<4u, 8u> planner {};
+		planner.bind(plan, target, port);
+		check(planner.pending() == 0u && planner.empty(), "DrawPlanner vacio tras bind");
 		check(planner.emit(layer) == 1u, "DrawPlanner encola la capa");
 		planner.flush();
 		check(planner.empty(), "DrawPlanner drena al plan sin bloquear");

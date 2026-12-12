@@ -233,12 +233,28 @@ class DrawPlanner : public eng::util::Noncopyable {
 	static_assert((N & (N - 1u)) == 0u, "DrawPlanner: N potencia de dos");
 
 public:
+	/// Planner vacío; ligar con `bind` antes de usar (útil para un miembro persistente).
+	DrawPlanner() noexcept = default;
+
 	/// Liga el plan del frame, la geometría de destino de los BOBs y el puerto de eventos.
 	/// No propietario: plan, target y puerto deben vivir más que el planner.
 	DrawPlanner(eng::graphics::FramePlan& plan, const eng::graphics::BobTarget& target,
 		    eng::os::MsgPort<PortN>& port, eng::ChipView<eng::BobTag> save = {},
-		    eng::u16 save_words_per_row = 0u, eng::u16 save_height = 0u) noexcept
-		: m_exec(plan, target, save, save_words_per_row, save_height) {
+		    eng::u16 save_words_per_row = 0u, eng::u16 save_height = 0u) noexcept {
+		bind(plan, target, port, save, save_words_per_row, save_height);
+	}
+
+	/// Liga/religa el plan, la geometría de destino y el puerto (tras reservar memoria).
+	/// \param plan  plan del frame (sumidero de los sprites).
+	/// \param target geometría Chip del destino de los BOBs.
+	/// \param port  puerto de completaciones `IntentDone`.
+	/// \param save  buffer de save-under (opcional; vacío = sin save-under).
+	/// \param save_words_per_row palabras por fila del buffer de save-under.
+	/// \param save_height filas del buffer de save-under.
+	void bind(eng::graphics::FramePlan& plan, const eng::graphics::BobTarget& target,
+		  eng::os::MsgPort<PortN>& port, eng::ChipView<eng::BobTag> save = {},
+		  eng::u16 save_words_per_row = 0u, eng::u16 save_height = 0u) noexcept {
+		m_exec.bind(plan, target, save, save_words_per_row, save_height);
 		m_queue.bind(m_exec);
 		m_queue.bind_done(eng::os::IntentDonePoster<PortN> {&port});
 	}

@@ -135,7 +135,7 @@ Un **solo** sumidero recibe las intenciones de todos los productores y las gobie
   emite **desde el drenaje**, no desde la ISR si el cuerpo no es trivial.
 - **Políticas, no subsistemas.** CPU-ventana-segura y Copper son **políticas** de la misma cola
   (`BlitQueue<N, Executor>`); cambiar de vía **no** cambia el vocabulario.
-- **Fachadas simétricas.** `scene::DrawPlanner<N, PortN>` une `DrawQueue`, `SpritePlanExecutor` (con `bind_draw_target` para `Rect`/`Line`) e `IntentDonePoster`; `audio::SoundPlanner` hace lo mismo con `SoundQueue`/`AudioPlan`. El juego declara con `declare`/`emit` sin bloquear y drena con `flush()`; las dos fachadas comparten el mismo mecanismo y completan con `Msg IntentDone`.
+- **Fachadas simétricas.** `scene::DrawPlanner<N, PortN>` une `DrawQueue`, `SpritePlanExecutor` (con `bind_draw_target` para `Rect`/`Line`) e `IntentDonePoster`; `audio::SoundPlanner` hace lo mismo con `SoundQueue`/`AudioPlan`. El juego declara con `declare`/`emit` sin bloquear y drena con `flush()`; las dos fachadas comparten el mismo mecanismo y completan con `Msg IntentDone`. `DrawPlanner` se puede construir vacío y ligar después con `bind(plan, target, port, save...)`, patrón del miembro persistente que conserva el rectángulo previo por objeto.
 - **Sin punteros a función ni `void*`** en el dominio: todo **tabla/plantilla** (CODING_STYLE).
 
 ## 7. Relación con lo que ya existe
