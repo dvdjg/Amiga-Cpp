@@ -18,7 +18,7 @@ eng::u16 g_cave_rows[16][4][kPlanes][kTile] {};
 eng::u16 g_terrain_rows[16][4][kPlanes][kTile] {};
 eng::u16 g_cells[kMapWidth * kMapHeight] {};
 eng::u16 g_bg_cells[kMapWidth * kMapHeight] {};
-eng::u16 g_actor_art[4][2][32] {};
+eng::u16 g_actor_art[5][2][32] {};
 
 /// Píxel de la cueva de fondo: muro de piedra con bloques, grietas, columnas,
 /// cristales y estalactitas. El color 0 es la grieta oscura; 6/7 son brillos.
@@ -232,12 +232,21 @@ eng::u8 actor_pixel(eng::u8 type, eng::u8 phase, eng::u8 x, eng::u8 y) {
 		    (x <= 4u || x >= 11u)) return 1u;
 		return 0u;
 	}
+	if (type == 4u) {
+		// Proyectil: rombo de 4 px con núcleo brillante (COLOR03).
+		const eng::u8 dx = static_cast<eng::u8>(x > 7u ? x - 8u : 8u - x);
+		const eng::u8 dy = static_cast<eng::u8>(y > 7u ? y - 8u : 8u - y);
+		const eng::u8 d = static_cast<eng::u8>(dx + dy);
+		if (d <= 2u) return 3u;
+		if (d <= 3u) return 2u;
+		return 0u;
+	}
 	return 0u;
 }
 
 /// Rellena la caché de arte de actores una vez en setup.
 void build_actor_art_cache() {
-	for (eng::u8 type = 0u; type < 4u; ++type) {
+	for (eng::u8 type = 0u; type < 5u; ++type) {
 		for (eng::u8 phase = 0u; phase < 2u; ++phase) {
 			for (eng::u8 y = 0u; y < 16u; ++y) {
 				eng::u16 dat = 0u;
@@ -285,7 +294,7 @@ eng::Span<const eng::u16> palette() {
 
 void write_actor_art(eng::Span<eng::u16> words, eng::u8 slot, eng::u8 type,
 		     eng::u8 phase) {
-	const eng::u16* src = g_actor_art[type & 3u][phase & 1u];
+	const eng::u16* src = g_actor_art[type <= 4u ? type : 0u][phase & 1u];
 	const eng::usize base = static_cast<eng::usize>(slot) * 32u;
 	for (eng::u8 i = 0u; i < 32u; ++i) {
 		words[base + i] = src[i];

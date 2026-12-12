@@ -55,8 +55,8 @@ void build();
 /// Copia la pose `phase` del tipo de actor `type` en el bloque DATA de un slot.
 /// \param words  bloque DATA de sprites (32 words por slot: DAT/DATB por línea).
 /// \param slot   slot del actor dentro del bloque.
-/// \param type   0 = jugador; 1..3 = enemigos.
-/// \param phase  0/1 (pose de animación).
+/// \param type   0 = jugador; 1..3 = enemigos; 4 = proyectil.
+/// \param phase  0/1 (pose de animación; el proyectil usa la 0).
 void write_actor_art(eng::Span<eng::u16> words, eng::u8 slot, eng::u8 type,
 		     eng::u8 phase);
 

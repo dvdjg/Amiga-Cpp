@@ -2,9 +2,9 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-10-25T14:48:38.016Z
+- Fecha: 2026-12-12T18:39:20.814Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
-- Frames: frame_000.png, frame_001.png, frame_002.png, frame_003.png, frame_004.png, frame_005.png (6)
+- Frames: frame_000.png, frame_001.png, frame_003.png, frame_004.png, frame_005.png (5)
 - Secuencia: `out/run/500_caverna/A500_release/sequence`
 
 ## Prompt (canónico, tools/analyze/vision-prompt.txt)
@@ -15,31 +15,32 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 
 ## Respuesta (cruda)
 
-**Análisis de las imágenes:**
+**Análisis de las imágenes en orden temporal:**
 
-Las tres imágenes muestran una escena de un videojuego de estilo pixel art, con un fondo de paredes de ladrillo oscuras y un suelo de tierra marrón. El jugador, un personaje naranja, está en el centro de la pantalla. Hay varios enemigos: dos pequeños enemigos verdes y uno rojo más grande, todos flotando. También hay dos triángulos rojos en la parte superior izquierda y una estructura vertical de bloques azules y blancos en la parte superior derecha.
+**Imagen 1:**
+- **Elementos gráficos:**
+  - **Jugador:** Un personaje naranja, de forma rectangular con un cuadrado blanco en la cabeza, está en el centro de la pantalla.
+  - **Enemigos:** Dos enemigos rojos (parecidos a pájaros o insectos) y dos enemigos rosados (parecidos a cangrejos) flotan en el aire. También hay dos enemigos blancos con rostros rojos.
+  - **Obstáculos:** Dos triángulos rojos, dos plantas verdes y un triángulo marrón en la parte superior derecha.
+  - **Elementos fijos:** Una pared vertical con un patrón de líneas blancas y azules a la izquierda. Una franja de tierra marrón en la parte inferior. El fondo es un patrón de cuadrícula oscura.
+- **Movimiento:** El jugador está inmóvil. Los enemigos se mueven horizontalmente hacia la izquierda.
+- **Estado del fondo:** El fondo es uniforme y no muestra artefactos ni restos de posiciones anteriores.
 
-**Cambios entre imágenes:**
+**Imagen 2:**
+- **Cambios respecto a la imagen 1:**
+  - **Enemigos:** Los dos enemigos rojos han avanzado hacia la izquierda. Los dos enemigos rosados también se han movido hacia la izquierda. Los dos enemigos blancos han desaparecido.
+  - **Obstáculos:** Los dos triángulos rojos han avanzado hacia la izquierda. Las plantas verdes y el triángulo marrón también se han movido hacia la izquierda.
+- **Estado del fondo:** El fondo es uniforme y no muestra artefactos ni restos de posiciones anteriores.
 
-- **Imagen 1:** En la parte superior izquierda, hay un triángulo rojo y un triángulo naranja.
-- **Imagen 2:** El triángulo naranja ha desaparecido. Ahora hay dos triángulos rojos, uno a la izquierda del otro.
-- **Imagen 3:** Los dos triángulos rojos están en la misma posición que en la imagen 2.
+**Imagen 3:**
+- **Cambios respecto a la imagen 2:**
+  - **Enemigos:** Los dos enemigos rojos han avanzado hacia la izquierda. El enemigo rosa ha avanzado hacia la izquierda. Los enemigos blancos no están presentes.
+  - **Obstáculos:** Los triángulos rojos han avanzado hacia la izquierda. Las plantas verdes y el triángulo marrón también se han movido hacia la izquierda.
+- **Estado del fondo:** El fondo es uniforme y no muestra artefactos ni restos de posiciones anteriores.
 
-**Elementos observables:**
-
-- **Personaje principal:** Un personaje naranja, con forma de figura humana, está en el centro de la pantalla. No se mueve entre las imágenes.
-- **Enemigos:** Dos enemigos verdes y uno rojo flotan en el aire. No se mueven entre las imágenes.
-- **Triángulos:** En la imagen 1, hay un triángulo rojo y un triángulo naranja. En la imagen 2, el triángulo naranja desaparece y aparecen dos triángulos rojos. En la imagen 3, los dos triángulos rojos permanecen.
-- **Estructura vertical:** Una columna de bloques azules y blancos está en la parte superior derecha. No cambia entre las imágenes.
-- **Fondo:** Las paredes de ladrillo y el suelo de tierra permanecen sin cambios.
-
-**Observaciones adicionales:**
-
-- No hay artefactos visibles como bandas, halos o píxeles cortados.
-- Los contornos de los objetos son limpios y no hay restos de su posición anterior.
-- El fondo inmediatamente alrededor de los objetos permanece igual, sin cambios de color o textura.
-- El texto en la parte superior de la pantalla muestra "CAVERNA DEMO 500 v1.0.350 | F220 44.5FPS", que cambia ligeramente entre las imágenes (F220 en la primera, F278 en la segunda, F338 en la tercera), lo que sugiere que el juego está en ejecución y el contador de frames está aumentando.
-
-**Conclusión:**
-
-Las imágenes muestran una escena de un videojuego con un personaje principal y varios enemigos. El único cambio observable entre las imágenes es la aparición de dos triángulos rojos en lugar de un triángulo rojo y un triángulo naranja. No hay elementos defectuosos o incoherentes visibles.
+**Observaciones:**
+- **Contorno de los objetos:** Los contornos de los personajes y enemigos son limpios, sin bandas ni halos rectangulares. No hay píxeles cortados o colgando en los bordes.
+- **Fondo alrededor de los objetos:** El fondo es uniforme y no se ve afectado por los objetos, no hay rectángulos de color uniforme tapando el fondo.
+- **Elementos extraños o defectuosos:** No se observan artefactos, recortes, elementos superpuestos o incompletos. La animación de los enemigos es coherente y su movimiento es horizontal.
+- **Posiciones raras:** Las posiciones de los enemigos y obstáculos son coherentes con su movimiento hacia la izquierda. No hay posiciones raras o incoherentes.
+- **Propósito del programa:** No se puede adivinar el propósito del programa, solo se observa que es un juego de plataformas o de acción con enemigos que se mueven horizontalmente.

@@ -1,8 +1,8 @@
 # 500 Caverna (vertical slice 2D, V0/V1/V2/V3 parciales)
 
-Primer consumidor de la fachada de juego para la slice «Caverna»: mapa de tiles fijo de **256×20** celdas, cámara horizontal, jugador con salto/gravedad, **ocho enemigos** repartidos por el nivel y HUD de host. El juego usa `App`/`Screen`/`input`/scroll y no ve `FramePlan`, planos, Copper ni memoria.
+Primer consumidor de la fachada de juego para la slice «Caverna»: mapa de tiles fijo de **256×20** celdas, cámara horizontal, jugador con salto/gravedad y **proyectiles dinámicos**, **ocho enemigos** repartidos por el nivel y HUD de host. El juego usa `App`/`Screen`/`input`/scroll y no ve `FramePlan`, planos, Copper ni memoria.
 
-Estado actual: **esqueleto jugable V0/V1/V2/V3**. El fondo es un `FixedTileLayerMap<256>` con scroll XLimited y **DPF 3+3** (320×208); el jugador y los ocho enemigos son actores de `SpriteDirector` (nueve actores). El arte procedural (cueva, terreno y cuatro tipos de actor con dos poses) vive en `src/caverna_art.cpp`; `main.cpp` solo contiene la lógica de juego. El jugador colisiona con el tilemap y salta; los enemigos patrullan y animan. El HUD muestra `CAVERNA DEMO 500`. No hay audio ni pitidos. Siguen pendientes las plataformas de tilemap más ricas, el manifiesto de assets, la reacción completa de enemigos y la prueba automática de latencia.
+Estado actual: **esqueleto jugable V0/V1/V2/V3**. El fondo es un `FixedTileLayerMap<256>` con scroll XLimited y **DPF 3+3** (320×208); el jugador y los ocho enemigos son actores de `SpriteDirector` (nueve actores persistentes) y el fuego crea hasta **seis proyectiles** en runtime. El arte procedural (cueva, terreno, cuatro tipos de actor y proyectil) vive en `src/caverna_art.cpp`; `main.cpp` solo contiene la lógica de juego. La instancia del juego vive en **BSS** (escena + director + buffers son grandes; en la pila de `main` podían corromper los locales de `init`). El jugador colisiona con el tilemap y salta; los enemigos patrullan y animan. El HUD muestra `CAVERNA DEMO 500`. No hay audio ni pitidos. Siguen pendientes las plataformas de tilemap más ricas, el manifiesto de assets, la reacción completa de enemigos, la colisión de proyectiles y la prueba automática de latencia.
 
 ## Pasada de sprites
 
@@ -12,8 +12,9 @@ El anillo del corcóscru usa `viewport_h + 2·tile` (240 px) para el staging del
 
 ## Controles
 
-- **Ratón**: el movimiento horizontal desplaza al jugador y la cámara; el botón izquierdo salta. Se procesa por mensajes `MouseMove`/`MouseButton` del mini-OS (`eng::os`), no por sondeo directo de `JOY0DAT`.
-- **Joystick**: conectar en el **puerto 2**; izquierda/derecha mueven al jugador; arriba o el botón de fuego saltan. Los mensajes `Joystick` también llegan por `eng::os`.
+- **Ratón**: el movimiento horizontal desplaza al jugador y la cámara; el botón izquierdo salta y **dispara un proyectil**. Se procesa por mensajes `MouseMove`/`MouseButton` del mini-OS (`eng::os`), no por sondeo directo de `JOY0DAT`.
+- **Joystick**: conectar en el **puerto 2**; izquierda/derecha mueven al jugador; arriba salta; el botón de fuego salta y **dispara**. Los mensajes `Joystick` también llegan por `eng::os`.
+- Los proyectiles son un alta/baja **dinámica** en el director durante `update`: `SpriteDirectorPass::request_emit` obliga a recomponer y el compositor reemite la estructura cuando cambia. Medido con fuego mantenido: **49,59 fps** (143 037 ciclos/frame, 1,008 campos, `stable=true`).
 - La velocidad horizontal es 2 px/frame; con la tabla de parcheo por placement, nueve actores y DPF 3+3 el frame cabe a 50 fps.
 - El programa no reproduce audio.
 

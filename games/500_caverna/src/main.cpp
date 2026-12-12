@@ -79,6 +79,10 @@ bool box_hits_solid(eng::s32 x, eng::s32 y) {
 }
 
 constexpr eng::u8 kActorCount = 9u; // jugador + ocho enemigos
+constexpr eng::u8 kMaxBullets = 6u;
+constexpr eng::u8 kBulletSpriteSlot = kActorCount; // slot de arte del proyectil
+constexpr eng::s16 kBulletSpeed = 4;
+constexpr eng::u16 kBulletLife = 40u;
 
 struct CavernaGame {
 	playfield::XlimitedScene<kScroll, MapView, Profile> scene {};
@@ -94,15 +98,16 @@ struct CavernaGame {
 	eng::s16 player_vy = 0;
 	bool on_ground = true;
 	bool jump_prev = false;
+	bool fire_prev = false;
 	static constexpr eng::u8 kEnemyCount = 8u;
 	eng::s16 enemy_x[kEnemyCount] {40, 88, 184, 232, 280, 336, 392, 440};
 	eng::s16 enemy_y[kEnemyCount] {96, 72, 112, 80, 64, 120, 88, 104};
 	eng::s16 enemy_base_y[kEnemyCount] {96, 72, 112, 80, 64, 120, 88, 104};
 	eng::s8 enemy_dx[kEnemyCount] {2, -1, 2, -2, 1, -1, 2, -1};
-	static constexpr eng::u8 kSpriteCount = kActorCount;
+	static constexpr eng::u8 kSpriteCount = static_cast<eng::u8>(kActorCount + 1u);
 	static constexpr eng::u16 kSpriteBytes = 64u;
-	using Director = eng::scene::SpriteDirector<static_cast<eng::u16>(kActorCount),
-					    static_cast<eng::u16>(kActorCount), 1u, 1u, 16u, 4u>;
+	using Director = eng::scene::SpriteDirector<static_cast<eng::u16>(kActorCount + kMaxBullets),
+					    static_cast<eng::u16>(kSpriteCount), 1u, 1u, 32u, 4u>;
 	Director m_dir {};
 	// Pasada de sprites que conduce el `App` antes del scroll: emite/refresca los actores
 	// y entrega placements + plan de BOB a la escena. No es una capa visual: el director
@@ -110,7 +115,18 @@ struct CavernaGame {
 	using SpritePass = eng::scene::SpriteDirectorPass<Director, decltype(scene),
 							   eng::amiga::AmigaBackend>;
 	SpritePass m_sprite_pass {m_dir, scene};
-	eng::scene::SpriteId m_actor_ids[kSpriteCount] {};
+	eng::scene::SpriteId m_actor_ids[kActorCount] {};
+	eng::scene::VisualId m_visuals[kSpriteCount] {};
+	eng::scene::VisualId m_bullet_visual {};
+	/// Un proyectil activo: handle del director, posición de mundo y vida en frames.
+	struct Bullet {
+		eng::scene::SpriteId id {};
+		eng::s16 wx = 0;
+		eng::s16 y = 0;
+		eng::u16 life = 0;
+	};
+	Bullet m_bullets[kMaxBullets] {};
+	eng::u8 m_next_bullet = 0u;
 	eng::Span<eng::u16> m_sprite_words {};
 	eng::s16 m_player_sx = -1;
 	eng::s16 m_player_sy = -1;
@@ -139,10 +155,12 @@ struct CavernaGame {
 		auto words = scene.sprites().sprite_words();
 		m_sprite_words = eng::Span<eng::u16> {words.data(), words.size()};
 		m_sprite_words.fill(0u);
-		caverna_art::write_actor_art(m_sprite_words, 0u, 0u, 0u);
-		for (eng::u8 i = 0u; i < kEnemyCount; ++i) {
-			caverna_art::write_actor_art(m_sprite_words, static_cast<eng::u8>(i + 1u),
-						     static_cast<eng::u8>((i % 3u) + 1u), 0u);
+		// Slot 0: jugador; 1..8: los tres tipos de enemigo; 9: proyectil.
+		for (eng::u8 slot = 0u; slot < kSpriteCount; ++slot) {
+			const eng::u8 type = (slot == 0u)
+				? 0u
+				: ((slot < kActorCount) ? static_cast<eng::u8>(((slot - 1u) % 3u) + 1u) : 4u);
+			caverna_art::write_actor_art(m_sprite_words, slot, type, 0u);
 		}
 		for (eng::u8 slot = 0u; slot < kSpriteCount; ++slot) {
 			eng::graphics::Visual visual {};
@@ -151,9 +169,12 @@ struct CavernaGame {
 			visual.w = 16u;
 			visual.h = 16u;
 			visual.bitplanes = 2u;
-			const eng::scene::VisualId visual_id = m_dir.add_visual(visual);
+			m_visuals[slot] = m_dir.add_visual(visual);
+		}
+		m_bullet_visual = m_visuals[kBulletSpriteSlot];
+		for (eng::u8 slot = 0u; slot < kActorCount; ++slot) {
 			eng::scene::SpriteDesc desc {};
-			desc.content = eng::scene::SpriteVisualRef::simple(visual_id);
+			desc.content = eng::scene::SpriteVisualRef::simple(m_visuals[slot]);
 			desc.hint.policy = eng::scene::SpritePolicy::Sprite;
 			// Canales HW 0..7 con preferencia estable; el noveno actor (slot 8) no
 			// reserva canal: entra por multiplexado vertical o degrada a BOB.
@@ -233,6 +254,51 @@ struct CavernaGame {
 				player_wx = old_wx;
 			}
 		}
+	}
+
+	/// Dispara un proyectil: alta **dinámica** en el director durante `update`. La pasada
+	/// de sprites pide una emisión completa para que el canal nuevo se publique en la
+	/// copperlist (no basta el refresh de posiciones).
+	void spawn_bullet() {
+		Bullet& b = m_bullets[m_next_bullet];
+		if (++m_next_bullet >= kMaxBullets) m_next_bullet = 0u;
+		if (b.id.valid()) {
+			(void)m_dir.remove(b.id);
+			b.id = {};
+		}
+		if (!m_bullet_visual.valid()) return;
+		eng::scene::SpriteDesc desc {};
+		desc.content = eng::scene::SpriteVisualRef::simple(m_bullet_visual);
+		desc.hint.policy = eng::scene::SpritePolicy::Sprite;
+		desc.x = static_cast<eng::s16>(player_screen_x() + 8);
+		desc.y = static_cast<eng::s16>(player_y + 4);
+		b.id = m_dir.add(desc);
+		b.wx = static_cast<eng::s16>(player_wx + 8);
+		b.y = static_cast<eng::s16>(player_y + 4);
+		b.life = kBulletLife;
+		m_sprite_pass.request_emit();
+	}
+
+	/// Avanza los proyectiles en mundo, recicla los que salen o caducan y refresca su
+	/// posición de pantalla con la cámara de este frame.
+	void update_bullets() {
+		bool changed = false;
+		for (eng::u8 i = 0u; i < kMaxBullets; ++i) {
+			Bullet& b = m_bullets[i];
+			if (!b.id.valid()) continue;
+			b.wx = static_cast<eng::s16>(b.wx + kBulletSpeed);
+			if (b.life > 0u) --b.life;
+			const bool out = b.life == 0u ||
+				b.wx > static_cast<eng::s16>(kMapWidth * kTile - 8u);
+			if (out) {
+				(void)m_dir.remove(b.id);
+				b.id = {};
+				changed = true;
+				continue;
+			}
+			(void)m_dir.set_position(b.id, static_cast<eng::s16>(b.wx - cam_x), b.y);
+		}
+		if (changed) m_sprite_pass.request_emit();
 	}
 
 	/// Inicializa el arte, la escena y los actores, y registra la capa en el `App`.
@@ -331,11 +397,14 @@ struct CavernaGame {
 		const eng::s16 dx =
 			static_cast<eng::s16>((joy_right ? 2 : 0) - (joy_left ? 2 : 0) + mouse_dx);
 		const bool jump_down = (joy_fire != 0u) || ((mouse_buttons & 1u) != 0u) || joy_up;
+		const bool fire_down = (joy_fire != 0u) || ((mouse_buttons & 1u) != 0u);
 		if (jump_down && !jump_prev && on_ground) {
 			player_vy = kJump;
 			on_ground = false;
 		}
+		if (fire_down && !fire_prev) spawn_bullet();
 		jump_prev = jump_down;
+		fire_prev = fire_down;
 
 		const eng::s16 old_wx = player_wx;
 		if (dx != 0) {
@@ -379,6 +448,7 @@ struct CavernaGame {
 
 		resolve_enemy_hits(old_wx);
 		follow_camera();
+		update_bullets();
 		place_player();
 		update_enemies(app.frame());
 		animate_enemies(app.frame());
@@ -397,6 +467,10 @@ struct CavernaGame {
 	eng::debug::HostHud m_host_hud {};
 };
 
+/// Instancia única del juego en BSS: escena, director y buffers son grandes; en la pila de
+/// `main` podían corromper los locales de `init` (el plan se leía como `Bands`).
+CavernaGame g_game {};
+
 } // namespace
 
 int main() {
@@ -404,6 +478,5 @@ int main() {
 	display.width = kWidth;
 	display.height = kHeight;
 	display.color_depth = 1u;
-	CavernaGame game {};
-	return eng::amiga::run_demo(game, display, eng::amiga::VblankWait::Polling);
+	return eng::amiga::run_demo(g_game, display, eng::amiga::VblankWait::Polling);
 }
