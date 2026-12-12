@@ -15,9 +15,9 @@
 // AUD0). FIRE dispara un "beep" con cooldown. Evidencia: `mark_ready` guarda
 // DMACONR cuando el DMA de audio y música está activo.
 
-#include <eng/audio/game_audio.hpp>
-#include <eng/core/types/span.hpp>
-#include <eng/api/api.hpp>
+#include <eng/api/audio.hpp>
+#include <eng/api/debug.hpp>
+#include <eng/api/game.hpp>
 #include <eng/graphics/copper/scheduler.hpp>
 #include <eng/platform/amiga/backend.hpp>
 #include <eng/platform/amiga/input_poll.hpp>

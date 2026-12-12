@@ -35,13 +35,10 @@
 //   EXTRA_DEFINES="-DK_086_BOBS=8 -DK_086_STATIC_COPPER=0" bash ./tools/build/build-demo.sh demos/techniques/amiga/blitter/086_bob_objects --debug
 //   bash ./tools/run/run-demo.sh demos/techniques/amiga/blitter/086_bob_objects
 
-#include <eng/api/api.hpp>          // fachada: escena, actores, dibujo, paleta, run_status
+#include <eng/api/debug.hpp>        // run-status, FPS y contadores de depuración
 #include <eng/api/game.hpp>         // App/Screen + servicios (Blitter/copper)
 #include <eng/core/math/sinetable.hpp>
 #include <eng/core/util/color.hpp>
-#include <eng/debug/hud.hpp>        // HudFpsWindow (fps10 por contador)
-#include <eng/debug/peripheral.hpp> // contadores (telemetria de memoria)
-#include <eng/debug/prof.hpp>
 #include <eng/graphics/copper/plan.hpp>
 #include <eng/graphics/intent_queue.hpp>
 #include <eng/os/intent_done.hpp>

@@ -13,3 +13,19 @@ Las fachadas directas `scene/sprite_scene.hpp` (`SpriteScene`) y `scene/composit
 Estado y decisiones de consolidación: `docs/engine/architecture/ENGINE_STRUCTURE_REVIEW.md`.
 
 El camino 2D de alto nivel basado en intenciones se documenta en [INTENTION_API_TUTORIAL.md](../../../docs/guides/INTENTION_API_TUTORIAL.md): SpriteDirector (actores/intenciones), SpriteBank (slots y DATA) y el compositor/parcheo interno. Las cabeceras tecnicas siguen disponibles para control avanzado.
+
+## Fachadas temáticas
+
+`api.hpp` es el paraguas de compatibilidad. Para reducir dependencias, incluye solo la fachada que use el contrato de tu juego:
+
+| Cabecera | Contenido |
+|---|---|
+| [`core.hpp`](core.hpp) | Tipos, memoria, `expected`, secuencias y presupuesto de recursos. |
+| [`game.hpp`](game.hpp) | `App`, contrato de juego, `Screen` y arranque del display. |
+| [`render.hpp`](render.hpp) | Pantalla, framebuffer, `FramePlan`, composición, paleta y efectos. |
+| [`world.hpp`](world.hpp) | `DpfWorld`, escena, scroll, tiles, actores, sprites y mundo. |
+| [`audio.hpp`](audio.hpp) | `Assets` de audio, `GameAudio` y `SoundPlanner` (Amiga-only por el reproductor de módulos). |
+| [`ui.hpp`](ui.hpp) | HUD y GUI. |
+| [`debug.hpp`](debug.hpp) | Run-status, HUD de host, contadores y profiling. |
+
+La fachada de audio no se incluye desde `api.hpp` porque `api/assets.hpp` arrastra el reproductor de módulos con asm de Amiga; un juego que use audio la incluye explícitamente. El backend se sigue instanciando en `main()` y se pasa a `App`.

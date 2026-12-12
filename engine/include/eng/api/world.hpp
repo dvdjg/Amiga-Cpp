@@ -1,0 +1,29 @@
+#pragma once
+
+/// \file world.hpp
+/// **Fachada de mundo y escena**: vocabulario de escena/scroll/tiles, `DpfWorld`, capas,
+/// actores, sprites y los motores de mundo. `api.hpp` la reúne con el resto de fachadas.
+///
+/// No define tipos nuevos: reexporta las fuentes canónicas. El backend se sigue instanciando
+/// en `main()`; esta fachada no lo incluye.
+
+#include <eng/api/scene.hpp>
+#include <eng/api/scroll.hpp>
+#include <eng/api/tiled.hpp>
+#include <eng/api/world_render.hpp>
+#include <eng/field/level_presenter.hpp>
+#include <eng/level.hpp>
+#include <eng/map/shadow_layer.hpp>
+#include <eng/map/static_object_layer.hpp>
+#include <eng/scene/actor.hpp>
+#include <eng/scene/dpf_world.hpp>
+#include <eng/scene/entity_pool.hpp>
+#include <eng/scene/formation.hpp>
+#include <eng/scene/layer.hpp>
+#include <eng/scene/mechanisms.hpp>
+#include <eng/scene/sprite_bank.hpp>
+#include <eng/scene/sprite_director.hpp>
+#include <eng/scene/sprite_pass.hpp>
+#include <eng/scene/trajectory.hpp>
+#include <eng/scene/virtual_scene.hpp>
+#include <eng/scene/world.hpp>

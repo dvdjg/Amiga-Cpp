@@ -10,7 +10,7 @@
 //   bash ./tools/build/build-demo.sh demos/features/ui/amiga/302_hud_band --debug
 //   bash ./tools/run/run-demo.sh demos/features/ui/amiga/302_hud_band --keep-running
 
-#include <eng/api/api.hpp> // incluye eng::hud (fachada estable desde H1)
+#include <eng/api/api.hpp> // fachada amplia: HUD + escena + display en esta demo
 #include <eng/debug/peripheral.hpp> // self-check del framebuffer (telemetria)
 #include <eng/core/math/minifloat.hpp>        // escalar de las texturas/mascaras procedurales
 #include <eng/core/math/sinetable.hpp>        // trayectoria en curva (lissajous)

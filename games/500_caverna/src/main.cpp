@@ -12,12 +12,12 @@
 // debe poder copiar a su propio juego. La entrada llega por mensajes del mini-OS;
 // el bucle no sondea registros.
 
-#include <eng/api/api.hpp>
-#include <eng/debug/host_hud.hpp>
+#include <eng/api/debug.hpp>
+#include <eng/api/game.hpp>
+#include <eng/api/world.hpp>
 #include <eng/os/os.hpp>
 #include <eng/platform/amiga/entry.hpp>
 #include <eng/platform/amiga/input_poll.hpp>
-#include <eng/scene/plan.hpp>
 
 #include "caverna_art.hpp"
 
