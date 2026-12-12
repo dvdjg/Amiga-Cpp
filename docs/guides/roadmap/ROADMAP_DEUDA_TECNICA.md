@@ -665,3 +665,11 @@ Referencias: `docs/debugging/investigaciones/consultas/consulta-224-intena-vertb
 
 **Nota:** los assets Tiled viven en `out/` y no se versionan; un `out/` limpio requiere repetir el pipeline documentado en cada README (202 ya lo automatiza en su prebuild). No es deuda de compilación del engine.
 
+## DT-051 - 206/208 no abren los bundles Tiled regenerados y 213 no llega a 50 fps - ABIERTA
+
+**Síntoma:** la flota compila 170/170, pero al validar en target con `measure-fps A500_release`: 206 termina en `detail=0x20605` (`Fail::MapAsset`), 208 no resuelve `g_eng_run_status` en release y 213 mide **36,89 fps** (192 283 ciclos/frame, `stable=true`). 209 mide **49,92 fps** y 142 102 ciclos.
+
+**Evidencia:** `measure-fps` del 2026-12-12; los assets de 206/208/209/213 se regeneraron con `tools/tiled/prepare-beginning-fields-assets.sh`. El fallo de 206 es de apertura/validación del bundle, no de compilación; 208 requiere revisar la resolución de símbolos del runner en release; 213 queda por debajo del presupuesto de 50 fps y su `VALIDATION.md` ya declaraba la medición como pendiente.
+
+**Plan:** instrumentar `LevelPresenter::open`/`Level::open` con el `LevelError` real en 206 y 208; comprobar si el bundle v3 actual exige arenas de objetos o un plan de cocción distinto; para 213, perfilar la reemisión de la copperlist/streaming y decidir si el objetivo es 50 fps o un presupuesto documentado. Gate de cierre: 206/208 READY y 213 con presupuesto explícito y secuencia visual validada.
+
