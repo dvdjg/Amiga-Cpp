@@ -1,4 +1,6 @@
 # Roadmap de la fachada de juego (API de juego limpio)
+> **Alcance vigente (2026-12-13): A500/OCS.** A1200/AGA no forma parte del cierre activo; se retomará cuando el API y el engine A500 estén maduros. Los perfiles AGA se mantienen documentados como referencia, no como objetivo de la fase.
+
 
 Estado: **en curso**. §1 (arranque cero-config) y §3 (ocultar composición/escena) **hechos para la
 213** vía `App::start()` + `GameDisplay` declarativo (la 213 ya no escribe `configure_memory`,
@@ -107,7 +109,7 @@ composición) puede ser lento; lo resoluble en compilación se resuelve con C++2
   declara como `GameDisplay::intents` (etapa `composition::intents`), sin que el juego vea la
   copperlist. ⏳ el `GameDisplay` cubre un display planar base; multi-capa (DPF), tilemaps y el
   reparto de recursos siguen en el planner pendiente (§7).
-- **Perfil de display**: `GameDisplay::limits` declara el **perfil de hardware** que valida `App::start` (OCS/A500 por defecto; `aga_a1200` opt-in y pendiente de validar en el runner A1200).
+- **Perfil de display**: `GameDisplay::limits` declara el **perfil de hardware** que valida `App::start` (OCS/A500 por defecto; `aga_a1200` queda aplazado fuera del cierre A500).
 
 ## 4. Assets tipados con formato resuelto
 

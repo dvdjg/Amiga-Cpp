@@ -1,4 +1,6 @@
 # Análisis de cierre del API de juego 2D (A500/A1200)
+> **Alcance vigente (2026-12-13): solo A500/OCS.** El cierre activo del API y del engine se hace contra A500; A1200/AGA queda **aplazado** hasta que el API y el engine estén maduros. B5 y J5 se conservan como referencia futura, no como gate ni deuda de la fase actual.
+
 
 Este documento es una **síntesis de análisis**, no una segunda fuente de estado: el estado canónico de cada frente sigue en su roadmap (tabla de fuentes abajo). Su objetivo es responder a una pregunta concreta: **qué falta para que el API permita cerrar juegos 2D robustos en A500 y A1200, con buen uso de los recursos de hardware y rendimiento máximo en animación y sonido**, y en qué orden atacarlo.
 

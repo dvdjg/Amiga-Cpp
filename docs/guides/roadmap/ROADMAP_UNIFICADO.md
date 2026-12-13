@@ -34,7 +34,7 @@ Fecha: 2026-09. Este fichero **reúne** los roadmaps/disposiciones dispersos y f
 | `docs/guides/roadmap/ROADMAP_MEMORY_OWNERSHIP.md` | **pausado** | Correcciones de ownership existentes respaldadas por tests; deuda MEM residual se atiende solo con un consumidor y fallo concreto, sin infraestructura preventiva adicional. |
 | `docs/guides/roadmap/ROADMAP_COMPILATION.md` | **vigente** | Compilación y cabeceras: caché de objetos del engine por configuración, fachada granular, `.cpp` para código concreto/frío y gates de dependencias; criterio de plantilla vs implementación. |
 | `docs/guides/roadmap/ROADMAP_BLITTER_COPPER.md` | **pausado** | Batch Copper `PaletteLine` implementado; HOST-070 compara stream y slots con referencia individual (WAITs repetidos colapsados). Falta perfil A/B en target; al reactivar, medir 086 y luego perfilar cookie-cut/clear BOB frente a `OrBlobBatch`. |
-| `docs/guides/roadmap/analisis-cierre-api-juego.md` | **vigente (síntesis)** | Cierre del API de juego 2D A500/A1200: bloqueos B1–B5 (actores dinámicos, assets, audio, presupuesto exigible, AGA), plan J0–J6 con gates y criterio de «API cerrado»; subordinado a los roadmaps de cada dominio. |
+| `docs/guides/roadmap/analisis-cierre-api-juego.md` | **vigente (síntesis)** | Cierre del API de juego 2D A500/OCS (A1200/AGA aplazado): bloqueos B1–B5 (actores dinámicos, assets, audio, presupuesto exigible, AGA), plan J0–J6 con gates y criterio de «API cerrado»; subordinado a los roadmaps de cada dominio. |
 
 ## Objetivo: API por **intenciones** (estado y qué falta)
 
