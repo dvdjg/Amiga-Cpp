@@ -62,7 +62,7 @@ El manifiesto generado (`tools/assets/gen-manifest.mjs`) resuelve bitmap, sprite
 - **Tilemap como asset de fachada**: `Level` abre un `MapBundle` y funciona, pero `app.assets().tilemap("n")` sigue siendo objetivo de [ROADMAP_GAME_API.md](ROADMAP_GAME_API.md) §7.
 - **Carga tipada**: `app.load<T>` con decodificación (`Sprite`, `Music`, `Tilemap`, `Sample`) sigue siendo objetivo; existe `res::load<Tag>` y carga asíncrona, pero no el tipo de dominio resuelto.
 
-Impacto: el contrato «tu primer juego en 30 líneas» no se puede escribir todavía sin `INCBIN`, `Block<Tag>` o cableado manual de audio.
+Progreso 2026-12-13: Caverna registra tilemaps `kind:"tilemap"` y paleta desde manifiesto, usa `app.load<TilemapView>` y alimenta XLimited con el banco del asset; `app.play_sfx(name)` resuelve muestras por nombre. Falta llevar el mismo camino a todos los consumidores.
 
 Cierre exigible: manifiesto con `sample` y `tilemap`, `Assets::sfx/tilemap`, `SampleBank` registrado desde manifiesto, y la Caverna usando **solo** assets de manifiesto (mapa, sprites, música y SFX) sin `INCBIN` en el juego.
 

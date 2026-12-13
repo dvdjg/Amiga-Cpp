@@ -72,6 +72,7 @@ function listSources(dir) {
 				if (e.name === 'out' || e.name === 'vision' || e.name === 'data') continue;
 				walk(p);
 			} else if (/\.(cpp|hpp|h)$/.test(e.name)) {
+				if (e.name === 'assets.manifest.hpp') continue; // generado: INCBIN/soporte del pipeline
 				out.push(p);
 			}
 		}
