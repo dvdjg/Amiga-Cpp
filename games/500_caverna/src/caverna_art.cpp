@@ -18,6 +18,8 @@ eng::u16 g_cave_rows[16][4][kPlanes][kTile] {};
 eng::u16 g_terrain_rows[16][4][kPlanes][kTile] {};
 eng::u16 g_cells[kMapWidth * kMapHeight] {};
 eng::u16 g_bg_cells[kMapWidth * kMapHeight] {};
+eng::u16 g_cave_bank[kTilesetCount * kBankStrideWords] {};
+eng::u16 g_terrain_bank[kTilesetCount * kBankStrideWords] {};
 eng::u16 g_actor_art[5][2][32] {};
 
 /// Píxel de la cueva de fondo: muro de piedra con bloques, grietas, columnas,
@@ -169,6 +171,11 @@ void build_tile_rows() {
 					}
 					g_cave_rows[glyph][variant][plane][row] = cave;
 					g_terrain_rows[glyph][variant][plane][row] = terrain;
+					const eng::u32 tile_index = static_cast<eng::u32>((variant << 4u) | glyph);
+					const eng::u32 word = tile_index * kBankStrideWords +
+						static_cast<eng::u32>(row) * kPlanes + plane;
+					g_cave_bank[word] = cave;
+					g_terrain_bank[word] = terrain;
 				}
 			}
 		}
@@ -286,6 +293,14 @@ eng::Span<const eng::u16> map_cells() {
 
 eng::Span<const eng::u16> background_cells() {
 	return eng::Span<const eng::u16> {g_bg_cells, kMapWidth * kMapHeight};
+}
+
+eng::Span<const eng::u16> tile_bank() {
+	return eng::Span<const eng::u16> {g_cave_bank, kTilesetCount * kBankStrideWords};
+}
+
+eng::Span<const eng::u16> terrain_tile_bank() {
+	return eng::Span<const eng::u16> {g_terrain_bank, kTilesetCount * kBankStrideWords};
 }
 
 eng::Span<const eng::u16> palette() {

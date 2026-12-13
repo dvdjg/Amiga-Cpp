@@ -14,6 +14,14 @@ Ventana de 20 s; `measure-fps`. La fila en movimiento se midió con **entrada re
 
 El mapa es `FixedTileLayerMap<256>` y la cámara se conduce por la fachada. El display es **DPF 3+3** de 320×208; la fachada `DpfWorld` posee el fondo con scroll, la capa FG y el director de actores (jugador + ocho enemigos). El anillo usa `display_height=240` (`viewport_h + 2·tile`) para el staging del walk horizontal.
 
+## Actualización A500 (2026-12-13)
+
+```text
+500_caverna/A500_release (fuego normal)  | emulado=49,53 fps | 143221 ciclos/frame | 1,009 campos/frame | stable=true
+500_caverna/A500_caverna_stress1_release  | emulado=30,69 fps | 231109 ciclos/frame | 1,629 campos/frame | stable=true
+```
+
+`game_assets()` registra `caverna_bg`/`caverna_fg` como tilemaps (banco + ids + paleta copiados a Chip); el `DpfWorld` usa los ids y la paleta del asset. La captura de stress muestra jugador, enemigos y proyectiles sin artefactos de composición. La colisión proyectil-enemigo retira ambos actores y el enemigo reaparece por `add_actor`; `CAVERNA_STRESS=1` automatiza el disparo y acorta el respawn. El stress no pretende 50 fps: es una prueba de ciclo de vida. Solo A500/OCS; A1200/AGA queda fuera del alcance activo.
 ## Alcance verificado
 
 - build y ejecución en WinUAE/A500;
