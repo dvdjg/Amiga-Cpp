@@ -1,4 +1,4 @@
-# Análisis de cierre del API de juego 2D (A500/A1200)
+# Análisis de cierre del API de juego 2D (A500; A1200/AGA aplazado)
 > **Alcance vigente (2026-12-13): solo A500/OCS.** El cierre activo del API y del engine se hace contra A500; A1200/AGA queda **aplazado** hasta que el API y el engine estén maduros. B5 y J5 se conservan como referencia futura, no como gate ni deuda de la fase actual.
 
 
@@ -27,9 +27,9 @@ No está todavía **cerrado ni es robusto para cualquier juego**. Faltan tres bl
 2. **Assets de juego completos**: el manifiesto cubre bitmap, sprite y música, pero no hay tipo `sfx`/muestra, ni `tilemap` como asset de fachada, ni decodificación tipada `app.load<T>`.
 3. **Sonido de juego cerrado**: el bug de one-shot del mixer (074), el coste medido del mixer en emulador, el ritmo de IRQ del streaming y el cuelgue de OctaMED siguen abiertos; `GameAudio` no está integrado en `App` y el mixer es de configuración fija.
 4. **Gestión de recursos no exigible**: hay modelo y presupuestos, pero `App::start()` fija el perfil OCS/A500, no hay matriz de Chip RAM por modo, ni informe de presupuesto unificado por frame, ni degradación automática al superarlo.
-5. **A1200/AGA sin validar en el API de juego**: el build 68020/AGA, el runner A1200 y el perfil `aga_a1200` existen, pero la fachada compone siempre con `ocs_a500` y solo el port DK se ha verificado en A1200.
+5. **A1200/AGA (APLAZADO, no bloquea el cierre A500)**: el build 68020/AGA, el runner A1200 y el perfil `aga_a1200` existen, pero la fachada compone siempre con `ocs_a500` y solo el port DK se ha verificado en A1200.
 
-En una frase: **la técnica de animación está esencialmente resuelta para A500; lo que falta es el contenido, el sonido, la exigibilidad de presupuestos y la validación A1200.**
+En una frase: **la técnica de animación está esencialmente resuelta para A500; lo que falta es el contenido, el sonido y la exigibilidad de presupuestos. A1200/AGA queda aplazado.**
 
 ## 2. Lo que ya está cerrado y con evidencia
 
