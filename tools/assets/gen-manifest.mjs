@@ -81,6 +81,28 @@ function signedPeak(p) {
   return peak;
 }
 for (const a of manifest.assets) {
+  if (a.kind === 'tilemap') {
+    if (!a.bank || !a.tiles || !a.bank_stride_words || !a.cols || !a.rows) {
+      console.error(`[gen-manifest] ${a.name}: tilemap necesita bank, tiles, bank_stride_words, cols y rows.`);
+      process.exit(2);
+    }
+    const bankBytes = blobBytes(a.bank);
+    const tileBytes = blobBytes(a.tiles);
+    const expectedBank = (a.bytes !== undefined && a.bank_stride_words * a.cols * a.rows * 2 !== bankBytes) ? (a.bank_stride_words * a.cols * a.rows * 2) : bankBytes;
+    if (bankBytes === 0 || bankBytes % 2 !== 0 || bankBytes % (a.bank_stride_words * 2) !== 0) {
+      console.error(`[gen-manifest] ${a.name}: banco de tiles inválido (${bankBytes} B, stride ${a.bank_stride_words}).`);
+      process.exit(1);
+    }
+    if (expectedBank !== bankBytes) {
+      console.error(`[gen-manifest] ${a.name}: banco esperado ${expectedBank} B, tiene ${bankBytes}.`);
+      process.exit(1);
+    }
+    if (tileBytes !== a.cols * a.rows * 2) {
+      console.error(`[gen-manifest] ${a.name}: mapa espera ${a.cols * a.rows * 2} B, tiene ${tileBytes}.`);
+      process.exit(1);
+    }
+    continue;
+  }
   const bytes = blobBytes(a.path);
   const expected = a.bytes;
   if (expected !== undefined && expected !== bytes) {
@@ -151,7 +173,14 @@ L.push('');
 L.push('#include <eng/core/types/types.hpp>');
 L.push('#include <eng/graphics/sprite_asset.hpp>');
 L.push('');
-for (const a of manifest.assets) L.push(`INCBIN(${ns}_${a.name}, "${a.path}");`);
+for (const a of manifest.assets) {
+  if (a.kind === 'tilemap') {
+    L.push(`INCBIN(${ns}_${a.name}_bank, "${a.bank}");`);
+    L.push(`INCBIN(${ns}_${a.name}_tiles, "${a.tiles}");`);
+  } else {
+    L.push(`INCBIN(${ns}_${a.name}, "${a.path}");`);
+  }
+}
 L.push('');
 L.push(`namespace ${ns} {`, '');
 L.push('/// Tamaño del blob `sym` (diferencia de los símbolos `incbin_*_start`/`_end` de `INCBIN`).');
@@ -163,7 +192,11 @@ for (const a of manifest.assets) {
   const sym = `${ns}_${a.name}`;
   // `INCBIN(ns_name, path)` define la variable `const void* <sym>` (el puntero a los datos) y los
   // símbolos `incbin_<sym>_start`/`_end` (para el tamaño); se usan ambos.
-  if (a.kind === 'palette') {
+  if (a.kind === 'tilemap') {
+    L.push(`[[nodiscard]] inline const eng::u16* ${a.name}_bank_words() noexcept { return reinterpret_cast<const eng::u16*>(${ns}_${a.name}_bank); }`);
+    L.push(`[[nodiscard]] inline eng::u32 ${a.name}_bank_size() noexcept { return ${MACRO}(${ns}_${a.name}_bank); }`);
+    L.push(`[[nodiscard]] inline const eng::u16* ${a.name}_tiles_words() noexcept { return reinterpret_cast<const eng::u16*>(${ns}_${a.name}_tiles); }`);
+  } else if (a.kind === 'palette') {
     L.push(`[[nodiscard]] inline const eng::u16* ${a.name}_words() noexcept { return reinterpret_cast<const eng::u16*>(${sym}); }`);
     L.push(`[[nodiscard]] inline eng::u32 ${a.name}_size() noexcept { return ${MACRO}(${sym}); }`);
   } else {
@@ -199,6 +232,8 @@ for (const a of manifest.assets) {
     L.push(`\tif (!a.template add<eng::MusicTag>("${a.name}", ${a.name}_data(), ${a.name}_size())) return false;`);
   } else if (a.kind === 'sample') {
     L.push(`\tif (!a.add_sample("${a.name}", ${a.name}_data(), ${a.name}_size())) return false;`);
+  } else if (a.kind === 'tilemap') {
+    L.push(`\tif (!a.add_tilemap("${a.name}", ${a.name}_bank_words(), ${a.name}_bank_size() / 2u, ${a.bank_stride_words}u, ${a.name}_tiles_words(), ${a.cols}u, ${a.rows}u)) return false;`);
   } else if (a.kind === 'palette') {
     L.push(`\tif (!a.template add<eng::PaletteTag>("${a.name}", reinterpret_cast<const eng::u8*>(${a.name}_words()), ${a.name}_size())) return false;`);
   }

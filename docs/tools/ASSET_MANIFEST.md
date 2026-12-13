@@ -32,12 +32,15 @@ Game::init:  if (!ns::register_assets(m_assets)) { falla }
     { "name": "mod", "kind": "music",   "path": "assets/amiga/audio/testmod.p61" },
     { "name": "boom", "kind": "sample", "path": "assets/amiga/audio/boom.raw", "voices": 4 },
     { "name": "pal", "kind": "palette", "path": "assets/amiga/sprites/abyss/abyss.pal",
-      "colors": 32 }
+      "colors": 32 },
+    { "name": "level", "kind": "tilemap", "bank": "assets/tiles/level.bank",
+      "tiles": "assets/tiles/level.ids", "bank_stride_words": 16, "cols": 40, "rows": 20 }
   ]
 }
 ```
 
-- **`kind`**: `bitmap` (imagen planar), `sprite` (hoja de BOB), `music` (módulo), `sample` (muestra SFX 8-bit con signo) o `palette` (palabras COLOR). Cada tipo exige su geometría y se valida contra el tamaño real del blob.
+- **`kind`**: `bitmap` (imagen planar), `sprite` (hoja de BOB), `music` (módulo), `sample` (muestra SFX 8-bit con signo), `palette` (palabras COLOR) o `tilemap` (banco de tiles + ids de mapa). Cada tipo exige su geometría y se valida contra el tamaño real del blob.
+- **`tilemap`**: en vez de `path`, declara `bank` (palabras `[tile][line][plane]`) y `tiles` (ids `cols*rows` en BE); `bank_stride_words`, `cols` y `rows` fijan la geometría. El generador emite `register_assets` con `add_tilemap`, y el juego usa `m_assets.tilemap("level")` con `TileScroll::set_tilemap`.
 - **`sample`**: exige longitud múltiplo de 4 B (contrato del `SfxMixer`). `voices` (opcional, por defecto 1) declara cuántas voces software pueden sonar a la vez y valida el pico contra `floor(127/voices)`; una muestra que compartirá la mezcla con otras tres debe declarar `voices: 4` y medir como máximo ±31.
 - **`path`**: ruta **relativa a la raíz del repo** (la que usa `INCBIN` en el build).
 - **`bytes`** (opcional): tamaño esperado del fichero; el generador falla si no cuadra. Para

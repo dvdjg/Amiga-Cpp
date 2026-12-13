@@ -16,6 +16,8 @@ namespace {
 
 struct MockAssets {
 	eng::AudioSample sample(eng::util::StringView) const { return {}; }
+	template <class T>
+	T load(eng::util::StringView) const { return {}; }
 };
 
 struct MockAudio {
@@ -29,6 +31,7 @@ struct MockBackend {
 	void boot() {}
 	void wait_vblank() {}
 	MockAssets& assets() { return asset_table; }
+	MockAssets& game_assets() { return asset_table; }
 	MockAudio& audio() { return mixer; }
 };
 
@@ -61,6 +64,7 @@ static_assert(requires(MiniApp& app, MiniGame& game) {
 	game.render(app);
 });
 static_assert(requires(MiniApp& app) { app.play_sfx("boom"); });
+static_assert(requires(MiniApp& app) { app.load<eng::AudioSample>("boom"); });
 
 } // namespace
 

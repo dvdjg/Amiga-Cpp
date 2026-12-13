@@ -16,6 +16,7 @@
 
 #include <eng/audio/audio_system.hpp>
 #include <eng/audio/synth_playback_plan.hpp>
+#include <eng/api/assets.hpp>
 #include <eng/core/types/domains.hpp>
 #include <eng/core/types/ptr.hpp>
 #include <eng/core/types/types.hpp>
@@ -932,6 +933,13 @@ public:
 	/// **Runtime de assets** (caché + E/S asíncrona): `backend.assets().load(path, size, policy)`.
 	constexpr res::AssetRuntime<AssetCacheBackend, 8u>& assets() { return m_assets; }
 	constexpr const res::AssetRuntime<AssetCacheBackend, 8u>& assets() const { return m_assets; }
+	/// **Assets de dominio registrados** (manifiesto/INCBIN): sprite, música, sample y tilemap
+	/// por nombre. Se liga al gestor de memoria la primera vez que se usa.
+	eng::Assets& game_assets() {
+		m_game_assets.bind(m_memmanager);
+		return m_game_assets;
+	}
+	const eng::Assets& game_assets() const { return m_game_assets; }
 	/// Arranques reales de BLTSIZE durante la última ejecución del plan.
 	constexpr u32 blitter_starts() const { return m_blitter_starts; }
 	/// **Reprogramaciones de estado común evitadas** en la última ejecución del plan: jobs cuya
@@ -978,6 +986,7 @@ private:
 	MemoryReport m_memory_report {}; ///< informe de la reserva de memoria
 	MemoryManager m_memmanager {}; ///< bancos tipados por uso (mismos buffers que las arenas)
 	res::AssetRuntime<AssetCacheBackend, 8u> m_assets {}; ///< caché de assets + E/S
+	eng::Assets m_game_assets {}; ///< assets de dominio (manifiesto/INCBIN)
 	DebugOverlay m_debug {}; ///< overlay de debug (host/WinUAE)
 	eng::audio::AudioSystem m_audio {}; ///< sistema de audio
 	eng::amiga::PaulaAudio m_paula {}; ///< escritura tipada de registros del backend Paula.

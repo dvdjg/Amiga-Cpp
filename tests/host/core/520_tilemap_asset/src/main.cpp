@@ -34,6 +34,8 @@ int main() {
 	check(assets.add_tilemap("level", g_bank, 4u, 2u, g_tiles, 2u, 2u, palette),
 	      "add_tilemap");
 	const auto map = assets.tilemap("level");
+	const auto typed = assets.load<eng::playfield::TilemapView>("level");
+	check(typed.valid() && typed.tiles == map.tiles, "load<TilemapView>");
 	check(map.valid(), "tilemap valido");
 	check(map.bank != nullptr && map.bank[0] == 1u && map.bank[1] == 2u,
 	      "banco copiado");

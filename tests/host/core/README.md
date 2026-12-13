@@ -91,3 +91,4 @@ Categoría `core` de la batería host (L1). El índice de categorías está en [
 | HOST-444 | [noise_grid](444_noise_grid/README.md) | `eng/core/math/noise.hpp`: `NoiseGrid2` (nodos de `value_noise2` precalculados por octava para tiles periódicos) y atajos `fbm2_cached`/`turbulence2_cached`/`ridged2_cached` — equivalencia **bit a bit** con las funciones libres (dos escalares, seeds/octavas/periodos variados), repliegue (periodo 0 o rejilla que no cabe) y periodicidad. |
 
 | HOST-489 | [collision3d](489_collision3d/README.md) | `eng/core/util/collision3d.hpp`: esfera-esfera, esfera-AABB, AABB-AABB, rayo-AABB y rayo-esfera con `float` y `Fixed<s16,4>`; primera intersección y normal, sin OBB/broadphase. |
+| HOST-520 | [tilemap_asset](520_tilemap_asset/README.md) | `eng::Assets::add_tilemap`/`tilemap`/`load<TilemapView>`: copia banco + ids + paleta a Chip, geometria y rechazo de duplicados. |

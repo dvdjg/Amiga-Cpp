@@ -24,6 +24,7 @@
 #include <eng/core/types/typed.hpp>
 #include <eng/core/util/expected.hpp>
 #include <eng/core/util/noncopyable.hpp>
+#include <eng/core/util/type_traits.hpp>
 #include <eng/graphics/sprite_asset.hpp>
 #include <eng/graphics/bitmap_view.hpp>
 #include <eng/graphics/plane_layout.hpp>
@@ -348,6 +349,28 @@ public:
 			if (same_name(m_tilemaps[i].name, name)) return m_tilemaps[i].view;
 		}
 		return {};
+	}
+
+	/// **Carga tipada por nombre**: resuelve el tipo de dominio sin que el juego escriba el
+	/// accesor concreto. `Sprite`, `AudioSample`, `audio::MusicModule` y `TilemapView` tienen
+	/// resolución propia; un `Tag` de asset devuelve su `ByteView<Tag>`.
+	/// \tparam T tipo de dominio deseado (`Sprite`, `AudioSample`, `MusicModule`, `TilemapView` o tag).
+	/// \param name nombre lógico registrado en el manifiesto.
+	template <class T>
+	[[nodiscard]] T load(eng::util::StringView name) const noexcept {
+		if constexpr (eng::util::is_same_v<T, eng::graphics::Sprite>) {
+			return sprite(name);
+		} else if constexpr (eng::util::is_same_v<T, eng::AudioSample>) {
+			return sample(name);
+		} else if constexpr (eng::util::is_same_v<T, eng::audio::MusicModule>) {
+			return music(name);
+		} else if constexpr (eng::util::is_same_v<T, playfield::TilemapView>) {
+			return tilemap(name);
+		} else if constexpr (requires { m_table.template get<T>(name); }) {
+			return m_table.template get<T>(name);
+		} else {
+			return T {};
+		}
 	}
 
 	/// **Bytes** de un asset (p. ej. el bitmap de fondo) por nombre.

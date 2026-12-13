@@ -342,6 +342,10 @@ public:
 	template <class B = Backend>
 	bool play_music(eng::util::StringView name) {
 		if constexpr (requires(B& b, eng::util::StringView n) {
+				      b.audio().play_music(b.game_assets().music(n));
+			      }) {
+			return m_backend.audio().play_music(m_backend.game_assets().music(name));
+		} else if constexpr (requires(B& b, eng::util::StringView n) {
 				      b.audio().play_music(b.assets().music(n));
 			      }) {
 			return m_backend.audio().play_music(m_backend.assets().music(name));
@@ -365,12 +369,40 @@ public:
 	template <class B = Backend>
 	eng::s32 play_sfx(eng::util::StringView name, eng::s16 priority = 0) {
 		if constexpr (requires(B& b, eng::util::StringView n) {
+				      b.audio().play_sfx(b.game_assets().sample(n), eng::s16 {});
+			      }) {
+			return m_backend.audio().play_sfx(m_backend.game_assets().sample(name), priority);
+		} else if constexpr (requires(B& b, eng::util::StringView n) {
 				      b.audio().play_sfx(b.assets().sample(n), eng::s16 {});
 			      }) {
 			return m_backend.audio().play_sfx(m_backend.assets().sample(name), priority);
 		} else {
 			return -1;
 		}
+	}
+
+	/// **Assets de dominio del backend** (`sprite`/`music`/`sample`/`tilemap` por nombre):
+	/// manifiesto registrado, separado del runtime E/S de `assets()`. Si el backend aún no los
+	/// expone, esta llamada no compila (template): el juego usa el camino de su backend.
+	template <class B = Backend>
+	[[nodiscard]] decltype(auto) game_assets() {
+		return m_backend.game_assets();
+	}
+
+	/// **Tilemap de juego por nombre** (`game_assets().tilemap`): listo para `set_tilemap`.
+	template <class B = Backend>
+	[[nodiscard]] auto tilemap(eng::util::StringView name) {
+		return m_backend.game_assets().tilemap(name);
+	}
+
+	/// **Carga tipada por nombre** (`app.load<TilemapView>("level")`,
+	/// `app.load<Sprite>("hero")`, `app.load<AudioSample>("boom")`): resuelve el asset de
+	/// dominio ya registrado por el manifiesto; no elige banco ni decodifica bytes.
+	/// \tparam T tipo de dominio (`Sprite`, `AudioSample`, `MusicModule`, `TilemapView` o tag).
+	/// \param name nombre lógico del asset.
+	template <class T, class B = Backend>
+	[[nodiscard]] T load(eng::util::StringView name) {
+		return m_backend.game_assets().template load<T>(name);
 	}
 
 	/// **Overlay de depuración del backend** (texto/rectángulos sobre el frame), si lo expone.
