@@ -17,6 +17,7 @@
 /// Ver `docs/engine/architecture/ENGINE_STRUCTURE_REVIEW.md` para el estado de la
 /// consolidación de la API pública.
 
+#include <eng/api/budget.hpp>
 #include <eng/api/core.hpp>
 #include <eng/api/game.hpp>
 #include <eng/api/render.hpp>

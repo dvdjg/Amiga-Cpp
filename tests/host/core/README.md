@@ -92,3 +92,4 @@ Categoría `core` de la batería host (L1). El índice de categorías está en [
 
 | HOST-489 | [collision3d](489_collision3d/README.md) | `eng/core/util/collision3d.hpp`: esfera-esfera, esfera-AABB, AABB-AABB, rayo-AABB y rayo-esfera con `float` y `Fixed<s16,4>`; primera intersección y normal, sin OBB/broadphase. |
 | HOST-520 | [tilemap_asset](520_tilemap_asset/README.md) | `eng::Assets::add_tilemap`/`tilemap`/`load<TilemapView>`: copia banco + ids + paleta a Chip, geometria y rechazo de duplicados. |
+| HOST-522 | [budget_policy](522_budget_policy/README.md) | eng/api/budget.hpp: BudgetDegradePolicy/udget_degrade (animación, bob y partículas bajo tight). |
