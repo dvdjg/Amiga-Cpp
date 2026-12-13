@@ -12,6 +12,7 @@
 // debe poder copiar a su propio juego. La entrada llega por mensajes del mini-OS;
 // el bucle no sondea registros.
 
+#include <eng/api/budget.hpp>
 #include <eng/api/debug.hpp>
 #include <eng/api/game.hpp>
 #include <eng/api/world.hpp>
@@ -147,12 +148,7 @@ struct CavernaGame {
 	eng::u8 m_next_spark = 0u;
 	/// Política explícita de degradación del presupuesto. Se puede cambiar en el
 	/// juego/escena sin tocar el HUD: arte/bob de enemigos y partículas decorativas.
-	struct BudgetPolicy {
-		bool freeze_enemy_art = true;
-		bool freeze_enemy_bob = true;
-		bool disable_sparks = true;
-	};
-	BudgetPolicy budget_policy {};
+	eng::BudgetDegradePolicy budget_policy {};
 	eng::Span<eng::u16> m_sprite_words {};
 	eng::s16 m_player_sx = -1;
 	eng::s16 m_player_sy = -1;
@@ -305,7 +301,8 @@ struct CavernaGame {
 				enemy_x[i] = static_cast<eng::s16>(kMapWidth * kTile - 16u);
 				enemy_dx[i] = static_cast<eng::s8>(-enemy_dx[i]);
 			}
-			const eng::u8 bob = (budget_tight && budget_policy.freeze_enemy_bob)
+			const auto degrade = eng::budget_degrade(budget_tight, budget_policy);
+			const eng::u8 bob = !degrade.bob
 				? 0u : static_cast<eng::u8>((frame + static_cast<eng::u32>(i) * 3u) & 7u);
 			enemy_y[i] = static_cast<eng::s16>(enemy_base_y[i] + kBob[bob]);
 			(void)m_world.move_actor(m_actor_ids[static_cast<eng::u8>(i + 1u)],
@@ -371,7 +368,7 @@ struct CavernaGame {
 				enemy_alive[e] = false;
 				enemy_respawn[e] = kEnemyRespawnFrames;
 				++m_hits;
-				if (!budget_tight || !budget_policy.disable_sparks) spawn_spark(enemy_x[e], enemy_y[e]);
+				if (eng::budget_degrade(budget_tight, budget_policy).particles) spawn_spark(enemy_x[e], enemy_y[e]);
 				hit = true;
 				break;
 			}
@@ -416,7 +413,7 @@ struct CavernaGame {
 	}
 
 	void update_sparks() {
-		if (budget_tight && budget_policy.disable_sparks) {
+		if (!eng::budget_degrade(budget_tight, budget_policy).particles) {
 			clear_sparks();
 			return;
 		}
@@ -616,7 +613,7 @@ struct CavernaGame {
 		place_player();
 		update_enemies(app.frame());
 		update_sparks();
-		if (!(budget_tight && budget_policy.freeze_enemy_art)) animate_enemies(app.frame());
+		if (eng::budget_degrade(budget_tight, budget_policy).animate) animate_enemies(app.frame());
 		if (kCollisionGate && !gate_done && (app.frame() & 1u) == 0u && app.frame() >= 120u) {
 			gate_done = true;
 			if (m_hits >= kGateMinHits && m_respawns >= kGateMinRespawns &&

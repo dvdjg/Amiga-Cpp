@@ -10,7 +10,7 @@ El juego registra su contenido desde `src/assets.manifest.json` con `kind:"tilem
 
 La cámara sigue al jugador en X e Y por el scroll hardware XLimited (`y_mode=Ring`, anillo 240 px). El mapa tiene 32 filas, con el suelo en la fila 8, de modo que el salto mueve la cámara vertical y el terreno permanece visible; el HUD del host muestra `J/HW/BOB/A/B` y los contadores `H` (impactos), `R` (respawns) y `U` (reutilizaciones).
 
-Los proyectiles resuelven colisión AABB contra enemigos: el impacto retira bala y enemigo, y el enemigo reaparece por dd_actor (alta/baja real de canal). El impacto genera chispas decorativas; BudgetPolicy permite congelar arte/bob de enemigos y desactivar chispas cuando udget_tight. CAVERNA_STRESS=1 automatiza el disparo y acorta el respawn. collision-gate.sh exige ≥2 impactos, ≥1 respawn y ≥1 reutilización, y valida RunStatus.detail=0xca000001 con --expect-detail.
+Los proyectiles resuelven colisión AABB contra enemigos: el impacto retira bala y enemigo, y el enemigo reaparece por dd_actor (alta/baja real de canal). El impacto genera chispas decorativas; BudgetPolicy permite congelar arte/bob de enemigos y desactivar chispas cuando udget_tight. CAVERNA_STRESS=1 automatiza el disparo y acorta el respawn. collision-gate.sh exige ≥2 impactos, ≥1 respawn, ≥1 reutilización y ≥2 chispas emitidas, y valida RunStatus.detail=0xca000001 con --expect-detail.
 
 A500/OCS es el único target activo. A1200/AGA queda aplazado; este juego no introduce dependencias AGA.
 

@@ -21,7 +21,7 @@ El mapa es `FixedTileLayerMap<256>` y la cámara se conduce por la fachada. El d
 500_caverna/A500_caverna_stress1_release      | emulado=28,92 fps | 245282 ciclos/frame | 1,729 campos/frame | stable=false
 ```
 
-El tilemap se registra desde `assets.manifest.json` (`kind:"tilemap"`) y se consume con `app.load<TilemapView>`; `xlimited_build_blocks_bitmap_from_planar` alimenta el banco X-Limited. La captura normal muestra cueva, terreno y cámara X/Y. El gate `src/collision-gate.sh` (`CAVERNA_COLLISION_GATE=1` + stress) alcanza READY solo con ≥2 impactos, ≥1 respawn y ≥1 reutilización de actores, y valida el detalle `0xca000001` con `--expect-detail`; la última ejecución terminó **PASS**. El stress es una prueba de ciclo de vida, no una medida de 50 Hz.
+El tilemap se registra desde `assets.manifest.json` (`kind:"tilemap"`) y se consume con `app.load<TilemapView>`; `xlimited_build_blocks_bitmap_from_planar` alimenta el banco X-Limited. La captura normal muestra cueva, terreno y cámara X/Y. El gate `src/collision-gate.sh` (`CAVERNA_COLLISION_GATE=1` + stress) alcanza READY solo con ≥2 impactos, ≥1 respawn, ≥1 reutilización de actores y ≥2 chispas, y valida el detalle `0xca000001` con `--expect-detail`; la última ejecución terminó **PASS**. El stress es una prueba de ciclo de vida, no una medida de 50 Hz.
 ## Alcance verificado
 
 - build y ejecución en WinUAE/A500;
