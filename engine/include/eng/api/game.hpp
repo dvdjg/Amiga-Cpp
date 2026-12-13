@@ -68,6 +68,16 @@
 
 namespace eng {
 
+/// **Informe de presupuesto del frame** visible al juego: Blitter (jobs/palabras y su estado) y
+/// memoria Chip usada/libre. Es una foto del último `FramePlan` de `App`, no reserva ni ejecuta.
+struct FrameBudgetReport {
+	graphics::BlitBudget blit {};
+	graphics::BlitBudgetReport blit_report {};
+	eng::u32 chip_used = 0u;
+	eng::u32 chip_free = 0u;
+	bool memory_valid = false;
+};
+
 /// **Aplicación de juego**: bucle + pantalla + tareas, sin exponer el backend ni `GameContext`.
 /// El juego implementa `init(App&)`, `update(App&)` y `render(App&)` (con `auto&` para no nombrar
 /// el tipo concreto).
@@ -428,6 +438,20 @@ public:
 		eng::debug::Telemetry t {};
 		eng::debug::telemetry_from(m_backend.memory_manager(), m_backend.memory(), t);
 		return t;
+	}
+
+	/// **Presupuesto del frame** para el juego: copia del `BlitBudget`/`BlitBudgetReport` del
+	/// `FramePlan` actual más Chip usado/libre. No vacía el plan; sirve para decidir degradación.
+	[[nodiscard]] FrameBudgetReport frame_budget() const noexcept {
+		FrameBudgetReport report {};
+		report.blit = m_plan.blit_budget();
+		report.blit_report = m_plan.blit_budget_report();
+		if (m_memory.valid()) {
+			report.chip_used = m_memory.get()->chip().used_bytes();
+			report.chip_free = m_memory.get()->chip().free_bytes();
+			report.memory_valid = true;
+		}
+		return report;
 	}
 
 	/// **Configura la memoria del backend** (budget por banco). Normalmente en `init`; el motor

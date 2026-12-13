@@ -65,6 +65,7 @@ static_assert(requires(MiniApp& app, MiniGame& game) {
 });
 static_assert(requires(MiniApp& app) { app.play_sfx("boom"); });
 static_assert(requires(MiniApp& app) { app.load<eng::AudioSample>("boom"); });
+static_assert(requires(const MiniApp& app) { app.frame_budget().blit.jobs; });
 
 } // namespace
 
