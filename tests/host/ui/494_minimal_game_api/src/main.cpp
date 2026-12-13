@@ -14,9 +14,22 @@
 
 namespace {
 
+struct MockAssets {
+	eng::AudioSample sample(eng::util::StringView) const { return {}; }
+};
+
+struct MockAudio {
+	eng::s32 play_sfx(eng::AudioSample, eng::s16) { return 0; }
+};
+
 struct MockBackend {
+	MockAssets asset_table {};
+	MockAudio mixer {};
+
 	void boot() {}
 	void wait_vblank() {}
+	MockAssets& assets() { return asset_table; }
+	MockAudio& audio() { return mixer; }
 };
 
 struct MiniGame {
@@ -47,6 +60,7 @@ static_assert(requires(MiniApp& app, MiniGame& game) {
 	game.update(app);
 	game.render(app);
 });
+static_assert(requires(MiniApp& app) { app.play_sfx("boom"); });
 
 } // namespace
 

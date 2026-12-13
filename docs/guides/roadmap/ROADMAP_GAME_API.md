@@ -90,6 +90,7 @@ composición) puede ser lento; lo resoluble en compilación se resuelve con C++2
   el buffer de descompresión, registra la tarea de frame y arma el DMA; `stop_music()` deshace. El juego nunca ve
   `os::*`, `_P61_dma`, `MusicFormat` ni `reserve<AudioTag>`.
 - **Nota**: unificar el vocabulario (ver §8): `play_sfx`/`play_music` en `AudioSystem`; `sfx()` deja de exponerse a juego.
+- **Progreso SFX**: `App::play_sfx(name, priority)` resuelve `assets().sample(name)` y lo entrega al mixer; el juego no construye `SfxSample` ni elige canal. `AudioSystem` acepta directamente `eng::AudioSample`, y HOST-494 compila el uso mínimo de la fachada.
 - **Progreso**: ✅ el `App` **avanza la música en su latido** (`on_vblank` → `audio().update_music()`); la 213 ya **no** llama `os::set_frame_task` ni tiene `music_tick`/`m_audio`. ✅ `play_music` **resuelve el formato** (detección por cabecera) y el **buffer de descompresión P61** (el engine reserva en Chip si el módulo lo pide, `audio_system.hpp`): el juego no ve `p61_needs_sample_buffer` ni `reserve<AudioTag>`. ✅ `App::play_music(name)`/`stop_music()` atan `assets().music(name)` + `audio().play_music(...)`; la música **por escena** se hace en el `enter` (la siguiente `play_music` detiene la anterior, §6).
 
 ## 3. `Screen` de juego y ocultar el display

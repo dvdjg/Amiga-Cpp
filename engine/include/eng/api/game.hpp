@@ -358,6 +358,21 @@ public:
 		}
 	}
 
+	/// **SFX por nombre de asset**: resuelve `assets().sample(name)` y lo reproduce en el
+	/// mixer del backend. Devuelve el canal asignado o `-1` si no hay audio/sample/voz.
+	/// `priority` permite que un golpe gane a un sonido ambiental. El juego no nombra
+	/// `SfxSample`, `SfxDef` ni canales; `assets().sample` conserva la muestra en Chip.
+	template <class B = Backend>
+	eng::s32 play_sfx(eng::util::StringView name, eng::s16 priority = 0) {
+		if constexpr (requires(B& b, eng::util::StringView n) {
+				      b.audio().play_sfx(b.assets().sample(n), eng::s16 {});
+			      }) {
+			return m_backend.audio().play_sfx(m_backend.assets().sample(name), priority);
+		} else {
+			return -1;
+		}
+	}
+
 	/// **Overlay de depuración del backend** (texto/rectángulos sobre el frame), si lo expone.
 	/// Es la vía de las demos para rotular estado sin romper la abstracción. Template para no
 	/// exigir `debug()` a backends que no lo tengan.

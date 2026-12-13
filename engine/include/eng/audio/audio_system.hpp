@@ -23,6 +23,7 @@
 #include <eng/audio/audio_mode.hpp>
 #include <eng/audio/music_player.hpp>
 #include <eng/audio/sfx_mixer.hpp>
+#include <eng/core/types/domains.hpp>
 #include <eng/core/types/ptr.hpp>
 #include <eng/core/types/typed.hpp>
 #include <eng/core/util/noncopyable.hpp>
@@ -144,6 +145,13 @@ public:
 	/// Reproduce un efecto en el mejor canal libre (prioridad mayor gana).
 	SfxChannel play_sfx(const SfxSample& sample, s16 priority, LoopMode mode, u32 loop_offset = 0) {
 		return m_sfx.play(sample, priority, mode, loop_offset);
+	}
+
+	/// Atajo de dominio para una muestra registrada en `Assets`: evita construir `SfxSample`
+	/// en el juego. La muestra sigue siendo una vista no propietaria al Chip de assets.
+	SfxChannel play_sfx(const eng::AudioSample& sample, s16 priority = 0,
+			    LoopMode mode = LoopMode::Once, u32 loop_offset = 0) {
+		return m_sfx.play(SfxSample {sample.raw()}, priority, mode, loop_offset);
 	}
 
 	/// Reproduce una muestra de un asset CPU-residente en una voz concreta; conserva su owner hasta terminar.
