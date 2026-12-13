@@ -17,11 +17,11 @@ El mapa es `FixedTileLayerMap<256>` y la cámara se conduce por la fachada. El d
 ## Actualización A500 (2026-12-13)
 
 ```text
-500_caverna/A500_release (fuego normal)  | emulado=49,53 fps | 143221 ciclos/frame | 1,009 campos/frame | stable=true
-500_caverna/A500_caverna_stress1_release  | emulado=30,69 fps | 231109 ciclos/frame | 1,629 campos/frame | stable=true
+500_caverna/A500_release (manifiesto + X/Y) | emulado=49,92 fps | 142102 ciclos/frame | 1,002 campos/frame | stable=true
+500_caverna/A500_caverna_stress1_release      | emulado=28,92 fps | 245282 ciclos/frame | 1,729 campos/frame | stable=false
 ```
 
-`game_assets()` registra `caverna_bg`/`caverna_fg` como tilemaps (banco + ids + paleta copiados a Chip); el `DpfWorld` usa los ids y la paleta del asset. La captura de stress muestra jugador, enemigos y proyectiles sin artefactos de composición. La colisión proyectil-enemigo retira ambos actores y el enemigo reaparece por `add_actor`; `CAVERNA_STRESS=1` automatiza el disparo y acorta el respawn. El stress no pretende 50 fps: es una prueba de ciclo de vida. Solo A500/OCS; A1200/AGA queda fuera del alcance activo.
+El tilemap se registra desde `assets.manifest.json` (`kind:"tilemap"`) y se consume con `app.load<TilemapView>`; `xlimited_build_blocks_bitmap_from_planar` alimenta el banco X-Limited. La captura normal muestra cueva, terreno y cámara X/Y. El gate `src/collision-gate.sh` (`CAVERNA_COLLISION_GATE=1` + stress) alcanza READY solo con impactos, respawns y reutilización de actores; la última ejecución terminó **PASS**. El stress es una prueba de ciclo de vida, no una medida de 50 Hz.
 ## Alcance verificado
 
 - build y ejecución en WinUAE/A500;

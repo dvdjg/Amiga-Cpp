@@ -1,0 +1,29 @@
+{
+  "namespace": "caverna_assets",
+  "assets": [
+    {
+      "name": "cave",
+      "kind": "tilemap",
+      "bank": "games/500_caverna/assets/cave_bank.dat",
+      "tiles": "games/500_caverna/assets/cave_tiles.dat",
+      "bank_stride_words": 48,
+      "cols": 256,
+      "rows": 32
+    },
+    {
+      "name": "terrain",
+      "kind": "tilemap",
+      "bank": "games/500_caverna/assets/terrain_bank.dat",
+      "tiles": "games/500_caverna/assets/terrain_tiles.dat",
+      "bank_stride_words": 48,
+      "cols": 256,
+      "rows": 32
+    },
+    {
+      "name": "pal",
+      "kind": "palette",
+      "path": "games/500_caverna/assets/caverna_palette.dat",
+      "colors": 32
+    }
+  ]
+}

@@ -3,7 +3,7 @@
 namespace caverna_art {
 namespace {
 
-constexpr eng::u16 kFloorRow = 10u;
+constexpr eng::u16 kFloorRow = 8u;
 
 /// Paleta del display. PF1 = cueva de fondo (0..7); PF2 = terreno (8..15);
 /// sprites = 16..31 (cada canal usa su grupo de cuatro).
@@ -18,8 +18,6 @@ eng::u16 g_cave_rows[16][4][kPlanes][kTile] {};
 eng::u16 g_terrain_rows[16][4][kPlanes][kTile] {};
 eng::u16 g_cells[kMapWidth * kMapHeight] {};
 eng::u16 g_bg_cells[kMapWidth * kMapHeight] {};
-eng::u16 g_cave_bank[kTilesetCount * kBankStrideWords] {};
-eng::u16 g_terrain_bank[kTilesetCount * kBankStrideWords] {};
 eng::u16 g_actor_art[5][2][32] {};
 
 /// Píxel de la cueva de fondo: muro de piedra con bloques, grietas, columnas,
@@ -122,15 +120,10 @@ void build_map() {
 				if (y == top) {
 					tile = static_cast<eng::u16>((seg == 3u || seg == 7u ? 12u : 2u) +
 								     ((x / 4u) & 1u));
-				} else if (y < 13u) {
+				} else if (y < kFloorRow + 3u) {
 					tile = static_cast<eng::u16>(4u + ((x / 3u + y) & 3u));
-				} else if (y == 13u) {
-					tile = static_cast<eng::u16>(8u + ((x / 2u + y * 3u) & 3u));
 				} else {
-					// Filas 14..19: sólo las lee la banda de staging del walk
-					// horizontal. Con `y_mode=Off` nunca son visibles y deben quedar
-					// vacías; si no, el walk las revela como un bloque en la parte alta.
-					tile = 0u;
+					tile = static_cast<eng::u16>(8u + ((x / 2u + y * 3u) & 3u));
 				}
 			}
 			g_cells[static_cast<eng::u32>(y) * kMapWidth + x] = tile;
@@ -171,11 +164,6 @@ void build_tile_rows() {
 					}
 					g_cave_rows[glyph][variant][plane][row] = cave;
 					g_terrain_rows[glyph][variant][plane][row] = terrain;
-					const eng::u32 tile_index = static_cast<eng::u32>((variant << 4u) | glyph);
-					const eng::u32 word = tile_index * kBankStrideWords +
-						static_cast<eng::u32>(row) * kPlanes + plane;
-					g_cave_bank[word] = cave;
-					g_terrain_bank[word] = terrain;
 				}
 			}
 		}
@@ -293,14 +281,6 @@ eng::Span<const eng::u16> map_cells() {
 
 eng::Span<const eng::u16> background_cells() {
 	return eng::Span<const eng::u16> {g_bg_cells, kMapWidth * kMapHeight};
-}
-
-eng::Span<const eng::u16> tile_bank() {
-	return eng::Span<const eng::u16> {g_cave_bank, kTilesetCount * kBankStrideWords};
-}
-
-eng::Span<const eng::u16> terrain_tile_bank() {
-	return eng::Span<const eng::u16> {g_terrain_bank, kTilesetCount * kBankStrideWords};
 }
 
 eng::Span<const eng::u16> palette() {

@@ -15,10 +15,12 @@
 #include <eng/api/debug.hpp>
 #include <eng/api/game.hpp>
 #include <eng/api/world.hpp>
+#include <eng/core/util/text_line.hpp>
 #include <eng/os/os.hpp>
 #include <eng/platform/amiga/entry.hpp>
 #include <eng/platform/amiga/input_poll.hpp>
 
+#include "assets.manifest.hpp"
 #include "caverna_art.hpp"
 
 namespace {
@@ -86,6 +88,11 @@ constexpr bool kStressAutoFire = true;
 constexpr eng::u16 kEnemyRespawnFrames = 60u;
 constexpr bool kStressAutoFire = false;
 #endif
+#if defined(CAVERNA_COLLISION_GATE)
+constexpr bool kCollisionGate = true;
+#else
+constexpr bool kCollisionGate = false;
+#endif
 
 struct CavernaGame {
 	static constexpr eng::u8 kSpriteCount = static_cast<eng::u8>(kActorCount + 1u);
@@ -95,8 +102,10 @@ struct CavernaGame {
 					  static_cast<eng::u16>(kActorCount + kMaxBullets),
 					  static_cast<eng::u16>(kSpriteCount), 1u, 1u, 32u, 4u>;
 	World m_world {};
+	eng::Block<eng::TileBankTag> m_xlim_bg {};
+	eng::Block<eng::TileBankTag> m_xlim_fg {};
 	eng::s16 player_wx = 152; // posición de mundo, no de pantalla
-	eng::s16 player_y = 144;
+	eng::s16 player_y = 112;
 	eng::s16 player_vy = 0;
 	bool on_ground = true;
 	bool jump_prev = false;
@@ -130,6 +139,11 @@ struct CavernaGame {
 	eng::u8 joy_fire = 0u;
 	eng::u8 mouse_buttons = 0u;
 	bool ready = false;
+	bool budget_tight = false;
+	eng::u16 m_hits = 0u;
+	eng::u16 m_respawns = 0u;
+	eng::u16 m_reuses = 0u;
+	bool gate_done = false;
 
 	[[nodiscard]] eng::s16 player_screen_x() const {
 		const eng::s32 sx = static_cast<eng::s32>(player_wx) - m_world.camera_x();
@@ -140,8 +154,21 @@ struct CavernaGame {
 		return static_cast<eng::s16>(sx);
 	}
 
+	[[nodiscard]] eng::s16 player_screen_y() const {
+		const eng::s32 sy = static_cast<eng::s32>(player_y) - m_world.camera_y();
+		if (sy < 0) return 0;
+		if (sy > static_cast<eng::s32>(kHeight - kPlayerSize)) {
+			return static_cast<eng::s16>(kHeight - kPlayerSize);
+		}
+		return static_cast<eng::s16>(sy);
+	}
+
 	[[nodiscard]] eng::s16 enemy_screen_x(eng::u8 i) const {
 		return static_cast<eng::s16>(enemy_x[i] - m_world.camera_x());
+	}
+
+	[[nodiscard]] eng::s16 enemy_screen_y(eng::u8 i) const {
+		return static_cast<eng::s16>(enemy_y[i] - m_world.camera_y());
 	}
 
 	void init_sprites() {
@@ -175,7 +202,7 @@ struct CavernaGame {
 		desc.hint.policy = eng::scene::SpritePolicy::Sprite;
 		desc.hint.channel = 0u;
 		desc.x = player_screen_x();
-		desc.y = player_y;
+		desc.y = player_screen_y();
 		m_actor_ids[0] = m_world.add_actor(desc);
 		if (!m_actor_ids[0].valid()) eng::amiga::mark_failed(eng::debug::BootFail::Game);
 	}
@@ -190,7 +217,7 @@ struct CavernaGame {
 		desc.hint.policy = eng::scene::SpritePolicy::Sprite;
 		if (i + 1u < 8u) desc.hint.channel = static_cast<eng::u8>(i + 1u);
 		desc.x = enemy_screen_x(i);
-		desc.y = enemy_y[i];
+		desc.y = enemy_screen_y(i);
 		m_actor_ids[static_cast<eng::u8>(i + 1u)] = m_world.add_actor(desc);
 		if (!m_actor_ids[static_cast<eng::u8>(i + 1u)].valid()) return false;
 		enemy_alive[i] = true;
@@ -206,15 +233,21 @@ struct CavernaGame {
 		if (target < 0) target = 0;
 		const eng::s32 max_x = static_cast<eng::s32>(kMapWidth * kTile) - kWidth;
 		if (target > max_x) target = max_x;
-		m_world.set_camera(target, 0);
+		constexpr eng::s32 kScreenAnchorY = (static_cast<eng::s32>(kHeight) - kPlayerSize) / 2;
+		eng::s32 target_y = static_cast<eng::s32>(player_y) - kScreenAnchorY;
+		if (target_y < 0) target_y = 0;
+		const eng::s32 max_y = static_cast<eng::s32>(kMapHeight * kTile) - kHeight;
+		if (target_y > max_y) target_y = max_y;
+		m_world.set_camera(target, target_y);
 	}
 
 	void place_player() {
 		const eng::s16 sx = player_screen_x();
-		if (sx == m_player_sx && player_y == m_player_sy) return;
-		if (!m_world.move_actor(m_actor_ids[0], sx, player_y)) return;
+		const eng::s16 sy = player_screen_y();
+		if (sx == m_player_sx && sy == m_player_sy) return;
+		if (!m_world.move_actor(m_actor_ids[0], sx, sy)) return;
 		m_player_sx = sx;
-		m_player_sy = player_y;
+		m_player_sy = sy;
 	}
 
 	/// Cambia la pose de arte cada 8 frames. La posición se actualiza aparte en
@@ -236,7 +269,7 @@ struct CavernaGame {
 		for (eng::u8 i = 0u; i < kEnemyCount; ++i) {
 			if (!enemy_alive[i]) {
 				if (enemy_respawn[i] > 0u) --enemy_respawn[i];
-				if (enemy_respawn[i] == 0u) (void)spawn_enemy(i);
+				if (enemy_respawn[i] == 0u && spawn_enemy(i)) { ++m_respawns; ++m_reuses; }
 				continue;
 			}
 			enemy_x[i] = static_cast<eng::s16>(enemy_x[i] + enemy_dx[i]);
@@ -251,7 +284,7 @@ struct CavernaGame {
 			const eng::u8 bob = static_cast<eng::u8>((frame + static_cast<eng::u32>(i) * 3u) & 7u);
 			enemy_y[i] = static_cast<eng::s16>(enemy_base_y[i] + kBob[bob]);
 			(void)m_world.move_actor(m_actor_ids[static_cast<eng::u8>(i + 1u)],
-						 enemy_screen_x(i), enemy_y[i]);
+						 enemy_screen_x(i), enemy_screen_y(i));
 		}
 	}
 
@@ -278,13 +311,14 @@ struct CavernaGame {
 		if (b.id.valid()) {
 			(void)m_world.remove_actor(b.id);
 			b.id = {};
+			++m_reuses;
 		}
 		if (!m_bullet_visual.valid()) return;
 		eng::scene::SpriteDesc desc {};
 		desc.content = eng::scene::SpriteVisualRef::simple(m_bullet_visual);
 		desc.hint.policy = eng::scene::SpritePolicy::Sprite;
 		desc.x = static_cast<eng::s16>(player_screen_x() + 8);
-		desc.y = static_cast<eng::s16>(player_y + 4);
+		desc.y = static_cast<eng::s16>(player_screen_y() + 4);
 		b.id = m_world.add_actor(desc);
 		b.wx = static_cast<eng::s16>(player_wx + 8);
 		b.y = static_cast<eng::s16>(player_y + 4);
@@ -311,6 +345,7 @@ struct CavernaGame {
 				m_actor_ids[static_cast<eng::u8>(e + 1u)] = {};
 				enemy_alive[e] = false;
 				enemy_respawn[e] = kEnemyRespawnFrames;
+				++m_hits;
 				hit = true;
 				break;
 			}
@@ -319,7 +354,8 @@ struct CavernaGame {
 				b.id = {};
 				continue;
 			}
-			(void)m_world.move_actor(b.id, static_cast<eng::s16>(b.wx - m_world.camera_x()), b.y);
+			(void)m_world.move_actor(b.id, static_cast<eng::s16>(b.wx - m_world.camera_x()),
+						 static_cast<eng::s16>(b.y - m_world.camera_y()));
 		}
 	}
 
@@ -327,27 +363,34 @@ struct CavernaGame {
 	void init(auto& app) {
 		eng::os::input_enable(eng::os::InputMouse | eng::os::InputJoystick);
 		caverna_art::build();
-		// Los mapas/paleta se registran como assets de dominio; el motor DPF sigue usando
-		// sus callbacks de fila para el banco X-Limited, pero el contenido del tilemap
-		// (ids + paleta) sale del asset copiado a Chip y no de punteros sueltos.
+		// Registro único del manifiesto (kind:"tilemap"): el asset es la fuente de
+		// banco, ids y paleta; el juego no pasa punteros sueltos.
 		auto& assets = app.game_assets();
-		const eng::PaletteWords palette {caverna_art::palette().data(), 32u};
-		if (!assets.add_tilemap("caverna_bg", caverna_art::tile_bank().data(),
-					static_cast<eng::u32>(caverna_art::tile_bank().size()),
-					caverna_art::kBankStrideWords,
-					caverna_art::background_cells().data(), kMapWidth, kMapHeight,
-					palette) ||
-		    !assets.add_tilemap("caverna_fg", caverna_art::terrain_tile_bank().data(),
-					static_cast<eng::u32>(caverna_art::terrain_tile_bank().size()),
-					caverna_art::kBankStrideWords,
-					caverna_art::map_cells().data(), kMapWidth, kMapHeight,
-					palette)) {
+		if (!caverna_assets::register_assets(assets)) {
 			eng::amiga::mark_failed(eng::debug::BootFail::Game);
 			return;
 		}
-		const auto bg_asset = app.template load<eng::playfield::TilemapView>("caverna_bg");
-		const auto fg_asset = app.template load<eng::playfield::TilemapView>("caverna_fg");
+		const auto palette_words = assets.palette("pal");
+		if (palette_words.empty()) {
+			eng::amiga::mark_failed(eng::debug::BootFail::Game);
+			return;
+		}
+		const auto bg_asset = app.template load<eng::playfield::TilemapView>("cave");
+		const auto fg_asset = app.template load<eng::playfield::TilemapView>("terrain");
 		if (!bg_asset.valid() || !fg_asset.valid()) {
+			eng::amiga::mark_failed(eng::debug::BootFail::Game);
+			return;
+		}
+		// El banco planar del asset es la única fuente de tiles: se convierte al
+		// BlocksBitmap interleaved que consume XLimited. Los callbacks quedan solo
+		// como fallback de escenas que no usan `Assets`.
+		m_xlim_bg = playfield::xlimited_build_blocks_bitmap_from_planar(
+			app.memory_manager(), kPlanes, kTile, kTile, caverna_art::kTilesetCount,
+			bg_asset.bank, bg_asset.bank_stride_words);
+		m_xlim_fg = playfield::xlimited_build_blocks_bitmap_from_planar(
+			app.memory_manager(), kPlanes, kTile, kTile, caverna_art::kTilesetCount,
+			fg_asset.bank, fg_asset.bank_stride_words);
+		if (!m_xlim_bg.valid() || !m_xlim_fg.valid()) {
 			eng::amiga::mark_failed(eng::debug::BootFail::Game);
 			return;
 		}
@@ -361,14 +404,15 @@ struct CavernaGame {
 		bg.tile_h = kTile;
 		bg.planes = kPlanes;
 		bg.display_height = kRingHeight;
-		bg.tilemap.palette = bg_asset.palette;
+		bg.tilemap.palette = eng::PaletteWords {palette_words.data(), palette_words.size()};
 		playfield::ScrollPlan fg = bg;
 		eng::scene::ScenePlan<2u> plan {};
 		(void)plan.add(eng::scene::LayerRole::Background, eng::scene::LayerPlacement {}, bg);
 		(void)plan.add(eng::scene::LayerRole::Foreground,
 			       eng::scene::LayerPlacement {0u, 0u, 2u}, fg);
 		// El plan siembra geometría/paleta/roles al arrancar; los mapas y callbacks son del juego.
-		m_world.config().y_mode = playfield::AxisPolicy::Off;
+		// Scroll hardware 8-way: X e Y por el motor XLimited, con la cámara siguiendo al jugador.
+		m_world.config().y_mode = playfield::AxisPolicy::Ring;
 		m_world.config().direction = playfield::DirectionPolicy::Bidirectional;
 		m_world.config().max_step = 2u;
 		// map = PF1 (cueva de fondo); map2 = PF2 (terreno delante).
@@ -385,14 +429,19 @@ struct CavernaGame {
 		m_world.config().tileset_count = kTilesetCount;
 		m_world.config().fg_row_fn = &caverna_art::cave_row;    // PF1: muro de cueva
 		m_world.config().bg_row_fn = &caverna_art::terrain_row; // PF2: terreno
+		m_world.config().blocks_prebuilt = m_xlim_bg.data();
+		m_world.config().blocks_prebuilt_size = static_cast<eng::u32>(m_xlim_bg.size());
+		m_world.config().blocks_prebuilt2 = m_xlim_fg.data();
+		m_world.config().blocks_prebuilt2_size = static_cast<eng::u32>(m_xlim_fg.size());
 		m_world.config().sprite_data_bytes = kSpriteCount * kSpriteBytes;
+		m_world.config().max_step = 2u;
 		if (!m_world.begin(app, plan)) {
 			eng::amiga::mark_failed(eng::debug::BootFail::Game);
 			return;
 		}
 		init_sprites();
 		ready = true;
-		eng::amiga::mark_ready();
+		if (!kCollisionGate) eng::amiga::mark_ready();
 	}
 
 	/// Lee entrada por mensajes, integra gravedad/salto y resuelve la colisión
@@ -460,7 +509,7 @@ struct CavernaGame {
 			player_y = 0;
 			player_vy = 0;
 		}
-		const eng::s16 max_y = static_cast<eng::s16>(kHeight - kPlayerSize);
+		const eng::s16 max_y = static_cast<eng::s16>(kMapHeight * kTile - kPlayerSize);
 		if (player_y > max_y) {
 			player_y = max_y;
 			player_vy = 0;
@@ -486,7 +535,19 @@ struct CavernaGame {
 		update_bullets();
 		place_player();
 		update_enemies(app.frame());
-		animate_enemies(app.frame());
+		if (!budget_tight) animate_enemies(app.frame());
+		if (kCollisionGate && !gate_done && (app.frame() & 1u) == 0u && app.frame() >= 120u) {
+			gate_done = true;
+			const eng::u32 gate_detail = 0xCA000000u |
+				(static_cast<eng::u32>(m_hits & 0xffu) << 16u) |
+				(static_cast<eng::u32>(m_respawns & 0xffu) << 8u) |
+				static_cast<eng::u32>(m_reuses & 0xffu);
+			if (m_hits != 0u && m_respawns != 0u && m_reuses != 0u) {
+				eng::amiga::mark_ready(gate_detail);
+			} else {
+				eng::debug::mark_failed(eng::debug::g_eng_run_status, gate_detail);
+			}
+		}
 		// La capa de sprites (conducida por el `App`) compone/refresca después de este
 		// update y antes del scroll; el juego no publica placements ni copperlist.
 	}
@@ -494,8 +555,18 @@ struct CavernaGame {
 	/// El `App` materializa el mundo y conduce el motor; el juego solo publica telemetría.
 	void render(auto& app) {
 		if ((app.frame() & 7u) == 0u) {
+			const auto budget = app.frame_budget();
+			budget_tight = budget.blit_report.status != eng::graphics::BlitBudgetStatus::Ok ||
+				budget.bus.remaining_slots < 0 || !budget.sprites.ok;
+			eng::util::TextLine<128> stats;
+			stats << "J" << budget.blit.jobs << "/" << budget.blit.words
+			      << " H" << m_hits << " R" << m_respawns << " U" << m_reuses
+			      << " HW" << budget.sprites.hw << " BOB" << budget.sprites.bob
+			      << " A" << budget.audio_voices << "/" << budget.audio_channels
+			      << " B" << eng::util::scaled(budget.bus.remaining_pct10, 1u) << "%";
+			if (budget_tight) stats << " !";
 			m_host_hud.draw(app.debug(), "CAVERNA DEMO 500", eng::debug::Version {1u, 0u},
-					app.frame(), eng::debug::prof_clock());
+					app.frame(), eng::debug::prof_clock(), stats.c_str());
 		}
 	}
 

@@ -21,12 +21,11 @@ inline constexpr eng::u16 kTile = 16u;
 /// Ancho del mapa en tiles; potencia de dos para indexar con desplazamiento.
 inline constexpr eng::u16 kMapWidth = 256u;
 /// Alto del mapa en tiles.
-inline constexpr eng::u16 kMapHeight = 20u;
+inline constexpr eng::u16 kMapHeight = 32u;
 /// Planos de cada playfield (DPF 3+3).
 inline constexpr eng::u8 kPlanes = 3u;
 /// Tiles del banco generativo (16 glyph × 4 variantes) y palabras por tile.
 inline constexpr eng::u16 kTilesetCount = 128u;
-inline constexpr eng::u16 kBankStrideWords = static_cast<eng::u16>(kTile * kPlanes);
 
 /// Construye las tablas de tiles, el mapa y las hojas de actores. Idempotente; se
 /// llama una vez en `init`.
@@ -55,10 +54,6 @@ void build();
 /// Paleta de 32 colores del display (PF1, PF2 y sprites).
 [[nodiscard]] eng::Span<const eng::u16> palette();
 
-/// Banco contiguo `[tile][row][plane]` de PF1 (128 tiles × 48 words).
-[[nodiscard]] eng::Span<const eng::u16> tile_bank();
-/// Banco contiguo `[tile][row][plane]` de PF2.
-[[nodiscard]] eng::Span<const eng::u16> terrain_tile_bank();
 
 /// Copia la pose `phase` del tipo de actor `type` en el bloque DATA de un slot.
 /// \param words  bloque DATA de sprites (32 words por slot: DAT/DATB por línea).
