@@ -278,6 +278,32 @@ void test_phase() {
 	check(animator.group_changed(0u), "phase=1: siguiente cambio vence en tick 3");
 }
 
+void test_priority_order() {
+	// Dos grupos idénticos salvo prioridad: el orden de parche debe poner el
+	// foreground (128) antes que el fondo (0), sin cambiar frames ni duración.
+	const TileAnimationGroupView groups[2] = {
+		{0u, 1u, 1u, 0u, 1u, {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u},
+		 0u, 0u, 0u, 0u, 0u, 32u, 0u, 0u, 0u},
+		{0u, 1u, 1u, 1u, 1u, {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u},
+		 0u, 0u, 0u, 0u, 0u, 32u, 0u, 0u, 128u},
+	};
+	const TileAnimationLayerView layer {nullptr, 0u, 0u, 0u, 0u};
+	const TileAnimationCellView cells[2] = {{0u, 0u, 0u, 0u}, {1u, 0u, 0u, 0u}};
+	TileAnimator animator {};
+	animator.configure(
+		eng::Span<const TileAnimationGroupView> {groups, 2u},
+		eng::Span<const TileAnimationLayerView> {&layer, 1u},
+		eng::Span<const TileAnimationCellView> {cells, 2u},
+		eng::as_chip(eng::Pattern {g_sheet, sizeof(g_sheet)}),
+		eng::as_chip(eng::MaskBytes {g_masks, sizeof(g_masks)}),
+		kFrameStride, kMaskStride, kPlanes, kTile);
+	check(animator.configured(), "priority: configuracion valida");
+	check(animator.group_priority(1u) == 128u, "priority: valor del grupo foreground");
+	const auto order = animator.priority_order();
+	check(order.size() == 2u && order[0] == 1u && order[1] == 0u,
+	      "priority: foreground antes que fondo");
+}
+
 } // namespace
 
 int main() {
@@ -290,6 +316,7 @@ int main() {
 	test_fused_group();
 	test_opaque_group();
 	test_phase();
+	test_priority_order();
 	if (g_failures != 0) {
 		std::printf("HOST-500: %d fallos\n", g_failures);
 		return 1;

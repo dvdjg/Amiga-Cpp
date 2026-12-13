@@ -150,6 +150,20 @@ function groupPhase(group, layers) {
 	return hash % Math.min(period, 256);
 }
 
+/// Prioridad de un grupo según la capa de su primera celda. El plan la declara
+/// en `animations.priorities` (nombre de capa -> 0..255); 64 es decoración y
+/// 0/128 son fondo/foreground. Es una política de cocina genérica, sin nombres
+/// de tileset en el runtime.
+/// \param {object} group grupo con `cells`.
+/// \param {Object<string, number>} priorities mapa por nombre de capa.
+/// \returns {number} prioridad 0..255.
+function groupPriority(group, priorities) {
+	const name = group.cells?.[0]?.layer?.name;
+	const value = name != null && priorities != null ? Number(priorities[name]) : NaN;
+	if (!Number.isFinite(value)) return 64;
+	return Math.max(0, Math.min(255, Math.round(value)));
+}
+
 function packFrame(ir, frameGid, flags, cache, colors, planes, tile, dither = false, shadowIndex = -1) {
 	const image = resolveTileImage(ir, frameGid, cache, { useFirstFrame: false });
 	if (image.error != null) throw new Error(image.error);
@@ -457,6 +471,7 @@ export function cookAnimations({ ir, plan, paletteFile, planes, tile: requestedT
 	const animLayers = new Set(plan?.animations?.layers ?? []);
 	const animObjects = new Set(plan?.animations?.objects ?? []);
 	const occlusionPolicy = plan?.animations?.occlusion ?? 'threshold';
+	const priorityByLayer = plan?.animations?.priorities ?? {};
 	if (occlusionPolicy !== 'threshold' && occlusionPolicy !== 'skip' && occlusionPolicy !== 'skip_all') {
 		throw new Error(`animations.occlusion desconocido "${occlusionPolicy}"; usa threshold, skip o skip_all`);
 	}
@@ -908,6 +923,7 @@ export function cookAnimations({ ir, plan, paletteFile, planes, tile: requestedT
 			mask_stride: layout.maskStride,
 			opaque_mask: layout.opaque_mask ?? 0,
 			phase: groupPhase(group, layers),
+			priority: groupPriority(group, priorityByLayer),
 		};
 	}
 	for (let i = 0; i < groupList.length; ++i) {
@@ -955,6 +971,7 @@ export function cookAnimations({ ir, plan, paletteFile, planes, tile: requestedT
 			mask_stride: frames[0].mask.length,
 			opaque_mask: opaqueMask(packed),
 			phase: groupPhase(group, layers),
+			priority: groupPriority(group, priorityByLayer),
 			fused: `${group.fused.minx},${group.fused.miny} ${widthPx}x${heightPx}`,
 			duplicate_bytes: group.fused.duplicate_bytes,
 			jobs_saved: group.fused.jobs_saved,
@@ -1054,7 +1071,7 @@ export function cookAnimations({ ir, plan, paletteFile, planes, tile: requestedT
 	for (const group of groupMeta) {
 		const durations = group.durations;
 		const padded = [...durations, ...new Array(MAX_FRAMES - durations.length).fill(0)];
-		lines.push(`  {${group.first_frame}u, ${group.frame_count}u, ${group.flags}u, ${group.first_cell}u, ${group.cell_count}u, {${padded.map((v) => `${v}u`).join(',')}}, ${group.pixel_width}u, ${group.pixel_height}u, ${group.sheet_offset}u, ${group.frame_stride}u, ${group.mask_offset}u, ${group.mask_stride}u, ${group.opaque_mask ?? 0}u, ${group.phase ?? 0}u},`);
+		lines.push(`  {${group.first_frame}u, ${group.frame_count}u, ${group.flags}u, ${group.first_cell}u, ${group.cell_count}u, {${padded.map((v) => `${v}u`).join(',')}}, ${group.pixel_width}u, ${group.pixel_height}u, ${group.sheet_offset}u, ${group.frame_stride}u, ${group.mask_offset}u, ${group.mask_stride}u, ${group.opaque_mask ?? 0}u, ${group.phase ?? 0}u, ${group.priority ?? 64}u},`);
 	}
 	lines.push('};');
 	lines.push('');

@@ -35,6 +35,11 @@
     "layers": ["Flowers", "Water"],
     "objects": ["Object Layer 1"],
     "occlusion": "skip_all",
+    "priorities": {
+      "Flowers": 0,
+      "Water": 0,
+      "Object Layer 1": 128
+    },
     "max_visible_cells": 256
   },
   "flips": "prebake-used",

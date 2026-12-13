@@ -83,6 +83,13 @@ struct TileAnimationGroupView {
 	/// periodo del grupo no cambia: `frame(tick)` equivale a evaluar el ciclo en
 	/// `tick + phase`; un juego puede dejarlo a 0 para sincronizar una animación.
 	u8 phase = 0u;
+	/// Prioridad de la animación (0..255). El cooker la toma del cook-plan
+	/// (`animations.priorities`) y el parche ordena los grupos con frame nuevo
+	/// de mayor a menor: primero foreground/personajes, después decoración y al
+	/// final fondo. El valor 64 (`Decor`) es el defecto conservador; 0 es fondo y
+	/// 128 foreground. No cambia el arte ni la cadencia, solo qué grupos caben
+	/// cuando el presupuesto de jobs se agota.
+	u8 priority = 64u;
 };
 
 /// Celda animada dispersa: coordenada de mapa y capa (índice en `layers`).
@@ -178,6 +185,22 @@ public:
 			const TileAnimationGroupView& grp = groups[g];
 			m_group_layer[g] = (cells.empty() || grp.first_cell >= cells.size())
 				? 0u : cells[grp.first_cell].layer;
+		}
+		const eng::usize group_n = groups.size() > kTileAnimationMaxGroups
+			? kTileAnimationMaxGroups : groups.size();
+		for (u16 i = 0u; i < group_n; ++i) m_priority_order[i] = i;
+		// Orden estable por prioridad descendente (una vez por configuración):
+		// el parche recorre primero foreground/personajes y deja al fondo para
+		// el final del presupuesto. Inserción con pocos grupos (≤255).
+		for (u16 i = 1u; i < group_n; ++i) {
+			const u16 item = m_priority_order[i];
+			const u8 item_priority = groups[item].priority;
+			u16 j = i;
+			while (j > 0u && groups[m_priority_order[j - 1u]].priority < item_priority) {
+				m_priority_order[j] = m_priority_order[j - 1u];
+				--j;
+			}
+			m_priority_order[j] = item;
 		}
 		clear_schedule();
 		m_tick = 0u;
@@ -282,6 +305,15 @@ public:
 	}
 	[[nodiscard]] constexpr u16 group_count() const noexcept {
 		return static_cast<u16>(m_groups.size());
+	}
+	/// Prioridad del grupo (0 fondo, 64 decoración, 128 foreground).
+	[[nodiscard]] constexpr u8 group_priority(u16 group) const noexcept {
+		return group < m_groups.size() ? m_groups[group].priority : 0u;
+	}
+	/// Grupos ordenados por prioridad descendente, listos para que el parche
+	/// elija primero lo importante cuando el FramePlan se llena.
+	[[nodiscard]] constexpr Span<const u16> priority_order() const noexcept {
+		return eng::Span<const u16> {m_priority_order, group_count()};
 	}
 	/// Grupos configurados, para consumidores genéricos que necesitan
 	/// `collect_animated_objects` sin conocer el almacenamiento interno.
@@ -719,6 +751,7 @@ private:
 	mutable u16 m_changed_groups_count = 0u;
 	mutable u8 m_changed_listed[kTileAnimationMaxGroups] {};
 	u8 m_group_layer[kTileAnimationMaxGroups] {};
+	u16 m_priority_order[kTileAnimationMaxGroups] {};
 	u8 m_layer_enabled[kTileAnimationMaxLayers] {};
 	u16 m_head[kTileAnimationBuckets] {}; // grupo+1 por bucket de vencimiento
 	u16 m_link[kTileAnimationMaxGroups] {}; // siguiente grupo del mismo bucket

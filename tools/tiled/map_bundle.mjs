@@ -205,6 +205,7 @@ export function packAnimationChunk(tables) {
 		// las celdas de una capa. Mantiene ANIM_GROUP_SIZE=40 y compatibilidad
 		// con bundles previos (byte 0 = sin desfase).
 		buf[at + 37] = g.phase ?? 0;
+		buf[at + 38] = g.priority ?? 64;
 	}
 	for (let i = 0; i < layers.length; ++i) {
 		const layer = layers[i];

@@ -93,7 +93,7 @@ try {
 		const chunk = packAnimationChunk({
 			groups: [{ first_frame: 2, frame_count: 1, flags: 0, first_cell: 0, cell_count: 1,
 				durations: [3], pixel_width: 0, pixel_height: 0, sheet_offset: 0,
-				frame_stride: 0, mask_offset: 0, mask_stride: 0, opaque_mask: 1, phase: 7 }],
+				frame_stride: 0, mask_offset: 0, mask_stride: 0, opaque_mask: 1, phase: 7, priority: 9 }],
 			cells: [{ x: 4, y: 5, layer: 0 }],
 			layers: [{ width: 2, height: 1, wrap_x: 2, wrap_y: 1, cells: [1, 0] }],
 			frame_stride: 384, mask_stride: 32, tile: 16, planes: 6, frame_count: 7,
@@ -109,6 +109,7 @@ try {
 		assert.equal(chunk.readUInt8(48 + 2), 1);
 		assert.equal(chunk.readUInt8(48 + 8), 3);
 		assert.equal(chunk.readUInt8(48 + 37), 7, 'phase en el byte reservado');
+		assert.equal(chunk.readUInt8(48 + 38), 9, 'priority en el byte reservado');
 	});
 
 	test('bundle: EPOL dentro de EGMP v3', () => {

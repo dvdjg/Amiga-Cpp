@@ -102,6 +102,7 @@ public:
 		out.mask_stride = eng::read_be32(m_data.data() + at + 32u);
 		out.opaque_mask = m_data[at + 36u];
 		out.phase = m_data[at + 37u];
+		out.priority = m_data[at + 38u];
 		return out;
 	}
 
