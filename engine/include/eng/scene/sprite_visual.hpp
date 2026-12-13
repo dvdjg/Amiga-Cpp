@@ -435,6 +435,7 @@ struct SpriteBudget {
 	eng::u16 gap_violations = 0u; ///< violaciones toleradas (0 = cualquiera falla).
 	eng::u16 band_overlaps = 0u; ///< solapes tolerados (0 = cualquiera falla).
 	eng::u16 blit_words = kSpriteBlitWordsDefault; ///< palabras de Blitter del frame.
+	eng::u16 max_bob_jobs = 0xffffu; ///< jobs BOB decorativos por frame (0xffff = sin tope).
 
 	/// Deriva el tope de Blitter de los límites de un FramePlan (misma fuente que
 	/// el plan de blits) en vez de duplicar un número. max_words se satura a u16.
@@ -468,6 +469,7 @@ enum class SpriteWarning : eng::u32 {
 	MissingCookedPool = 1u << 12u,
 	Truncated = 1u << 13u,
 	CompositeUnsupported = 1u << 14u,
+	BobBudget = 1u << 15u,
 };
 
 /// Convierte un aviso tipado a su bit de máscara (`SpriteLoadReport::warnings`).
@@ -570,6 +572,10 @@ constexpr void apply_budget(SpriteLoadReport& r, const SpriteBudget& b) noexcept
 	}
 	if (r.blit_words > b.blit_words) {
 		r.warn(SpriteWarning::BlitBudget);
+		r.ok = false;
+	}
+	if (r.bob_jobs > b.max_bob_jobs) {
+		r.warn(SpriteWarning::BobBudget);
 		r.ok = false;
 	}
 	if (r.copper_intents > b.copper_intents) {

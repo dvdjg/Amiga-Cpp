@@ -41,6 +41,7 @@
 /// estrategias sigue siendo un frente de `ROADMAP_GAME_API.md` §7; esta fachada es la estrategia
 /// `Dpf` canónica para juegos de A500.
 
+#include <eng/api/budget.hpp>
 #include <eng/core/types/ptr.hpp>
 #include <eng/core/types/span.hpp>
 #include <eng/core/types/types.hpp>
@@ -195,6 +196,18 @@ public:
 	/// puede desacoplar del movimiento (p. ej. tick cada 8 frames).
 	void advance_animations(eng::u16 ticks = 1u) noexcept { m_director.tick(ticks); }
 
+	/// Aplica el perfil de animación de actores al presupuesto del director.
+	/// \param budget perfil de ticks/DATA/BOB del juego.
+	void set_animation_budget(const eng::ActorAnimationBudget& budget) noexcept {
+		m_animation_budget = budget;
+		auto sprite_budget = m_director.budget();
+		sprite_budget.max_bob_jobs = budget.max_bob_jobs;
+		m_director.set_budget(sprite_budget);
+	}
+	[[nodiscard]] const eng::ActorAnimationBudget& animation_budget() const noexcept {
+		return m_animation_budget;
+	}
+
 	/// Último reporte de materialización del director (válido tras el primer frame). Incluye
 	/// sprites HW/BOB/CPU, canales, reuso, palabras de Blitter/Copper y avisos de presupuesto.
 	[[nodiscard]] const scene::SpriteLoadReport& report() const noexcept {
@@ -207,6 +220,7 @@ private:
 	Director m_director {};
 	Pass m_pass;
 	Config m_config {};
+	eng::ActorAnimationBudget m_animation_budget {};
 	eng::s32 m_cam_x = 0;
 	eng::s32 m_cam_y = 0;
 };

@@ -248,6 +248,16 @@ void test_run() {
 	check(report.scanline_peak != 0u, "scanline contabilizada");
 	check(dir.placements().size() == report.hw, "placements == hw");
 
+	// El tope de BOB del perfil de animación se aplica al contrato de sprites.
+	eng::scene::SpriteBudget bob_budget {};
+	bob_budget.max_bob_jobs = 0u;
+	dir.set_budget(bob_budget);
+	frame.clear();
+	const eng::scene::SpriteLoadReport bob_report = dir.emit(frame, ctx);
+	check(!bob_report.ok && bob_report.has(eng::scene::SpriteWarning::BobBudget),
+	      "max_bob_jobs se aplica al SpriteBudget");
+	dir.set_budget(eng::scene::SpriteBudget {});
+
 	// El gap: los dos primeros simples (y=40 y y=48, alto 8) son contiguos.
 	// Deben estar en canales distintos.
 	{

@@ -521,6 +521,7 @@ struct CavernaGame {
 			eng::amiga::mark_failed(eng::debug::BootFail::Game);
 			return;
 		}
+		m_world.set_animation_budget(animation_budget);
 		init_sprites();
 		ready = true;
 		if (!kCollisionGate) eng::amiga::mark_ready();
