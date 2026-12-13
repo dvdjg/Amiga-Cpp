@@ -27,6 +27,7 @@
 #include <eng/graphics/sprite_asset.hpp>
 #include <eng/graphics/bitmap_view.hpp>
 #include <eng/graphics/plane_layout.hpp>
+#include <eng/field/tilemap_view.hpp>
 #include <eng/memory/memory_manager.hpp>
 #include <eng/res/asset_table.hpp>
 #include <eng/res/load.hpp>
@@ -43,6 +44,7 @@ namespace eng {
 class Assets : public eng::util::Noncopyable {
 public:
 	static constexpr eng::u8 kMaxBlocks = 16u;
+	static constexpr eng::u8 kMaxTilemaps = 4u;
 
 	Assets() = default;
 
@@ -200,12 +202,14 @@ public:
 		m_table = eng::res::AssetTable {};
 		m_bitmap_count = 0u;
 		m_sprite_count = 0u;
+		m_tilemap_count = 0u;
 	}
 	void clear() noexcept {
 		reset_phase();
 		m_table = eng::res::AssetTable {};
 		m_bitmap_count = 0u;
 		m_sprite_count = 0u;
+		m_tilemap_count = 0u;
 	}
 
 	[[nodiscard]] eng::u8 tracked_count() const noexcept { return m_tracked_count; }
@@ -272,6 +276,78 @@ public:
 	template <class Tag>
 	[[nodiscard]] eng::ByteView<Tag> view(eng::util::StringView name) const noexcept {
 		return m_table.template get<Tag>(name);
+	}
+
+	/// **Tilemap de juego por nombre**: copia banco, ids de tile y paleta a Chip y devuelve una
+	/// vista (`TilemapView`) que liga directamente con `TileScroll::set_tilemap`. El juego no
+	/// conoce `Block`, offsets ni el orden `[tile][line][plane]`; el asset sigue el contrato de
+	/// `TilemapView` (banco contiguo, mapa `cols*rows`, paleta opcional).
+	/// \param bank_words palabras totales del banco (incluye todos los tiles).
+	/// \param bank_stride_words palabras por tile.
+	/// \return `false` sin gestor, nombre duplicado, geometría inválida o sin Chip.
+	[[nodiscard]] bool add_tilemap(eng::util::StringView name, const eng::u16* bank,
+				       eng::u32 bank_words, eng::u16 bank_stride_words,
+				       const eng::u16* tiles, eng::u16 cols, eng::u16 rows,
+				       eng::PaletteWords palette = {}) noexcept {
+		if (!m_mem.valid() || name.empty() || bank == nullptr || tiles == nullptr ||
+		    bank_words == 0u || bank_stride_words == 0u || cols == 0u || rows == 0u ||
+		    m_tilemap_count >= kMaxTilemaps || has(name)) {
+			return false;
+		}
+		for (eng::u8 i = 0u; i < m_tilemap_count; ++i) {
+			if (same_name(m_tilemaps[i].name, name)) return false;
+		}
+		const eng::u32 tile_words = static_cast<eng::u32>(cols) * rows;
+		const eng::u32 bank_bytes = bank_words * 2u;
+		const eng::u32 tiles_bytes = tile_words * 2u;
+		Block<eng::TileBankTag> bank_block = create<eng::TileBankTag>(bank_bytes);
+		if (!bank_block.valid() || !track(bank_block)) {
+			if (bank_block.valid()) release_to_bank(bank_block.data(), MemoryKind::Chip);
+			return false;
+		}
+		Block<eng::MapCellsTag> tiles_block = create<eng::MapCellsTag>(tiles_bytes);
+		if (!tiles_block.valid() || !track(tiles_block)) {
+			release_tracked(bank_block.data());
+			if (tiles_block.valid()) release_to_bank(tiles_block.data(), MemoryKind::Chip);
+			return false;
+		}
+		Block<eng::PaletteTag> palette_block {};
+		if (!palette.empty()) {
+			palette_block = create<eng::PaletteTag>(static_cast<eng::u32>(palette.size()) * 2u);
+			if (!palette_block.valid() || !track(palette_block)) {
+				release_tracked(bank_block.data());
+				release_tracked(tiles_block.data());
+				if (palette_block.valid()) release_to_bank(palette_block.data(), MemoryKind::Chip);
+				return false;
+			}
+		}
+		auto bank_view = bank_block.view.as_words();
+		for (eng::u32 i = 0u; i < bank_words; ++i) bank_view[i] = bank[i];
+		auto tiles_view = tiles_block.view.as_words();
+		for (eng::u32 i = 0u; i < tile_words; ++i) tiles_view[i] = tiles[i];
+		eng::PaletteWords palette_view {};
+		if (!palette.empty()) {
+			auto palette_words = palette_block.view.as_words();
+			for (eng::usize i = 0u; i < palette.size(); ++i) palette_words[i] = palette[i];
+			palette_view = eng::PaletteWords {palette_words.data(), palette.size()};
+		}
+		playfield::TilemapView map_view {};
+		map_view.bank = bank_view.data();
+		map_view.bank_stride_words = bank_stride_words;
+		map_view.tiles = tiles_view.data();
+		map_view.cols = cols;
+		map_view.rows = rows;
+		map_view.palette = palette_view;
+		m_tilemaps[m_tilemap_count++] = TilemapAsset {name, map_view};
+		return true;
+	}
+
+	/// **Tilemap por nombre**, listo para `set_tilemap`; vacío si no existe.
+	[[nodiscard]] playfield::TilemapView tilemap(eng::util::StringView name) const noexcept {
+		for (eng::u8 i = 0u; i < m_tilemap_count; ++i) {
+			if (same_name(m_tilemaps[i].name, name)) return m_tilemaps[i].view;
+		}
+		return {};
 	}
 
 	/// **Bytes** de un asset (p. ej. el bitmap de fondo) por nombre.
@@ -362,6 +438,10 @@ private:
 		eng::util::StringView name {};
 		eng::graphics::Bob desc {};
 	};
+	struct TilemapAsset {
+		eng::util::StringView name {};
+		playfield::TilemapView view {};
+	};
 
 	/// Compara dos `StringView` sin `strcmp` (freestanding).
 	[[nodiscard]] static bool same_name(eng::util::StringView a, eng::util::StringView b) noexcept {
@@ -380,6 +460,8 @@ private:
 	eng::u8 m_bitmap_count = 0u;
 	SpriteAsset m_sprites[kMaxBlocks] {};
 	eng::u8 m_sprite_count = 0u;
+	TilemapAsset m_tilemaps[kMaxTilemaps] {};
+	eng::u8 m_tilemap_count = 0u;
 };
 
 } // namespace eng
