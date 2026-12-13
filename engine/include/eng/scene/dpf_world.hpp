@@ -129,6 +129,7 @@ public:
 		m_config.sprites_armed = true; // el mundo siempre publica sus placements de sprite
 		m_scene.set_config(m_config);
 		m_scene.track_camera(&m_cam_x, &m_cam_y);
+		m_scene.sync_camera();
 		if (!app.add_scroll_layer(m_layer, LayerRole::Background, LayerPlacement {})) {
 			return false;
 		}

@@ -119,6 +119,53 @@ inline eng::Block<eng::TileBankTag> xlimited_build_blocks_bitmap(
     return block;
 }
 
+/// **Convierte un banco planar de tilemap** (`TilemapView`: `[tile][row][plane]` en words)
+/// al **BlocksBitmap interleaved** que consume `XLimitedPlayfield` (40 B por planelínea).
+/// `bank_stride_words` es el stride del tile en el asset; `tile_width` 16. Permite que un
+/// tilemap registrado en `Assets` alimente el camino X-Limited sin una segunda fuente de tiles.
+/// \param memory gestor con el que reservar el banco Chip.
+/// \param planes planos por tile (1..6).
+/// \param tile_width ancho del tile en px (16).
+/// \param tile_height alto del tile en px.
+/// \param tile_count número de tiles del banco.
+/// \param bank banco planar de origen.
+/// \param bank_stride_words palabras por tile en `bank`.
+/// \return bloque Chip listo para `blocks_prebuilt` (vacío si no cabe).
+inline eng::Block<eng::TileBankTag> xlimited_build_blocks_bitmap_from_planar(
+    MemoryManager& memory,
+    eng::u8 planes,
+    eng::u16 tile_width,
+    eng::u16 tile_height,
+    eng::u16 tile_count,
+    const eng::u16* bank,
+    eng::u16 bank_stride_words) {
+    const eng::u32 src_bytes_per_row = 320u / 8u;
+    const eng::u32 blocks_per_row = 320u / tile_width;
+    const eng::u32 block_rows = (tile_count + blocks_per_row - 1u) / blocks_per_row;
+    const eng::u32 height = block_rows * tile_height * planes;
+    const eng::u32 bytes = src_bytes_per_row * height;
+    eng::Block<eng::TileBankTag> block = memory.chip().reserve<eng::TileBankTag>(bytes, 16);
+    if (!block.valid() || bank == nullptr || tile_width != 16u || bank_stride_words == 0u) {
+        return block;
+    }
+    eng::u8* data = block.view.data();
+    __builtin_memset(data, 0, bytes);
+    for (eng::u16 tile = 0u; tile < tile_count; ++tile) {
+        const eng::u16 bx = tile % 20u;
+        const eng::u16 by = tile / 20u;
+        const eng::u32 base_pl = by * tile_height * planes * src_bytes_per_row;
+        for (eng::u16 row = 0u; row < tile_height; ++row) {
+            for (eng::u8 plane = 0u; plane < planes; ++plane) {
+                const eng::u16 word = bank[tile * bank_stride_words + row * planes + plane];
+                const eng::u32 planeline = row * planes + plane;
+                const eng::u32 off = base_pl + planeline * src_bytes_per_row + bx * 2u;
+                data[off] = word >> 8;
+                data[off + 1u] = word & 0xffu;
+            }
+        }
+    }
+    return block;
+}
 /// Banco a partir de un tilebank INDEXADO REAL (pipeline EHB de 201).
 ///
 /// Diferencia clave con `xlimited_build_blocks_bitmap`: la `row_fn` del método
