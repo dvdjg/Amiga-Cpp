@@ -19,6 +19,7 @@
   0     5  engine/include/eng/ai/steering/crowd.hpp
   0     2  engine/include/eng/ai/steering/steering.hpp
   0     5  engine/include/eng/api/3d.hpp
+  0     1  engine/include/eng/api/budget.hpp
   0     1  engine/include/eng/api/copper.hpp
   0     1  engine/include/eng/api/device.hpp
   0     3  engine/include/eng/api/effects/fine_scroll.hpp
@@ -245,7 +246,7 @@
   0     1  engine/include/eng/graphics/sprite_channel_window.hpp
   0     8  engine/include/eng/graphics/sprite_collision.hpp
   0    13  engine/include/eng/graphics/sprite_line_layer.hpp
-  0    22  engine/include/eng/graphics/sprite_manager.hpp
+  0    24  engine/include/eng/graphics/sprite_manager.hpp
   0     5  engine/include/eng/graphics/sprite_palette.hpp
   0     6  engine/include/eng/graphics/sprite.hpp
   0     1  engine/include/eng/graphics/target_bounds.hpp

@@ -149,6 +149,7 @@ struct CavernaGame {
 	/// Política explícita de degradación del presupuesto. Se puede cambiar en el
 	/// juego/escena sin tocar el HUD: arte/bob de enemigos y partículas decorativas.
 	eng::BudgetDegradePolicy budget_policy {};
+	eng::ActorAnimationBudget animation_budget {8u, 1u, 8u, 8u};
 	eng::Span<eng::u16> m_sprite_words {};
 	eng::s16 m_player_sx = -1;
 	eng::s16 m_player_sy = -1;
@@ -273,7 +274,8 @@ struct CavernaGame {
 	/// Cambia la pose de arte cada 8 frames. La posición se actualiza aparte en
 	/// cada frame; este gate solo afecta al dibujo (alas/patas), no al sprite.
 	void animate_enemies(eng::u32 frame) {
-		if ((frame & 7u) != 0u) return;
+		const auto anim_state = eng::actor_animation_state(budget_tight, frame, animation_budget);
+		if (!anim_state.update) return;
 		const eng::u8 phase = static_cast<eng::u8>((frame >> 3u) & 1u);
 		for (eng::u8 i = 0u; i < kEnemyCount; ++i) {
 			if (!enemy_alive[i]) continue;

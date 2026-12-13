@@ -39,6 +39,16 @@ int main() {
 	const auto partial = budget_degrade(true, only_bob_off);
 	check(partial.animate && !partial.bob && partial.particles, "degradación parcial");
 
+	const auto anim_due = eng::actor_animation_state(true, 8u, eng::ActorAnimationBudget {});
+	check(!anim_due.update && anim_due.ticks == 0u, "animacion congelada bajo tight");
+	eng::ActorAnimationBudget anim_budget {};
+	anim_budget.update_every_frames = 8u;
+	anim_budget.ticks_per_update = 8u;
+	const auto anim_wait = eng::actor_animation_state(false, 7u, anim_budget);
+	const auto anim_now = eng::actor_animation_state(false, 8u, anim_budget);
+	check(!anim_wait.update && anim_now.update && anim_now.ticks == 8u,
+	      "perfil de animacion cada 8 frames");
+
 	if (g_fail == 0) std::printf("OK: BudgetPolicy resuelve degradación explícita.\n");
 	return g_fail == 0 ? 0 : 1;
 }
