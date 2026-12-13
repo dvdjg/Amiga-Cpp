@@ -104,7 +104,12 @@ int main() {
 	eng::graphics::HwSpritePlacement changed_data = placement;
 	changed_data.data = chip_view(other_pixels);
 	const eng::Span<const eng::graphics::HwSpritePlacement> changed {&changed_data, 1u};
-	check(!patch_table.patch(words, changed), "DATA distinta exige reemisión");
+	check(patch_table.patch(words, changed), "DATA distinta se parchea");
+	const eng::uintptr changed_addr = changed_data.data.address(0).value;
+	check(static_cast<eng::u16>(words[patch_table.channel[3].pth.data_word()]) == static_cast<eng::u16>(changed_addr >> 16u) &&
+	      static_cast<eng::u16>(words[patch_table.channel[3].ptl.data_word()]) == static_cast<eng::u16>(changed_addr & 0xffffu),
+	      "PTH/PTL actualizados al frame animado");
+
 
 	// --- Canal reutilizado por multiplexado vertical ------------------------
 	// Dos placements en el MISMO canal deben caber en la tabla de parcheo: el

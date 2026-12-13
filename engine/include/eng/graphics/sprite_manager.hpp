@@ -76,6 +76,8 @@ struct SpritePatchSlot {
 	u8 width_words = 0;            ///< ancho del sprite (1 o 2)
 	copper::MoveSlot pos {};       ///< MOVE de `SPRxPOS`
 	copper::MoveSlot ctl {};       ///< MOVE de `SPRxCTL`
+	copper::MoveSlot pth {};       ///< MOVE de `SPRxPTH`
+	copper::MoveSlot ptl {};       ///< MOVE de `SPRxPTL`
 };
 
 /// Tabla de parcheo POS/CTL de los placements del frame.
@@ -121,8 +123,8 @@ struct SpritePatchTable {
 				return false;
 			}
 			const SpritePatchSlot& s = slot[i];
-			if (!s.present || s.data != p.data.address(0).value ||
-			    s.width_words != p.width_words) {
+			if (!s.present || s.width_words != p.width_words ||
+			    s.pth.index == 0xffffu || s.ptl.index == 0xffffu) {
 				return false;
 			}
 		}
@@ -155,6 +157,9 @@ struct SpritePatchTable {
 			    encode_sprite_pos_ctl(p.hpos, p.vstart, p.height, p.attach);
 			copper::patch_data(words, s.pos, e.pos);
 			copper::patch_data(words, s.ctl, e.ctl);
+			const eng::uintptr addr = p.data.address(0).value;
+			copper::patch_data(words, s.pth, static_cast<eng::u16>(addr >> 16u));
+			copper::patch_data(words, s.ptl, static_cast<eng::u16>(addr & 0xffffu));
 		}
 		return true;
 	}
@@ -468,10 +473,10 @@ public:
             slot.width_words = p.width_words;
             slot.pos = sched.move_at(copper::sprite_pos_register(p.channel), e.pos);
             slot.ctl = sched.move_at(copper::sprite_ctl_register(p.channel), e.ctl);
-            sched.move(copper::sprite_pointer_high_register(p.channel),
-                       (slot.data >> 16u));
-            sched.move(copper::sprite_pointer_low_register(p.channel),
-                       (slot.data & 0xffffu));
+            slot.pth = sched.move_at(copper::sprite_pointer_high_register(p.channel),
+                                      (slot.data >> 16u));
+            slot.ptl = sched.move_at(copper::sprite_pointer_low_register(p.channel),
+                                      (slot.data & 0xffffu));
             out.channel[p.channel] = slot;
         }
         // Rearmes de los placements posteriores del mismo canal. La lista viene
@@ -491,10 +496,10 @@ public:
             slot.width_words = p.width_words;
             slot.pos = sched.move_at(copper::sprite_pos_register(p.channel), e.pos);
             slot.ctl = sched.move_at(copper::sprite_ctl_register(p.channel), e.ctl);
-            sched.move(copper::sprite_pointer_high_register(p.channel),
-                       (slot.data >> 16u));
-            sched.move(copper::sprite_pointer_low_register(p.channel),
-                       (slot.data & 0xffffu));
+            slot.pth = sched.move_at(copper::sprite_pointer_high_register(p.channel),
+                                      (slot.data >> 16u));
+            slot.ptl = sched.move_at(copper::sprite_pointer_low_register(p.channel),
+                                      (slot.data & 0xffffu));
         }
         out.count = static_cast<eng::u16>(placements.size());
         out.valid = true;
