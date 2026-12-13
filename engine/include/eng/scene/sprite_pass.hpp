@@ -83,6 +83,13 @@ public:
 	/// \param backend  backend de la plataforma.
 	virtual void frame(Backend& backend) = 0;
 
+	/// **Último reporte** de la pasada para el presupuesto de frame del juego. Por defecto,
+	/// vacío: una pasada de terceros que no lo implemente sigue siendo válida.
+	[[nodiscard]] virtual const SpriteLoadReport& last_report() const noexcept {
+		static const SpriteLoadReport empty {};
+		return empty;
+	}
+
 protected:
 	/// Destructor no virtual y protegido: la pasada la **posee el juego** y el `App`
 	/// solo la conduce (sin `delete` sobre la base; el engine no usa heap).
@@ -154,7 +161,7 @@ public:
 	void request_emit() noexcept { m_force_emit = true; }
 
 	/// Último reporte del director (válido tras el primer `frame`).
-	[[nodiscard]] const eng::scene::SpriteLoadReport& last_report() const noexcept {
+	[[nodiscard]] const eng::scene::SpriteLoadReport& last_report() const noexcept override {
 		return m_report;
 	}
 	/// Nº de frames con **emisión completa** (emit) desde el arranque.

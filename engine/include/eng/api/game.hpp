@@ -76,6 +76,10 @@ struct FrameBudgetReport {
 	eng::u32 chip_used = 0u;
 	eng::u32 chip_free = 0u;
 	bool memory_valid = false;
+	eng::scene::SpriteLoadReport sprites {};
+	eng::u8 audio_voices = 0u;
+	eng::u8 audio_channels = 0u;
+	eng::hw::BusBudgetResult bus {};
 };
 
 /// **Aplicación de juego**: bucle + pantalla + tareas, sin exponer el backend ni `GameContext`.
@@ -446,11 +450,23 @@ public:
 		FrameBudgetReport report {};
 		report.blit = m_plan.blit_budget();
 		report.blit_report = m_plan.blit_budget_report();
+		for (u8 i = 0u; i < m_sprite_pass_count; ++i) {
+			if (m_sprite_passes[i].valid()) report.sprites.merge(m_sprite_passes[i]->last_report());
+		}
+		if constexpr (requires(Backend& b) { b.audio().active_sfx_voices(); b.audio().total_sfx_channels(); }) {
+			report.audio_voices = m_backend.audio().active_sfx_voices();
+			const u32 channels = m_backend.audio().total_sfx_channels();
+			report.audio_channels = channels > 255u ? 255u : static_cast<u8>(channels);
+		}
 		if (m_memory.valid()) {
 			report.chip_used = m_memory.get()->chip().used_bytes();
 			report.chip_free = m_memory.get()->chip().free_bytes();
 			report.memory_valid = true;
 		}
+		eng::hw::BusBudgetInput bus = bus_budget_input(m_display);
+		bus.blitter_words = report.blit.words;
+		bus.audio_channels = report.audio_voices;
+		report.bus = eng::hw::amiga500_bus_budget(bus);
 		return report;
 	}
 

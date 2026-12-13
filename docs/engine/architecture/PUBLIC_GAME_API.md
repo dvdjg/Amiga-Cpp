@@ -239,23 +239,23 @@ entre motores NTTP por `ScrollLadder`) y la cámara toroidal.
 
 ### 2.1.4 Recursos — `app.load<T>(...)` y presupuesto
 
-El `load<T>` de este contrato es **objetivo, no API implementada**: declara, carga y cachea un asset
-tipado, pero hoy `App::load` recibe path+tamaño+`MemoryRequest` y devuelve `AssetId`; no decodifica
-`Sprite`/`Music` ni devuelve `AssetHandle<T>`.
+El `app.load<T>(name)` **ya existe para assets de dominio registrados** por el manifiesto o `game_assets()`: acepta el nombre lógico y devuelve `Sprite`, `AudioSample`, `MusicModule` o `TilemapView`; no decodifica un fichero por path. La carga asíncrona path+tamaño+`MemoryRequest` sigue siendo `app.load_asset(...)`/`app.assets()`, y el tipo resuelto por path queda como frente futuro.
 
 ```cpp
-auto mod  = app.load<eng::Music>("assets/testmod.p61");   // -> AssetHandle<Music> / Result
-auto spr  = app.load<eng::Sprite>("assets/abyss.bob");
-sprite->draw(s, x, y);
-app.resources().used_chip();                      // presupuesto consultable antes de pedir
+eng::Assets& assets = app.game_assets();
+assets.add_tilemap("level", banco, banco_words, stride, ids, cols, rows, paleta);
+auto map = app.load<eng::TilemapView>("level");       // -> TilemapView ligable a set_tilemap
+auto spr = app.load<eng::graphics::Sprite>("hero");  // geometría ya registrada
+auto snd = app.load<eng::AudioSample>("boom");
+app.play_sfx("boom", 16);
+app.frame_budget().blit;                              // blits/palabras del FramePlan
+app.frame_budget().sprites;                           // canales/BOB/avisos del director
+app.frame_budget().audio_voices;                      // voces software ocupadas
+app.frame_budget().bus;                               // modelo de bus A500
+app.resources().used_chip();                          // memoria Chip antes de pedir
 ```
 
-La base disponible es `AssetCache`/`AssetRuntime` bytes-only, `res::load<Tag>`, `res::load_file<Tag>` y
-`Budget`. La fachada también da acceso a `assets()`, `load_asset(path,size,request,prio)`, `asset(id)` /
-`asset_view(id)` y leases sin un tipo de dominio resuelto. `Assets::add<Tag>(name, data, size)` copia
-blobs registrados en setup; `Assets::create<Tag>(size)` devuelve un `Block<Tag>` para reservas
-manuales. La decodificación tipada y el camino asíncrono completo con asset de juego siguen
-pendientes; no tratar el boceto `app.load<Music>(path)` como llamada real.
+`Assets` es la puerta de registro/ownership; `game_assets()` la expone desde `AmigaBackend` y `app.load<T>` la consulta sin que el juego nombre `Block` ni el banco. `app.frame_budget()` agrega el `FramePlan`, los reportes de las pasadas de sprites, audio activo y el modelo de bus A500; no reserva ni ejecuta nada.
 
 ## 3. Mapeo interno → público (guía al tocar cada módulo)
 
@@ -305,7 +305,7 @@ pendientes; no tratar el boceto `app.load<Music>(path)` como llamada real.
 6. **`Sprite` + `screen.sprite(...)`** (§2.1.1): **hecho** en `eng/graphics/sprite_asset.hpp` — `Sprite` envuelve `Bob`, `Scene::bob_target()` prepara el destino para el `DrawTarget` y `Screen::sprite(...)` lo usa. Gate: demo **117_bobs3d** (`Sprite::draw`) + demo **214_app_sprite** (`app.screen().sprite(...)` con `eng::App`) + HOST-324.
 7. **`Palette` (`set`/`mix`/`fade`)** (§2.1.2): envolver `Palette32` + `util::palette_*` + `add_base_palette_patch`; gate host de la aritmética de color.
 8. **`Camera`/`Layer` con `scroll_x`** (§2.1.3): unificar `Camera2D` + `TileScrollDriver`/`FineScroll` tras una capa con cámara.
-9. **`app.resources()` + `res::load<T>`** (§2.1.4): **presupuesto** (HOST-325), **carga síncrona tipada** `res::load<Tag>` (HOST-326, gate en la demo 213), **carga desde fichero** `res::load_file<Tag>` (HOST-328), **backend Amiga de `AssetCache`** (HOST-330) y **runtime** `res::AssetRuntime` + enganche en `AmigaBackend::assets()`/`app.load_asset`/`app.route_resource_io` (HOST-331) **hechos**; falta la **decodificación tipada** `app.load<T>("path")` y una demo de carga asíncrona con assets de disco.
+9. **`app.resources()` + `res::load<T>`** (§2.1.4): **presupuesto** (HOST-325), **carga síncrona tipada** `res::load<Tag>` (HOST-326, gate en la demo 213), **carga desde fichero** `res::load_file<Tag>` (HOST-328), **backend Amiga de `AssetCache`** (HOST-330) y **runtime** `res::AssetRuntime` + enganche en `AmigaBackend::assets()`/`app.load_asset`/`app.route_resource_io` (HOST-331) **hechos**; la **carga tipada por nombre** `app.load<T>("name")` está hecha para assets registrados; falta la decodificación por path y una demo de carga asíncrona con assets de disco.
 10. **Consumidores migrados**: `204_collide_game` usa `app.screen()` y `app.device().blitter_*`; `086_bob_objects` usa la fachada `App` pero llama a `device().memory_manager()`, crea su propio `copper::Plan` y ejecuta `FramePlan`. Son demos técnicas del nivel B, no demostración de que el API de juego de nivel A esté terminado.
 11. **`World`/`Layer` + planner** (§2.1.3): el contenedor **hecho** (`eng/scene/world.hpp`: capas + `ActorStore` + `emit`; `app.world()`, HOST-327/329) y la **entrada del planner de actores** `app.draw_world()` (emite el mundo al plan del frame; gate `214_app_sprite`, que dibuja un sprite por `screen.sprite` y un actor por `draw_world`); falta la **materialización de capas** (playfield/tilemap/efecto) y el reparto de recursos (`SCENE_AND_RESOURCES.md`).
 12. **Servicios de hardware en `App`**: **hecho** — `app.wait_blitter()`, `app.install_raster(scene)`, `app.blitter_clear/or_bobs/collide(...)`, `app.execute_frame_plan(plan)`, `app.takeover_copper(plan)`/`app.commit_copper(plan)`, `app.scene()`/`app.copper()`/`app.copper_scheduler()` (reenvían al backend si lo soporta); gates en `204_collide_game` y `086_bob_objects`. Faltan más servicios (sprites/copper por objeto de alto nivel) según los pidan las demos.

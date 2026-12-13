@@ -185,6 +185,12 @@ public:
 	bool sfx_playing(SfxChannel channel) const { return m_sfx.is_playing(channel); }
 	void set_sfx_volume(u8 volume) { m_sfx.set_master_volume(volume); }
 	u32 total_sfx_channels() const { return m_sfx.total_channels(); }
+	/// Voces software del mixer ocupadas ahora mismo (0..4), para el informe de frame.
+	[[nodiscard]] u8 active_sfx_voices() const {
+		u8 n = 0u;
+		for (u8 i = 0u; i < 4u; ++i) if (m_sfx.channel_active(i)) ++n;
+		return n;
+	}
 
 	// ---- Música -----------------------------------------------------------
 
