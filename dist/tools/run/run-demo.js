@@ -1300,6 +1300,7 @@ const settleMs = parseInt(argValue('--settle-ms', process.env.ENG_SETTLE_MS || '
 const sideChannelPort = parseInt(argValue('--side-channel-port', process.env.WINUAE_SIDE_CHANNEL_PORT || '2346'), 10);
 const sideChannelTimeoutMs = parseInt(argValue('--side-channel-timeout-ms', process.env.ENG_SIDE_CHANNEL_TIMEOUT_MS || '40000'), 10);
 const sideChannelPollMs = parseInt(argValue('--side-channel-poll-ms', process.env.ENG_SIDE_CHANNEL_POLL_MS || '50'), 10);
+const expectedReadyDetail = argValue('--expect-detail', '');
 const sequenceFrames = Math.max(0, parseInt(argValue('--sequence-frames', '0'), 10));
 const sequenceIntervalMs = Math.max(0, parseInt(argValue('--sequence-interval-ms', '100'), 10));
 const sequenceStepFrames = Math.max(0, parseInt(argValue('--sequence-step-frames', '0'), 10));

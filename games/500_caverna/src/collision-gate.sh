@@ -10,4 +10,4 @@ export EXTRA_DEFINES="-DCAVERNA_COLLISION_GATE=1 -DCAVERNA_STRESS=1"
 bash tools/build/build-demo.sh games/500_caverna --release
 bash tools/run/run-demo.sh games/500_caverna \
   --config A500_caverna_collision_gate1dcaverna_stress1_release \
-  --wait-ms 8000
+  --wait-ms 8000 --expect-detail 0xca000001

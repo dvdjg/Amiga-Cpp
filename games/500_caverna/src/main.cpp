@@ -78,6 +78,7 @@ bool box_hits_solid(eng::s32 x, eng::s32 y) {
 
 constexpr eng::u8 kActorCount = 9u; // jugador + ocho enemigos
 constexpr eng::u8 kMaxBullets = 6u;
+constexpr eng::u8 kMaxSparks = 4u;
 constexpr eng::u8 kBulletSpriteSlot = kActorCount; // slot de arte del proyectil
 constexpr eng::s16 kBulletSpeed = 4;
 constexpr eng::u16 kBulletLife = 40u;
@@ -88,6 +89,11 @@ constexpr bool kStressAutoFire = true;
 constexpr eng::u16 kEnemyRespawnFrames = 60u;
 constexpr bool kStressAutoFire = false;
 #endif
+constexpr eng::u32 kGateReadyDetail = 0xCA000001u;
+constexpr eng::u32 kGateFailDetail = 0xCA000000u;
+constexpr eng::u16 kGateMinHits = 2u;
+constexpr eng::u16 kGateMinRespawns = 1u;
+constexpr eng::u16 kGateMinReuses = 1u;
 #if defined(CAVERNA_COLLISION_GATE)
 constexpr bool kCollisionGate = true;
 #else
@@ -99,8 +105,8 @@ struct CavernaGame {
 	static constexpr eng::u16 kSpriteBytes = 64u;
 	// Fachada de juego: capa BG con scroll + capa FG + actores, todo conducido por el App.
 	using World = eng::scene::DpfWorld<eng::amiga::AmigaBackend, MapView, kScroll,
-					  static_cast<eng::u16>(kActorCount + kMaxBullets),
-					  static_cast<eng::u16>(kSpriteCount), 1u, 1u, 32u, 4u>;
+					  static_cast<eng::u16>(kActorCount + kMaxBullets + kMaxSparks),
+					  static_cast<eng::u16>(kSpriteCount), 1u, 1u, 40u, 4u>;
 	World m_world {};
 	eng::Block<eng::TileBankTag> m_xlim_bg {};
 	eng::Block<eng::TileBankTag> m_xlim_fg {};
@@ -129,6 +135,24 @@ struct CavernaGame {
 	};
 	Bullet m_bullets[kMaxBullets] {};
 	eng::u8 m_next_bullet = 0u;
+	struct Spark {
+		eng::scene::SpriteId id {};
+		eng::s16 wx = 0;
+		eng::s16 y = 0;
+		eng::s8 vx = 0;
+		eng::s8 vy = 0;
+		eng::u16 life = 0;
+	};
+	Spark m_sparks[kMaxSparks] {};
+	eng::u8 m_next_spark = 0u;
+	/// Política explícita de degradación del presupuesto. Se puede cambiar en el
+	/// juego/escena sin tocar el HUD: arte/bob de enemigos y partículas decorativas.
+	struct BudgetPolicy {
+		bool freeze_enemy_art = true;
+		bool freeze_enemy_bob = true;
+		bool disable_sparks = true;
+	};
+	BudgetPolicy budget_policy {};
 	eng::Span<eng::u16> m_sprite_words {};
 	eng::s16 m_player_sx = -1;
 	eng::s16 m_player_sy = -1;
@@ -281,7 +305,8 @@ struct CavernaGame {
 				enemy_x[i] = static_cast<eng::s16>(kMapWidth * kTile - 16u);
 				enemy_dx[i] = static_cast<eng::s8>(-enemy_dx[i]);
 			}
-			const eng::u8 bob = static_cast<eng::u8>((frame + static_cast<eng::u32>(i) * 3u) & 7u);
+			const eng::u8 bob = (budget_tight && budget_policy.freeze_enemy_bob)
+				? 0u : static_cast<eng::u8>((frame + static_cast<eng::u32>(i) * 3u) & 7u);
 			enemy_y[i] = static_cast<eng::s16>(enemy_base_y[i] + kBob[bob]);
 			(void)m_world.move_actor(m_actor_ids[static_cast<eng::u8>(i + 1u)],
 						 enemy_screen_x(i), enemy_screen_y(i));
@@ -346,6 +371,7 @@ struct CavernaGame {
 				enemy_alive[e] = false;
 				enemy_respawn[e] = kEnemyRespawnFrames;
 				++m_hits;
+				if (!budget_tight || !budget_policy.disable_sparks) spawn_spark(enemy_x[e], enemy_y[e]);
 				hit = true;
 				break;
 			}
@@ -356,6 +382,60 @@ struct CavernaGame {
 			}
 			(void)m_world.move_actor(b.id, static_cast<eng::s16>(b.wx - m_world.camera_x()),
 						 static_cast<eng::s16>(b.y - m_world.camera_y()));
+		}
+	}
+
+	/// Chispa decorativa de impacto; usa el arte del proyectil y se retira sola.
+	void spawn_spark(eng::s16 wx, eng::s16 y) {
+		Spark& s = m_sparks[m_next_spark];
+		if (++m_next_spark >= kMaxSparks) m_next_spark = 0u;
+		if (s.id.valid()) {
+			(void)m_world.remove_actor(s.id);
+			s.id = {};
+		}
+		if (!m_bullet_visual.valid()) return;
+		eng::scene::SpriteDesc desc {};
+		desc.content = eng::scene::SpriteVisualRef::simple(m_bullet_visual);
+		desc.hint.policy = eng::scene::SpritePolicy::Sprite;
+		desc.x = static_cast<eng::s16>(wx - m_world.camera_x());
+		desc.y = static_cast<eng::s16>(y - m_world.camera_y());
+		s.id = m_world.add_actor(desc);
+		s.wx = wx;
+		s.y = y;
+		s.vx = static_cast<eng::s8>((wx & 1) ? -2 : 2);
+		s.vy = -2;
+		s.life = 12u;
+	}
+
+	void clear_sparks() {
+		for (eng::u8 i = 0u; i < kMaxSparks; ++i) {
+			if (!m_sparks[i].id.valid()) continue;
+			(void)m_world.remove_actor(m_sparks[i].id);
+			m_sparks[i].id = {};
+		}
+	}
+
+	void update_sparks() {
+		if (budget_tight && budget_policy.disable_sparks) {
+			clear_sparks();
+			return;
+		}
+		for (eng::u8 i = 0u; i < kMaxSparks; ++i) {
+			Spark& s = m_sparks[i];
+			if (!s.id.valid()) continue;
+			s.wx = static_cast<eng::s16>(s.wx + s.vx);
+			s.y = static_cast<eng::s16>(s.y + s.vy);
+			s.vy = static_cast<eng::s8>(s.vy + 1);
+			if (s.life > 0u) --s.life;
+			if (s.life == 0u || s.wx < 0 || s.y < 0 ||
+			    s.wx > static_cast<eng::s16>(kMapWidth * kTile - 1u) ||
+			    s.y > static_cast<eng::s16>(kMapHeight * kTile - 1u)) {
+				(void)m_world.remove_actor(s.id);
+				s.id = {};
+				continue;
+			}
+			(void)m_world.move_actor(s.id, static_cast<eng::s16>(s.wx - m_world.camera_x()),
+						 static_cast<eng::s16>(s.y - m_world.camera_y()));
 		}
 	}
 
@@ -535,16 +615,18 @@ struct CavernaGame {
 		update_bullets();
 		place_player();
 		update_enemies(app.frame());
-		if (!budget_tight) animate_enemies(app.frame());
+		update_sparks();
+		if (!(budget_tight && budget_policy.freeze_enemy_art)) animate_enemies(app.frame());
 		if (kCollisionGate && !gate_done && (app.frame() & 1u) == 0u && app.frame() >= 120u) {
 			gate_done = true;
-			const eng::u32 gate_detail = 0xCA000000u |
-				(static_cast<eng::u32>(m_hits & 0xffu) << 16u) |
-				(static_cast<eng::u32>(m_respawns & 0xffu) << 8u) |
-				static_cast<eng::u32>(m_reuses & 0xffu);
-			if (m_hits != 0u && m_respawns != 0u && m_reuses != 0u) {
-				eng::amiga::mark_ready(gate_detail);
+			if (m_hits >= kGateMinHits && m_respawns >= kGateMinRespawns &&
+			    m_reuses >= kGateMinReuses) {
+				eng::amiga::mark_ready(kGateReadyDetail);
 			} else {
+				const eng::u32 gate_detail = kGateFailDetail |
+					(static_cast<eng::u32>(m_hits & 0xffu) << 16u) |
+					(static_cast<eng::u32>(m_respawns & 0xffu) << 8u) |
+					static_cast<eng::u32>(m_reuses & 0xffu);
 				eng::debug::mark_failed(eng::debug::g_eng_run_status, gate_detail);
 			}
 		}
