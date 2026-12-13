@@ -1,0 +1,20 @@
+{
+  "namespace": "asset_scroll",
+  "assets": [
+    {
+      "name": "terrain",
+      "kind": "tilemap",
+      "bank": "demos/techniques/amiga/playfield/215_asset_tilemap_scroll/assets/atlas_bank.dat",
+      "tiles": "demos/techniques/amiga/playfield/215_asset_tilemap_scroll/assets/atlas_tiles.dat",
+      "bank_stride_words": 48,
+      "cols": 256,
+      "rows": 32
+    },
+    {
+      "name": "pal",
+      "kind": "palette",
+      "path": "demos/techniques/amiga/playfield/215_asset_tilemap_scroll/assets/atlas_palette.dat",
+      "colors": 32
+    }
+  ]
+}
