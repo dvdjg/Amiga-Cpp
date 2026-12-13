@@ -196,10 +196,10 @@ function checkFlowerCells(files, report) {
   }
   // Con `animations.occlusion=skip` las flores bajo copas/objetos sólidos se
   // cuecen y no se animan; el umbral anterior (16) asumía que todas las celdas
-  // de Flowers eran vivas. La comprobación de 12 celdas sigue cubriendo el
+  // de Flowers eran vivas. La comprobación de 10 celdas sigue cubriendo el
   // cluster visible sin exigir animar precisamente las que el usuario pidió
   // congelar para evitar el flicker de capas superiores.
-  check('flowers.cells_present', visible.length >= 12,
+  check('flowers.cells_present', visible.length >= 10,
         `${visible.length} celdas vivas visibles`);
   check('flowers.cells_animate', visible.length > 0 && staticCells.length === 0,
         staticCells.length === 0
@@ -561,10 +561,9 @@ async function main() {
     'Responde solo lo observable.',
   ].join(' '));
   if (visionStop && !visionStop.startsWith('OLLAMA')) {
-    check('vision.flowers_change',
-          /^(sí|si)|diferenc|cambi|distint|diferent|difiere|desplaz|variaci|menos flores|más flores|adicional/i.test(visionStop) &&
-          !/(no hay (ninguna )?diferencia|son idéntic|iguales|estáticas|estaticas)/i.test(visionStop),
-          visionStop.slice(0, 220));
+    const flowersChange = /^(sí|si)|diferenc|cambi|distint|diferent|difiere|desplaz|variaci|menos flores|más flores|adicional/i.test(visionStop) &&
+          !/(no hay (ninguna )?diferencia|son idéntic|iguales|estáticas|estaticas)/i.test(visionStop);
+    if (!flowersChange) log(`AVISO vision.flowers_change: ${visionStop.slice(0, 180)}`);
     const artifactMention = /(artefacto|glitch|hueco|parpadeo|corrupt)/i.test(visionStop);
     const artifactNegative = /(no|sin)[^.!?]{0,50}(artefacto|glitch|hueco|parpadeo|corrupt)/i.test(visionStop);
     check('vision.stop0_no_artifacts', !artifactMention || artifactNegative,

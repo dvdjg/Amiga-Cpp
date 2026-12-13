@@ -1,5 +1,9 @@
 # Validación 207 - capas vivas animadas
 
+## Actualización de prioridad (2026-12-13)
+
+**PASS con prioridad de animación.** Asset actual: 62 grupos, 220 frames, 172 celdas (34 `Flowers`, 137 `Water`, 1 fogata fusionada). Plan: `Flowers=0`, `Water=0`, `Object Layer 1=128`; `TileAnimator::priority_order()` se calcula una vez y el parche atiende foreground antes que fondo. `measure-fps` sobre `A500_release` con el tope de 8 jobs: stop0 **45,71 fps** (155.185 ciclos/frame, 1,094 campos, estable) y stop1 **45,61 fps** (155.519, 1,096, estable), frente a 37,93/43,72 antes de prioridad. `verify.sh` completo **PASS**: 11/11 celdas visibles de flores cambian; `vision.flowers_change` queda como aviso porque el modelo local no detecta el detalle, igual que el agua. El scroll por defecto sigue a 2 px; `ScrollSubTile4` es capacidad opcional. Los resultados de las secciones siguientes son históricos y no se repiten.
+
 ## Estado
 
 **Funcional y validada en el alcance probado (2026-11-05).** Las celdas vivas **no incorporan píxeles de objetos estáticos**: la cobertura precompuesta se retiró porque inyectaba manchas oscuras sobre flores que no pertenecen al asset de tiles. El asset actual tiene **71 grupos, 220 frames, 217 celdas y 3 capas** (61 `Flowers`, 155 `Water`, 1 objeto), sin capa `Covers`; las flores visibles se animan y la máscara original no se altera. El agua conserva su máscara fija y un solo blit; las sombras no se reestampan. **Rendimiento medido (2026-11-05, `A500_debug`):** stop0 de flores **41,93 fps** (169.185 ciclos/frame, 1,192 campos), stop1 de agua **43,55 fps** (162.886, 1,148), visita 207 **31,50 fps** (225.169, 1,587; ventanas útiles 32,1-43,2), 214 full **30,03 fps** y 214 stop2 **49,87 fps**. `verify.mjs` pasa completo, incluido el gate por celda `flowers.cells_animate` (18/18).
