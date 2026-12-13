@@ -259,10 +259,11 @@ public:
 			p.vstart = rect.top;
 			p.height = f.h;
 			const eng::usize word_off = actor_frame_word_offset(*a);
-			p.data = eng::ChipView<eng::SpriteTag> {
+			const eng::ChipView<eng::SpriteTag> data {
 				eng::Address<eng::MemoryKind::Chip>::from_storage(
 					a->desc.visual.pixels.data() + word_off),
 				(a->desc.visual.pixels.size() - word_off) * 2u};
+			if (p.data.address(0).value != data.address(0).value) p.data = data;
 		}
 		// Todos los actores vivos **visibles** deben haber quedado representados; si
 		// alguno no tiene placement (truncado), el refresh no puede dar la escena por
