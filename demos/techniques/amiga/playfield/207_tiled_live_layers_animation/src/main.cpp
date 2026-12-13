@@ -1453,8 +1453,10 @@ struct DemoGame {
 			      << " N=" << g_debug_anim_blit.job_count;
 #endif
 #endif
+#if !defined(DEMO_NO_HOST_HUD)
 			host_hud.draw(backend.debug(), "207 TILED LIVE", kVersion,
 				      context.frame.frame_index, hud_clock, stats.c_str());
+#endif
 			m_hud_pending = false;
 		}
 		DEMO_PROF_END(4u);
