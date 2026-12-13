@@ -72,7 +72,7 @@ struct SpriteConfig {
 /// emitidos en la copperlist, más la identidad estructural que debe conservarse.
 struct SpritePatchSlot {
 	bool present = false;          ///< había placement en este canal
-	eng::uintptr data = 0;          ///< dirección runtime de `SPRxPT` (inmutable)
+	mutable eng::uintptr data = 0;  ///< direccion runtime de SPRxPT (se actualiza al parchear)
 	u8 width_words = 0;            ///< ancho del sprite (1 o 2)
 	copper::MoveSlot pos {};       ///< MOVE de `SPRxPOS`
 	copper::MoveSlot ctl {};       ///< MOVE de `SPRxCTL`
@@ -158,8 +158,11 @@ struct SpritePatchTable {
 			copper::patch_data(words, s.pos, e.pos);
 			copper::patch_data(words, s.ctl, e.ctl);
 			const eng::uintptr addr = p.data.address(0).value;
-			copper::patch_data(words, s.pth, static_cast<eng::u16>(addr >> 16u));
-			copper::patch_data(words, s.ptl, static_cast<eng::u16>(addr & 0xffffu));
+			if (s.data != addr) {
+				copper::patch_data(words, s.pth, static_cast<eng::u16>(addr >> 16u));
+				copper::patch_data(words, s.ptl, static_cast<eng::u16>(addr & 0xffffu));
+				s.data = addr;
+			}
 		}
 		return true;
 	}
