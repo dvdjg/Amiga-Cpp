@@ -277,10 +277,13 @@ struct CavernaGame {
 		const auto anim_state = eng::actor_animation_state(budget_tight, frame, animation_budget);
 		if (!anim_state.update) return;
 		const eng::u8 phase = static_cast<eng::u8>((frame >> 3u) & 1u);
+		eng::u16 updated = 0u;
 		for (eng::u8 i = 0u; i < kEnemyCount; ++i) {
 			if (!enemy_alive[i]) continue;
+			if (updated >= anim_state.sprite_data_budget) break;
 			caverna_art::write_actor_art(m_sprite_words, static_cast<eng::u8>(i + 1u),
 						     static_cast<eng::u8>((i % 3u) + 1u), phase);
+			++updated;
 		}
 	}
 
