@@ -2,9 +2,9 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-12-12T18:39:20.814Z
+- Fecha: 2026-12-13T20:15:02.564Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
-- Frames: frame_000.png, frame_001.png, frame_003.png, frame_004.png, frame_005.png (5)
+- Frames: frame_000.png, frame_002.png, frame_005.png, frame_007.png (4)
 - Secuencia: `out/run/500_caverna/A500_release/sequence`
 
 ## Prompt (canónico, tools/analyze/vision-prompt.txt)
@@ -15,32 +15,31 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 
 ## Respuesta (cruda)
 
-**Análisis de las imágenes en orden temporal:**
-
 **Imagen 1:**
-- **Elementos gráficos:**
-  - **Jugador:** Un personaje naranja, de forma rectangular con un cuadrado blanco en la cabeza, está en el centro de la pantalla.
-  - **Enemigos:** Dos enemigos rojos (parecidos a pájaros o insectos) y dos enemigos rosados (parecidos a cangrejos) flotan en el aire. También hay dos enemigos blancos con rostros rojos.
-  - **Obstáculos:** Dos triángulos rojos, dos plantas verdes y un triángulo marrón en la parte superior derecha.
-  - **Elementos fijos:** Una pared vertical con un patrón de líneas blancas y azules a la izquierda. Una franja de tierra marrón en la parte inferior. El fondo es un patrón de cuadrícula oscura.
-- **Movimiento:** El jugador está inmóvil. Los enemigos se mueven horizontalmente hacia la izquierda.
-- **Estado del fondo:** El fondo es uniforme y no muestra artefactos ni restos de posiciones anteriores.
+
+*   **Elementos gráficos:**
+    *   **Fondo:** Un fondo de pared de bloques oscuros con un patrón de líneas diagonales. En la parte inferior, hay una capa de tierra marrón con un patrón de puntos y líneas verticales, y una línea verde en la frontera superior de la tierra.
+    *   **Personaje principal (jugador):** Un personaje naranja con forma de rectángulo y un cuadrado blanco en la parte superior, ubicado en el centro de la pantalla.
+    *   **Enemigos:**
+        *   Dos enemigos rojos en forma de "X" (o "crustáceos") a la izquierda del jugador.
+        *   Dos enemigos rosados en forma de "crustáceos" a la derecha del jugador.
+        *   Dos enemigos verdes en forma de "crustáceos" en la parte superior izquierda.
+    *   **Obstáculos:** Dos triángulos rojos en la parte superior izquierda, y cuatro triángulos azules en la parte superior izquierda, justo encima de la tierra.
+*   **Movimiento y cambios:** El personaje principal está inmóvil. Los enemigos rojos y rosados están en movimiento, pero en esta imagen, los enemigos rosados están más a la derecha que en la imagen 2. Los enemigos verdes están en movimiento, pero en esta imagen, están más a la izquierda que en la imagen 2.
 
 **Imagen 2:**
-- **Cambios respecto a la imagen 1:**
-  - **Enemigos:** Los dos enemigos rojos han avanzado hacia la izquierda. Los dos enemigos rosados también se han movido hacia la izquierda. Los dos enemigos blancos han desaparecido.
-  - **Obstáculos:** Los dos triángulos rojos han avanzado hacia la izquierda. Las plantas verdes y el triángulo marrón también se han movido hacia la izquierda.
-- **Estado del fondo:** El fondo es uniforme y no muestra artefactos ni restos de posiciones anteriores.
 
-**Imagen 3:**
-- **Cambios respecto a la imagen 2:**
-  - **Enemigos:** Los dos enemigos rojos han avanzado hacia la izquierda. El enemigo rosa ha avanzado hacia la izquierda. Los enemigos blancos no están presentes.
-  - **Obstáculos:** Los triángulos rojos han avanzado hacia la izquierda. Las plantas verdes y el triángulo marrón también se han movido hacia la izquierda.
-- **Estado del fondo:** El fondo es uniforme y no muestra artefactos ni restos de posiciones anteriores.
+*   **Elementos gráficos:**
+    *   **Fondo:** Igual que en la imagen 1.
+    *   **Personaje principal (jugador):** Igual que en la imagen 1, en la misma posición.
+    *   **Enemigos:**
+        *   Los dos enemigos rojos en forma de "X" han avanzado hacia la izquierda.
+        *   Los dos enemigos rosados en forma de "crustáceos" han avanzado hacia la izquierda.
+        *   Los dos enemigos verdes en forma de "crustáceos" han avanzado hacia la derecha.
+    *   **Obstáculos:** Igual que en la imagen 1.
+*   **Movimiento y cambios:** El personaje principal está inmóvil. Todos los enemigos han avanzado hacia la izquierda, excepto los enemigos verdes, que han avanzado hacia la derecha. Los enemigos rosados están más a la izquierda que en la imagen 1. Los enemigos verdes están más a la derecha que en la imagen 1.
 
-**Observaciones:**
-- **Contorno de los objetos:** Los contornos de los personajes y enemigos son limpios, sin bandas ni halos rectangulares. No hay píxeles cortados o colgando en los bordes.
-- **Fondo alrededor de los objetos:** El fondo es uniforme y no se ve afectado por los objetos, no hay rectángulos de color uniforme tapando el fondo.
-- **Elementos extraños o defectuosos:** No se observan artefactos, recortes, elementos superpuestos o incompletos. La animación de los enemigos es coherente y su movimiento es horizontal.
-- **Posiciones raras:** Las posiciones de los enemigos y obstáculos son coherentes con su movimiento hacia la izquierda. No hay posiciones raras o incoherentes.
-- **Propósito del programa:** No se puede adivinar el propósito del programa, solo se observa que es un juego de plataformas o de acción con enemigos que se mueven horizontalmente.
+**Comparación entre imágenes:**
+
+*   **Cambio principal:** La posición de los enemigos ha cambiado. Los enemigos rojos y rosados se han movido hacia la izquierda, mientras que los enemigos verdes se han movido hacia la derecha. El personaje principal y los obstáculos permanecen en la misma posición.
+*   **Elementos extraños o incoherentes:** No se observan artefactos, parpadeos, recortes o elementos superpuestos. Los contornos de los objetos son limpios y no presentan halos ni píxeles cortados. El fondo inmediatamente alrededor de los objetos permanece igual, sin cambios visibles.

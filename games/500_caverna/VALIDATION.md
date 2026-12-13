@@ -14,10 +14,13 @@ Ventana de 20 s; `measure-fps`. La fila en movimiento se midió con **entrada re
 
 El mapa es `FixedTileLayerMap<256>` y la cámara se conduce por la fachada. El display es **DPF 3+3** de 320×208; la fachada `DpfWorld` posee el fondo con scroll, la capa FG y el director de actores (jugador + ocho enemigos). El anillo usa `display_height=240` (`viewport_h + 2·tile`) para el staging del walk horizontal.
 
+## Suavidad de animación (2026-12-13)
+
+Secuencia de 8 frames cada 100 ms con `--joy 1:right` sobre `A500_release`: cada transición cambia entre **2.531 y 3.825 píxeles**, con cajas que cubren jugador/enemigos/fondo y sin frames vacíos. La respuesta formal de `vision-final.mjs` (4 frames, `qwen3-vl`) describe movimientos de enemigos, contornos limpios y **sin artefactos, parpadeos, recortes ni superposiciones**. La medición de régimen es **50,04 fps / 141.759 ciclos/frame / stable=true**. El arte de actores cambia cada 8 ticks y el bob cada frame; la pasada de sprites se ejecuta antes del scroll en el `App`.
 ## Actualización A500 (2026-12-13)
 
 ```text
-500_caverna/A500_release (manifiesto + X/Y) | emulado=49,92 fps | 142102 ciclos/frame | 1,002 campos/frame | stable=true
+500_caverna/A500_release (manifiesto + X/Y) | emulado=50,04 fps | 141759 ciclos/frame | 1,002 campos/frame | stable=true
 500_caverna/A500_caverna_stress1_release      | emulado=28,92 fps | 245282 ciclos/frame | 1,729 campos/frame | stable=false
 ```
 
