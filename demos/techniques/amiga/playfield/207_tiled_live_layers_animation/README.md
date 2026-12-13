@@ -156,3 +156,7 @@ La demo abre el `MapBundle` v2 con `eng::Level`, configura su `TileLayerStack` y
 ## Oclusión conservadora (sin flicker)
 
 El plan `beginning-fields.live-flowers` usa `animations.occlusion: "skip_all"`: las celdas vivas bajo una capa superior (sprite/objeto o tile estático) se cuecen con el primer frame y no se parchean. No se repinta la copa del árbol en cada frame, que era la fuente del flicker y del coste. El asset resultante conserva **64 grupos, 220 frames y 181 celdas** (43 `Flowers`, 137 `Water`, 1 fogata); las celdas descartadas siguen visibles con su frame horneado. `skip` limita la regla a sprites/objetos y `threshold` mantiene el comportamiento anterior para otros mapas.
+
+## Rendimiento: conclusiones cerradas
+
+La ablación de `stop0` está documentada en [`VALIDATION.md`](VALIDATION.md): el HUD de host aporta ~1,2 fps (no es el cuello), `DEMO_NO_PATCH` llega a **49,90 fps** y el coste que rompe 50 Hz es el parche de tiles por celda. `DEMO_PATCH_PERIOD=2` se probó y empeoró, así que no se repite. La siguiente técnica es el batch de save-under/draw por clúster; el tour se mantiene a **2 px** y `ScrollSubTile4` queda como capacidad opcional.

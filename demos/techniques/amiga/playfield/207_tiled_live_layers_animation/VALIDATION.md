@@ -142,3 +142,22 @@ Secuencias de `A500_release` con paradas congeladas, 8 frames cada 250 ms:
 - **Bundle:** el byte reservado del grupo EANM transporta `phase` sin cambiar `ANIM_GROUP_SIZE=40`; `AnimationAssetView` y `animations.h` leen el mismo contrato.
 - **Oclusión conservadora:** el plan usa `animations.occlusion: "skip_all"`; las celdas bajo sprites/objetos sólidos o tiles estáticos superiores se cuecen con el primer frame y no se les repinta la capa superior. El asset queda en 64 grupos/181 celdas (43 Flowers, 137 Water, 1 fogata) y evita el flicker de las copas. `skip` deja la regla solo en sprites/objetos.
 - **Validación:** `verify.sh` completo termina en **PASS**. `water.region_animate` mide 66 px; el par de agua con mayor diferencia se usa para la comparación. La visión del agua devuelve un falso negativo (`No`) y se registra como **aviso**, no como gate: el detalle de 16 px es demasiado pequeño para el modelo local. Fuego y flores mantienen sus checks.
+
+## Conclusiones de ablación de rendimiento (2026-12-13)
+
+Estas pruebas cierran la investigación de por qué `stop0` no llega a 50 Hz; **no repetirlas** salvo cambio de escena, build o política:
+
+| Build / ablación | fps | ciclos/frame | campos/frame | Conclusión |
+|---|---:|---:|---:|---|
+| Normal `stop0` | 37,93 | 187 034 | 1,318 | Referencia actual. |
+| `DEMO_NO_HOST_HUD` | 39,18 | 181 071 | 1,276 | El HUD de host solo aporta ~1,2 fps; no es el cuello. |
+| `DEMO_NO_PATCH` | 49,90 | 142 151 | 1,002 | Sin parche de animación la escena sí cabe en 50 Hz. |
+| `DEMO_NO_LIVE` | 45,28 | 156 678 | 1,104 | La base sigue por debajo de 50 por el coste de escena/BOB/HUD. |
+| `DEMO_PATCH_PERIOD=2` | 33,90 | 209 263 | 1,475 | **Descartado**: acumular cambios hace los frames de parche más caros. |
+
+Conclusiones:
+- `HostHud` es overlay del host: `tick` es barato y `draw` no consume bitplanes/DMA; su latencia de host aparece como pico en el perfil, no como 45k ciclos de CPU emulada. El HUD no justifica un rediseño.
+- El coste que impide 50 Hz es el **parche de tiles por celda** (`restore + draw` con máscara variable), la reconstrucción de visibilidad y el reparto de jobs; no el scroll de 2 px.
+- La siguiente técnica a implementar es el **batch de save-under/draw por clúster**: un `restore` rectangular + draws del clúster, con fallback al camino por celda. El cook-plan debe emitir los clústeres (no coordenadas del tileset) y el runtime mantenerlo como política paramétrica.
+- Alternativa posterior: **precomponer frames sobre fondo estático** para convertir celdas de máscara variable en `CopyRect`; requiere policy explícita y presupuesto Chip (las 43 flores completas son ~66 KB extra).
+- El perfil `ScrollSubTile4` y `DEMO_TOUR_STEP` quedan como capacidad, no como defecto: el tour se mantiene a 2 px para conservar la cadencia.
