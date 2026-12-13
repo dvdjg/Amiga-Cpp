@@ -147,7 +147,17 @@ Cuando una celda viva queda debajo de una capa superior (copa de árbol, prop, t
 - `"skip"`: no anima celdas con **cualquier sprite/objeto estático superior** (las sombras no cuentan como copa opaca). La celda queda con el primer frame del bake y la capa superior no se recompone por frame; elimina el flicker a costa de congelar esas celdas.
 - `"skip_all"`: como `skip`, pero también considera capas de tiles estáticas superiores. Es la variante más conservadora para mapas con overlays de tiles opacos.
 
-`skip` y `skip_all` requieren `render.bake_animated_first_frame: true` para que la celda congelada conserve una imagen; el validador avisa si falta. La decisión es por celda y genérica: no depende del nombre de la capa ni del tileset. En Beginning Fields, el plan `live-flowers` usa `"skip_all"`: el asset actual conserva 43 celdas de Flowers y 137 de Water animadas (frente a 61/155 antes), y `verify.mjs` pasa sin flicker de copas.
+`skip` y `skip_all` requieren `render.bake_animated_first_frame: true` para que la celda congelada conserve una imagen; el validador avisa si falta. La decisión es por celda y genérica: no depende del nombre de la capa ni del tileset. En Beginning Fields, el plan `live-flowers` usa `"skip_all"`: el asset actual conserva 34 celdas de Flowers y 137 de Water animadas (frente a 61/155 antes), y `verify.mjs` pasa sin flicker de copas.
+
+### 4.5 Prioridad de animación
+
+El cook-plan puede declarar `animations.priorities` como un mapa nombre de capa → prioridad (0..255):
+
+```json
+"priorities": { "Flowers": 0, "Water": 0, "Object Layer 1": 128 }
+```
+
+El cooker copia ese valor a `TileAnimationGroupView::priority`; `TileAnimator` construye una vez `priority_order()` (descendente) y `XLimitedPlayfield` recorre ese orden al parchear. Cuando el `FramePlan` se llena, primero se atienden foreground/personajes y el fondo queda diferido. El valor 64 es el defecto (`Decor`); 0 es fondo y 128 foreground. No es una prioridad de dibujo (el orden de capas no cambia), sino de **qué animación se actualiza** cuando el presupuesto no permite todas. El campo viaja en el byte reservado del grupo EANM (40 B) y no depende de nombres del tileset en runtime.
 
 ## 5. Objetos en una sola capa
 

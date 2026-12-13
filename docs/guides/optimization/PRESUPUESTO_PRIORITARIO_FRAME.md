@@ -57,18 +57,19 @@ Lo que ya existe:
 
 - `FramePlan` con presupuesto de jobs y palabras (`set_blit_budget_limits`, `BlitBudgetReport`).
 - `TileAnimationBudgetPolicy` (`Off`/`Preserve50`/`TargetFps`) y `degrade_order` en el contrato del cook-plan.
+- `TileAnimationGroupView::priority` y `TileAnimator::priority_order()`: el cooker copia `animations.priorities` al byte reservado del grupo EANM y el parche atiende foreground/personajes antes que fondo sin reordenar por frame.
 - `pass_deferred` en el parche de tiles y cursor round-robin por capas.
 - IRQ de VBlank + `Wait()` (`Engine::run_frames`) y feeder asíncrono de Blitter (`execute_frame_plan_async`).
 - `eng::os` con puerto, tareas y timers para trabajo de CPU asíncrono.
 
 Lo que falta:
 
-1. Un campo `priority` (y `estimated_cost`) en `BlitJob` o una cola de trabajos tipada por clase.
+1. Un `priority` (y `estimated_cost`) por `BlitJob` o una cola de trabajos tipada por clase; la prioridad por grupo de animación ya existe, falta el deadline y el reparto por clase.
 2. Un `FrameDeadline` que publique el VBlank y permita `expired()`/`remaining()` entre lotes.
 3. Un `PriorityBudget` que reparta el presupuesto del frame por clase, con aging y perfiles con histéresis.
 4. Telemetría: trabajos ejecutados/diferidos por clase, edad máxima, deadline alcanzado.
 
-**Estado del prototipo en 207 (2026-10-29).** La política de demo ya aplica una degradación por capas con histéresis: por encima de ~41 fps (1,25 campos) se congela el agua (capa ambiente) y se reanima tras 4 frames por encima de 45 fps; la fogata y las flores no se degradan. Con el tope fijo de 8 jobs como referencia, la fogata sube de 37,41 a 44,09 fps y la visita de 46,70 a 47,60 (mínimo 35,7 → 44,0). No usa `FrameDeadline` ni `BlitJob::priority`; es la referencia que el scheduler de engine debe igualar o superar. El anillo de vencimientos de `set_tick` (256 buckets) también está implementado.
+**Estado del prototipo en 207 (2026-12-13).** `TileAnimationGroupView::priority` ya viaja en el asset y `TileAnimator::priority_order()` lo ordena una vez (descendente). `XLimitedPlayfield::patch_animations` recorre ese orden y mantiene la política de degradación por capas con histéresis: por encima de ~41 fps (1,25 campos) se congela el agua y se reanima tras 4 frames por encima de 45 fps; la fogata y las flores no se degradan. Con el tope fijo de 8 jobs, `stop0` subió de 37,93 a 45,71 fps estables (155.185 ciclos) y `stop1` a 45,61 fps (155.519 ciclos) al pasar Flowers/Water a prioridad 0 y la fogata a 128. No usa `FrameDeadline` ni `BlitJob::priority`; sigue siendo la referencia que el scheduler de engine debe igualar o superar. El anillo de vencimientos de `set_tick` (256 buckets) también está implementado.
 
 La integración natural es una capa sobre `FramePlan`: el plan sigue siendo el destino de los jobs, y el scheduler decide **qué se encola y en qué orden**; el Blitter no cambia. Para CPU (patch_build, IA) el mismo scheduler puede alimentar tareas de `eng::os`.
 
