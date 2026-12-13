@@ -13,4 +13,4 @@ bash tools/build/build-demo.sh demos/techniques/amiga/playfield/215_asset_tilema
 bash tools/run/run-demo.sh demos/techniques/amiga/playfield/215_asset_tilemap_scroll --config A500_release
 ```
 
-El objetivo es demostrar el contrato de asset; no sustituye a la Caverna como vertical slice.
+Los blobs son propios de esta demo, generados por 	ools/assets/gen-215-atlas.mjs; no se copian de otro juego. El objetivo es demostrar el contrato de asset; no sustituye a la Caverna como vertical slice.

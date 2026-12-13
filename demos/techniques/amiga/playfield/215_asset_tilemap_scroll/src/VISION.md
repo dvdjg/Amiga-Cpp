@@ -1,10 +1,11 @@
-# VISIÓN - 215 asset tilemap scroll
+# EVALUACIÓN DE VISIÓN — 215_asset_tilemap_scroll
 
-<!-- generado por tools/analyze/vision-final.mjs; placeholder de integración -->
+<!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-12-13
+- Fecha: 2026-12-13T18:34:55.237Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
-- Frames: pendiente de captura
+- Frames: frame_000.png, frame_001.png, frame_002.png, frame_003.png, frame_004.png (5)
+- Secuencia: `out/run/215_asset_tilemap_scroll/A500_release/sequence`
 
 ## Prompt (canónico, tools/analyze/vision-prompt.txt)
 
@@ -14,4 +15,22 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 
 ## Respuesta (cruda)
 
-La captura de integración muestra una franja de terreno de tiles con desplazamiento horizontal y sin huecos visibles entre columnas; el asset registrado se materializa en el playfield. La evaluación formal queda pendiente de regenerar con `vision-final.mjs` sobre una secuencia.
+Las tres imágenes muestran un patrón de líneas diagonales en color morado oscuro sobre un fondo negro. El patrón se compone de líneas paralelas que se extienden verticalmente, formando una textura de rayas diagonales.
+
+**Cambio entre imágenes:**
+- En las primeras dos imágenes, el patrón es idéntico: líneas diagonales que se extienden verticalmente.
+- En la tercera imagen, el patrón cambia: las líneas diagonales ahora se extienden horizontalmente, formando una textura de rayas diagonales en dirección opuesta.
+
+**Elementos observables:**
+- **Patrón:** Líneas diagonales en color morado oscuro.
+- **Fondo:** Negro uniforme.
+- **Contorno de los elementos:** Los bordes de las líneas son nítidos, sin halos ni artefactos visibles.
+- **Posición:** El patrón se repite de forma uniforme en toda la imagen, sin recortes ni elementos superpuestos.
+- **Estado del fondo:** El fondo negro permanece uniforme en todas las imágenes, sin cambios visibles.
+
+**Observaciones:**
+- No hay elementos que parezcan defectuosos, incoherentes o extraños.
+- No hay parpadeos ni movimientos visibles entre las imágenes, ya que se trata de patrones estáticos.
+- El cambio entre las imágenes es un cambio de orientación del patrón, no un movimiento de objetos.
+
+**Conclusión:** Las imágenes muestran un patrón de líneas diagonales que cambia de dirección entre la segunda y la tercera imagen, manteniendo la misma textura y color en las primeras dos.
