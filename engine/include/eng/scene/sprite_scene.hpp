@@ -182,15 +182,18 @@ public:
 	/// la DATA por `anim.index`. Un par *attached* se recocina solo cuando cambia la
 	/// fuente o el alto (`cook_actor_attached_pair`); si no, reutiliza sus estructuras.
 	/// \param ctx contexto de emisión; usa cámara y display_top como `emit`.
+	/// \param max_data_updates tope de punteros DATA que cambian este frame; los actores restantes conservan su DATA anterior y se reintentan en el siguiente `refresh`.
 	/// \return `true` si todos los actores quedaron actualizados en su sitio;
 	///         `false` si hace falta recomponer (BOB, CPU, plantilla o cambio de ancho).
-	[[nodiscard]] bool refresh_simple_positions(const eng::scene::ActorEmitContext& ctx) noexcept {
+	[[nodiscard]] bool refresh_simple_positions(const eng::scene::ActorEmitContext& ctx,
+					       eng::u16 max_data_updates = 0xffffu) noexcept {
 		const eng::u16 count = m_store.count();
 		if (count == 0u || m_result.sprites == 0u || !m_result.ok ||
 		    m_result.degraded != 0u || m_result.bobs != 0u || m_result.cpu != 0u) {
 			return false;
 		}
 		eng::util::BitSet<MaxActors> seen {};
+		eng::u16 data_updates = 0u;
 		for (eng::u16 i = 0u; i < m_result.sprites; ++i) {
 			const eng::u16 slot = m_intent_actor[i];
 			if (slot >= MaxActors) {
@@ -223,30 +226,34 @@ public:
 				    !m_intents[i + 1u].attach || m_intent_actor[i + 1u] != slot) {
 					return false; // par mal formado: recomponer
 				}
-				const eng::usize word_off = actor_frame_word_offset(*a);
-				const eng::scene::AttachedPairData pair =
-					eng::scene::cook_actor_attached_pair(
-					*a, f.h, word_off, m_cooked, m_cooked_used,
-					&m_cooked_pairs[slot]);
-				if (pair.even.empty() || pair.odd.empty()) {
-					return false; // hoja/pool insuficiente: recomponer
-				}
-				const eng::usize data_bytes =
-					static_cast<eng::usize>(f.h) * 4u + 4u;
 				eng::graphics::HwSpritePlacement& pe = m_placements[i];
+				eng::graphics::HwSpritePlacement& po = m_placements[i + 1u];
 				pe.hpos = rect.left;
 				pe.vstart = rect.top;
 				pe.height = f.h;
 				pe.width_words = 1u;
 				pe.attach = false;
-				pe.data = pair.even.subview(4u, data_bytes);
-				eng::graphics::HwSpritePlacement& po = m_placements[i + 1u];
 				po.hpos = rect.left;
 				po.vstart = rect.top;
 				po.height = f.h;
 				po.width_words = 1u;
 				po.attach = true;
-				po.data = pair.odd.subview(4u, data_bytes);
+				// Un par attached consume dos actualizaciones DATA (los dos canales).
+				if (data_updates + 2u <= max_data_updates) {
+					const eng::usize word_off = actor_frame_word_offset(*a);
+					const eng::scene::AttachedPairData pair =
+						eng::scene::cook_actor_attached_pair(
+						*a, f.h, word_off, m_cooked, m_cooked_used,
+						&m_cooked_pairs[slot]);
+					if (pair.even.empty() || pair.odd.empty()) {
+						return false; // hoja/pool insuficiente: recomponer
+					}
+					const eng::usize data_bytes =
+						static_cast<eng::usize>(f.h) * 4u + 4u;
+					pe.data = pair.even.subview(4u, data_bytes);
+					po.data = pair.odd.subview(4u, data_bytes);
+					data_updates += 2u;
+				}
 				continue;
 			}
 			const eng::u16 width_words =
@@ -263,7 +270,12 @@ public:
 				eng::Address<eng::MemoryKind::Chip>::from_storage(
 					a->desc.visual.pixels.data() + word_off),
 				(a->desc.visual.pixels.size() - word_off) * 2u};
-			if (p.data.address(0).value != data.address(0).value) p.data = data;
+			if (p.data.address(0).value != data.address(0).value) {
+				if (data_updates < max_data_updates) {
+					p.data = data;
+					++data_updates;
+				}
+			}
 		}
 		// Todos los actores vivos **visibles** deben haber quedado representados; si
 		// alguno no tiene placement (truncado), el refresh no puede dar la escena por

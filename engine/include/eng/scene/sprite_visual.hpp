@@ -436,6 +436,7 @@ struct SpriteBudget {
 	eng::u16 band_overlaps = 0u; ///< solapes tolerados (0 = cualquiera falla).
 	eng::u16 blit_words = kSpriteBlitWordsDefault; ///< palabras de Blitter del frame.
 	eng::u16 max_bob_jobs = 0xffffu; ///< jobs BOB decorativos por frame (0xffff = sin tope).
+	eng::u16 max_sprite_data_updates = 0xffffu; ///< actualizaciones de DATA por frame; 0 = ninguna y 0xffff = sin tope.
 
 	/// Deriva el tope de Blitter de los límites de un FramePlan (misma fuente que
 	/// el plan de blits) en vez de duplicar un número. max_words se satura a u16.

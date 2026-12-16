@@ -425,7 +425,7 @@ public:
 	/// \return `false` si hay compuestos o la escena no es simple estable.
 	[[nodiscard]] bool refresh_positions(const eng::scene::ActorEmitContext& ctx) noexcept {
 		if (m_composites.count() != 0u ||
-		    !m_simple.refresh_simple_positions(ctx)) {
+		    !m_simple.refresh_simple_positions(ctx, m_budget.max_sprite_data_updates)) {
 			return false;
 		}
 		m_place_count = 0u;

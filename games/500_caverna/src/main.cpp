@@ -81,6 +81,12 @@ constexpr eng::u8 kActorCount = 9u; // jugador + ocho enemigos
 constexpr eng::u8 kMaxBullets = 6u;
 constexpr eng::u8 kMaxSparks = 4u;
 constexpr eng::u8 kBulletSpriteSlot = kActorCount; // slot de arte del proyectil
+constexpr eng::u8 kAnimSlots = 2u; // dos frames de arte para el enemigo animado
+constexpr eng::u8 kAnimFirstSlot = static_cast<eng::u8>(kActorCount + 1u);
+constexpr eng::graphics::Frame kEnemyFrames[2] {
+	{0u, 0u, 16u, 16u, 1u, 0u},
+	{0u, 0u, 16u, 16u, 1u, 0u},
+};
 constexpr eng::s16 kBulletSpeed = 4;
 constexpr eng::u16 kBulletLife = 40u;
 #if defined(CAVERNA_STRESS)
@@ -102,12 +108,13 @@ constexpr bool kCollisionGate = false;
 #endif
 
 struct CavernaGame {
-	static constexpr eng::u8 kSpriteCount = static_cast<eng::u8>(kActorCount + 1u);
+	static constexpr eng::u8 kSpriteCount = static_cast<eng::u8>(kActorCount + 1u + kAnimSlots);
+	static constexpr eng::u8 kVisualCount = static_cast<eng::u8>(kSpriteCount + 1u);
 	static constexpr eng::u16 kSpriteBytes = 64u;
 	// Fachada de juego: capa BG con scroll + capa FG + actores, todo conducido por el App.
 	using World = eng::scene::DpfWorld<eng::amiga::AmigaBackend, MapView, kScroll,
 					  static_cast<eng::u16>(kActorCount + kMaxBullets + kMaxSparks),
-					  static_cast<eng::u16>(kSpriteCount), 1u, 1u, 40u, 4u>;
+					  static_cast<eng::u16>(kVisualCount), 1u, 1u, 40u, 4u>;
 	World m_world {};
 	eng::Block<eng::TileBankTag> m_xlim_bg {};
 	eng::Block<eng::TileBankTag> m_xlim_fg {};
@@ -127,6 +134,11 @@ struct CavernaGame {
 	eng::scene::SpriteId m_actor_ids[kActorCount] {};
 	eng::scene::VisualId m_visuals[kSpriteCount] {};
 	eng::scene::VisualId m_bullet_visual {};
+	/// Visual de dos frames del enemigo 0: la cadencia la gobierna
+	/// `ActorAnimationBudget` y el director solo cambia DATA cuando vence.
+	eng::scene::VisualId m_anim_visual {};
+	eng::graphics::Animation m_enemy_animation {
+		eng::Span<const eng::graphics::Frame> {kEnemyFrames, 2u}, true};
 	/// Un proyectil activo: handle del director, posición de mundo y vida en frames.
 	struct Bullet {
 		eng::scene::SpriteId id {};
@@ -211,7 +223,21 @@ struct CavernaGame {
 			visual.bitplanes = 2u;
 			m_visuals[slot] = m_world.add_visual(visual);
 		}
+		caverna_art::write_actor_art(m_sprite_words, kAnimFirstSlot, 1u, 0u);
+		caverna_art::write_actor_art(m_sprite_words, static_cast<eng::u8>(kAnimFirstSlot + 1u), 1u, 1u);
 		m_bullet_visual = m_visuals[kBulletSpriteSlot];
+		{
+			eng::graphics::Visual anim {};
+			anim.pixels = eng::Span<const eng::u16> {
+				m_sprite_words.data() + static_cast<eng::usize>(kAnimFirstSlot) * 32u, 64u};
+			anim.w = 16u;
+			anim.h = 16u;
+			anim.bitplanes = 2u;
+			anim.frame_count = 2u;
+			anim.frame_stride = 64u;
+			m_anim_visual = m_world.add_visual(anim);
+			if (!m_anim_visual.valid()) eng::amiga::mark_failed(eng::debug::BootFail::Game);
+		}
 		for (eng::u8 i = 0u; i < kEnemyCount; ++i) {
 			if (!spawn_enemy(i)) {
 				eng::amiga::mark_failed(eng::debug::BootFail::Game);
@@ -234,8 +260,11 @@ struct CavernaGame {
 		if (i >= kEnemyCount) return false;
 		if (m_actor_ids[static_cast<eng::u8>(i + 1u)].valid()) return true;
 		eng::scene::SpriteDesc desc {};
-		desc.content = eng::scene::SpriteVisualRef::simple(m_visuals[static_cast<eng::u8>(i + 1u)]);
+		const bool animated = i == 0u;
+		desc.content = eng::scene::SpriteVisualRef::simple(
+			animated ? m_anim_visual : m_visuals[static_cast<eng::u8>(i + 1u)]);
 		desc.hint.policy = eng::scene::SpritePolicy::Sprite;
+		if (animated) desc.animation = &m_enemy_animation;
 		if (i + 1u < 8u) desc.hint.channel = static_cast<eng::u8>(i + 1u);
 		desc.x = enemy_screen_x(i);
 		desc.y = enemy_screen_y(i);
@@ -279,7 +308,9 @@ struct CavernaGame {
 		const eng::u8 phase = static_cast<eng::u8>((frame >> 3u) & 1u);
 		eng::u16 updated = 0u;
 		for (eng::u8 i = 0u; i < kEnemyCount; ++i) {
-			if (!enemy_alive[i]) continue;
+			// El enemigo 0 usa `graphics::Animation`; el tick lo lleva el director con
+			// `advance_animations`, no una reescritura manual de DATA.
+			if (i == 0u || !enemy_alive[i]) continue;
 			if (updated >= anim_state.sprite_data_budget) break;
 			caverna_art::write_actor_art(m_sprite_words, static_cast<eng::u8>(i + 1u),
 						     static_cast<eng::u8>((i % 3u) + 1u), phase);
@@ -523,6 +554,11 @@ struct CavernaGame {
 		}
 		m_world.set_animation_budget(animation_budget);
 		init_sprites();
+#if defined(CAVERNA_ANIMATION_GATE)
+		enemy_x[0] = 32;
+		enemy_y[0] = 88;
+		(void)m_world.move_actor(m_actor_ids[1], 32, 88);
+#endif
 		ready = true;
 		if (!kCollisionGate) eng::amiga::mark_ready();
 	}
@@ -531,6 +567,13 @@ struct CavernaGame {
 	/// contra el tilemap antes de mover la cámara y refrescar los sprites.
 	void update(auto& app) {
 		if (!ready) return;
+#if defined(CAVERNA_ANIMATION_GATE)
+		// Gate de arte: la escena y los actores quedan quietos; solo avanza el
+		// actor que usa `graphics::Animation`, para que el diff de frames mida
+		// exclusivamente sus frames animados.
+		m_world.advance_animations(1u);
+		return;
+#endif
 		eng::s16 mouse_dx = 0;
 		auto& port = eng::os::system_port();
 		if (!port.empty()) {
@@ -619,7 +662,12 @@ struct CavernaGame {
 		place_player();
 		update_enemies(app.frame());
 		update_sparks();
-		if (eng::budget_degrade(budget_tight, budget_policy).animate) animate_enemies(app.frame());
+		if (eng::budget_degrade(budget_tight, budget_policy).animate) {
+			animate_enemies(app.frame());
+			const auto anim_state = eng::actor_animation_state(
+				budget_tight, app.frame(), animation_budget);
+			if (anim_state.update) m_world.advance_animations(anim_state.ticks);
+		}
 		if (kCollisionGate && !gate_done && (app.frame() & 1u) == 0u && app.frame() >= 120u) {
 			gate_done = true;
 			if (m_hits >= kGateMinHits && m_respawns >= kGateMinRespawns &&
@@ -639,6 +687,7 @@ struct CavernaGame {
 
 	/// El `App` materializa el mundo y conduce el motor; el juego solo publica telemetría.
 	void render(auto& app) {
+#if !defined(CAVERNA_ANIMATION_GATE)
 		if ((app.frame() & 7u) == 0u) {
 			const auto budget = app.frame_budget();
 			budget_tight = budget.blit_report.status != eng::graphics::BlitBudgetStatus::Ok ||
@@ -653,6 +702,7 @@ struct CavernaGame {
 			m_host_hud.draw(app.debug(), "CAVERNA DEMO 500", eng::debug::Version {1u, 0u},
 					app.frame(), eng::debug::prof_clock(), stats.c_str());
 		}
+#endif
 	}
 
 	eng::debug::HostHud m_host_hud {};

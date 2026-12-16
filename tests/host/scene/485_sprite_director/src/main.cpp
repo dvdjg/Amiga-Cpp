@@ -406,6 +406,18 @@ void test_refresh_animation() {
 		dir.placements()[0].data.address(0).cptr());
 	check(data0b == simple_pixels, "refresh: DATA vuelve al frame 0");
 
+	// El perfil de animación limita las actualizaciones de DATA por frame.
+	dir.tick(1u);
+	eng::scene::SpriteBudget data_budget {};
+	data_budget.max_sprite_data_updates = 0u;
+	dir.set_budget(data_budget);
+	check(dir.refresh_positions(ctx), "refresh: posicion con DATA capada");
+	const auto* data_capped = reinterpret_cast<const eng::u16*>(dir.placements()[0].data.address(0).cptr());
+	check(data_capped == simple_pixels, "refresh: max_sprite_data_updates=0 conserva DATA");
+	dir.set_budget(eng::scene::SpriteBudget {});
+	check(dir.refresh_positions(ctx), "refresh: DATA se actualiza al quitar el tope");
+	const auto* data_after_cap = reinterpret_cast<const eng::u16*>(dir.placements()[0].data.address(0).cptr());
+	check(data_after_cap == simple_pixels + 16u, "refresh: DATA del frame 1 tras el tope");
 	// Alta dinámica: un segundo actor visible no tiene placement del frame anterior, así
 	// que `refresh_positions` debe rechazar y el llamador recompone con `emit`.
 	eng::scene::SpriteDesc ds2 = ds;
@@ -486,6 +498,22 @@ void test_refresh_animation() {
 		pair_dir.placements()[1].data.address(0).cptr());
 	check(even1[0] == 0x2222u, "refresh: par recocinado al frame 1 (par)");
 	check(odd1[0] == 0x6666u, "refresh: par recocinado al frame 1 (impar)");
+
+	// Un par attached necesita dos actualizaciones DATA; con tope 1 conserva la
+	// estructura anterior y la actualiza al retirar el límite.
+	eng::scene::SpriteBudget pair_budget {};
+	pair_budget.max_sprite_data_updates = 1u;
+	pair_dir.set_budget(pair_budget);
+	pair_dir.tick(1u); // vuelve al frame 0
+	check(pair_dir.refresh_positions(ctx), "refresh: par con DATA capada");
+	const auto* even_capped = reinterpret_cast<const eng::u16*>(
+		pair_dir.placements()[0].data.address(0).cptr());
+	check(even_capped == even1, "refresh: max_sprite_data_updates=1 conserva el par");
+	pair_dir.set_budget(eng::scene::SpriteBudget {});
+	check(pair_dir.refresh_positions(ctx), "refresh: par se actualiza al quitar el tope");
+	const auto* even0b = reinterpret_cast<const eng::u16*>(
+		pair_dir.placements()[0].data.address(0).cptr());
+	check(even0b[0] == 0x1111u, "refresh: par vuelve al frame 0");
 }
 
 /// La `SpriteDirectorPass` es orquestación, no una capa: entrega los placements y el

@@ -55,6 +55,13 @@ El tilemap se registra desde `assets.manifest.json` (`kind:"tilemap"`) y se cons
 - manifiesto de assets y presupuesto completo de la slice;
 - audio: **diferido por decisión del usuario**, sin tono provisional.
 
+## Consumidor `graphics::Animation` en la slice (2026-12-14)
+
+El enemigo 0 usa un **visual de dos frames** y `graphics::Animation`; los otros siete enemigos conservan el arte manual. `DpfWorld::advance_animations` avanza su estado cuando vence `ActorAnimationBudget` (8 frames, 1 tick) y `set_animation_budget` propaga `max_sprite_data_updates=8` y `max_bob_jobs=8` al `SpriteBudget`. El motor aplica el tope de DATA en `SpriteScene::refresh_simple_positions`, no solo el juego: HOST-485 fuerza `max_sprite_data_updates=0` y comprueba que conserva el puntero anterior y que al retirar el tope vuelve al frame nuevo.
+
+Medición con la ruta de animación activa: **49,92 fps** (142102 ciclos/frame, 1,002 campos/frame, `stable=true`), dentro del ruido del arte precocinado anterior. No se repite el A/B completo porque no hay una mejora que supere el umbral de **50,04 fps**; la conversión global de los nueve actores sigue descartada.
+
+Gate específico `src/animation-actor-gate.sh`: compila `CAVERNA_ANIMATION_GATE`, congela escena/actores y deja avanzar solo el actor con `Animation`; la secuencia de 8 frames exige al menos dos pares con cambio real (el actor mueve 144 px de arte) y ningún frame vacío. Última ejecución: **PASS**. `animation-gate.sh` normal sigue validando la secuencia completa con cámara y enemigos.
 ## Pruebas de entrada
 
 Salto con joystick del puerto 2 (mantener arriba o fuego):

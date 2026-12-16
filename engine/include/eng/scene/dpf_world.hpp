@@ -202,6 +202,7 @@ public:
 		m_animation_budget = budget;
 		auto sprite_budget = m_director.budget();
 		sprite_budget.max_bob_jobs = budget.max_bob_jobs;
+		sprite_budget.max_sprite_data_updates = budget.max_sprite_data_updates;
 		m_director.set_budget(sprite_budget);
 	}
 	[[nodiscard]] const eng::ActorAnimationBudget& animation_budget() const noexcept {
