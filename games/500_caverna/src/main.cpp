@@ -56,30 +56,23 @@ constexpr eng::s16 kMaxWalk = 2;
 
 /// `true` si la celda bloquea al jugador. Los tiles 0/1 son decoración y los
 /// 2..13 son el terreno y las plataformas del tileset.
-bool tile_is_solid(eng::u16 tx, eng::u16 ty) {
-	if (tx >= kMapWidth || ty >= kMapHeight) return true;
+bool tile_is_solid(eng::s32 tx, eng::s32 ty) {
+	if (tx < 0 || ty < 0 || tx >= static_cast<eng::s32>(kMapWidth) ||
+	    ty >= static_cast<eng::s32>(kMapHeight)) return true;
 	const eng::u16 tile =
-		caverna_art::map_cells()[static_cast<eng::u32>(ty) * kMapWidth + tx];
+		caverna_art::map_cells()[static_cast<eng::u32>(ty) * kMapWidth +
+					  static_cast<eng::u32>(tx)];
 	return tile >= kSolidFirst && tile <= kSolidLast;
 }
 
-/// Colisión de la caja 16×16 con el tilemap en coordenadas de mundo. Se usa
-/// `>> 4` (tile 16 px) y no división en el bucle de juego.
-bool box_hits_solid(eng::s32 x, eng::s32 y) {
-	if (x < 0 || y < 0) return true;
-	const eng::s32 tx0 = x >> 4;
-	const eng::s32 ty0 = y >> 4;
-	const eng::s32 tx1 = (x + kPlayerSize - 1) >> 4;
-	const eng::s32 ty1 = (y + kPlayerSize - 1) >> 4;
-	for (eng::s32 ty = ty0; ty <= ty1; ++ty) {
-		for (eng::s32 tx = tx0; tx <= tx1; ++tx) {
-			if (tile_is_solid(static_cast<eng::u16>(tx), static_cast<eng::u16>(ty))) {
-				return true;
-			}
-		}
-	}
-	return false;
-}
+struct CavernaTileSolid {
+	bool operator()(eng::s32 tx, eng::s32 ty) const noexcept { return tile_is_solid(tx, ty); }
+};
+using CavernaTileQuery = playfield::TileBoxQuery<CavernaTileSolid, kTile, kTile>;
+constexpr CavernaTileQuery kTileQuery {
+	.solid_tile = CavernaTileSolid {},
+	.world_w = static_cast<eng::s32>(kMapWidth * kTile),
+	.world_h = static_cast<eng::s32>(kMapHeight * kTile)};
 
 constexpr eng::u8 kActorCount = 9u; // jugador + ocho enemigos
 constexpr eng::u8 kMaxBullets = 6u;
@@ -618,13 +611,6 @@ struct CavernaGame {
 		fire_prev = fire_down;
 
 		const eng::s16 old_wx = m_player.x;
-		auto player_solid = [](eng::s32 x, eng::s32 y, eng::u16 w, eng::u16 h) noexcept {
-			if (x < 8 || x + static_cast<eng::s32>(w) > static_cast<eng::s32>(kMapWidth * kTile) ||
-			    y < 0 || y + static_cast<eng::s32>(h) > static_cast<eng::s32>(kMapHeight * kTile)) {
-				return true;
-			}
-			return box_hits_solid(x, y);
-		};
 		const bool grounded = eng::scene::has_contact(m_player.contacts,
 							  eng::scene::contact_down);
 		if (jump_pressed) m_actions.press(kActionJump, static_cast<eng::u8>(kJumpBufferFrames));
@@ -643,8 +629,8 @@ struct CavernaGame {
 		if (m_player.vx < -kMaxWalk) m_player.vx = -kMaxWalk;
 		m_player.vy += kGravity;
 		if (m_player.vy > 8) m_player.vy = 8;
-		(void)eng::scene::move_kinematic(m_player, player_solid);
-		(void)eng::scene::probe_contact(m_player, eng::scene::contact_down, player_solid);
+		(void)eng::scene::move_kinematic(m_player, kTileQuery);
+		(void)eng::scene::probe_contact(m_player, eng::scene::contact_down, kTileQuery);
 		if (!jumped && m_actions.available(kActionJump) &&
 		    eng::scene::has_contact(m_player.contacts, eng::scene::contact_down)) {
 			(void)m_actions.consume(kActionJump);

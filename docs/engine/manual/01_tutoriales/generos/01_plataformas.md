@@ -114,9 +114,8 @@ eng::scene::KinematicBody body {.x = 40, .y = 48}; // caja de 16×16
 eng::util::ActionBuffer<2> actions;  // ids de acción del juego
 eng::util::FrameTimer coyote;
 constexpr eng::u8 kJump = 0u;
-auto solid = [&](eng::s32 x, eng::s32 y, eng::u16 w, eng::u16 h) {
-    return !level.rect_free(x, y, w, h); // true = caja bloqueada
-};
+using TileQuery = eng::playfield::TileBoxQuery<MiSolido, 16u, 16u>;
+const TileQuery solid {.world_w = kMapPxW, .world_h = kMapPxH}; // o Level::rect_free
 // Cada frame: input y condiciones del juego (no del engine).
 if (jump_pressed) actions.press(kJump, 4u);
 const bool grounded = eng::scene::has_contact(body.contacts, eng::scene::contact_down);
@@ -132,7 +131,7 @@ if (body.vy > 8) body.vy = 8;
 actions.tick(); // una vez por frame de juego
 ```
 
-La gravedad, el salto, el coyote y el buffer son **política del juego**; el cuerpo cinemático solo mueve con colisión y expone contactos (`contact_left/right/up/down`). El mismo `KinematicBody` sirve para un personaje top-down (velocidad en X/Y sin gravedad), una nave (velocidad libre) o una caja empujable. HOST-524 valida las tres piezas y una receta de plataformas; Caverna ya usa esta composición para el jugador (49,9 fps; collision/animation gates PASS). Plataformas de un solo sentido, bloques y power-ups siguen en `G1.1`; la demo de bloque/monedas aún no existe.
+`eng::playfield::TileBoxQuery<TileSolid, TileW, TileH>` adapta el predicado de celda sólida del tilemap a la misma consulta de caja que `KinematicBody` (HOST-524 lo cubre con 16 y 32 px); para mapas Tiled también sirve `!level.rect_free(x, y, w, h)`. La gravedad, el salto, el coyote y el buffer son **política del juego**; el cuerpo cinemático solo mueve con colisión y expone contactos (`contact_left/right/up/down`). El mismo `KinematicBody` sirve para un personaje top-down (velocidad en X/Y sin gravedad), una nave (velocidad libre) o una caja empujable. HOST-524 valida las tres piezas y una receta de plataformas; Caverna ya usa esta composición para el jugador (49,9 fps; collision/animation gates PASS). Plataformas de un solo sentido, bloques y power-ups siguen en `G1.1`; la demo de bloque/monedas aún no existe.
 ## 5. Presupuesto A500 y validación
 
 - **Scroll:** 2 px/frame por defecto en Caverna; el ancho del mapa es `FixedTileLayerMap<256>` y el anillo de 240 px (`kScroll` en Caverna). Un scroll de 4 px/frame es una variante a medir, no el defecto.

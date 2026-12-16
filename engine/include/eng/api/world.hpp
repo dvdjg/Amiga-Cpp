@@ -14,6 +14,7 @@
 #include <eng/api/tiled.hpp>
 #include <eng/api/world_render.hpp>
 #include <eng/field/level_presenter.hpp>
+#include <eng/field/tile_box_query.hpp>
 #include <eng/level.hpp>
 #include <eng/map/shadow_layer.hpp>
 #include <eng/map/static_object_layer.hpp>

@@ -43,7 +43,7 @@ Las fases se ordenan por **dependencia y valor de producto**; no se solapan si u
 
 ### G1 — Plataformas
 
-**G1.1 — Plataformas clásico:** el engine aporta piezas reutilizables (`KinematicBody`/`move_kinematic`/`probe_contact`, `ActionBuffer`, `FrameTimer`; HOST-524) y Caverna compone con ellas gravedad, salto, coyote y buffer para el jugador (49,9 fps; collision/animation gates PASS); faltan plataformas de un solo sentido, bloques/power-ups por tabla y la demo de nivel. Gate: demo de nivel con bloques, monedas y power-ups; 50 fps y colisión A/B (sin atravesar sólidos).
+**G1.1 — Plataformas clásico:** el engine aporta piezas reutilizables (`KinematicBody`/`move_kinematic`/`probe_contact`, `playfield::TileBoxQuery`, `ActionBuffer`, `FrameTimer`; HOST-524) y Caverna compone con ellas gravedad, salto, coyote y buffer para el jugador (49,9 fps; collision/animation gates PASS); faltan plataformas de un solo sentido, bloques/power-ups por tabla y la demo de nivel. Gate: demo de nivel con bloques, monedas y power-ups; 50 fps y colisión A/B (sin atravesar sólidos).
 
 **G1.2 — Metroidvania:** salas como bundles/`Level` o escenas, transiciones con puertas/triggers, mapa de mundo, habilidades como hechos (`FactStore`), guardado/carga de partida con menú y E/S de fichero; depende de G0.3 y de `ROADMAP_RPG` (hechos/save). Gate: demo de tres salas con una puerta que exige habilidad, mapa y save/load; validar 50 fps en transición.
 

@@ -2,6 +2,7 @@
 // ActionBuffer, FrameTimer) + receta de plataformas compuesta en el consumidor.
 #include <eng/core/util/action_buffer.hpp>
 #include <eng/core/util/frame_timer.hpp>
+#include <eng/field/tile_box_query.hpp>
 #include <eng/scene/kinematic.hpp>
 
 #include <cstdio>
@@ -82,6 +83,28 @@ void test_action_buffer_and_timer() {
 	timer.tick();
 	check(timer.active(), "frame timer: activo tras tick");
 	check(timer.consume() && !timer.active(), "frame timer: consume");
+}
+
+struct SolidoPrueba {
+	bool fixture_32 = false;
+	bool operator()(eng::s32 tx, eng::s32 ty) const noexcept {
+		return tx == (fixture_32 ? 1 : 2) || ty == 1;
+	}
+};
+
+void test_tile_box_query() {
+	using Q16 = eng::playfield::TileBoxQuery<SolidoPrueba, 16u, 16u>;
+	constexpr Q16 q {.solid_tile = SolidoPrueba {}, .world_w = 64, .world_h = 64};
+	check(!q(0, 0, 16, 16), "tile query: celda libre");
+	check(q(32, 0, 8, 8), "tile query: sólido por X");
+	check(q(0, 16, 8, 8), "tile query: sólido por Y");
+	check(q(8, 0, 40, 8), "tile query: caja que cruza celdas");
+	check(q(-1, 0, 8, 8) && q(57, 0, 8, 8), "tile query: límites del mundo sólidos");
+	check(!q(56, 2, 8, 8), "tile query: borde interior libre");
+	check(!q(0, 0, 0, 8), "tile query: caja vacía libre");
+	using Q32 = eng::playfield::TileBoxQuery<SolidoPrueba, 32u, 32u>;
+	constexpr Q32 q32 {.solid_tile = SolidoPrueba {.fixture_32 = true}, .world_w = 128, .world_h = 128};
+	check(q32(32, 0, 8, 8) && !q32(0, 0, 8, 8), "tile query: tiles de 32 px");
 }
 
 /// Receta de juego: gravedad/salto/coyote/buffer se componen en el consumidor con
@@ -167,6 +190,7 @@ void test_platform_recipe() {
 int main() {
 	test_kinematic_generic();
 	test_action_buffer_and_timer();
+	test_tile_box_query();
 	test_platform_recipe();
 	if (g_fail == 0) {
 		std::printf("HOST-524 OK: KinematicBody, ActionBuffer, FrameTimer y receta de plataformas.\n");
