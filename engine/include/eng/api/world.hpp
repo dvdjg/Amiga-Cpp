@@ -9,6 +9,8 @@
 
 #include <eng/api/scene.hpp>
 #include <eng/api/scroll.hpp>
+#include <eng/core/util/action_buffer.hpp>
+#include <eng/core/util/frame_timer.hpp>
 #include <eng/api/tiled.hpp>
 #include <eng/api/world_render.hpp>
 #include <eng/field/level_presenter.hpp>
@@ -20,8 +22,8 @@
 #include <eng/scene/entity_pool.hpp>
 #include <eng/scene/formation.hpp>
 #include <eng/scene/layer.hpp>
+#include <eng/scene/kinematic.hpp>
 #include <eng/scene/mechanisms.hpp>
-#include <eng/scene/platformer.hpp>
 #include <eng/scene/sprite_bank.hpp>
 #include <eng/scene/sprite_director.hpp>
 #include <eng/scene/sprite_pass.hpp>

@@ -4,6 +4,10 @@ Esta carpeta traduce la fachada `eng/api` a **cómo se construye un juego real**
 
 > **Regla de honestidad:** un tutorial no convierte una carencia en promesa. Si una función no existe, se indica «falta» y se enlaza el hito de [`ROADMAP_GENEROS_2D.md`](../../../../guides/roadmap/ROADMAP_GENEROS_2D.md) o del roadmap de dominio correspondiente. Las cifras de fps son las medidas del consumidor citado, no una garantía para tu escena.
 
+## Principio: elementos reutilizables, no primitivas de género
+
+Los tutoriales enseñan a **componer** piezas del engine (`App`, `Screen`, `KinematicBody`/`move_kinematic`, `ActionBuffer`, `FrameTimer`, `SpriteDirector`/`DpfWorld`, `Level`, `eng::rpg`, `eng::ai`, `HUD`, `AudioSystem`) con datos de contenido y una demo. El engine no debe añadir `PlatformerBody`, `ShooterBody` o `FighterBody`: las mecánicas propias del género (gravedad/salto, oleadas, combos, tableros, quests) son política/receta del juego o de una capa de contenido reutilizable.
+
 ## Mapa de géneros
 
 | Guía | Géneros y ejemplos | Consumidor / demo real | Estado del tutorial |

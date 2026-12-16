@@ -10,7 +10,9 @@
 #include <eng/core/types/box.hpp>
 #include <eng/core/types/domains.hpp>
 #include <eng/core/types/types.hpp>
+#include <eng/core/util/action_buffer.hpp>
 #include <eng/core/util/expected.hpp>
+#include <eng/core/util/frame_timer.hpp>
 #include <eng/core/util/sequence.hpp>
 #include <eng/memory/arena.hpp>
 #include <eng/memory/memory_manager.hpp>

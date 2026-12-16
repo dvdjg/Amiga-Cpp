@@ -105,23 +105,34 @@ Caverna aplica primero el desplazamiento horizontal, revierte si choca con un s�
 - **Añade en tu juego:** oleadas de enemigos, generador de plataformas por patrón, power-ups, proyectiles de arco parabólico y límite de pantalla que sube. Usa tablas `constexpr` de oleadas y un pool fijo de actores, no `new`.
 - **Brecha de API (`G1.3`):** un ejemplo vertical de plataformas con cámara Y y presupuesto medido, y helpers de spawn/oleada; enlaza con el tutorial de shooters vertical (`02_shooters.md`) para el patrón de scroll y balas.
 
-## 4.1 Cuerpo reutilizable (`PlatformerBody` / `step_platformer`)
+## 4.1 Composición con piezas reutilizables (sin primitiva de género)
 
-HOST-524 añade un cuerpo de plataformas reutilizable en `engine/include/eng/scene/platformer.hpp` (reexportado por `eng/api/world.hpp`): caja 16×16, gravedad, salto, saturación de caminar, coyote time, buffer de salto y colisión contra una consulta de sólidos del juego. No conoce tilemaps ni sprites; el juego aporta la consulta y dibuja el actor.
+El engine no expone un `PlatformerBody` específico. El juego compone tres utilidades reutilizables en cualquier género: `eng::scene::KinematicBody` + `move_kinematic`/`probe_contact` (caja, velocidad y colisión por ejes contra una consulta de sólidos), `eng::util::ActionBuffer` (pulsaciones con caducidad en frames) y `eng::util::FrameTimer` (cuenta atrás de frames). Plataformas, top-down, shooters, acción y puzzles usan las mismas piezas con distinta configuración.
 
 ```cpp
-eng::scene::PlatformerBody body {};
-body.x = 40; body.y = 48;
-eng::scene::PlatformerTuning tuning {}; // gravity 1, jump -8, max_fall 8, max_walk 2
+eng::scene::KinematicBody body {.x = 40, .y = 48}; // caja de 16×16
+eng::util::ActionBuffer<2> actions;  // ids de acción del juego
+eng::util::FrameTimer coyote;
+constexpr eng::u8 kJump = 0u;
 auto solid = [&](eng::s32 x, eng::s32 y, eng::u16 w, eng::u16 h) {
-    return m_world.solid_at_world(x, y) || level.rect_free(x, y, w, h); // tu consulta real
+    return !level.rect_free(x, y, w, h); // true = caja bloqueada
 };
-const auto step = eng::scene::step_platformer(body, tuning, move_x, jump_pressed, solid);
-if (step.jumped) app.play_sfx("jump");
-if (step.landed) app.play_sfx("land");
+// Cada frame: input y condiciones del juego (no del engine).
+if (jump_pressed) actions.press(kJump, 4u);
+const bool grounded = eng::scene::has_contact(body.contacts, eng::scene::contact_down);
+if (grounded) coyote.start(4u); else coyote.tick();
+if (actions.available(kJump) && (grounded || coyote.active()) && actions.consume(kJump)) {
+    body.vy = -8; coyote.clear();
+}
+body.vx = clamp(move_x, -2, 2);
+body.vy += 1;
+if (body.vy > 8) body.vy = 8;
+(void)eng::scene::move_kinematic(body, solid);
+(void)eng::scene::probe_contact(body, eng::scene::contact_down, solid);
+actions.tick(); // una vez por frame de juego
 ```
 
-La consulta debe devolver `true` para sólidos y límites del mundo; `step_platformer` devuelve `{jumped, landed, hit_wall}` para sonido/animación. El helper está cubierto por HOST-524 (caída/aterrizaje, pared, salto, coyote, buffer y techo). Integrarlo en Caverna y añadir bloques/power-ups sigue en `G1.1`; la demo de bloques/monedas aún no existe.
+La gravedad, el salto, el coyote y el buffer son **política del juego**; el cuerpo cinemático solo mueve con colisión y expone contactos (`contact_left/right/up/down`). El mismo `KinematicBody` sirve para un personaje top-down (velocidad en X/Y sin gravedad), una nave (velocidad libre) o una caja empujable. HOST-524 valida las tres piezas y una receta de plataformas; Caverna ya usa esta composición para el jugador (49,9 fps; collision/animation gates PASS). Plataformas de un solo sentido, bloques y power-ups siguen en `G1.1`; la demo de bloque/monedas aún no existe.
 ## 5. Presupuesto A500 y validación
 
 - **Scroll:** 2 px/frame por defecto en Caverna; el ancho del mapa es `FixedTileLayerMap<256>` y el anillo de 240 px (`kScroll` en Caverna). Un scroll de 4 px/frame es una variante a medir, no el defecto.

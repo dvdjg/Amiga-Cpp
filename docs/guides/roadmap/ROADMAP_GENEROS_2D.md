@@ -4,6 +4,14 @@ Este roadmap recoge lo que falta para que los **tutoriales por género** ([`docs
 
 > **Estado base (2026-12-16):** API 2D A500 en beta usable. `App`/`Screen`, `DpfWorld`/`TileScroll`, `SpriteDirector` y `Animation` con presupuesto, `Level`/Tiled ortogonal bakeado, `eng::rpg` M0–M2 + piezas M3/M5 y slice 400; AGA/A1200 aplazado. Las cifras de fps son las de cada consumidor y no se extrapolan a un género completo. Ver [`analisis-cierre-api-juego.md`](analisis-cierre-api-juego.md).
 
+## 0. Principio de diseño: componentes reutilizables, géneros como recetas
+
+El API no crece con primitivas por género (`PlatformerBody`, `ShooterBody`, `FighterBody`…): crece con **elementos reutilizables** que cualquier juego compone. Los géneros son recetas, datos de contenido y demos que validan la composición.
+
+- Movimiento y colisión: `KinematicBody`/`move_kinematic`/`probe_contact`, consultas de sólidos (`Level::rect_free`, tiles, rejillas), `eng::util::collision`/`Box`; gravedad, salto, vuelo o deslizamiento son política del juego.
+- Tiempo e intenciones: `ActionBuffer` (pulsaciones con caducidad), `FrameTimer` (coyote, cooldown, invulnerabilidad), `IntentQueue`/`StateMachine`, `actor_animation_state`.
+- Contenido: manifiesto de assets, Tiled/`Level`, `eng::rpg` (hechos, objetos, inventario, quests), `eng::sim`/`eng::ai` para mundo y NPCs, `Screen`/`HUD`/`ui` para presentación, audio y `res` para recursos.
+- Los tutoriales de género muestran **cómo componer** esas piezas; si una capacidad falta, se añade al elemento reutilizable o al pipeline, no como primitiva cerrada de un género.
 ## 1. Matriz de géneros y estado real
 
 | Género / variante | Se puede construir hoy | Consumidor / evidencia | Hueco principal (fase) |
@@ -35,7 +43,7 @@ Las fases se ordenan por **dependencia y valor de producto**; no se solapan si u
 
 ### G1 — Plataformas
 
-**G1.1 — Plataformas clásico:** `eng::scene::PlatformerBody`/`step_platformer` ya ofrece gravedad, salto, coyote time, buffer de salto, pared/techo y consulta de sólidos genérica (HOST-524); falta integrarlo en Caverna, añadir plataformas de un solo sentido y bloques/power-ups por tabla, y la demo de nivel. Gate: demo de nivel con bloques, monedas y power-ups; 50 fps y colisión A/B (sin atravesar sólidos).
+**G1.1 — Plataformas clásico:** el engine aporta piezas reutilizables (`KinematicBody`/`move_kinematic`/`probe_contact`, `ActionBuffer`, `FrameTimer`; HOST-524) y Caverna compone con ellas gravedad, salto, coyote y buffer para el jugador (49,9 fps; collision/animation gates PASS); faltan plataformas de un solo sentido, bloques/power-ups por tabla y la demo de nivel. Gate: demo de nivel con bloques, monedas y power-ups; 50 fps y colisión A/B (sin atravesar sólidos).
 
 **G1.2 — Metroidvania:** salas como bundles/`Level` o escenas, transiciones con puertas/triggers, mapa de mundo, habilidades como hechos (`FactStore`), guardado/carga de partida con menú y E/S de fichero; depende de G0.3 y de `ROADMAP_RPG` (hechos/save). Gate: demo de tres salas con una puerta que exige habilidad, mapa y save/load; validar 50 fps en transición.
 

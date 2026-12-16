@@ -55,6 +55,9 @@ El tilemap se registra desde `assets.manifest.json` (`kind:"tilemap"`) y se cons
 - manifiesto de assets y presupuesto completo de la slice;
 - audio: **diferido por decisión del usuario**, sin tono provisional.
 
+## Física de jugador con piezas reutilizables (2026-12-16)
+
+El jugador de Caverna compone `eng::scene::KinematicBody`/`move_kinematic`/`probe_contact` (colisión por ejes y contactos), `eng::util::ActionBuffer` (buffer de salto) y `eng::util::FrameTimer` (coyote), con gravedad/salto/límites como política del juego. `box_hits_solid` queda como consulta de tiles. Regresión: `collision-gate.sh` PASS, `animation-gate.sh` PASS, `animation-actor-gate.sh` PASS; medición final **49,92 fps** (142102 ciclos/frame, 1,002 campos/frame, `stable=true`).
 ## Consumidor `graphics::Animation` en la slice (2026-12-14)
 
 El enemigo 0 usa un **visual de dos frames** y `graphics::Animation`; los otros siete enemigos conservan el arte manual. `DpfWorld::advance_animations` avanza su estado cuando vence `ActorAnimationBudget` (8 frames, 1 tick) y `set_animation_budget` propaga `max_sprite_data_updates=8` y `max_bob_jobs=8` al `SpriteBudget`. El motor aplica el tope de DATA en `SpriteScene::refresh_simple_positions`, no solo el juego: HOST-485 fuerza `max_sprite_data_updates=0` y comprueba que conserva el puntero anterior y que al retirar el tope vuelve al frame nuevo.

@@ -49,6 +49,10 @@ constexpr eng::u16 kSolidLast = 13u;
 constexpr eng::s16 kGravity = 1;
 constexpr eng::s16 kJump = -8;
 constexpr eng::s16 kPlayerSize = 16;
+constexpr eng::u8 kActionJump = 0u;
+constexpr eng::u16 kCoyoteFrames = 4u;
+constexpr eng::u16 kJumpBufferFrames = 4u;
+constexpr eng::s16 kMaxWalk = 2;
 
 /// `true` si la celda bloquea al jugador. Los tiles 0/1 son decoración y los
 /// 2..13 son el terreno y las plataformas del tileset.
@@ -118,10 +122,9 @@ struct CavernaGame {
 	World m_world {};
 	eng::Block<eng::TileBankTag> m_xlim_bg {};
 	eng::Block<eng::TileBankTag> m_xlim_fg {};
-	eng::s16 player_wx = 152; // posición de mundo, no de pantalla
-	eng::s16 player_y = 112;
-	eng::s16 player_vy = 0;
-	bool on_ground = true;
+	eng::scene::KinematicBody m_player {.x = 152, .y = 112};
+	eng::util::ActionBuffer<2> m_actions {};
+	eng::util::FrameTimer m_coyote {};
 	bool jump_prev = false;
 	bool fire_prev = false;
 	static constexpr eng::u8 kEnemyCount = 8u;
@@ -179,7 +182,7 @@ struct CavernaGame {
 	bool gate_done = false;
 
 	[[nodiscard]] eng::s16 player_screen_x() const {
-		const eng::s32 sx = static_cast<eng::s32>(player_wx) - m_world.camera_x();
+		const eng::s32 sx = static_cast<eng::s32>(m_player.x) - m_world.camera_x();
 		if (sx < 0) return 0;
 		if (sx > static_cast<eng::s32>(kWidth - kPlayerSize)) {
 			return static_cast<eng::s16>(kWidth - kPlayerSize);
@@ -188,7 +191,7 @@ struct CavernaGame {
 	}
 
 	[[nodiscard]] eng::s16 player_screen_y() const {
-		const eng::s32 sy = static_cast<eng::s32>(player_y) - m_world.camera_y();
+		const eng::s32 sy = static_cast<eng::s32>(m_player.y) - m_world.camera_y();
 		if (sy < 0) return 0;
 		if (sy > static_cast<eng::s32>(kHeight - kPlayerSize)) {
 			return static_cast<eng::s16>(kHeight - kPlayerSize);
@@ -279,12 +282,12 @@ struct CavernaGame {
 	/// mundo: la cámara no se mueve a la vez que el sprite, sino que lo sigue.
 	void follow_camera() {
 		constexpr eng::s32 kScreenAnchor = 152;
-		eng::s32 target = static_cast<eng::s32>(player_wx) - kScreenAnchor;
+		eng::s32 target = static_cast<eng::s32>(m_player.x) - kScreenAnchor;
 		if (target < 0) target = 0;
 		const eng::s32 max_x = static_cast<eng::s32>(kMapWidth * kTile) - kWidth;
 		if (target > max_x) target = max_x;
 		constexpr eng::s32 kScreenAnchorY = (static_cast<eng::s32>(kHeight) - kPlayerSize) / 2;
-		eng::s32 target_y = static_cast<eng::s32>(player_y) - kScreenAnchorY;
+		eng::s32 target_y = static_cast<eng::s32>(m_player.y) - kScreenAnchorY;
 		if (target_y < 0) target_y = 0;
 		const eng::s32 max_y = static_cast<eng::s32>(kMapHeight * kTile) - kHeight;
 		if (target_y > max_y) target_y = max_y;
@@ -349,13 +352,13 @@ struct CavernaGame {
 	/// Resuelve el contacto jugador/enemigo con una reacción mínima: invierte la
 	/// patrulla y deja al jugador en la posición horizontal previa.
 	void resolve_enemy_hits(eng::s16 old_wx) {
-		const eng::Box player { player_wx, player_y, kPlayerSize, kPlayerSize };
+		const eng::Box player { m_player.x, m_player.y, kPlayerSize, kPlayerSize };
 		for (eng::u8 i = 0u; i < kEnemyCount; ++i) {
 			if (!enemy_alive[i]) continue;
 			const eng::Box enemy { enemy_x[i], enemy_y[i], kPlayerSize, kPlayerSize };
 			if (eng::overlaps(player, enemy)) {
 				enemy_dx[i] = static_cast<eng::s8>(-enemy_dx[i]);
-				player_wx = old_wx;
+				m_player.x = old_wx;
 			}
 		}
 	}
@@ -378,8 +381,8 @@ struct CavernaGame {
 		desc.x = static_cast<eng::s16>(player_screen_x() + 8);
 		desc.y = static_cast<eng::s16>(player_screen_y() + 4);
 		b.id = m_world.add_actor(desc);
-		b.wx = static_cast<eng::s16>(player_wx + 8);
-		b.y = static_cast<eng::s16>(player_y + 4);
+		b.wx = static_cast<eng::s16>(m_player.x + 8);
+		b.y = static_cast<eng::s16>(m_player.y + 4);
 		b.life = kBulletLife;
 	}
 
@@ -607,54 +610,48 @@ struct CavernaGame {
 			static_cast<eng::s16>((joy_right ? 2 : 0) - (joy_left ? 2 : 0) + mouse_dx);
 		const bool jump_down = (joy_fire != 0u) || ((mouse_buttons & 1u) != 0u) || joy_up;
 		const bool fire_down = (joy_fire != 0u) || ((mouse_buttons & 1u) != 0u);
-		if (jump_down && !jump_prev && on_ground) {
-			player_vy = kJump;
-			on_ground = false;
-		}
+		const bool jump_pressed = jump_down && !jump_prev;
+
 		if (fire_down && !fire_prev) spawn_bullet();
 		if (kStressAutoFire && (app.frame() & 7u) == 0u) spawn_bullet();
 		jump_prev = jump_down;
 		fire_prev = fire_down;
 
-		const eng::s16 old_wx = player_wx;
-		if (dx != 0) {
-			player_wx = static_cast<eng::s16>(player_wx + dx);
-			if (player_wx < 8) player_wx = 8;
-			if (player_wx > static_cast<eng::s16>(kMapWidth * kTile - 8u)) {
-				player_wx = static_cast<eng::s16>(kMapWidth * kTile - 8u);
+		const eng::s16 old_wx = m_player.x;
+		auto player_solid = [](eng::s32 x, eng::s32 y, eng::u16 w, eng::u16 h) noexcept {
+			if (x < 8 || x + static_cast<eng::s32>(w) > static_cast<eng::s32>(kMapWidth * kTile) ||
+			    y < 0 || y + static_cast<eng::s32>(h) > static_cast<eng::s32>(kMapHeight * kTile)) {
+				return true;
 			}
-			if (box_hits_solid(player_wx, player_y)) {
-				player_wx = old_wx;
+			return box_hits_solid(x, y);
+		};
+		const bool grounded = eng::scene::has_contact(m_player.contacts,
+							  eng::scene::contact_down);
+		if (jump_pressed) m_actions.press(kActionJump, static_cast<eng::u8>(kJumpBufferFrames));
+		if (grounded) m_coyote.start(kCoyoteFrames); else m_coyote.tick();
+		bool jumped = false;
+		if (m_actions.available(kActionJump) && (grounded || m_coyote.active())) {
+			if (m_actions.consume(kActionJump)) {
+				m_player.vy = kJump;
+				m_coyote.clear();
+				m_player.contacts &= static_cast<eng::u8>(~eng::scene::contact_down);
+				jumped = true;
 			}
 		}
-
-		player_vy = static_cast<eng::s16>(player_vy + kGravity);
-		if (player_vy > 8) player_vy = 8;
-		player_y = static_cast<eng::s16>(player_y + player_vy);
-		if (player_y < 0) {
-			player_y = 0;
-			player_vy = 0;
+		m_player.vx = dx;
+		if (m_player.vx > kMaxWalk) m_player.vx = kMaxWalk;
+		if (m_player.vx < -kMaxWalk) m_player.vx = -kMaxWalk;
+		m_player.vy += kGravity;
+		if (m_player.vy > 8) m_player.vy = 8;
+		(void)eng::scene::move_kinematic(m_player, player_solid);
+		(void)eng::scene::probe_contact(m_player, eng::scene::contact_down, player_solid);
+		if (!jumped && m_actions.available(kActionJump) &&
+		    eng::scene::has_contact(m_player.contacts, eng::scene::contact_down)) {
+			(void)m_actions.consume(kActionJump);
+			m_player.vy = kJump;
+			m_player.contacts &= static_cast<eng::u8>(~eng::scene::contact_down);
 		}
-		const eng::s16 max_y = static_cast<eng::s16>(kMapHeight * kTile - kPlayerSize);
-		if (player_y > max_y) {
-			player_y = max_y;
-			player_vy = 0;
-		}
-		if (box_hits_solid(player_wx, player_y)) {
-			if (player_vy > 0) {
-				while (player_y > 0 && box_hits_solid(player_wx, player_y)) {
-					player_y = static_cast<eng::s16>(player_y - 1);
-				}
-				on_ground = true;
-			} else if (player_vy < 0) {
-				while (player_y < max_y && box_hits_solid(player_wx, player_y)) {
-					player_y = static_cast<eng::s16>(player_y + 1);
-				}
-			}
-			player_vy = 0;
-		} else {
-			on_ground = box_hits_solid(player_wx, player_y + 1);
-		}
+		m_actions.tick();
 
 		resolve_enemy_hits(old_wx);
 		follow_camera();
