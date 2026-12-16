@@ -12,6 +12,7 @@ Leyenda: **ACTIVO** = guía el trabajo actual (aunque tenga fases entregadas y p
 | [ROADMAP_DEUDA_TECNICA.md](ROADMAP_DEUDA_TECNICA.md) | **ACTIVO** | Registro transversal de deuda (DT-NNN) con síntoma, evidencia, impacto y plan; incluye demos NO VERIFICADAS. |
 | [DEMOS_A_ELIMINAR_O_MEJORAR.md](DEMOS_A_ELIMINAR_O_MEJORAR.md) | **ACTIVO** | Auditoría viva de demos que no pasan el umbral de calidad, con criterios y regeneración. |
 | [ROADMAP_GAME_API.md](ROADMAP_GAME_API.md) | **ACTIVO** | Fachada de juego limpio: pila de escenas, manifiesto de assets, estados; fases abiertas. |
+| [ROADMAP_GENEROS_2D.md](ROADMAP_GENEROS_2D.md) | **ACTIVO** | Tutoriales por género y huecos de API para plataformas, shooters, CRPG (cenital/caballera/iso), beat-em-ups y puzzles; fases G0–G6 y dependencias. |
 | [analisis-cierre-api-juego.md](analisis-cierre-api-juego.md) | **ACTIVO** | Síntesis de cierre del API de juego 2D A500/OCS (A1200/AGA aplazado): bloqueos (actores dinámicos, assets, audio, presupuesto, AGA), plan J0–J6 y criterio de «API cerrado»; subordinado a los roadmaps de cada dominio. |
 | [ROADMAP_API_COHERENCE.md](ROADMAP_API_COHERENCE.md) | **ACTIVO** | Diagnóstico contrastado del API real y plan por fases (F0–F8) hacia la fachada final; F8 = dibujo inmediato de dominio (círculo/píxel) + recursos acotados en emisión, **cerrada** (queda la migración rodante a `run_demo`); consumidores externos (§7). |
 | [ROADMAP_MINI_OS.md](ROADMAP_MINI_OS.md) | **ACTIVO** | Mini-SO de mensajes (`eng::os`) y UI reactiva: entregados M0–M6; pendientes M9–M11. |

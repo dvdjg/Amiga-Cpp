@@ -14,6 +14,7 @@ y plantillas de datos, matemáticas, simulación e IA) y la **arquitectura** con
 | Si vienes a… | Ruta recomendada |
 |---|---|
 | **Hacer tu primer juego** | §`01_tutoriales` de arriba abajo → §`02_niveles/01_nivel_a_fachada` |
+| **Construir un juego de un género concreto** (plataformas, shooter, CRPG, beat-em-up, puzzles) | [`01_tutoriales/generos/README.md`](01_tutoriales/generos/README.md) + [`ROADMAP_GENEROS_2D.md`](../../guides/roadmap/ROADMAP_GENEROS_2D.md) |
 | **Buscar una clase/función** | §`04_referencia/<módulo>` (una sección por módulo) |
 | **Entender cómo funciona por dentro** | §`05_arquitectura` (ASCII) + `docs/engine/architecture/` |
 | **Integrar otro runtime** (p. ej. emulador) | `docs/engine/NES_CONSUMER_GUIDE.md` (caso de consumidor externo) |
@@ -56,7 +57,14 @@ docs/engine/manual/
 │   ├── 10_mundo_y_planificador.md          # World, ScenePlan, estrategias
 │   ├── 11_framebuffer_indexado.md          # IndexedDisplay / C2P (efectos por píxel)
 │   ├── 12_mini_os_y_tareas.md              # mensajes, timers, tareas de fondo
-│   └── 13_publicar_el_juego.md             # build/run/depuración/validación (enlaza docs/build)
+│   ├── 13_publicar_el_juego.md             # build/run/depuración/validación (enlaza docs/build)
+│   └── generos/                            # tutoriales por género (base, plataformas, shooters, CRPG, beat-em-up, puzzles)
+│       ├── 00_base_assets_tiled_ficheros.md
+│       ├── 01_plataformas.md
+│       ├── 02_shooters.md
+│       ├── 03_crpg.md
+│       ├── 04_beat_em_up.md
+│       └── 05_puzzles.md
 ├── 02_niveles/
 │   ├── 01_nivel_a_fachada.md               # App/Screen/SpriteScene/ScrollLayer/IndexedDisplay
 │   ├── 02_nivel_b_dispositivo.md           # Device/Scene/FramePlan/copper::Scheduler

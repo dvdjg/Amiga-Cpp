@@ -322,6 +322,7 @@ siguiente.
 - **Salida**: `games/template/` con los 8 primitivos y `docs/…/TU_PRIMER_JUEGO.md`. La **213 migrada a esa plantilla**
   es la validación: si la 213 queda **sin una sola línea técnica**, el API está listo.
 
+**Tutoriales por género y huecos asociados:** las guías de [`docs/engine/manual/01_tutoriales/generos/`](../../engine/manual/01_tutoriales/generos/README.md) traducen esta fachada a plataformas, shooters, CRPG, beat-em-ups y puzzles; las carencias que requieren engine/plantilla/demo se planifican en [`ROADMAP_GENEROS_2D.md`](ROADMAP_GENEROS_2D.md) (fases `G0`–`G6`), sin duplicar las fases de este documento.
 ## 10. Orden de ataque (por dolor/valor)
 
 1. **§2 Audio auto-conducido** (contenido, mecanismo ya conocido, el fallo más frecuente).

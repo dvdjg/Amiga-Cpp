@@ -9,6 +9,7 @@ muestra el camino recomendado y **cita el fuente**.
 | colisiones_y_deteccion.md | Colisión por caja/máscara y consulta de tiles. |
 | efectos_de_copper.md | Degradados, paletas por zona, splits, *copper chunky*. |
 | interfaz_de_usuario.md | `eng::ui`: widgets, layout, entrada. |
+| [Tutoriales por género](../01_tutoriales/generos/README.md) | Cómo se construye un juego real de plataformas, shooter, CRPG, beat-em-up o puzzles con la fachada; incluye base de assets/Tiled/ficheros. |
 
 > El conjunto **crece por tarea**; cada guía nueva se añade aquí y se indexa.
 

@@ -19,4 +19,17 @@ compilable y enlaza la **demo real** del repo que lo valida (regla del manual §
 | 12 | 12_mini_os_y_tareas.md | Mensajes, timers, tareas de fondo. |
 | 13 | 13_publicar_el_juego.md | Build/run/depuración/validación (enlaza `docs/build/`). |
 
+## Tutoriales por género
+
+Después de esos fundamentos, estas guías construyen un juego real de cada familia y separan lo cubierto hoy de los huecos de API (enlazados al [`ROADMAP_GENEROS_2D.md`](../../../guides/roadmap/ROADMAP_GENEROS_2D.md)).
+
+| Guía | Qué aprender |
+|---|---|
+| [generos/00_base_assets_tiled_ficheros.md](generos/00_base_assets_tiled_ficheros.md) | Manifiesto de assets, Tiled/cooker, carga por manifiesto vs runtime de ficheros, escenas y esqueleto común. |
+| [generos/01_plataformas.md](generos/01_plataformas.md) | Plataformas clásico, Metroidvania y vertical arcade; física de caja, cámara, enemigos y presupuesto. |
+| [generos/02_shooters.md](generos/02_shooters.md) | Shooters horizontal, vertical y omnidireccional; pools de proyectiles, patrones, oleadas y power-ups. |
+| [generos/03_crpg.md](generos/03_crpg.md) | CRPG cenital, caballera e isométrico; `eng::rpg`, hechos, quests, combate, salas y Tiled. |
+| [generos/04_beat_em_up.md](generos/04_beat_em_up.md) | Beat-em-up lateral; profundidad de suelo, hitboxes por frame, combos, oleadas y arena. |
+| [generos/05_puzzles.md](generos/05_puzzles.md) | Puzzles de fichas, deslizamiento, lógica y aventura; estado, undo/redo, niveles y verificación. |
+
 Volver al [índice del manual](../README.md).

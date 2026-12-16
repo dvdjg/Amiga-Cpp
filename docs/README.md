@@ -120,6 +120,8 @@ fuente nueva, añádela aquí en la misma pasada.
 | Arquitectura o roadmaps del engine en C (histórico) | `engine/c-engine/` |
 | Efectos demoscene y qué enseña cada demo | `demos/effects/` y README de la demo |
 | Pipeline de tiles/EHB e informes IA | `demos/tile-pipeline/` |
+| Tutoriales por género (plataformas, shooters, CRPG, beat-em-up, puzzles) y base de assets/Tiled/ficheros | [Tutoriales por género](engine/manual/01_tutoriales/generos/README.md) (índice en `engine/manual/README.md` y `01_tutoriales/README.md`) |
+| Huecos y roadmap por género 2D | [ROADMAP_GENEROS_2D.md](guides/roadmap/ROADMAP_GENEROS_2D.md) (índice en `guides/roadmap/README.md`) |
 | Documentación de herramientas | `tools/` |
 | Registros, DMA, chipset, ABI, loader del Amiga | `reference/amiga/hardware/` |
 | Una técnica concreta de composición/efecto | `reference/amiga/techniques/` |
