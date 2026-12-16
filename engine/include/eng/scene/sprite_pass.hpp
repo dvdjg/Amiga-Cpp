@@ -150,6 +150,12 @@ public:
 			m_report = m_director.emit(m_plan, ctx);
 			++m_emit_count;
 		} else {
+			m_report.data_updates = m_director.last_data_updates();
+			m_report.data_deferred = m_director.last_data_deferred();
+			m_report.warnings &= ~eng::scene::warning_bit(eng::scene::SpriteWarning::DataBudget);
+			if (m_report.data_deferred != 0u) {
+				m_report.warn(eng::scene::SpriteWarning::DataBudget);
+			}
 			++m_refresh_count;
 		}
 		m_host.set_sprite_placements(m_director.placements());

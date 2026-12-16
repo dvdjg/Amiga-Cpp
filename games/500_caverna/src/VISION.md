@@ -2,7 +2,7 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-12-14T00:03:34.486Z
+- Fecha: 2026-12-16T10:48:26.760Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
 - Frames: frame_000.png, frame_002.png, frame_004.png, frame_005.png, frame_007.png (5)
 - Secuencia: `out/run/500_caverna/A500_release/sequence`
@@ -18,41 +18,49 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 **Análisis de las imágenes en orden temporal:**
 
 **Imagen 1:**
-- **Elementos visibles:**
-  - **Personaje principal (naranja):** En el centro de la pantalla, sobre el fondo oscuro.
+- **Elementos gráficos:**
+  - **Personaje principal (naranja):** Se encuentra en el centro de la pantalla, sobre un fondo de pared de ladrillo oscuro. Está en movimiento hacia la derecha.
   - **Enemigos:**
-    - Dos enemigos rojos (forma de insecto) a la izquierda del personaje.
-    - Dos enemigos rosados (forma de cangrejo) a la derecha del personaje.
+    - Un enemigo rojo (parecido a un pez o un crustáceo) a la izquierda del personaje, también moviéndose hacia la derecha.
+    - Dos enemigos rosados (parecidos a cangrejos) a la derecha del personaje, uno de ellos con una pequeña estructura blanca encima. Ambos se mueven hacia la izquierda.
   - **Obstáculos:**
     - Dos triángulos rojos en la parte superior izquierda.
-    - Dos triángulos verdes en la parte superior izquierda, justo debajo de los rojos.
-    - Dos triángulos azules en la parte inferior izquierda, sobre el suelo.
-  - **Suelo:** Una franja marrón con patrones de puntos verdes y líneas verticales.
-  - **Fondo:** Textura de malla oscura con líneas diagonales.
-- **Estado del personaje:** Inmóvil.
-- **Estado de los enemigos:** Inmóviles.
-- **Estado de los obstáculos:** Inmóviles.
+    - Cuatro triángulos azules en la parte superior izquierda, debajo de los rojos.
+  - **Fondo:** Pared de ladrillo oscuro con una textura de líneas diagonales. Una franja de tierra marrón con puntos verdes en la parte inferior.
+- **Movimiento:** El personaje y los enemigos están en movimiento. El enemigo rojo se acerca al personaje. Los enemigos rosados se alejan.
+- **Estado del fondo:** El fondo permanece constante, sin artefactos visibles.
 
 **Imagen 2:**
-- **Cambios respecto a la imagen 1:**
-  - **Enemigos rojos:** Se han movido hacia la izquierda, más cerca del borde izquierdo de la pantalla.
-  - **Enemigos rosados:** Se ha reducido a un solo enemigo rosado, que ahora está a la derecha del personaje principal.
-  - **Obstáculos:** Los triángulos rojos y verdes en la parte superior izquierda han cambiado de posición: ahora están más a la izquierda y ligeramente más arriba.
-  - **Personaje principal:** Inmóvil.
-- **Estado del fondo y suelo:** Inalterado.
+- **Elementos gráficos:**
+  - **Personaje principal (naranja):** Se ha desplazado ligeramente hacia la derecha, manteniendo su posición central.
+  - **Enemigos:**
+    - El enemigo rojo ha avanzado más hacia la derecha, ahora más cerca del personaje.
+    - Los enemigos rosados se han movido hacia la izquierda, alejándose del personaje.
+  - **Obstáculos:**
+    - Los triángulos rojos y azules están en la misma posición que en la imagen 1.
+- **Movimiento:** El personaje y los enemigos continúan su movimiento. El enemigo rojo se acerca más al personaje.
+- **Estado del fondo:** El fondo permanece constante, sin artefactos visibles.
 
 **Imagen 3:**
-- **Cambios respecto a la imagen 2:**
-  - **Enemigos rojos:** Se han movido aún más hacia la izquierda, casi al borde izquierdo.
-  - **Enemigos rosados:** Se ha reducido a un solo enemigo rosado, que ahora está más a la derecha del personaje principal.
+- **Elementos gráficos:**
+  - **Personaje principal (naranja):** Se ha desplazado ligeramente hacia la derecha, manteniendo su posición central.
+  - **Enemigos:**
+    - El enemigo rojo ha avanzado más hacia la derecha, ahora más cerca del personaje.
+    - Los enemigos rosados se han movido hacia la izquierda, alejándose del personaje.
   - **Obstáculos:**
-    - Los triángulos rojos y verdes en la parte superior izquierda han cambiado de posición: ahora están más a la izquierda y ligeramente más arriba.
-    - Aparece un nuevo triángulo naranja en la parte superior derecha.
-  - **Personaje principal:** Inmóvil.
-- **Estado del fondo y suelo:** Inalterado.
+    - Los triángulos rojos y azules están en la misma posición que en la imagen 1.
+- **Movimiento:** El personaje y los enemigos continúan su movimiento. El enemigo rojo se acerca más al personaje.
+- **Estado del fondo:** El fondo permanece constante, sin artefactos visibles.
 
-**Observaciones:**
-- **Contornos de los objetos:** Todos los objetos tienen contornos limpios, sin halos ni artefactos visibles.
-- **Fondo:** El fondo permanece uniforme y sin alteraciones alrededor de los objetos.
-- **Posiciones:** Las posiciones de los objetos son coherentes con su movimiento en el tiempo.
-- **Elementos extraños:** No se observan elementos superpuestos, recortes, píxeles cortados o artefactos visibles. La animación es fluida y los objetos se mueven de forma coherente.
+**Cambios entre imágenes:**
+- El personaje principal se desplaza hacia la derecha en todas las imágenes.
+- El enemigo rojo se desplaza hacia la derecha en todas las imágenes.
+- Los enemigos rosados se desplazan hacia la izquierda en todas las imágenes.
+- Los obstáculos (triángulos rojos y azules) permanecen en la misma posición en todas las imágenes.
+
+**Elementos extraños o incoherentes:**
+- No se observan artefactos, parpadeos, recortes, píxeles cortados o colgando, ni elementos superpuestos.
+- El contorno de los objetos es limpio, sin bandas o halos rectangulares.
+- El fondo inmediatamente alrededor de los objetos permanece igual, sin cambios visibles.
+
+**Conclusión:** Las imágenes muestran una secuencia de movimiento en un juego de plataformas. El personaje principal se desplaza hacia la derecha, mientras que los enemigos se mueven en direcciones opuestas. Los obstáculos permanecen fijos. No se observan artefactos visibles en ninguna de las imágenes.

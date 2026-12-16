@@ -428,6 +428,8 @@ public:
 		    !m_simple.refresh_simple_positions(ctx, m_budget.max_sprite_data_updates)) {
 			return false;
 		}
+		m_last_data_updates = m_simple.last_data_updates();
+		m_last_data_deferred = m_simple.last_data_deferred();
 		m_place_count = 0u;
 		const auto ps = m_simple.placements();
 		for (eng::usize i = 0u; i < ps.size(); ++i) {
@@ -456,6 +458,8 @@ public:
 		m_place_count = 0u;
 		m_palette_count = 0u;
 		m_band_events_count = 0u;
+		m_last_data_updates = 0u;
+		m_last_data_deferred = 0u;
 		SpriteLoadReport r {};
 		r.entities = count();
 
@@ -635,6 +639,10 @@ public:
 	}
 	/// Último reporte calculado por `emit` (copia; válido tras el primer `emit`).
 	[[nodiscard]] const SpriteLoadReport& last_report() const noexcept { return m_last_report; }
+	/// DATA aplicada por el último `refresh_positions` correcto.
+	[[nodiscard]] constexpr eng::u16 last_data_updates() const noexcept { return m_last_data_updates; }
+	/// DATA diferida por el presupuesto en el último `refresh_positions` correcto.
+	[[nodiscard]] constexpr eng::u16 last_data_deferred() const noexcept { return m_last_data_deferred; }
 
 	/// **Publica el frame** en la copperlist: placements combinados + paletas de banda +
 	/// capas `PerLine` avanzadas. Llamar una vez tras `emit`.
@@ -786,6 +794,8 @@ private:
 	eng::u16 m_band_events_count = 0u;   ///< eventos de banda escritos por `emit_band_palettes`
 	typename CompositeSceneType::EmitResult m_composite_result {}; ///< resultado del compositor compuesto
 	SpriteLoadReport m_last_report {};   ///< copia del último reporte devuelto por `emit`
+	eng::u16 m_last_data_updates = 0u;   ///< DATA aplicada por el último `refresh_positions`
+	eng::u16 m_last_data_deferred = 0u;  ///< DATA diferida por el último `refresh_positions`
 };
 
 } // namespace eng::scene

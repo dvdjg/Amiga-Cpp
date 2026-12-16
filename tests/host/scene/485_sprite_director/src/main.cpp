@@ -412,10 +412,14 @@ void test_refresh_animation() {
 	data_budget.max_sprite_data_updates = 0u;
 	dir.set_budget(data_budget);
 	check(dir.refresh_positions(ctx), "refresh: posicion con DATA capada");
+	check(dir.last_data_updates() == 0u && dir.last_data_deferred() == 1u,
+	      "refresh: telemetria de DATA diferida");
 	const auto* data_capped = reinterpret_cast<const eng::u16*>(dir.placements()[0].data.address(0).cptr());
 	check(data_capped == simple_pixels, "refresh: max_sprite_data_updates=0 conserva DATA");
 	dir.set_budget(eng::scene::SpriteBudget {});
 	check(dir.refresh_positions(ctx), "refresh: DATA se actualiza al quitar el tope");
+	check(dir.last_data_updates() == 1u && dir.last_data_deferred() == 0u,
+	      "refresh: telemetria de DATA aplicada");
 	const auto* data_after_cap = reinterpret_cast<const eng::u16*>(dir.placements()[0].data.address(0).cptr());
 	check(data_after_cap == simple_pixels + 16u, "refresh: DATA del frame 1 tras el tope");
 	// Alta dinámica: un segundo actor visible no tiene placement del frame anterior, así
@@ -506,11 +510,15 @@ void test_refresh_animation() {
 	pair_dir.set_budget(pair_budget);
 	pair_dir.tick(1u); // vuelve al frame 0
 	check(pair_dir.refresh_positions(ctx), "refresh: par con DATA capada");
+	check(pair_dir.last_data_updates() == 0u && pair_dir.last_data_deferred() == 2u,
+	      "refresh: telemetria del par diferida");
 	const auto* even_capped = reinterpret_cast<const eng::u16*>(
 		pair_dir.placements()[0].data.address(0).cptr());
 	check(even_capped == even1, "refresh: max_sprite_data_updates=1 conserva el par");
 	pair_dir.set_budget(eng::scene::SpriteBudget {});
 	check(pair_dir.refresh_positions(ctx), "refresh: par se actualiza al quitar el tope");
+	check(pair_dir.last_data_updates() == 2u && pair_dir.last_data_deferred() == 0u,
+	      "refresh: telemetria del par aplicada");
 	const auto* even0b = reinterpret_cast<const eng::u16*>(
 		pair_dir.placements()[0].data.address(0).cptr());
 	check(even0b[0] == 0x1111u, "refresh: par vuelve al frame 0");

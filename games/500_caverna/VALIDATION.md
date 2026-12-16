@@ -61,6 +61,8 @@ El enemigo 0 usa un **visual de dos frames** y `graphics::Animation`; los otros 
 
 Medición con la ruta de animación activa: **49,92 fps** (142102 ciclos/frame, 1,002 campos/frame, `stable=true`), dentro del ruido del arte precocinado anterior. No se repite el A/B completo porque no hay una mejora que supere el umbral de **50,04 fps**; la conversión global de los nueve actores sigue descartada.
 
+El reporte de sprites expone `data_updates` y `data_deferred`, y la pasada activa `SpriteWarning::DataBudget` cuando el tope deja DATA pendiente; el HUD de Caverna muestra `D<diferidas>`. La ruta de offset de sheets de dos frames evita el producto de 32 bits en `actor_frame_word_offset`; las mediciones de esta ruta quedan en **49,87–49,92 fps**, sin superar 50,04 fps.
+
 Gate específico `src/animation-actor-gate.sh`: compila `CAVERNA_ANIMATION_GATE`, congela escena/actores y deja avanzar solo el actor con `Animation`; la secuencia de 8 frames exige al menos dos pares con cambio real (el actor mueve 144 px de arte) y ningún frame vacío. Última ejecución: **PASS**. `animation-gate.sh` normal sigue validando la secuencia completa con cámara y enemigos.
 ## Pruebas de entrada
 

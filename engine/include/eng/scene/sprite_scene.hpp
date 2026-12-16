@@ -187,6 +187,8 @@ public:
 	///         `false` si hace falta recomponer (BOB, CPU, plantilla o cambio de ancho).
 	[[nodiscard]] bool refresh_simple_positions(const eng::scene::ActorEmitContext& ctx,
 					       eng::u16 max_data_updates = 0xffffu) noexcept {
+		m_last_data_updates = 0u;
+		m_last_data_deferred = 0u;
 		const eng::u16 count = m_store.count();
 		if (count == 0u || m_result.sprites == 0u || !m_result.ok ||
 		    m_result.degraded != 0u || m_result.bobs != 0u || m_result.cpu != 0u) {
@@ -194,6 +196,7 @@ public:
 		}
 		eng::util::BitSet<MaxActors> seen {};
 		eng::u16 data_updates = 0u;
+		eng::u16 data_deferred = 0u;
 		for (eng::u16 i = 0u; i < m_result.sprites; ++i) {
 			const eng::u16 slot = m_intent_actor[i];
 			if (slot >= MaxActors) {
@@ -253,6 +256,8 @@ public:
 					pe.data = pair.even.subview(4u, data_bytes);
 					po.data = pair.odd.subview(4u, data_bytes);
 					data_updates += 2u;
+				} else {
+					data_deferred += 2u;
 				}
 				continue;
 			}
@@ -274,6 +279,8 @@ public:
 				if (data_updates < max_data_updates) {
 					p.data = data;
 					++data_updates;
+				} else {
+					++data_deferred;
 				}
 			}
 		}
@@ -300,6 +307,8 @@ public:
 			}
 			return false;
 		}
+		m_last_data_updates = data_updates;
+		m_last_data_deferred = data_deferred;
 		return true;
 	}
 
@@ -335,6 +344,10 @@ public:
 		return eng::Span<const eng::graphics::SpritePaletteEvent> {m_palette, m_result.palette};
 	}
 	[[nodiscard]] const eng::scene::SpriteComposeResult& result() const noexcept { return m_result; }
+	/// Actualizaciones DATA aplicadas por el último `refresh_simple_positions` correcto.
+	[[nodiscard]] constexpr eng::u16 last_data_updates() const noexcept { return m_last_data_updates; }
+	/// Actualizaciones DATA diferidas por `max_data_updates` en el último refresh correcto.
+	[[nodiscard]] constexpr eng::u16 last_data_deferred() const noexcept { return m_last_data_deferred; }
 
 private:
 	/// Invalida los pares cocinados al cambiar el conjunto de actores o la vista del pool.
@@ -372,6 +385,8 @@ private:
 	eng::Span<eng::graphics::SpriteDmaChain> m_chains {};     ///< cadenas DMA por canal (F3)
 	eng::graphics::SpriteChainBudget m_chain_budget {};       ///< presupuesto del selector
 	eng::u8 m_stable_channels = 0u;                           ///< bits de canales persistentes
+	eng::u16 m_last_data_updates = 0u;                        ///< DATA aplicada en el refresh rápido
+	eng::u16 m_last_data_deferred = 0u;                       ///< DATA diferida por el tope del refresh
 	eng::scene::SpriteComposeResult m_result {};
 };
 

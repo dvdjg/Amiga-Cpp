@@ -471,6 +471,7 @@ enum class SpriteWarning : eng::u32 {
 	Truncated = 1u << 13u,
 	CompositeUnsupported = 1u << 14u,
 	BobBudget = 1u << 15u,
+	DataBudget = 1u << 16u,
 };
 
 /// Convierte un aviso tipado a su bit de máscara (`SpriteLoadReport::warnings`).
@@ -502,6 +503,10 @@ struct SpriteLoadReport {
 	eng::u16 copper_words_estimate = 0u;
 	eng::u16 palette_events = 0u;
 	eng::u16 bob_jobs = 0u;
+	/// Actualizaciones DATA aplicadas por el refresh rápido en este frame.
+	eng::u16 data_updates = 0u;
+	/// Actualizaciones DATA que el tope `max_sprite_data_updates` dejó pendientes.
+	eng::u16 data_deferred = 0u;
 	eng::u32 blit_words = 0u;
 	eng::u16 emitter_rearm = 0u;
 	eng::u16 emitter_chain = 0u;
@@ -542,6 +547,8 @@ struct SpriteLoadReport {
 		copper_words_estimate = static_cast<eng::u16>(copper_words_estimate + o.copper_words_estimate);
 		palette_events = static_cast<eng::u16>(palette_events + o.palette_events);
 		bob_jobs = static_cast<eng::u16>(bob_jobs + o.bob_jobs);
+		data_updates += o.data_updates;
+		data_deferred += o.data_deferred;
 		blit_words += o.blit_words;
 		emitter_rearm = static_cast<eng::u16>(emitter_rearm + o.emitter_rearm);
 		emitter_chain = static_cast<eng::u16>(emitter_chain + o.emitter_chain);

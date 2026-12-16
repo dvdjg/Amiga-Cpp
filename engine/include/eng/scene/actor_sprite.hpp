@@ -50,6 +50,13 @@ struct AttachedCookedCache {
 	if (a.desc.visual.frame_stride == 0u || !a.desc.animation.valid()) {
 		return 0u;
 	}
+	// Los sheets de dos frames son el caso dominante: evitar el producto de 32 bits
+	// en el bucle de refresh (68000 no tiene mul.l nativo).
+	if (a.anim.index == 0u) return 0u;
+	const eng::usize stride_words = a.desc.visual.frame_stride >> 1u;
+	if (a.anim.index == 1u) {
+		return (stride_words < a.desc.visual.pixels.size()) ? stride_words : 0u;
+	}
 	eng::usize byte_off = a.anim.index;
 	byte_off *= a.desc.visual.frame_stride;
 	return (byte_off / 2u < a.desc.visual.pixels.size()) ? byte_off / 2u : 0u;

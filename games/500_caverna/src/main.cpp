@@ -696,6 +696,7 @@ struct CavernaGame {
 			stats << "J" << budget.blit.jobs << "/" << budget.blit.words
 			      << " H" << m_hits << " R" << m_respawns << " U" << m_reuses
 			      << " HW" << budget.sprites.hw << " BOB" << budget.sprites.bob
+			      << " D" << budget.sprites.data_deferred
 			      << " A" << budget.audio_voices << "/" << budget.audio_channels
 			      << " B" << eng::util::scaled(budget.bus.remaining_pct10, 1u) << "%";
 			if (budget_tight) stats << " !";
