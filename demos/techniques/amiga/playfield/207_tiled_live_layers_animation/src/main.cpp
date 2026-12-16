@@ -242,8 +242,6 @@ struct DemoGame {
 	eng::Level m_level {};
 	eng::Level::LayerView m_layer {};
 	eng::TiledAnimator animator {};
-	eng::TiledLayerBinding m_layer_bindings[eng::kTiledAnimationMaxLayers] {};
-	eng::u8 m_layer_binding_count = 0u;
 
 	using Scene = playfield::XlimitedScene<kScrollConsts, eng::Level::LayerView>;
 	using Presenter = playfield::LevelPresenter<kScrollConsts, eng::amiga::AmigaBackend>;
@@ -633,27 +631,16 @@ struct DemoGame {
 		}
 #endif
 		m_level.bind_animator(animator);
-		m_layer_binding_count = 0u;
-		const eng::u8 layer_count = static_cast<eng::u8>(animator.layer_count());
 		const eng::u8 cover_layer =
 #if defined(TILED_ANIM_COVER_LAYER) && (TILED_ANIM_COVER_LAYER != 0xffffu)
 			static_cast<eng::u8>(TILED_ANIM_COVER_LAYER);
 #else
 			0xffu;
 #endif
-		for (eng::u8 layer = 0u; layer < layer_count; ++layer) {
-			if (layer == cover_layer) continue;
-			const auto priority = (layer == 0u)
-				? eng::TiledAnimationPriority::Background
-				: ((layer + 1u == layer_count)
-					? eng::TiledAnimationPriority::Foreground
-					: eng::TiledAnimationPriority::Decor);
-			m_layer_bindings[m_layer_binding_count++] = eng::TiledLayerBinding {
-				layer, eng::TiledLayerMode::AnimatedOverlay, false,
-				static_cast<eng::u8>(priority)};
+		if (!m_level.configure_overlay_layers_from_animator(animator, cover_layer)) {
+			eng::debug::mark_failed(g_eng_run_status, Fail::Animation);
+			return;
 		}
-		m_level.configure_layers(eng::Span<const eng::TiledLayerBinding> {
-			m_layer_bindings, m_layer_binding_count});
 
 		scene_cfg.viewport_w = kViewportW;
 		scene_cfg.viewport_h = kViewportH;

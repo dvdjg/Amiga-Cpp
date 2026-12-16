@@ -39,6 +39,11 @@ enum class TileAnimationPriority : eng::u8 {
 	Foreground = 128,
 };
 
+/// Valores `priority` de `TileLayerBinding` (mismo orden que `TileAnimationPriority`).
+inline constexpr eng::u8 kTileLayerPriorityBackground = 0u;
+inline constexpr eng::u8 kTileLayerPriorityDecor = 64u;
+inline constexpr eng::u8 kTileLayerPriorityForeground = 128u;
+
 struct TileLayerBinding {
 	eng::u8 anim_layer = 0u;
 	TileLayerMode mode = TileLayerMode::Baked;

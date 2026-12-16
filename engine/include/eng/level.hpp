@@ -126,23 +126,12 @@ public:
 			m_error = LevelError::InvalidBundle;
 			return false;
 		}
-		// Los objetos lógicos del chunk EGMP se copian a una tabla fija del nivel para
-		// que `logic_objects()` esté listo tras `open`; el llamador aún puede sustituirla
-		// con `bind_logic_objects` si trae su propia tabla de contenido.
+		// Copia los objetos lógicos de EGMP a la tabla fija; `bind_logic_objects` puede sustituirla.
 		if (m_gameplay.valid()) {
-			const u16 logic_count = m_gameplay.logic_count();
-			if (logic_count > kLevelMaxLogicObjects) {
-				m_error = LevelError::LogicObjectCapacity;
-				return false;
-			}
-			for (u16 i = 0u; i < logic_count; ++i) {
-				m_logic_storage[i] = m_gameplay.logic_object(i);
-			}
-			if (logic_count != 0u) {
-				m_logic_objects = eng::map::MapLogicObjectsView {
-					eng::Span<const eng::map::MapLogicObjectView> {
-						m_logic_storage.data(), logic_count}};
-			}
+			const u16 n = m_gameplay.logic_count();
+			if (n > kLevelMaxLogicObjects) { m_error = LevelError::LogicObjectCapacity; return false; }
+			for (u16 i = 0u; i < n; ++i) m_logic_storage[i] = m_gameplay.logic_object(i);
+			if (n != 0u) m_logic_objects = eng::map::MapLogicObjectsView {eng::Span<const eng::map::MapLogicObjectView> {m_logic_storage.data(), n}};
 		}
 		m_collision = m_gameplay.valid()
 			? eng::map::CollisionView {m_gameplay.collision()}
@@ -434,6 +423,24 @@ public:
 	void configure_layers(eng::Span<const eng::playfield::TileLayerBinding> layers,
 			      eng::u8 baked_through = 0xffu) noexcept {
 		m_layer_stack.configure(layers, baked_through);
+	}
+	/// Bindings `AnimatedOverlay` del `TileAnimator` (prioridad fondo/decor/foreground; `cover_layer` opcional).
+	/// \param animator animador configurado; \param cover_layer capa excluida o `0xff`.
+	/// \return `false` sin capas vivas o animador no listo; `Occluder`/parallax siguen siendo manuales.
+	[[nodiscard]] bool configure_overlay_layers_from_animator(const eng::playfield::TileAnimator& animator, eng::u8 cover_layer = 0xffu) noexcept {
+		if (!animator.configured()) return false;
+		const eng::u16 count = animator.layer_count();
+		if (count == 0u || count > eng::playfield::kTileAnimationMaxLayers) return false;
+		eng::u8 n = 0u;
+		for (eng::u8 layer = 0u; layer < count; ++layer) {
+			if (layer == cover_layer) continue;
+			const eng::u8 priority = layer == 0u ? eng::playfield::kTileLayerPriorityBackground
+				: (layer + 1u == count ? eng::playfield::kTileLayerPriorityForeground : eng::playfield::kTileLayerPriorityDecor);
+			m_auto_layer_bindings[n++] = eng::playfield::TileLayerBinding {layer, eng::playfield::TileLayerMode::AnimatedOverlay, false, priority};
+		}
+		if (n == 0u) return false;
+		m_layer_stack.configure(eng::Span<const eng::playfield::TileLayerBinding> {m_auto_layer_bindings.data(), n});
+		return true;
 	}
 	[[nodiscard]] constexpr const eng::playfield::TileLayerStack& layer_stack() const noexcept {
 		return m_layer_stack;
@@ -824,6 +831,8 @@ private:
 	eng::Span<s16> m_polygon_vertex_storage {};
 	eng::map::PolygonGrid m_polygon_grid {};
 	eng::playfield::TileLayerStack m_layer_stack {};
+	eng::util::Array<eng::playfield::TileLayerBinding,
+			 eng::playfield::kTileAnimationMaxLayers> m_auto_layer_bindings {};
 	eng::map::TilePageCache m_pages {};
 	eng::Ref<const eng::playfield::TileAnimator> m_animator {}; ///< animador externo opcional.
 	eng::scene::Camera2D m_camera {};

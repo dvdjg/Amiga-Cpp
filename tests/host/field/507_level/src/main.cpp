@@ -299,6 +299,10 @@ int main() {
 		    "animator configurado");
 	ok &= check(eng::playfield::TileAnimator::cell_group(animator.layer(0u), 0, 0) == 1u,
 		    "celda animada BE");
+	ok &= check(level.configure_overlay_layers_from_animator(animator),
+		    "capas vivas automáticas del animador");
+	ok &= check(level.live_layer_count() == 1u && !level.has_occluders(),
+		    "bindings Overlay automáticos");
 
 	const auto base = level.base();
 	ok &= check(base.width == 2u && base.height == 2u, "geometría base");
