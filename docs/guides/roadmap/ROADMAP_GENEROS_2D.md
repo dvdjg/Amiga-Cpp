@@ -35,7 +35,7 @@ Las fases se ordenan por **dependencia y valor de producto**; no se solapan si u
 
 ### G1 — Plataformas
 
-**G1.1 — Plataformas clásico:** añadir una capa reutilizable (o plantilla) con resolución de colisión por ejes, coyote time, buffer de salto, plataformas de un solo sentido y bloques/power-ups por tabla; el juego actual de Caverna sirve de base, pero su física está en `main.cpp` y no es API. Gate: demo de nivel con bloques, monedas y power-ups; 50 fps y colisión A/B (sin atravesar sólidos).
+**G1.1 — Plataformas clásico:** `eng::scene::PlatformerBody`/`step_platformer` ya ofrece gravedad, salto, coyote time, buffer de salto, pared/techo y consulta de sólidos genérica (HOST-524); falta integrarlo en Caverna, añadir plataformas de un solo sentido y bloques/power-ups por tabla, y la demo de nivel. Gate: demo de nivel con bloques, monedas y power-ups; 50 fps y colisión A/B (sin atravesar sólidos).
 
 **G1.2 — Metroidvania:** salas como bundles/`Level` o escenas, transiciones con puertas/triggers, mapa de mundo, habilidades como hechos (`FactStore`), guardado/carga de partida con menú y E/S de fichero; depende de G0.3 y de `ROADMAP_RPG` (hechos/save). Gate: demo de tres salas con una puerta que exige habilidad, mapa y save/load; validar 50 fps en transición.
 

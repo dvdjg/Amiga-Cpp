@@ -38,3 +38,4 @@ Categoría `scene` de la batería host (L1). El índice de categorías está en 
 | HOST-497 | [sprite_bank](497_sprite_bank/README.md) | `SpriteBank` (DATA Chip prestada y configuración por slot), parcheo POS/CTL y `SpriteDirector::set_position`. |
 | HOST-503 | [arc_path](503_arc_path/README.md) | **ArcPath**: distancia acumulada Q8, muestreo en vertices, interpolacion subpixel y recorte fuera de rango. |
 | HOST-523 | [animation_timing](523_animation_timing/README.md) | graphics::Animation + scene::actor_tick: frames por ticks de juego, offset de frame y loop. |
+| HOST-524 | [platformer_step](524_platformer_step/README.md) | eng/scene/platformer.hpp: PlatformerBody/step_platformer con gravedad, salto, saturación de caminar, coyote time, buffer de salto, pared/techo y consulta de sólidos genérica. |

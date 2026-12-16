@@ -21,6 +21,7 @@
 #include <eng/scene/formation.hpp>
 #include <eng/scene/layer.hpp>
 #include <eng/scene/mechanisms.hpp>
+#include <eng/scene/platformer.hpp>
 #include <eng/scene/sprite_bank.hpp>
 #include <eng/scene/sprite_director.hpp>
 #include <eng/scene/sprite_pass.hpp>

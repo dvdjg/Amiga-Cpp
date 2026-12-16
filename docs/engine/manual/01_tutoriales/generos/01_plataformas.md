@@ -105,6 +105,23 @@ Caverna aplica primero el desplazamiento horizontal, revierte si choca con un s�
 - **Añade en tu juego:** oleadas de enemigos, generador de plataformas por patrón, power-ups, proyectiles de arco parabólico y límite de pantalla que sube. Usa tablas `constexpr` de oleadas y un pool fijo de actores, no `new`.
 - **Brecha de API (`G1.3`):** un ejemplo vertical de plataformas con cámara Y y presupuesto medido, y helpers de spawn/oleada; enlaza con el tutorial de shooters vertical (`02_shooters.md`) para el patrón de scroll y balas.
 
+## 4.1 Cuerpo reutilizable (`PlatformerBody` / `step_platformer`)
+
+HOST-524 añade un cuerpo de plataformas reutilizable en `engine/include/eng/scene/platformer.hpp` (reexportado por `eng/api/world.hpp`): caja 16×16, gravedad, salto, saturación de caminar, coyote time, buffer de salto y colisión contra una consulta de sólidos del juego. No conoce tilemaps ni sprites; el juego aporta la consulta y dibuja el actor.
+
+```cpp
+eng::scene::PlatformerBody body {};
+body.x = 40; body.y = 48;
+eng::scene::PlatformerTuning tuning {}; // gravity 1, jump -8, max_fall 8, max_walk 2
+auto solid = [&](eng::s32 x, eng::s32 y, eng::u16 w, eng::u16 h) {
+    return m_world.solid_at_world(x, y) || level.rect_free(x, y, w, h); // tu consulta real
+};
+const auto step = eng::scene::step_platformer(body, tuning, move_x, jump_pressed, solid);
+if (step.jumped) app.play_sfx("jump");
+if (step.landed) app.play_sfx("land");
+```
+
+La consulta debe devolver `true` para sólidos y límites del mundo; `step_platformer` devuelve `{jumped, landed, hit_wall}` para sonido/animación. El helper está cubierto por HOST-524 (caída/aterrizaje, pared, salto, coyote, buffer y techo). Integrarlo en Caverna y añadir bloques/power-ups sigue en `G1.1`; la demo de bloques/monedas aún no existe.
 ## 5. Presupuesto A500 y validación
 
 - **Scroll:** 2 px/frame por defecto en Caverna; el ancho del mapa es `FixedTileLayerMap<256>` y el anillo de 240 px (`kScroll` en Caverna). Un scroll de 4 px/frame es una variante a medir, no el defecto.
