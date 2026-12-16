@@ -34,6 +34,10 @@ enum class AsyncReadState : eng::u8 { Idle = 0, Pending, Done, Failed };
 /// Ver doc del fichero.
 class AsyncRead {
 public:
+	/// Construye el lector con un id de E/S propio (1..65535); distinto por instancia
+	/// cuando varios lectores comparten el puerto.
+	constexpr explicit AsyncRead(eng::u16 id = 1u) noexcept : m_id(id != 0u ? id : 1u) {}
+
 	static constexpr eng::u8 kTag = static_cast<eng::u8>('L'); ///< 'L' loader (≠ 'A' caché)
 
 	/// Abre `path` y lanza la lectura de hasta `dst.size()` bytes (deferida en Amiga). `false`
