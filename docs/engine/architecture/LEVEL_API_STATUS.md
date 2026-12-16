@@ -10,6 +10,7 @@ Este documento separa lo **implementado y probado** de lo que sigue siendo **obj
 - `Level::close()` devuelve el nivel a vacío.
 - `Level::camera()`, `base()`, `layer(i)`, `find_layer(name)` (v2 y v3), `asset()`, `gameplay()`, `stats()`.
 - `Level::objects()`, `logic_objects()`, `animation()`, `assets()`, `pages()`, `pin_page()`/`unpin_page()`.
+- `Level::open` decodifica automáticamente los objetos lógicos del chunk `EGMP` a una tabla fija de hasta `kLevelMaxLogicObjects` (128); `logic_objects()` queda lista sin `bind_logic_objects`, que sigue disponible para sustituirla por una tabla externa. Si el chunk supera la capacidad, `open` devuelve `LevelError::LogicObjectCapacity` (HOST-507).
 - `Level::tile_at`, `visual_id_at`, `material_at`, `solid_at`, `cell_solid_at`, `solid_at_world`, `rect_free`, `sweep_free`, `move_rect`, `collision()`, `bind_collision`, `bind_shapes`, `bind_polygons`.
 - `Level::configure_animator`, `bind_animator`, `present_live_layers`, `after_actors`, `configure_layers`.
 - `Level::build_object_sprites` para el catálogo de imágenes y `build_object_sprite` para un objeto concreto.

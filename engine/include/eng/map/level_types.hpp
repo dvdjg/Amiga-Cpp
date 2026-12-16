@@ -14,6 +14,8 @@
 namespace eng {
 
 inline constexpr u16 kLevelMaxShapes = 64u;
+/// Capacidad de la tabla lógica que `Level::open` decodifica del chunk `EGMP`.
+inline constexpr u16 kLevelMaxLogicObjects = 128u;
 /// Versión de la superficie estable de `eng::Level`.
 inline constexpr u16 kLevelApiVersion = 1u;
 
@@ -27,6 +29,7 @@ enum class LevelError : u8 {
 	ObjectCapacity = 5,
 	PolygonCapacity = 6,
 	InvalidOptions = 7,
+	LogicObjectCapacity = 8,
 };
 
 /// Opciones de apertura para la cámara/capa base.

@@ -126,6 +126,24 @@ public:
 			m_error = LevelError::InvalidBundle;
 			return false;
 		}
+		// Los objetos lógicos del chunk EGMP se copian a una tabla fija del nivel para
+		// que `logic_objects()` esté listo tras `open`; el llamador aún puede sustituirla
+		// con `bind_logic_objects` si trae su propia tabla de contenido.
+		if (m_gameplay.valid()) {
+			const u16 logic_count = m_gameplay.logic_count();
+			if (logic_count > kLevelMaxLogicObjects) {
+				m_error = LevelError::LogicObjectCapacity;
+				return false;
+			}
+			for (u16 i = 0u; i < logic_count; ++i) {
+				m_logic_storage[i] = m_gameplay.logic_object(i);
+			}
+			if (logic_count != 0u) {
+				m_logic_objects = eng::map::MapLogicObjectsView {
+					eng::Span<const eng::map::MapLogicObjectView> {
+						m_logic_storage.data(), logic_count}};
+			}
+		}
 		m_collision = m_gameplay.valid()
 			? eng::map::CollisionView {m_gameplay.collision()}
 			: eng::map::CollisionView {};
@@ -796,6 +814,7 @@ private:
 	eng::Span<eng::map::MapObjectAnimationView> m_object_animation_storage {};
 	eng::Span<eng::u32> m_object_pair_storage {};
 	eng::map::MapLogicObjectsView m_logic_objects {};
+	eng::util::Array<eng::map::MapLogicObjectView, kLevelMaxLogicObjects> m_logic_storage {};
 	eng::map::CollisionView m_collision {};
 	eng::util::Array<eng::map::CollisionShapeView, kLevelMaxShapes> m_shape_storage {};
 	eng::Span<const eng::map::CollisionShapeView> m_shape_view {};

@@ -137,6 +137,50 @@ void make_v3_bundle(eng::u8* out) {
 	put32(out, 84u, 104u);
 }
 
+// v3 con un EGMP mínimo: un objeto lógico Collider id 77; el resto de tablas vacío.
+void make_v3_logic_bundle(eng::u8* out) {
+	eng::u8 v2[256] {};
+	make_bundle(v2);
+	for (eng::u16 i = 0u; i < 56u; ++i) out[i] = v2[i];
+	out[5] = 3u;
+	put32(out, 56u, 0u);
+	put32(out, 60u, 0u);
+	for (eng::u16 i = 56u; i < 232u; ++i) out[i + 8u] = v2[i];
+	put32(out, 24u, 64u);
+	put32(out, 28u, 96u);
+	put32(out, 36u, 112u);
+	put32(out, 40u, 120u);
+	put32(out, 48u, 126u);
+	put32(out, 84u, 104u);
+	// EGMP tras el chunk EANM (240): cabecera v3 (56 B) + un registro lógico (16 B).
+	put32(out, 56u, 240u);
+	put32(out, 60u, 72u);
+	out[240] = 'E'; out[241] = 'G'; out[242] = 'M'; out[243] = 'P';
+	put16(out, 244u, 3u);   // versión
+	put16(out, 246u, 1u);   // logic_count
+	put16(out, 248u, 0u);   // collision_width
+	put16(out, 250u, 0u);   // collision_height
+	put16(out, 252u, 0u);   // shape_count
+	put16(out, 254u, 0u);   // wrap_x
+	put16(out, 256u, 0u);   // wrap_y
+	put32(out, 240u + 20u, 56u); // logic_at (relativo al chunk)
+	put32(out, 240u + 24u, 72u); // cells_at
+	put32(out, 240u + 28u, 72u); // shapes_at
+	put32(out, 240u + 32u, 0u);  // objects_at
+	put32(out, 240u + 36u, 0u);  // objects_bytes
+	put32(out, 240u + 48u, 0u);  // polygons_at
+	put32(out, 240u + 52u, 0u);  // polygons_bytes
+	put16(out, 240u + 56u + 0u, 4u);   // x
+	put16(out, 240u + 56u + 2u, 5u);   // y
+	put16(out, 240u + 56u + 4u, 8u);   // w
+	put16(out, 240u + 56u + 6u, 6u);   // h
+	put16(out, 240u + 56u + 8u, 77u);  // id
+	out[240u + 56u + 10u] = 0u;        // layer
+	out[240u + 56u + 11u] = static_cast<eng::u8>(eng::map::MapObjectKind::Collider);
+	out[240u + 56u + 12u] = 0u;        // flags
+	put16(out, 240u + 56u + 14u, 0u);  // reserved
+}
+
 bool check(bool condition, const char* what) {
 	if (!condition) std::printf("FALLO: %s\n", what);
 	return condition;
@@ -186,6 +230,15 @@ int main() {
 	eng::Level v3_level;
 	ok &= check(v3_level.open({v3_bundle, sizeof(v3_bundle)}), "bundle v3");
 	ok &= check(v3_level.find_layer("baked") == 0u, "find_layer v3");
+	eng::u8 logic_bundle[320] {};
+	make_v3_logic_bundle(logic_bundle);
+	eng::Level logic_level;
+	ok &= check(logic_level.open({logic_bundle, sizeof(logic_bundle)}), "bundle v3 con EGMP lógico");
+	ok &= check(logic_level.has_gameplay() && logic_level.stats().logic_objects == 1u,
+		    "EGMP lógico decodificado en open");
+	ok &= check(logic_level.logic_objects().count_of(eng::map::MapObjectKind::Collider) == 1u &&
+		    logic_level.logic_objects().find(77u).valid(),
+		    "logic_objects disponible sin bind manual");
 	eng::Level wrapped;
 	eng::LevelOpenOptions wrap_options {};
 	wrap_options.viewport_w = 16u;
