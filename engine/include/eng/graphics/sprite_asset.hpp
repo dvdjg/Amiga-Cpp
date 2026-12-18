@@ -109,4 +109,39 @@ private:
 	u32 m_mask_bytes = 0u;
 };
 
+/// Decodifica una hoja de sprite **certificada en Chip** como `Sprite` de juego con
+/// su geometría, validando que la reserva cubra todos los frames. Es la frontera
+/// tipada para sprites cargados por `AssetRuntime`/`load_file<BobTag>`.
+/// \tparam Tag dominio de la vista de bytes (normalmente `eng::BobTag`).
+/// \param sheet hoja planar/interleaved en Chip, sin ownership.
+/// \param width ancho en píxeles; \param height alto en píxeles.
+/// \param planes planos (1..6); \param frames número de frames (>=1).
+/// \param frame_stride bytes entre frames (0 = derivar de la geometría).
+/// \param layout layout de la hoja; \param draw minterm de dibujo.
+/// \param mask_pack empaquetado de máscara (normalmente `None` si no hay máscara).
+/// \return sprite listo para `draw` o sprite vacío si la geometría/tamaño no cuadran.
+[[nodiscard]] constexpr Sprite decode_sprite_view(
+	ChipView<BobTag> sheet, u16 width, u16 height, u8 planes, u8 frames = 1u,
+	u32 frame_stride = 0u, BobLayout layout = BobLayout::Interleaved,
+	BobDraw draw = BobDraw::CookieCut, BobMaskPack mask_pack = BobMaskPack::SeparatePlane) noexcept {
+	if (sheet.empty() || width == 0u || (width & 7u) != 0u || height == 0u || planes == 0u || planes > 6u || frames == 0u) {
+		return {};
+	}
+	const u32 frame_bytes = (width >> 3u) * height * planes;
+	if (frame_bytes == 0u) return {};
+	const u32 step = frame_stride != 0u ? frame_stride : frame_bytes;
+	if (step == 0u || sheet.size() < step * frames) return {};
+	Bob bob {};
+	bob.sheet = sheet;
+	bob.width = width;
+	bob.height = height;
+	bob.planes = planes;
+	bob.frame_count = frames;
+	bob.frame_stride = step;
+	bob.layout = layout;
+	bob.draw = draw;
+	bob.mask_pack = mask_pack;
+	return Sprite {bob, step * frames, 0u};
+}
+
 } // namespace eng::graphics

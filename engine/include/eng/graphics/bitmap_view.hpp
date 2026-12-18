@@ -119,6 +119,38 @@ struct BitmapView {
 /// \tparam Tag etiqueta de tipo que identifica el recurso o destino
 template <class Tag>
 using ChipBitmapView = BitmapView<Tag, eng::MemoryKind::Chip>;
+
+/// Decode una vista de bytes **certificada en Chip** como bitmap planar con geometría.
+/// Es la decodificación de frontera para assets crudos cargados por `AssetRuntime` o
+/// `load_file<PlaneTag>`: valida ancho múltiplo de 16, planos 1..6 y que la reserva
+/// cubra `row_bytes * height * planes`; no copia ni posee memoria.
+/// \tparam Tag dominio de la vista de bytes (normalmente `eng::PlaneTag`).
+/// \param bytes bytes de la hoja en Chip (procedencia certificada por el tipo).
+/// \param width ancho en píxeles (múltiplo de 16).
+/// \param height alto en píxeles.
+/// \param planes profundidad en planos (1..6).
+/// \param layout layout interleaved o planar de los planos.
+/// \return vista de bitmap o vista vacía/inválida si la geometría o el tamaño no cuadran.
+template <class Tag>
+[[nodiscard]] constexpr ChipBitmapView<Tag> planar_bitmap_view(
+	ChipView<Tag> bytes, eng::u16 width, eng::u16 height, eng::u8 planes,
+	PlaneLayout layout = PlaneLayout::Interleaved) noexcept {
+	ChipBitmapView<Tag> out {};
+	if (width == 0u || height == 0u || planes == 0u || planes > kBlitterMaxPlanes ||
+	    (width & 15u) != 0u) {
+		return out;
+	}
+	const eng::u16 row_bytes = width >> 3u;
+	const eng::u32 need = eng::math::mulu16(row_bytes, height) * planes;
+	if (bytes.size() < need) return out;
+	out.planes = bytes.subview(0u, need);
+	out.width = width;
+	out.height = height;
+	out.row_bytes = row_bytes;
+	out.plane_count = planes;
+	out.layout = layout;
+	return out;
+}
 /// Zona de trabajo en Fast (p. ej. chunky antes de un C2P). No DMA.
 /// \tparam Tag etiqueta de tipo que identifica el recurso o destino
 template <class Tag>

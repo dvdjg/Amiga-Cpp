@@ -86,6 +86,21 @@ public:
 		return eng::ByteView<Tag> {s.data(), s.size()};
 	}
 
+	/// **Vista Chip tipada** de un asset cargado en Chip (DMA/Blitter): devuelve
+	/// vacío mientras no esté `Ready` o si el backend lo colocó en Fast/Slow.
+	/// La procedencia DMA queda certificada por el tipo `ChipView<Tag>`.
+	/// \tparam Tag dominio del asset (`PlaneTag`, `BobTag`, `AudioTag`…).
+	/// \param id asset cargado con `MemoryRequest::Chip`.
+	/// \return vista Chip no propietaria, válida hasta evict/reload/shutdown.
+	template <class Tag>
+	[[nodiscard]] eng::ChipView<Tag> chip_view(AssetId id) const noexcept {
+		const AssetView v = m_cache.view(id);
+		if (v.kind != eng::MemoryKind::Chip || v.data.empty()) return {};
+		return eng::ChipView<Tag> {
+			eng::Address<eng::MemoryKind::Chip>::from_storage(v.data.data()),
+			v.data.size()};
+	}
+
 	[[nodiscard]] eng::u32 used_chip() const noexcept { return m_cache.used_chip(); }
 	[[nodiscard]] eng::u32 used_fast() const noexcept { return m_cache.used_fast(); }
 	[[nodiscard]] eng::u32 used_slow() const noexcept { return m_cache.used_slow(); }

@@ -10,6 +10,10 @@
 
 #include <cstdio>
 
+#include <eng/core/types/domains.hpp>
+#include <eng/graphics/bitmap_view.hpp>
+#include <eng/graphics/sprite_asset.hpp>
+
 #include <eng/memory/memory_manager.hpp>
 #include <eng/platform/amiga/asset_backend.hpp>
 #include <eng/res/asset_runtime.hpp>
@@ -56,6 +60,24 @@ int main() {
 	m.payload.file.result = 512;
 	check(assets.on_msg(m), "on_msg");
 
+	const eng::ChipView<eng::PlaneTag> chip = assets.chip_view<eng::PlaneTag>(id);
+	check(chip.size() == 512u, "chip_view devuelve la reserva Chip");
+	const auto bmp = eng::graphics::planar_bitmap_view(chip, 16u, 16u, 2u);
+	check(bmp.valid() && bmp.width == 16u && bmp.height == 16u &&
+	      bmp.plane_count == 2u && bmp.row_bytes == 2u && bmp.planes.size() == 64u,
+	      "bitmap planar decodificado desde ChipView");
+	check(!eng::graphics::planar_bitmap_view(chip, 15u, 16u, 2u).valid(),
+	      "bitmap planar rechaza ancho no múltiplo de 16");
+	check(!eng::graphics::planar_bitmap_view(chip, 16u, 16u, 2u).planes.empty(),
+	      "bitmap planar conserva la vista de bytes");
+	const auto spr = eng::graphics::decode_sprite_view(
+		assets.chip_view<eng::BobTag>(id), 16u, 16u, 2u, 2u, 0u);
+	check(spr.valid() && spr.frames() == 2u && spr.width() == 16u && spr.height() == 16u,
+	      "sprite decodificado desde ChipView");
+	check(!eng::graphics::decode_sprite_view(assets.chip_view<eng::BobTag>(id), 15u, 16u, 2u, 2u, 0u).valid(),
+	      "sprite rechaza ancho no múltiplo de 8");
+	check(!eng::graphics::decode_sprite_view(assets.chip_view<eng::BobTag>(id), 16u, 16u, 2u, 0u, 0u).valid(),
+	      "sprite rechaza cero frames");
 	const eng::MusicBytes mod = assets.bytes<eng::MusicTag>(id);
 	check(mod.size() == 512u, "vista con el tamano cargado");
 	check(mod.data() != nullptr, "vista con datos");
