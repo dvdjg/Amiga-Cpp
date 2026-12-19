@@ -16,7 +16,7 @@ El `prepare.sh` ejecuta `tools/assets/gen-216-terrain.mjs`, deja banco y celdas 
 
 ## Nota de integración con `App`
 
-`App::start()` toma el display y apaga las IRQ del sistema antes de llamar al `init` del juego. Por eso el `main` construye `App` a mano y bombea `TilemapFile` antes de `App::start()`: la E/S de AmigaDOS debe completarse mientras el sistema sigue vivo. Dentro de `init` la vista ya está lista y se liga a `TileScroll`; no hay E/S pendiente en `update`. El camino para cargar sin bloquear el frame con display propio queda como deuda de G0.1.
+`App::start()` toma el display y apaga las IRQ del sistema antes de llamar al `init` del juego. Por eso la demo usa el hook opcional `prestart()` de `run_demo`: se ejecuta con AmigaDOS vivo, antes del takeover, y bombea `TilemapFile`; dentro de `init` la vista ya está lista y se liga a `TileScroll`, sin E/S pendiente en `update`. El camino para cargar sin bloquear el frame con display propio queda como deuda de G0.1.
 
 ## Búsqueda previa
 

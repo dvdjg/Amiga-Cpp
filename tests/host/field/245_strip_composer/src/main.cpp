@@ -63,6 +63,10 @@ int main() {
 		}
 		check(eng::playfield::strip_diwstop_for_viewport(208u) == 0xfcc1u,
 		      "DIWSTOP 208: ventana de 208 líneas (no 256)");
+		check(eng::playfield::strip_diwstop_for_viewport(212u) == 0x00c1u,
+		      "DIWSTOP 212: cruce de 256 líneas (paridad OCS)");
+		check(eng::playfield::strip_diwstop_for_viewport(224u) == 0x0cc1u,
+		      "DIWSTOP 224: ventana de 224 líneas (paridad OCS)");
 		check(eng::playfield::strip_diwstop_for_viewport(256u) == 0x2cc1u,
 		      "DIWSTOP 256: ventana completa PAL");
 		bool saw_diwstop = false;

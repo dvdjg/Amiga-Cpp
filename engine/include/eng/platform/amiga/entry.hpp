@@ -126,6 +126,9 @@ namespace detail {
 /// declarado, `start` y bucle. Los fallos quedan en el `RunStatus` con `BootFail`. La
 /// configuración opcional viaja como `eng::Ref` (referencia no propietaria, regla del repo),
 /// no como puntero crudo.
+/// Si el demo declara `void prestart()`, se llama una vez tras configurar la memoria y antes
+/// del takeover/`App::start()`, con AmigaDOS vivo: es el sitio para lanzar y bombear E/S que
+/// después no podría esperar (`TilemapFile`, `FileBuffer`). No debe tocar el display.
 template <class Demo>
 int run_demo_impl(Demo& demo, const GameDisplay& display, eng::Ref<const MemoryConfig> memory,
 		  VblankWait wait) {
@@ -147,6 +150,9 @@ int run_demo_impl(Demo& demo, const GameDisplay& display, eng::Ref<const MemoryC
 	if (!memory_ok) {
 		::eng::debug::mark_failed(g_eng_run_status, ::eng::debug::BootFail::Memory);
 		return 0;
+	}
+	if constexpr (requires(Demo& d) { d.prestart(); }) {
+		demo.prestart();
 	}
 	// **Toma de control del sistema** (procedimiento canónico, ver
 	// `docs/reference/amiga/hardware/takeover-y-restauracion-canonica.md`): bajo el runner el

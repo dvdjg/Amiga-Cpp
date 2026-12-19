@@ -1,8 +1,8 @@
 // Demo 216: consumidor A500 de un tilemap cargado de disco con `eng::TilemapFile`.
 // El terreno no usa manifiesto: `TilemapFile` lee banco y celdas de `dh1:` y entrega
-// un `TilemapView` que se liga a `eng::TileScroll`. La carga se bombea antes de que
-// `App::start()` tome el display, porque el takeover apaga las IRQ que AmigaDOS
-// necesita para completar la E/S; después el juego solo mueve la cámara.
+// un `TilemapView` que se liga a `eng::TileScroll`. `run_demo` llama a `prestart()`
+// antes del takeover, con AmigaDOS vivo, para bombear la E/S; después `App` conduce
+// la capa y el juego solo mueve la cámara.
 
 #include <eng/api/api.hpp>
 #include <eng/platform/amiga/entry.hpp>
@@ -35,13 +35,12 @@ struct FileTileGalaxy {
 	eng::playfield::TilemapView m_view {};
 	eng::s32 m_cam_x = 0;
 	eng::s32 m_cam_y = 0;
+	bool m_loaded = false;
 	bool m_ready = false;
 
-	/// Abre y bombea banco y celdas antes de que `App::start()` tome el display. El
-	/// takeover apaga las IRQ del sistema; dejar E/S de AmigaDOS para `init`/`update`
-	/// bloquearía la tarea. `file_pump` resuelve una lectura pendiente por llamada y
-	/// publica su `FileDone` en el puerto del sistema.
-	void preopen() {
+	/// Hook de `run_demo`: AmigaDOS sigue vivo antes del takeover. `file_pump` resuelve
+	/// una lectura pendiente por llamada y publica su `FileDone` en el puerto del sistema.
+	void prestart() {
 		if (!m_file.begin("dh1:terrain.bank", "dh1:terrain.ids", 48u, kMapCols, kMapRows,
 				  eng::PaletteWords {g_palette, 32u})) {
 			return;
@@ -51,11 +50,11 @@ struct FileTileGalaxy {
 		}
 		eng::os::Msg msg {};
 		while (eng::os::system_port().pop(msg)) (void)m_file.on_msg(msg);
-		m_ready = m_file.done();
+		m_loaded = m_file.done();
 	}
 
 	void init(auto& app) {
-		if (!m_ready) {
+		if (!m_loaded) {
 			eng::amiga::mark_failed(eng::debug::BootFail::Game);
 			return;
 		}
@@ -79,7 +78,6 @@ struct FileTileGalaxy {
 			eng::amiga::mark_failed(eng::debug::BootFail::Game);
 			return;
 		}
-		// La capa ya se inicializó con el tilemap real: no hace falta ningún mapa provisional.
 		m_ready = true;
 	}
 
@@ -94,41 +92,15 @@ struct FileTileGalaxy {
 	}
 };
 
-/// Adaptador mínimo `App` <- demo. El `main` construye `App` a mano para poder
-/// bombear `TilemapFile` antes de `App::start()`; la fachada de capa sigue siendo `App`.
-struct DemoHost {
-	FileTileGalaxy& demo;
-	void init(auto& app) { demo.init(app); }
-	void update(auto& app) { demo.update(app); }
-	void render(auto& app) { demo.render(app); }
-};
-
 } // namespace
 
-FileTileGalaxy g_game {};
-
 int main() {
-	eng::amiga::ensure_boot();
-	eng::debug::reset(eng::debug::g_eng_run_status);
-	eng::debug::mark_init_started(eng::debug::g_eng_run_status);
-	eng::amiga::AmigaBackend backend {};
-	// 300K chip (bitplanes + copper + ring), 16K slow (estado y buffers del file).
-	if (!backend.configure_memory({300u * 1024u, 16u * 1024u, 0u})) {
-		eng::debug::mark_failed(eng::debug::g_eng_run_status, eng::debug::BootFail::Memory);
-		return 0;
-	}
+	FileTileGalaxy game {};
 	eng::GameDisplay display {};
 	display.width = kWidth;
 	display.height = kHeight;
 	display.color_depth = 1u;
-	// La E/S de AmigaDOS debe completarse antes del takeover de `App::start()`.
-	g_game.preopen();
-	DemoHost host {g_game};
-	eng::App app {backend, host, backend.memory_manager()};
-	if (!app.set_display(display) || !app.start()) {
-		eng::debug::mark_failed(eng::debug::g_eng_run_status, eng::debug::BootFail::Display);
-		return 0;
-	}
-	app.run_polling();
-	return 0;
+	// 300K chip (bitplanes + copper + ring), 16K slow (estado y buffers del file).
+	eng::MemoryConfig memory {300u * 1024u, 16u * 1024u, 0u};
+	return eng::amiga::run_demo(game, display, memory, eng::amiga::VblankWait::Polling);
 }
