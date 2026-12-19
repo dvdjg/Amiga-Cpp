@@ -81,7 +81,7 @@ public:
 	}
 
 private:
-	eng::u8 m_data[Capacity] {}; ///< buffer interno alineado como bytes; lectura cruda
+	alignas(16) eng::u8 m_data[Capacity] {}; ///< buffer interno alineado para vistas de palabras/DMA
 	AsyncRead m_read {};         ///< estado/handle/cookie de la lectura asíncrona
 };
 

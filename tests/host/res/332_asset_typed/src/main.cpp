@@ -13,6 +13,7 @@
 #include <eng/core/types/domains.hpp>
 #include <eng/graphics/bitmap_view.hpp>
 #include <eng/graphics/sprite_asset.hpp>
+#include <eng/field/tilemap_view.hpp>
 
 #include <eng/memory/memory_manager.hpp>
 #include <eng/platform/amiga/asset_backend.hpp>
@@ -78,6 +79,17 @@ int main() {
 	      "sprite rechaza ancho no múltiplo de 8");
 	check(!eng::graphics::decode_sprite_view(assets.chip_view<eng::BobTag>(id), 16u, 16u, 2u, 0u, 0u).valid(),
 	      "sprite rechaza cero frames");
+	const auto tm = eng::playfield::decode_tilemap_view(
+		assets.bytes<eng::TileBankTag>(id), assets.bytes<eng::MapCellsTag>(id),
+		16u, 2u, 2u);
+	check(tm.valid() && tm.bank_stride_words == 16u && tm.cols == 2u && tm.rows == 2u &&
+	      tm.tile_at(1u, 1u) == tm.tiles[3], "tilemap decodificado desde ByteView");
+	check(!eng::playfield::decode_tilemap_view(
+		assets.bytes<eng::TileBankTag>(id), assets.bytes<eng::MapCellsTag>(id),
+		0u, 2u, 2u).valid(), "tilemap rechaza stride 0");
+	check(!eng::playfield::decode_tilemap_view(
+		assets.bytes<eng::TileBankTag>(id), assets.bytes<eng::MapCellsTag>(id),
+		16u, 0u, 2u).valid(), "tilemap rechaza cero columnas");
 	const eng::MusicBytes mod = assets.bytes<eng::MusicTag>(id);
 	check(mod.size() == 512u, "vista con el tamano cargado");
 	check(mod.data() != nullptr, "vista con datos");

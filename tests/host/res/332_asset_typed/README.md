@@ -18,3 +18,6 @@ CXX=<g++ del entorno> bash tools/run-host-tests.sh tests/host/res/332_asset_type
 
 
 Ampliado con `AssetRuntime::chip_view<eng::PlaneTag>`/`ChipView<BobTag>`, `graphics::planar_bitmap_view` y `graphics::decode_sprite_view`: decodificación de frontera de bitmaps y sprites planares desde Chip con validación de geometría y tamaño (rechazo de ancho no alineado y cero frames).
+
+
+Incluye también `decode_tilemap_view` (banco/celdas desde `bytes<TileBankTag>`/`bytes<MapCellsTag>`, validación de stride y geometría) y `decode_sprite_view`.
