@@ -61,6 +61,19 @@ int main() {
 			check(w[comp.pt_slot(p, 1u).data_word()] == static_cast<eng::u16>(addr & 0xffffu),
 			      "BPLxPT bajo por plano");
 		}
+		check(eng::playfield::strip_diwstop_for_viewport(208u) == 0xfcc1u,
+		      "DIWSTOP 208: ventana de 208 líneas (no 256)");
+		check(eng::playfield::strip_diwstop_for_viewport(256u) == 0x2cc1u,
+		      "DIWSTOP 256: ventana completa PAL");
+		bool saw_diwstop = false;
+		for (eng::u16 i = 0u; i + 1u < 256u; ++i) {
+			if (w[i] == static_cast<eng::u16>(eng::copper::Register::DIWSTOP)) {
+				saw_diwstop = true;
+				check(w[i + 1u] == 0xfcc1u, "copperlist emite DIWSTOP de 208 líneas");
+				break;
+			}
+		}
+		check(saw_diwstop, "MOVE DIWSTOP presente en la copperlist");
 	}
 
 	// Split que cruza la 255 (256 lineas) se emite como two-WAIT.

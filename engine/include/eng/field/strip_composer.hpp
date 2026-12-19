@@ -22,7 +22,16 @@ namespace eng::playfield {
 
 /// Valores de display del compositor de tiras (cabecera estatica + paleta).
 inline constexpr eng::u16 kStripDiwStrt = 0x2c81u; ///< DIWSTRT (vpos 0x2c, hpos 0x81)
-inline constexpr eng::u16 kStripDiwStop = 0x2cc1u; ///< DIWSTOP base (se ajusta por alto)
+inline constexpr eng::u16 kStripDiwStop = 0x2cc1u; ///< DIWSTOP de la ventana completa de 256 líneas (PAL)
+/// DIWSTOP para `viewport_h` líneas visibles desde la línea 0x2c. La codificación OCS suma 256
+/// cuando el stop tiene el bit 7 a 0 (misma fórmula que `xlimited_detail::diwstop_for_viewport`,
+/// `engine/include/eng/field/xlimited_base.hpp`): sin esto el compositor muestra 256 líneas
+/// sobre un anillo de 208 y las últimas filas salen de memoria ajena.
+[[nodiscard]] constexpr eng::u16 strip_diwstop_for_viewport(eng::u16 viewport_h) noexcept {
+	const eng::u16 vstop = 0x2cu + viewport_h;
+	const eng::u16 diwstop = (vstop << 8u) | 0x00c1u;
+	return diwstop;
+}
 inline constexpr eng::u16 kStripDdfStrt = 0x0030u; ///< DDFSTRT con la palabra extra de scroll
 inline constexpr eng::u16 kStripDdfStop = 0x00d0u; ///< DDFSTOP estandar 320
 
@@ -125,7 +134,7 @@ private:
 		sched.move(copper::Register::BPL1MOD, m_geom.bpl_mod);
 		sched.move(copper::Register::BPL2MOD, m_geom.bpl_mod);
 		sched.move(copper::Register::DIWSTRT, kStripDiwStrt);
-		sched.move(copper::Register::DIWSTOP, kStripDiwStop);
+		sched.move(copper::Register::DIWSTOP, strip_diwstop_for_viewport(m_geom.viewport_h));
 		sched.move(copper::Register::DDFSTRT, kStripDdfStrt);
 		sched.move(copper::Register::DDFSTOP, kStripDdfStop);
 		sched.emit_palette(m_palette, 0u, 32u);
