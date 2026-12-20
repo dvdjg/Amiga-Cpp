@@ -265,6 +265,8 @@ int main() {
 	slot_cache.pin(0u);
 	ok &= check(slots.assign(slot_cache, 2u) == 1u, "LRU evita pin");
 	ok &= check(slots.slot_of(0u) == 0u && slots.slot_of(1u) == eng::map::TilePageSlots::kNoSlot && slots.slot_of(2u) == 1u, "slots tras eviction");
+	ok &= check(!slot_cache.ready(1u) && slots.evictions() == 1u && slots.assignments() == 3u &&
+		    slots.last_evicted() == 1u, "eviction LRU sincroniza la caché lógica");
 	slot_cache.unpin(0u);
 	eng::map::TilePageFence fence {slot_cache};
 	ok &= check(fence.pin(0u) && fence.holds(0u), "fence pinea página");

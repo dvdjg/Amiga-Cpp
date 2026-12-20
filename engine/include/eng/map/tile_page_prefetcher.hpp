@@ -55,6 +55,8 @@ public:
 		m_source_progress = 0u;
 		m_page_source = {};
 		m_slots = {};
+		m_requests = 0u;
+		m_completed = 0u;
 	}
 
 	/// Liga la tabla de slots físicos; sin ella se copia a `page * page_bytes`.
@@ -66,12 +68,18 @@ public:
 
 	/// Encola una pagina no residente. No copia todavia.
 	[[nodiscard]] bool request(u16 page) noexcept {
-		if (!m_cache.valid() || page >= m_cache->page_count() || m_cache->ready(page)) return false;
+		if (!m_cache.valid() || page >= m_cache->page_count()) return false;
+		if (m_cache->ready(page)) {
+			// Ready sin slot = caché lógica obsoleta tras un desalojo: se marca Missing para recargar.
+			if (!m_slots.valid() || m_slots->slot_of(page) != TilePageSlots::kNoSlot) return false;
+			if (!m_cache->evict(page)) return false;
+		}
 		if (contains(page)) return true;
 		if (m_count >= kQueueCapacity) return false;
 		if (!m_cache->request(page)) return false;
 		m_queue[(m_head + m_count) % kQueueCapacity] = page;
 		++m_count;
+		++m_requests;
 		return true;
 	}
 
@@ -135,6 +143,7 @@ public:
 		}
 		if (m_slots.valid()) m_slots->touch(m_active_page);
 		m_cache->complete(m_active_page);
+		++m_completed;
 		m_active = false;
 		return true;
 	}
@@ -145,6 +154,14 @@ public:
 		return static_cast<u16>(m_count + (m_active ? 1u : 0u));
 	}
 	[[nodiscard]] u16 progress_words() const noexcept { return m_progress; }
+	/// Peticiones aceptadas desde `configure` (páginas que había que cargar).
+	[[nodiscard]] eng::u32 requested_pages() const noexcept { return m_requests; }
+	/// Páginas completadas desde `configure` (bytes transferidos = `completed_pages() * page_bytes`).
+	[[nodiscard]] eng::u32 completed_pages() const noexcept { return m_completed; }
+	/// Bytes copiados a Chip por páginas completadas desde `configure`.
+	[[nodiscard]] eng::u32 bytes_completed() const noexcept {
+		return completed_pages() * static_cast<eng::u32>(m_page_bytes);
+	}
 
 private:
 	/// `true` si la pagina ya esta en cola o activa.
@@ -178,6 +195,8 @@ private:
 	u16 m_active_slot = 0u;
 	u16 m_progress = 0u;
 	u32 m_source_progress = 0u;
+	eng::u32 m_requests = 0u;  ///< peticiones aceptadas desde `configure`.
+	eng::u32 m_completed = 0u; ///< páginas completadas desde `configure`.
 };
 
 } // namespace eng::map

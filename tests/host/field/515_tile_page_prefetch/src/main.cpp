@@ -65,6 +65,21 @@ int main() {
 	ok &= check(slot_prefetcher.request(2u) && slot_prefetcher.step(16u), "prefetch a slot");
 	ok &= check(slots.slot_of(2u) == 0u && slot_cache.ready(2u), "slot asignado");
 	ok &= check(destination[0] == 33u, "datos de página en slot");
+	ok &= check(slot_prefetcher.requested_pages() == 1u && slot_prefetcher.completed_pages() == 1u &&
+	      slot_prefetcher.bytes_completed() == 16u && slots.evictions() == 0u, "métricas iniciales");
+	// Una página Ready sin slot (caché lógica obsoleta) se recarga en vez de quedarse placeholder.
+	ok &= check(slot_prefetcher.request(0u) && slot_prefetcher.step(16u), "página ready sin slot se recarga");
+	ok &= check(slots.slot_of(0u) == 1u && slot_cache.ready(0u) && destination[16] == 1u, "página 0 en slot libre");
+	ok &= check(slot_prefetcher.request(1u) && slot_prefetcher.step(16u), "tercera página fuerza desalojo LRU");
+	ok &= check(slots.slot_of(1u) == 0u && slots.slot_of(2u) == eng::map::TilePageSlots::kNoSlot &&
+	      !slot_cache.ready(2u) && slots.evictions() == 1u && slots.last_evicted() == 2u,
+	      "desalojo LRU consistente");
+	ok &= check(slot_prefetcher.request(2u) && slot_prefetcher.step(16u), "víctima desalojada se recarga");
+	ok &= check(slots.slot_of(2u) == 1u && slots.slot_of(0u) == eng::map::TilePageSlots::kNoSlot &&
+	      !slot_cache.ready(0u) && slots.evictions() == 2u && slots.last_evicted() == 0u,
+	      "segundo desalojo LRU");
+	ok &= check(slot_prefetcher.requested_pages() == 4u && slot_prefetcher.completed_pages() == 4u &&
+	      slot_prefetcher.bytes_completed() == 64u, "métricas de recargas");
 	eng::map::TilePageCache fail_cache;
 	fail_cache.configure(4u, 1u);
 	fail_cache.evict(2u);

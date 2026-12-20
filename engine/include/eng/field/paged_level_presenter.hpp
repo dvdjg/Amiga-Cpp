@@ -45,7 +45,7 @@ public:
 		if (usable_slots > m_level.pages().page_count()) {
 			usable_slots = m_level.pages().page_count();
 		}
-		m_slots.configure(m_level.pages().page_count(), usable_slots);
+		m_slots.configure(m_level.pages().page_count(), usable_slots, m_level.pages().page_tiles());
 		m_map = MapView {m_level.asset(), 0u, m_level.pages(), m_slots, placeholder};
 		m_config.viewport_w = options.viewport_w;
 		m_config.viewport_h = options.viewport_h;
