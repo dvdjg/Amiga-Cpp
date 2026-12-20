@@ -51,7 +51,7 @@ Las fases se ordenan por **dependencia y valor de producto**; no se solapan si u
 
 ### G2 — Shooters
 
-**G2.1 — Núcleo de shooter:** `eng::scene::ProjectilePool<S, Capacity>` (HOST-529) aporta pool fijo con vida por ticks, reciclaje, `release` y emisión por tabla (`emit_directions`/`emit_fan`) genérica sobre escalar; `eng::scene::WaveDirector<MaxWaves>` (HOST-530) cubre oleadas por tabla con intervalos y catch-up; faltan `request_emit`, patrones predefinidos (single/aimed/spread/ring/spiral), power-ups de disparo/escudo/velocidad y la integración en una demo; score/highscore y HUD con `eng::hud`/`Screen`; SFX de disparo/impacto con presupuesto de voces. Gate: demo horizontal con oleadas y fuego mantenido a 50 fps; probar peor patrón.
+**G2.1 — Núcleo de shooter:** `eng::scene::ProjectilePool<S, Capacity>` (HOST-529) aporta pool fijo con vida por ticks, reciclaje, `release` y emisión por tabla (`emit_directions`/`emit_fan`) genérica sobre escalar; `eng::scene::WaveDirector<MaxWaves>` (HOST-530) cubre oleadas por tabla con intervalos y catch-up y `eng::scene::emit_pattern` (HOST-531) cubre single/spread3/spread5/ring8/ring16/spiral por tabla Q8; faltan `request_emit`, aimed con normalización, power-ups de disparo/escudo/velocidad y la integración en una demo; score/highscore y HUD con `eng::hud`/`Screen`; SFX de disparo/impacto con presupuesto de voces. Gate: demo horizontal con oleadas y fuego mantenido a 50 fps; probar peor patrón.
 
 **G2.2 — Shooter vertical:** fondo con scroll Y, estrellas/parallax, enemigos y oleadas; prohibido prometer 50 fps sin medir X+Y real. Gate: demo vertical con secuencia, sin artefactos y presupuesto de actores.
 

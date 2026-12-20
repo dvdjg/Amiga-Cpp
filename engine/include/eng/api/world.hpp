@@ -28,6 +28,7 @@
 #include <eng/scene/kinematic.hpp>
 #include <eng/scene/mechanisms.hpp>
 #include <eng/scene/projectile_pool.hpp>
+#include <eng/scene/shot_pattern.hpp>
 #include <eng/scene/wave_director.hpp>
 #include <eng/scene/sprite_bank.hpp>
 #include <eng/scene/sprite_director.hpp>
