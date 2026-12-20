@@ -110,4 +110,16 @@ G0.1 carga tipada/R6 ──► G0.2 Tiled general ──► G0.3 páginas/evicti
 
 Un género se considera **guía estable** (no solo tutorial) cuando: (1) existe una plantilla o demo en `games/`/`demos/` que compila con la fachada; (2) sus assets salen de manifiesto/Tiled sin `INCBIN` manual en `main.cpp`; (3) tiene gates de build/run/secuencia/visión y una medición de fps reproducible; (4) sus carencias están solo en los roadmaps de dominio enlazados y no en el texto del tutorial; (5) el tutorial explica el camino corto y el escape de nivel B/C sin duplicar `04_referencia/` ni `05_arquitectura/`.
 
+## 5. Estado del API y estimación de cierre
+
+**Estado actual (commit `8500aa16` + G2.1 núcleo):** el camino A500/OCS validado tiene fachada de juego (`App`, `Level`, `TileScroll`, `SpriteDirector`, `HudStrip`/`Engine`, input, audio, `eng::rpg`/`eng::adv`), carga de contenido (`FileBuffer`, `TilemapFile`, `PaletteFile`, `LevelFile`, `prestart()`), scroll con streaming y eviction (217, 41,97 fps con excepción documentada) y núcleo lógico de shooter cubierto por host tests (`ProjectilePool`, `ShotPattern`/`ShotRequestQueue`, `WaveDirector`, `TimedUpgrade`, `ScoreBoard`, `ShooterSession`). Es suficiente para prototipos y demos verticales, pero **no es un SDK general cerrado**.
+
+**Estimación por bloques de trabajo (no horas):**
+- **1 bloque** para un juego A500 jugable de un género concreto con calidad de demo: cerrar G2.1 con la demo horizontal sobre `ShooterSession` (render con sprites/BOB, HUD con `eng::hud`/`Screen`, SFX con presupuesto de voces, 50 fps medidos, visión/pass C) o cerrar G1.1 con nivel, bloques/power-ups y demo de plataformas.
+- **2–3 bloques** para las deudas transversales: `app.load<T>` desde fichero con presupuesto Chip/Fast, E/S asíncrona por frame con `App`/takeover, Tiled general (parallax multicapa, propiedades tipadas por objeto, composición general de capas) y swap de la 217 por Blitter/DMA para acercarla a 50 fps.
+- **2–3 bloques** para cerrar CRPG G3.1 (M3/M5/M6 + demo + save) y el pipeline de guardado/ajustes.
+- **6–10 bloques en total** para un API general robusto para varios géneros 2D (G0–G3 + una segunda vertical de género); G4/G5 y G6.2 son bloques posteriores.
+
+**Prioridad inmediata:** G2.1 presentación (demo + HUD + SFX) → G1.1 vertical de plataformas → deudas G0.1/G0.2/G0.3 → G3.1. Cada bloque debe cerrar con suite host, gates documentales, build/run, secuencia, visión/pass C y medición de fps; las excepciones de presupuesto (como 217) se documentan en el `VALIDATION.md` de la demo.
+
 Volver a los [tutoriales por género](../../engine/manual/01_tutoriales/generos/README.md) · [índice de roadmaps](README.md) · [índice maestro de docs](../../README.md).
