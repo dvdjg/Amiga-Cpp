@@ -27,6 +27,10 @@ bash tools/run/run-demo.sh demos/techniques/amiga/playfield/217_file_mapbundle_s
 - La ventana de bandas pinea visibles + guarda con wrap toroidal; el HUD muestra `miss`, `evict`, `pages` y `KB` recargados.
 - `measure-fps` y `VALIDATION.md` documentan la excepción de presupuesto (6 planos + scroll 2 px + streaming: ~33 fps, suelo admitido 25 fps).
 
+## Geometría 320x256 y límites del corkscrew
+
+Esta demo usa **sólo scroll X** (`x_mode = Ring`, `y_mode = Off`), por lo que el campo visible puede ocupar 320x256 sin split vertical. Un campo de scroll **Y o XY corkscrew** (YLimited/XYLimited) de 320x256 no cabe en el comparador vertical de 8 bits del Copper (split en `0x2c+256=300 > 255`; el two-WAIT no es fiable en OCS, ver `AMIGA_8WAY_SCROLLING.md`): el límite canónico es un campo de **208 líneas + 48 de HUD** (split `0x2c+208=252`) o usar `linear_display` (espejo vertical sin split, ~2× blits y más Chip). Un display total de 320x256 con campo de scroll de 208 y HUD de 48 sí es compatible con XYLimited; el campo completo de 256 no.
+
 ## Búsqueda previa
 
 Usa `eng::LevelFile`, `eng::playfield::PagedLevelPresenter`, `eng::map::TilePagePrefetcher`, `eng::map::TilePageSlots` y `TilePageSource`; no construye Copper, Blitter ni `FramePlan` a mano. El pipeline de assets vive en `tools/tiled/page-band-bank.mjs`.
