@@ -27,6 +27,7 @@
 #include <eng/scene/layer.hpp>
 #include <eng/scene/kinematic.hpp>
 #include <eng/scene/mechanisms.hpp>
+#include <eng/scene/projectile_pool.hpp>
 #include <eng/scene/sprite_bank.hpp>
 #include <eng/scene/sprite_director.hpp>
 #include <eng/scene/sprite_pass.hpp>
