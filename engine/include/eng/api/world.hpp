@@ -30,6 +30,7 @@
 #include <eng/scene/player_state.hpp>
 #include <eng/scene/projectile_pool.hpp>
 #include <eng/scene/shot_pattern.hpp>
+#include <eng/scene/shooter_session.hpp>
 #include <eng/scene/wave_director.hpp>
 #include <eng/scene/sprite_bank.hpp>
 #include <eng/scene/sprite_director.hpp>
