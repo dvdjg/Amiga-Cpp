@@ -18,4 +18,5 @@
 #include <eng/memory/memory_manager.hpp>
 #include <eng/res/budget.hpp>
 #include <eng/res/file_buffer.hpp>
+#include <eng/res/palette_file.hpp>
 #include <eng/res/load.hpp>

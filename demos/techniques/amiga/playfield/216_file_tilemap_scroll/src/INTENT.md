@@ -2,11 +2,11 @@
 
 ## Qué hace
 
-Genera un terreno top-down propio (32 tiles de 16x16 en 3 planos, mapa de 256x32 celdas y paleta de 8 colores) y lo publica como dos ficheros en `DH1:`. El juego los carga con `eng::TilemapFile<3072, 16384>`: arranca las lecturas asíncronas de banco y celdas, bombea `file_pump` y entrega los `FileDone` a `on_msg` antes de que `App::start()` tome el display. En `init` obtiene `TilemapView`, lo liga a `eng::TileScroll` y el `App` compone la capa; el juego solo avanza la cámara X a 2 px por frame.
+Genera un terreno top-down propio (32 tiles de 16x16 en 3 planos, mapa de 256x32 celdas y paleta de 32 palabras `0x0RGB`) y lo publica como tres ficheros en `DH1:`. El juego los carga con `eng::TilemapFile<3072, 16384>` y `eng::res::PaletteFile<32>`: arranca las lecturas asíncronas de banco, celdas y paleta, bombea `file_pump` y entrega los `FileDone` a `on_msg` antes de que `App::start()` tome el display. En `init` obtiene `TilemapView` con la paleta decodificada del fichero, lo liga a `eng::TileScroll` y el `App` compone la capa; el juego solo avanza la cámara X a 2 px por frame.
 
 ## Qué pretende demostrar
 
-Que un juego A500 puede cargar contenido de tilemap desde disco con la API reutilizable `TilemapFile` (`FileBuffer` + `decode_tilemap_view`) sin construir un manifiesto de compilación ni tocar `MapBundle`, Copper o registros. También fija dos correcciones necesarias para que el resultado sea coherente: el asset de la demo 215 era un patrón sintético de rayas y el `StripComposer` emitía un `DIWSTOP` de 256 líneas sobre un anillo de 208, dejando basura en las filas inferiores; la demo 216 usa arte propio y valida el `DIWSTOP` de 208 en HOST-245.
+Que un juego A500 puede cargar contenido de tilemap y paleta desde disco con las APIs reutilizables `TilemapFile` (`FileBuffer` + `decode_tilemap_view`) y `PaletteFile` (`FileBuffer` + decodificación big-endian a `PaletteWords`) sin construir un manifiesto de compilación ni tocar `MapBundle`, Copper o registros. También fija dos correcciones necesarias para que el resultado sea coherente: el asset de la demo 215 era un patrón sintético de rayas y el `StripComposer` emitía un `DIWSTOP` de 256 líneas sobre un anillo de 208, dejando basura en las filas inferiores; la demo 216 usa arte propio y valida el `DIWSTOP` de 208 en HOST-245.
 
 ## Elementos en pantalla
 

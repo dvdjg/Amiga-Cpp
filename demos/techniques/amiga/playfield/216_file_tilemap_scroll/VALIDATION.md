@@ -2,8 +2,8 @@
 
 ## Carga desde disco y bootstrap
 
-- `src/main.cpp` usa `run_demo` con `VblankWait::Polling`; el hook `prestart()` ejecuta `TilemapFile::begin` y bombea `file_pump` mientras AmigaDOS sigue vivo, antes del takeover. En `init` liga `TilemapView` a `eng::TileScroll`; `update` solo avanza la cámara X a 2 px por frame.
-- `prepare.sh` ejecuta `tools/assets/gen-216-terrain.mjs`, genera `out/assets/playfield-216/terrain.bank` (3072 bytes) y `terrain.ids` (16384 bytes) y los publica en `DH1:` de `out/run/216_file_tilemap_scroll/A500_release/dh1/`.
+- `src/main.cpp` usa `run_demo` con `VblankWait::Polling`; el hook `prestart()` ejecuta `PaletteFile<32>` (stream 3) y `TilemapFile` (streams 1 y 2) y bombea `file_pump` mientras AmigaDOS sigue vivo, antes del takeover. En `init` liga `TilemapView` con la paleta decodificada del fichero a `eng::TileScroll`; `update` solo avanza la cámara X a 2 px por frame. No hay paleta compilada en el juego.
+- `prepare.sh` ejecuta `tools/assets/gen-216-terrain.mjs`, genera `out/assets/playfield-216/terrain.bank` (3072 bytes), `terrain.ids` (16384 bytes) y `terrain.palette` (64 bytes) y los publica en `DH1:` de `out/run/216_file_tilemap_scroll/A500_release/dh1/`. HOST-527 valida `PaletteFile` (big-endian, tamaños inválidos, reset y errores).
 - Build release: `bash tools/build/build-demo.sh demos/techniques/amiga/playfield/216_file_tilemap_scroll --release` -> `OK`; ejecución: `bash tools/run/run-demo.sh ... --config A500_release --wait-ms 1500` -> READY y `ok`.
 
 ## Motivo de las correcciones
@@ -21,7 +21,7 @@
 
 - PNG final `out/tmp/216_file.png` abierto y revisado: paisaje reconocible, sin franja corrupta en la fila inferior; el ancho útil de 320 px y las 208 líneas quedan dentro del marco. La captura y la secuencia muestran el desplazamiento horizontal del terreno sin cortes apreciables.
 
-## Medidas pendientes
+## Medidas
 
-- FPS/cadencia: **SIN VERIFICAR** con `measure-fps`; la herramienta falló al conectar con el canal lateral (`connect ECONNREFUSED 127.0.0.1:2346`). No se afirma el valor de fps.
-- `StripComposer` corrige el caso 208 de la 216; la 215 queda pendiente de reconstruir y revisar visualmente con el asset coherente o su patrón actual.
+- `node tools/debug/measure-fps.mjs 216_file_tilemap_scroll A500_release --json` (config `A500_release`, ~20 s): **49,92 fps emulados / 49,88 fps host**, **142102 ciclos/frame**, **1,002 campos/frame**, cuantización 1 campo/frame, `detail=0x2160000`. La herramienta detecta ahora el fork `../WinUAE-DBG/bin` por defecto; antes usaba el WinUAE stock sin canal lateral y fallaba con `ECONNREFUSED`.
+- `StripComposer` corrige el caso 208 de la 216; la 215 se reconstruyó con el mismo generador coherente y su propia validación (`215_asset_tilemap_scroll/VALIDATION.md`).
