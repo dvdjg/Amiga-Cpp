@@ -424,19 +424,19 @@ public:
 			      eng::u8 baked_through = 0xffu) noexcept {
 		m_layer_stack.configure(layers, baked_through);
 	}
-	/// Bindings `AnimatedOverlay` del `TileAnimator` (prioridad fondo/decor/foreground; `cover_layer` opcional).
-	/// \param animator animador configurado; \param cover_layer capa excluida o `0xff`.
-	/// \return `false` sin capas vivas o animador no listo; `Occluder`/parallax siguen siendo manuales.
-	[[nodiscard]] bool configure_overlay_layers_from_animator(const eng::playfield::TileAnimator& animator, eng::u8 cover_layer = 0xffu) noexcept {
+	/// Bindings vivos del `TileAnimator`: `AnimatedOverlay` con prioridad fondo/decor/foreground; las capas de `occluder_mask` (bit `i` = capa `i`) pasan a `Occluder` y se pintan en `after_actors`.
+	/// \param animator animador configurado; \param cover_layer capa excluida o `0xff`; \param occluder_mask capas `Occluder` (0 = todas overlay). \return `false` sin capas vivas o animador no listo; metadatos Tiled/parallax automáticos siguen pendientes.
+	[[nodiscard]] bool configure_layers_from_animator(const eng::playfield::TileAnimator& animator, eng::u8 cover_layer = 0xffu, eng::u32 occluder_mask = 0u) noexcept {
 		if (!animator.configured()) return false;
 		const eng::u16 count = animator.layer_count();
 		if (count == 0u || count > eng::playfield::kTileAnimationMaxLayers) return false;
 		eng::u8 n = 0u;
 		for (eng::u8 layer = 0u; layer < count; ++layer) {
 			if (layer == cover_layer) continue;
-			const eng::u8 priority = layer == 0u ? eng::playfield::kTileLayerPriorityBackground
-				: (layer + 1u == count ? eng::playfield::kTileLayerPriorityForeground : eng::playfield::kTileLayerPriorityDecor);
-			m_auto_layer_bindings[n++] = eng::playfield::TileLayerBinding {layer, eng::playfield::TileLayerMode::AnimatedOverlay, false, priority};
+			const bool occ = (occluder_mask & (1u << layer)) != 0u;
+			const auto mode = occ ? eng::playfield::TileLayerMode::Occluder : eng::playfield::TileLayerMode::AnimatedOverlay;
+			const auto pr = occ ? eng::playfield::kTileLayerPriorityForeground : (layer == 0u ? eng::playfield::kTileLayerPriorityBackground : (layer + 1u == count ? eng::playfield::kTileLayerPriorityForeground : eng::playfield::kTileLayerPriorityDecor));
+			m_auto_layer_bindings[n++] = eng::playfield::TileLayerBinding {layer, mode, false, pr};
 		}
 		if (n == 0u) return false;
 		m_layer_stack.configure(eng::Span<const eng::playfield::TileLayerBinding> {m_auto_layer_bindings.data(), n});

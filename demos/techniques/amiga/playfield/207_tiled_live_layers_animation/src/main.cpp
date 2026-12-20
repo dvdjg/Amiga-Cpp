@@ -637,7 +637,7 @@ struct DemoGame {
 #else
 			0xffu;
 #endif
-		if (!m_level.configure_overlay_layers_from_animator(animator, cover_layer)) {
+		if (!m_level.configure_layers_from_animator(animator, cover_layer)) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::Animation);
 			return;
 		}

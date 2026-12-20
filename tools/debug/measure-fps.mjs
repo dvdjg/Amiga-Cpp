@@ -67,11 +67,14 @@ const DH0 = `${EXT_BIN}/dh0`;
 fs.mkdirSync(DH0 + '/s', { recursive: true });
 fs.writeFileSync(DH0 + '/s/startup-sequence', 'stack 131072\ncd dh1:\n:a.exe\n', 'utf8');
 
+// El canal lateral (`state`/`runstatus`/`mem`) solo existe en el fork `../WinUAE-DBG/bin`;
+// el WinUAE stock de la extension no lo abre y la medida falla con ECONNREFUSED. Misma
+// prioridad que `run-demo`: override explicito -> fork local -> extension.
+const OWN_WINUAE = path.resolve(ROOT, '../WinUAE-DBG/bin');
+const WINUAE_PATH = process.env.AMIGA_WINUAE_PATH
+  || (fs.existsSync(path.join(OWN_WINUAE, 'winuae-gdb.exe')) ? OWN_WINUAE : `${EXT_BIN}/win32`);
 const CONFIG = {
-  // `AMIGA_WINUAE_PATH` fuerza el emulador (mismo contrato que winuae-profile.mjs):
-  // en este workspace apunta al fork `../WinUAE-DBG/bin` (side-channel + puerto GDB
-  // configurable); sin la variable se usa el WinUAE stock de la extension.
-  winuaePath: (process.env.AMIGA_WINUAE_PATH || `${EXT_BIN}/win32`).replace(/\\/g, '/'),
+  winuaePath: WINUAE_PATH.replace(/\\/g, '/'),
   configFile: `${ROOT}/out/run/${DEMO}/${CONFIG_NAME}/runner.uae`,
   gdbPort: GDB_PORT,
 };

@@ -8,9 +8,10 @@ Consumidor A500 mínimo del camino `assets.manifest.json` (`kind:"tilemap"`) + `
 - el juego solo avanza la cámara, sin `INCBIN` ni `MapBundle`.
 
 ```bash
-bash tools/assets/gen-manifest.mjs demos/techniques/amiga/playfield/215_asset_tilemap_scroll/src/assets.manifest.json
+node tools/assets/gen-215-atlas.mjs
+node tools/assets/gen-manifest.mjs demos/techniques/amiga/playfield/215_asset_tilemap_scroll/src/assets.manifest.json
 bash tools/build/build-demo.sh demos/techniques/amiga/playfield/215_asset_tilemap_scroll --release
 bash tools/run/run-demo.sh demos/techniques/amiga/playfield/215_asset_tilemap_scroll --config A500_release
 ```
 
-Los blobs son propios de esta demo, generados por 	ools/assets/gen-215-atlas.mjs; no se copian de otro juego. El objetivo es demostrar el contrato de asset; no sustituye a la Caverna como vertical slice.
+Los blobs son propios de esta demo, generados por `tools/assets/gen-215-atlas.mjs` con el mismo terreno coherente de `tools/assets/demo-terrain.mjs` que usa la 216 (hierba, camino, casa, lago con orilla, árboles, arbustos y flores). El objetivo es demostrar el contrato de asset; no sustituye a la Caverna como vertical slice.
