@@ -120,6 +120,8 @@ Un género se considera **guía estable** (no solo tutorial) cuando: (1) existe 
 - **2–3 bloques** para cerrar CRPG G3.1 (M3/M5/M6 + demo + save) y el pipeline de guardado/ajustes.
 - **6–10 bloques en total** para un API general robusto para varios géneros 2D (G0–G3 + una segunda vertical de género); G4/G5 y G6.2 son bloques posteriores.
 
-**Prioridad inmediata:** G2.1 presentación (demo + HUD + SFX) → G1.1 vertical de plataformas → deudas G0.1/G0.2/G0.3 → G3.1. Cada bloque debe cerrar con suite host, gates documentales, build/run, secuencia, visión/pass C y medición de fps; las excepciones de presupuesto (como 217) se documentan en el `VALIDATION.md` de la demo.
+**Contrato de rendimiento del API:** el API debe permitir juegos A500 a **50 fps PAL estables y flicker 0** como norma, no como caso favorable. Cada primitiva de juego debe declarar y medir su coste por actor/elemento (p. ej. `BobLayer` opaco ≈2 jobs Blitter por actor: con 6 actores ya baja a ~46,8 fps; 32 actores ~13 fps), y las demos con decenas de proyectiles deben usar **sprites hardware, batching/union-clear o doble buffer**, nunca aceptar 40–47 fps ni flicker. Los presupuestos 25 fps solo valen para efectos intrínsecamente cargantes y documentados; no para el camino general de juego.
+
+**Prioridad inmediata:** G2.1 presentación con render de alto rendimiento (sprites HW o batching; 50 fps + flicker 0) → G1.1 vertical de plataformas → deudas G0.1/G0.2/G0.3 → G3.1. Cada bloque debe cerrar con suite host, gates documentales, build/run, secuencia, visión/pass C y medición de fps; las excepciones de presupuesto (como 217) se documentan en el `VALIDATION.md` de la demo.
 
 Volver a los [tutoriales por género](../../engine/manual/01_tutoriales/generos/README.md) · [índice de roadmaps](README.md) · [índice maestro de docs](../../README.md).
