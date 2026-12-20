@@ -234,16 +234,20 @@ private:
 		d.transparency = scene::TransparencyMode::Opaque;
 		d.background = scene::BackgroundPolicy::None;
 		d.layout = eng::graphics::BobLayout::Planar;
+		// Canales fijos: el reparto del allocator no reutiliza canales entre actores que
+		// se cruzan, asi `refresh_positions()` mantiene el layout sin recomponer cada frame.
 		d.x = 160; d.y = 188;
+		d.hint.channel = 0u;
 		d.content = scene::SpriteVisualRef::simple(m_visual_ids[0]);
 		m_player = m_dir.add(d);
 		d.content = scene::SpriteVisualRef::simple(m_visual_ids[1]);
-		d.x = 80; d.y = 60; m_enemies[0] = m_dir.add(d);
-		d.x = 240; d.y = 180; m_enemies[1] = m_dir.add(d);
+		d.x = 80; d.y = 60; d.hint.channel = 2u; m_enemies[0] = m_dir.add(d);
+		d.x = 240; d.y = 180; d.hint.channel = 4u; m_enemies[1] = m_dir.add(d);
 		d.content = scene::SpriteVisualRef::simple(m_visual_ids[2]);
 		for (eng::u8 i = 0u; i < 2u; ++i) {
 			d.x = static_cast<eng::s16>(160 + (i == 0u ? -8 : 8));
 			d.y = static_cast<eng::s16>(176 - i * 12);
+			d.hint.channel = static_cast<eng::u8>(6u + i);
 			m_bullets[i] = {d.x, d.y};
 			m_bullet_ids[i] = m_dir.add(d);
 		}

@@ -158,6 +158,13 @@ public:
 		m_result = eng::scene::compose_sprites(plan, m_store, ctx, ctx.display_top, sc, copper,
 						       ledger);
 		m_result.cpu = eng::scene::emit_cpu_actors(plan, m_store, ctx);
+		if (m_result.ok &&
+		    !eng::scene::sprite_placements_layout_ok(
+			    eng::Span<const eng::graphics::HwSpritePlacement> {m_placements,
+									       m_result.sprites},
+			    ctx.display_top)) {
+			m_result.ok = false;
+		}
 		m_prev_count = sc.prev_count; // la secuencia de este frame queda para el siguiente
 		m_cooked_used = sc.cooked_used;
 		eng::scene::SpriteLoadReport r {};
@@ -305,6 +312,12 @@ public:
 			     cull.bottom <= ctx.clip.top || cull.top >= ctx.clip.bottom)) {
 				continue;
 			}
+			return false;
+		}
+		if (!eng::scene::sprite_placements_layout_ok(
+			    eng::Span<const eng::graphics::HwSpritePlacement> {m_placements,
+									       m_result.sprites},
+			    ctx.display_top)) {
 			return false;
 		}
 		m_last_data_updates = data_updates;

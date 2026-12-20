@@ -453,11 +453,10 @@ public:
 			}
 			m_placements[j] = key;
 		}
-		for (eng::u16 i = 0u; i < m_place_count; ++i) {
-			const eng::graphics::HwSpritePlacement& p = m_placements[i];
-			if (!eng::graphics::sprite_vstart_in_range(p.vstart, p.height, ctx.display_top)) {
-				return false;
-			}
+		if (!eng::scene::sprite_placements_layout_ok(
+			    eng::Span<const eng::graphics::HwSpritePlacement> {m_placements, m_place_count},
+			    ctx.display_top)) {
+			return false;
 		}
 		return true;
 	}

@@ -30,6 +30,30 @@ struct SpriteComposeResult {
 	bool ok = false;       ///< false = rechazo controlado (ver `OBJECT_SYSTEM.md`)
 };
 
+/// Valida las invariantes hardware de un conjunto de placements: canal y altura validos,
+/// contador vertical OCS (`display_top + vstart + height <= 256`) y separacion vertical
+/// minima entre reusos del mismo canal. No exige que el span venga ordenado.
+[[nodiscard]] inline bool sprite_placements_layout_ok(
+	eng::Span<const eng::graphics::HwSpritePlacement> ps, eng::u16 display_top) noexcept {
+	for (eng::usize i = 0u; i < ps.size(); ++i) {
+		const eng::graphics::HwSpritePlacement& p = ps[i];
+		if (p.channel >= eng::graphics::kSpriteChannels ||
+		    !eng::graphics::sprite_vstart_in_range(p.vstart, p.height, display_top)) {
+			return false;
+		}
+		const eng::u32 a0 = p.vstart;
+		const eng::u32 a1 = a0 + p.height + eng::graphics::kSpriteVerticalGapLines;
+		for (eng::usize j = 0u; j < i; ++j) {
+			const eng::graphics::HwSpritePlacement& q = ps[j];
+			if (q.channel != p.channel) continue;
+			const eng::u32 b0 = q.vstart;
+			const eng::u32 b1 = b0 + q.height + eng::graphics::kSpriteVerticalGapLines;
+			if (a0 < b1 && b0 < a1) return false;
+		}
+	}
+	return true;
+}
+
 /// Copia cocinada de un actor attached estático. Las vistas apuntan a Chip RAM y no cambian
 /// de posición con el actor; `source`/`height` invalidan la caché si cambia el contenido.
 struct AttachedCookedCache {

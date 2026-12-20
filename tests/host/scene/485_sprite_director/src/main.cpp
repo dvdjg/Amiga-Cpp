@@ -572,6 +572,73 @@ void test_refresh_sorts_crossing() {
 	      "refresh sort: cada placement conserva su actor y X");
 }
 
+/// Barrido determinista de cruces en Y: tras cada `refresh_positions` los placements deben
+/// seguir ordenados por `vstart`, dentro del contador vertical OCS y en canales distintos.
+void test_refresh_sorts_sweep() {
+	using Director = eng::scene::SpriteDirector<4u, 1u, 1u, 1u, 8u, 1u>;
+	Director dir {};
+	eng::u16 pixels[64] {};
+	for (eng::u16 i = 0u; i < 64u; ++i) pixels[i] = 0xffffu;
+	eng::graphics::Visual visual {};
+	visual.pixels = eng::Span<const eng::u16> {pixels, 64u};
+	visual.w = 16u; visual.h = 16u; visual.bitplanes = 2u;
+	const auto visual_id = dir.add_visual(visual);
+	eng::scene::SpriteDesc d {};
+	d.content = eng::scene::SpriteVisualRef::simple(visual_id);
+	d.hint.policy = eng::scene::SpritePolicy::Sprite;
+	eng::scene::SpriteId ids[4] {};
+	for (eng::u8 i = 0u; i < 4u; ++i) {
+		d.x = static_cast<eng::s16>(20 + i * 60);
+		d.y = static_cast<eng::s16>(20 + i * 40);
+		ids[i] = dir.add(d);
+		check(ids[i].valid(), "refresh sweep: alta de actor");
+	}
+	eng::scene::ActorEmitContext ctx {};
+	ctx.display_top = 44u;
+	eng::graphics::FramePlan plan {};
+	const auto first = dir.emit(plan, ctx);
+	check(first.ok && first.hw == 4u, "refresh sweep: emit inicial");
+
+	eng::u32 rng = 0x13579bdfu;
+	for (eng::u16 step = 0u; step < 400u; ++step) {
+		for (eng::u8 i = 0u; i < 4u; ++i) {
+			rng = rng * 1664525u + 1013904223u;
+			const eng::s16 y = static_cast<eng::s16>((rng >> 16) % 181u); // 0..180
+			rng = rng * 1664525u + 1013904223u;
+			const eng::s16 x = static_cast<eng::s16>((rng >> 16) % 304u);
+			check(dir.set_position(ids[i], x, y), "refresh sweep: mover actor");
+		}
+		if (!dir.refresh_positions(ctx)) {
+			plan.clear();
+			const auto r = dir.emit(plan, ctx);
+			check(r.ok && r.hw == 4u, "refresh sweep: fallback a emit completo");
+		}
+		const auto ps = dir.placements();
+		check(ps.size() == 4u, "refresh sweep: cuatro placements");
+		eng::u16 bottom[eng::graphics::kSpriteChannels] {};
+		bool seen[eng::graphics::kSpriteChannels] {};
+		for (eng::usize i = 0u; i < ps.size(); ++i) {
+			check(eng::graphics::sprite_vstart_in_range(ps[i].vstart, ps[i].height, 44u),
+			      "refresh sweep: placement dentro del contador vertical");
+			if (i != 0u) check(ps[i - 1u].vstart <= ps[i].vstart,
+					   "refresh sweep: placements ordenados por vstart");
+			check(ps[i].channel < eng::graphics::kSpriteChannels,
+			      "refresh sweep: canal hardware valido");
+			if (ps[i].channel < eng::graphics::kSpriteChannels) {
+				const eng::u8 c = ps[i].channel;
+				if (seen[c]) check(ps[i].vstart >= bottom[c] + eng::graphics::kSpriteVerticalGapLines,
+						   "refresh sweep: reuso vertical con hueco");
+				seen[c] = true;
+				bottom[c] = static_cast<eng::u16>(ps[i].vstart + ps[i].height);
+			}
+		}
+	}
+	check(dir.set_position(ids[0], 20, 197), "refresh sweep: mover al limite invalido");
+	check(!dir.refresh_positions(ctx), "refresh sweep: rechaza y fuera del contador vertical");
+	check(dir.set_position(ids[0], 20, 180), "refresh sweep: volver a rango valido");
+	check(dir.refresh_positions(ctx), "refresh sweep: se recupera tras volver a rango");
+}
+
 /// El contador vertical de sprites OCS es de 8 bits: se valida en compile-time y `emit`
 /// debe rechazar placements que terminen despues de la linea 255.
 void test_vstart_contract() {
@@ -582,7 +649,7 @@ void test_vstart_contract() {
 	static_assert(!eng::graphics::sprite_vstart_in_range(241u, 16u, 0u));
 	static_assert(!eng::graphics::sprite_vstart_in_range(100u, 0u, 44u));
 
-	using Director = eng::scene::SpriteDirector<1u, 1u, 1u, 1u, 4u, 1u>;
+	using Director = eng::scene::SpriteDirector<1u, 1u, 1u, 1u, 4u, 4u>;
 	Director dir {};
 	eng::u16 pixels[64] {};
 	for (eng::u16 i = 0u; i < 64u; ++i) pixels[i] = 0xffffu;
@@ -668,6 +735,7 @@ int main() {
 	test_run();
 	test_refresh_animation();
 	test_refresh_sorts_crossing();
+	test_refresh_sorts_sweep();
 	test_vstart_contract();
 	test_sprite_pass_forwarding();
 	test_band_and_deadline_contracts();
