@@ -636,6 +636,8 @@ struct DemoGame {
 		scene_cfg.blocks_prebuilt = g_tiled_bank;
 		scene_cfg.blocks_prebuilt_size = g_tiled_bank_size;
 		scene_cfg.palette = g_palette;
+		scene_cfg.parallax_plane = kTiledParallaxPlane;
+		scene_cfg.parallax_div = kTiledParallaxDiv;
 #if !defined(DEMO_NO_CURSOR)
 		scene_cfg.sprite_data_bytes = eng::ui::MapCursor::kDataBytes;
 		scene_cfg.sprites_armed = true;

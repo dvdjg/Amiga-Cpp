@@ -26,3 +26,8 @@ HUD de la visita completa: `V=10 Q=294 R=10 O=1`, cámara `X=104 Y=120`.
 - Añadir una segunda animación fusionada de tamaño distinto al mapa de prueba para validar la genericidad visual, no solo HOST-518.
 - Repetir la validación canónica de visión con la cámara centrada en el objeto.
 - El índice cae al barrido completo si se supera `MaxVisibleTiles` o el animador no está configurado; el fallback conserva el contrato.
+
+## Bindings generados y revalidación (post bed5543d)
+
+- `src/main.cpp` usa `layer_bindings.h` generado (`Level::configure_layers_from_animator` con `kTiledLayerOccluderMask`/`kTiledLayerCoverLayer` y parallax soft-DPF `kTiledParallaxPlane`/`kTiledParallaxDiv`) en lugar de construir `TileLayerBinding` a mano.
+- Ejecución con `WINUAE_CHIPMEM=4` (sin él, el fallo de memoria es previo a estos cambios); secuencia de 8 frames, `src/VISION.md` regenerado con `vision-final.mjs --frames 5` y pase C con `ollama-desc.mjs`: «La escena es coherente y bien construida. No hay huecos, bandas, artefactos oscuros, recortes ni parpadeos.» El modelo interpreta el cambio de la puerta como animación; no se afirma que sea un objeto animado concreto.

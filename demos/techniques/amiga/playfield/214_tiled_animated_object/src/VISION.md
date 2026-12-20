@@ -2,10 +2,10 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-11-04T16:34:35.657Z
+- Fecha: 2026-12-20T09:15:24.064Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
-- Frames: frame_000.png, frame_001.png, frame_003.png, frame_004.png, frame_005.png (5)
-- Secuencia: `out/run/214_tiled_animated_object/A500_demo_tour_stop2_debug/sequence`
+- Frames: frame_000.png, frame_002.png, frame_004.png, frame_005.png, frame_007.png (5)
+- Secuencia: `out/run/214_tiled_animated_object/A500_release/sequence`
 
 ## Prompt (canónico, tools/analyze/vision-prompt.txt)
 
@@ -17,37 +17,27 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 
 **Análisis de las imágenes:**
 
-Las tres imágenes muestran una escena de un videojuego en estilo pixel art, vista desde arriba. La escena es estática, con un entorno que incluye agua, tierra, vegetación, un fuego y varios objetos inanimados.
+**Imagen 1:**
+- **Escena:** Vista isométrica de un entorno pixelado, posiblemente un juego o simulador. El fondo es un terreno con césped verde, caminos de tierra marrón y un árbol de pino verde en el centro.
+- **Elementos visibles:**
+  - En la parte inferior derecha, se ve la parte superior de una estructura de madera con techo amarillo (parece una casa o cobertizo).
+  - En la parte superior izquierda, hay un banco de madera.
+  - En la parte superior derecha, hay un montón de heno amarillo y una caja de madera.
+  - En el centro, hay un árbol de pino con piedras a su base.
+  - En el fondo, hay un camino de piedra y vegetación.
+- **Estado del objeto en movimiento:** No hay ningún objeto en movimiento visible. La imagen parece estática.
 
-**Elementos gráficos observables:**
+**Imagen 2:**
+- **Escena:** La escena es idéntica a la imagen 1. No hay cambios visibles en la composición, los objetos ni su posición.
+- **Estado del objeto en movimiento:** No hay ningún objeto en movimiento visible. La imagen es exactamente igual a la anterior.
 
-*   **Fondo:** Un paisaje con agua azul, tierra marrón y verde, y vegetación (árboles, arbustos, flores).
-*   **Objetos fijos:**
-    *   Un fuego en una pila de piedras, ubicado en el centro de la imagen.
-    *   Un tronco de árbol cortado (stump) a la derecha del fuego.
-    *   Un banco de madera a la izquierda del fuego.
-    *   Un contenedor de madera (como una caja o un armario) a la derecha del fuego.
-    *   Un camino de piedras que rodea el fuego y el tronco.
-    *   Un pequeño montículo de piedras a la derecha del fuego.
-    *   Un árbol grande a la izquierda, cerca del agua.
-    *   Un montículo de piedras a la izquierda, cerca del agua.
-    *   Un arbusto pequeño en la esquina inferior derecha.
-*   **Cursor:** Un cursor de ratón (forma de flecha blanca) está posicionado sobre un objeto de madera (posiblemente una caja o un bloque) en el centro de la imagen, justo debajo del fuego.
-
-**Cambios entre imágenes:**
-
-*   **Imagen 1:** El cursor está sobre el objeto de madera. La información en la barra superior indica: `F28 48.5FPS`, `W=50904`, `M=83800`.
-*   **Imagen 2:** El cursor está en la misma posición. La información en la barra superior cambia a: `F138 48.7FPS`, `W=25662`, `M=87050`.
-*   **Imagen 3:** El cursor está en la misma posición. La información en la barra superior cambia a: `F161 49.1FPS`, `W=65516`, `M=87050`.
-
-**Observaciones:**
-
-*   **Posición del cursor:** El cursor no se mueve entre las imágenes. Está fijo sobre el mismo objeto de madera.
-*   **Estado del fuego:** El fuego parece estar en llamas en todas las imágenes, sin cambios visibles.
-*   **Contorno de los objetos:** Los contornos de todos los objetos, incluido el cursor, son limpios y no presentan bandas, halos ni píxeles cortados. No hay artefactos visibles.
-*   **Fondo:** El fondo permanece completamente intacto en todas las imágenes. No hay restos de la posición anterior del cursor ni ningún cambio en el entorno.
-*   **Elementos extraños o incoherentes:** No se observan elementos extraños, defectuosos o incoherentes. La escena es consistente y estática.
+**Imagen 3:**
+- **Escena:** La escena cambia ligeramente. La estructura de madera con techo amarillo en la parte inferior derecha ahora está completamente visible, mostrando su fachada completa con ventanas y una puerta.
+- **Cambios observables:**
+  - La estructura de madera se ha desplazado hacia arriba y a la izquierda, revelando más de su cuerpo.
+  - A la izquierda de la estructura, se ha añadido un banco de madera con agua (posiblemente un estanque) y un montón de heno.
+  - El árbol de pino y el resto del entorno permanecen en la misma posición.
+- **Estado del objeto en movimiento:** La estructura de madera parece haberse movido o ha sido reemplazada por una versión más completa. No hay un objeto que se mueva dentro de la escena, sino que la escena misma ha cambiado.
 
 **Conclusión:**
-
-Las tres imágenes muestran una escena de videojuego estática, con un cursor fijo sobre un objeto. El único cambio observable es en los valores de la barra superior, que indican un cambio en el marco de animación (F) y en los valores de ancho (W) y alto (M), lo cual sugiere que el programa está en ejecución y procesando diferentes frames, pero la escena visual no cambia.
+- Las imágenes muestran una secuencia donde la escena cambia de forma abrupta en la tercera imagen, revelando más de la estructura de madera y añadiendo nuevos elementos (banco con agua, heno). Las primeras dos imágenes son idénticas y no muestran ningún cambio o movimiento. No hay artefactos visibles como bandas, halos o píxeles cortados. La transición entre la segunda y la tercera imagen es un cambio de escena, no un movimiento de un objeto.

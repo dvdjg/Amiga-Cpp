@@ -17,6 +17,36 @@ function layerMode(plan, name) {
 	return layer != null ? String(layer) : 'animated';
 }
 
+function typedParallax(plan) {
+	const raw = plan?.render?.parallax;
+	if (raw == null) return { plane: 0xff, div: 2, factor: null };
+	if (typeof raw !== 'object' || Array.isArray(raw)) {
+		throw new Error('render.parallax debe ser un objeto tipado {plane?, div?, factor?}');
+	}
+	const allowed = new Set(['plane', 'div', 'factor']);
+	for (const key of Object.keys(raw)) {
+		if (!allowed.has(key)) throw new Error(`render.parallax: propiedad desconocida "${key}"`);
+	}
+	const plane = raw.plane ?? 0xff;
+	if (!Number.isInteger(plane) || plane < 0 || plane > 6) {
+		throw new Error(`render.parallax.plane debe ser entero 0..6 o 255 (off); recibido ${JSON.stringify(plane)}`);
+	}
+	let div = raw.div;
+	if (raw.factor != null) {
+		if (typeof raw.factor !== 'number' || !(raw.factor > 0) || raw.factor > 1) {
+			throw new Error(`render.parallax.factor debe ser número en (0,1]; recibido ${JSON.stringify(raw.factor)}`);
+		}
+		const derived = Math.max(1, Math.min(255, Math.round(1 / raw.factor)));
+		if (div != null && div !== derived) throw new Error('render.parallax: div y factor se contradicen');
+		div = derived;
+	}
+	div = div ?? 2;
+	if (!Number.isInteger(div) || div < 1 || div > 255) {
+		throw new Error(`render.parallax.div debe ser entero 1..255; recibido ${JSON.stringify(div)}`);
+	}
+	return { plane, div, factor: raw.factor ?? null };
+}
+
 export function buildLayerBindings(plan, layerNames = []) {
 	let mask = 0;
 	const bindings = layerNames.map((name, index) => {
@@ -25,7 +55,7 @@ export function buildLayerBindings(plan, layerNames = []) {
 		if (occluder && index < 32) mask = (mask | (1 << index)) >>> 0;
 		return { index, name, mode, occluder };
 	});
-	return { occluderMask: mask, coverLayer: 0xff, bindings };
+	return { occluderMask: mask, coverLayer: 0xff, parallax: typedParallax(plan), bindings };
 }
 
 export function layerBindingsHeader(bindings) {
@@ -36,6 +66,8 @@ export function layerBindingsHeader(bindings) {
 		'',
 		`inline constexpr eng::u32 kTiledLayerOccluderMask = 0x${bindings.occluderMask.toString(16)}u;`,
 		`inline constexpr eng::u8 kTiledLayerCoverLayer = 0x${bindings.coverLayer.toString(16)}u;`,
+		`inline constexpr eng::u8 kTiledParallaxPlane = 0x${bindings.parallax.plane.toString(16)}u;`,
+		`inline constexpr eng::u8 kTiledParallaxDiv = ${bindings.parallax.div}u;`,
 		'',
 	];
 	for (const b of bindings.bindings) {

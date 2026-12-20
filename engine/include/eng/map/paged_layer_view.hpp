@@ -48,6 +48,10 @@ public:
 		return LayerView {m_asset, m_index}.visual_id_at(x, y);
 	}
 	/// Tile físico del slot o `placeholder` si falta la página/slot.
+	/// No actualiza el sello LRU por lectura: el scroll consulta `tile_at` muchas veces por
+	/// frame y la escritura repetida dominaba el coste en 68000. El dueño de la caché debe
+	/// llamar a `TilePageSlots::touch(page)` al cambiar de ventana o pinear las visibles; el
+	/// prefetcher ya marca `touch` al completar cada carga.
 	[[nodiscard]] constexpr u16 tile_at(s32 x, s32 y) const noexcept {
 		const u16 visual = visual_id_at(x, y);
 		if (!has_data() || visual == empty_tile) return m_placeholder;
@@ -56,7 +60,6 @@ public:
 		if (page == TilePageCache::kMaxPages || !m_pages->ready(page)) return m_placeholder;
 		const u16 slot = m_slots->slot_of(page);
 		if (slot == TilePageSlots::kNoSlot) return m_placeholder;
-		m_slots->touch(page);
 		const u16 page_tiles = m_pages->page_tiles();
 		const u16 tile_in_page = static_cast<u16>(tile % page_tiles);
 		return static_cast<u16>(slot * page_tiles + tile_in_page);

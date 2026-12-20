@@ -2,7 +2,7 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-12-20T08:31:32.632Z
+- Fecha: 2026-12-20T09:16:27.770Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
 - Frames: frame_000.png, frame_003.png, frame_007.png, frame_010.png, frame_013.png, frame_016.png, frame_020.png, frame_023.png (8)
 - Secuencia: `out/run/217_file_mapbundle_stream/A500_release/sequence`
@@ -18,42 +18,40 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 **Análisis de las imágenes en orden temporal:**
 
 **Imagen 1:**
-- **Escena:** Vista isométrica de un pueblo o aldea con estilo pixel art.
-- **Elementos visibles:**
-  - En la parte superior izquierda: una cerca de piedra con arbustos y flores rojas.
-  - En el centro: una casa grande de piedra con techo de paja amarilla, ventanas con flores blancas y una puerta de madera. A su izquierda, un poste de madera con una estructura de techo.
-  - En la parte inferior: dos bancos de madera, un camino de tierra y una casa más pequeña con techo de paja.
-  - En la parte inferior derecha: dos árboles de conífera.
-- **Estado:** La escena está completa y sin elementos superpuestos.
+- **Escena:** Vista isométrica de un pueblo o aldea con estilo pixel art. Se observa una casa principal de piedra con techo de paja, ventanas con macetas de flores y una puerta de madera. Alrededor hay árboles, arbustos, caminos de tierra y otras estructuras más pequeñas.
+- **Elementos destacados:**
+  - En la parte superior izquierda, hay un área con un muro de piedra y un árbol grande.
+  - En la parte inferior, se ven dos bancos de madera y un camino de tierra.
+  - En la parte inferior izquierda, se ve una pequeña estructura con techo de paja.
+- **Estado del render:** La imagen muestra un render completo y sin artefactos visibles. No hay elementos superpuestos ni recortes.
 
 **Imagen 2:**
 - **Cambios respecto a la imagen 1:**
   - La cámara se ha desplazado ligeramente hacia la derecha y hacia abajo.
-  - Se ha revelado una nueva parte de la escena a la derecha de la casa grande: una segunda casa más pequeña con techo de paja y una puerta de madera.
-  - Se ha revelado más de la cerca de piedra en la parte superior.
-  - La casa grande y los bancos siguen en la misma posición relativa.
-- **Estado:** La escena es coherente, sin artefactos visibles.
+  - Se ha revelado más de la casa principal y se ha mostrado una parte de la casa a la derecha, que en la imagen 1 estaba parcialmente oculta.
+  - Se ha revelado un árbol grande a la derecha de la casa principal.
+  - La parte inferior izquierda de la imagen 1 (con la pequeña estructura) ya no está visible.
+- **Estado del render:** La imagen es clara, sin artefactos visibles. No hay elementos superpuestos ni recortes.
 
 **Imagen 3:**
 - **Cambios respecto a la imagen 2:**
   - La cámara se ha desplazado hacia la derecha y hacia arriba.
-  - La casa grande ahora está más a la izquierda del encuadre.
-  - Se ha revelado más de la casa pequeña a la derecha, incluyendo su puerta y una ventana.
-  - Se ha revelado más de la cerca de piedra en la parte superior.
-  - Se ha revelado más de la vegetación en la parte inferior derecha.
-- **Estado:** La escena es coherente, sin artefactos visibles.
+  - Se ha revelado una nueva área a la derecha, que incluye una casa más pequeña con techo de paja y un muro de piedra.
+  - Se ha revelado un área de agua azul en la parte superior derecha.
+  - La casa principal y los bancos de la parte inferior siguen siendo visibles, pero ahora están más a la izquierda de la composición.
+- **Estado del render:** La imagen es clara, sin artefactos visibles. No hay elementos superpuestos ni recortes.
 
 **Imagen 4:**
 - **Cambios respecto a la imagen 3:**
-  - La cámara se ha desplazado hacia la derecha y hacia arriba.
-  - La casa grande está ahora fuera del encuadre a la izquierda.
-  - Se ha revelado más de la casa pequeña a la derecha, incluyendo su puerta y una ventana.
-  - Se ha revelado más de la cerca de piedra en la parte superior.
-  - Se ha revelado más de la vegetación en la parte inferior derecha.
-- **Estado:** La escena es coherente, sin artefactos visibles.
+  - La cámara se ha desplazado ligeramente hacia la izquierda y hacia abajo.
+  - Se ha revelado más de la casa principal y se ha mostrado una parte de la casa a la derecha, que en la imagen 3 estaba parcialmente oculta.
+  - Se ha revelado un árbol grande a la derecha de la casa principal.
+  - La parte inferior izquierda de la imagen 3 (con la pequeña estructura) ya no está visible.
+- **Estado del render:** La imagen es clara, sin artefactos visibles. No hay elementos superpuestos ni recortes.
 
 **Conclusión:**
-- Las imágenes muestran una secuencia de desplazamiento de la cámara hacia la derecha y hacia arriba, revelando gradualmente más de la escena.
-- No hay elementos que parezcan defectuosos, superpuestos o incompletos.
-- No hay parpadeos ni artefactos visibles.
-- El fondo permanece intacto y coherente en cada imagen.
+- Las imágenes muestran una secuencia de desplazamiento de la cámara en una escena de un pueblo pixel art.
+- No hay artefactos visibles, elementos superpuestos ni recortes.
+- Los objetos tienen contornos limpios y no hay bandas o halos alrededor de ellos.
+- El fondo inmediatamente alrededor de los objetos se mantiene igual, sin evidencia de que los objetos los tapen con un rectángulo de color uniforme.
+- La secuencia parece ser una animación de desplazamiento de cámara, no un cambio de escena o un render defectuoso.

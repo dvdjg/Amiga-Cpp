@@ -253,6 +253,36 @@ export function validateCookPlan(ir, plan = {}) {
 		}
 	}
 
+	// Propiedades tipadas de parallax del plano soft-DPF (plane 0..6 o 255=off; div/factor).
+	const parallax = plan?.render?.parallax;
+	if (parallax != null) {
+		if (typeof parallax !== 'object' || Array.isArray(parallax)) {
+			errors.push('render.parallax debe ser un objeto tipado {plane?, div?, factor?}');
+		} else {
+			for (const key of Object.keys(parallax)) {
+				if (!['plane', 'div', 'factor'].includes(key)) {
+					errors.push(`render.parallax: propiedad desconocida "${key}"`);
+				}
+			}
+			const plane = parallax.plane ?? 0xff;
+			if (!Number.isInteger(plane) || plane < 0 || plane > 6) {
+				errors.push(`render.parallax.plane debe ser entero 0..6 o 255; recibido ${JSON.stringify(plane)}`);
+			}
+			const div = parallax.div ?? 2;
+			if (!Number.isInteger(div) || div < 1 || div > 255) {
+				errors.push(`render.parallax.div debe ser entero 1..255; recibido ${JSON.stringify(div)}`);
+			}
+			if (parallax.factor != null) {
+				if (typeof parallax.factor !== 'number' || !(parallax.factor > 0) || parallax.factor > 1) {
+					errors.push(`render.parallax.factor debe ser número en (0,1]; recibido ${JSON.stringify(parallax.factor)}`);
+				} else if (parallax.div != null &&
+					   Math.max(1, Math.min(255, Math.round(1 / parallax.factor))) !== parallax.div) {
+					errors.push('render.parallax: div y factor se contradicen');
+				}
+			}
+		}
+	}
+
 	return {
 		ok: errors.length === 0,
 		errors,

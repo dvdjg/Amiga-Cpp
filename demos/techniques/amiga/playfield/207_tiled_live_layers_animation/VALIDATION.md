@@ -165,3 +165,8 @@ Conclusiones:
 - La siguiente técnica a implementar es el **batch de save-under/draw por clúster**: un `restore` rectangular + draws del clúster, con fallback al camino por celda. El cook-plan debe emitir los clústeres (no coordenadas del tileset) y el runtime mantenerlo como política paramétrica.
 - Alternativa posterior: **precomponer frames sobre fondo estático** para convertir celdas de máscara variable en `CopyRect`; requiere policy explícita y presupuesto Chip (las 43 flores completas son ~66 KB extra).
 - El perfil `ScrollSubTile4` y `DEMO_TOUR_STEP` quedan como capacidad, no como defecto: el tour se mantiene a 2 px para conservar la cadencia.
+
+## Bindings generados y revalidación (post bed5543d)
+
+- `src/main.cpp` consume `layer_bindings.h` generado por `tools/tiled/layer-bindings.mjs` (occluder mask, cover layer y parallax soft-DPF `kTiledParallaxPlane`/`kTiledParallaxDiv`); `test-cook-plan.mjs` valida su contrato.
+- Secuencia de 8 frames con `WINUAE_CHIPMEM=4`; `src/VISION.md` regenerado con `vision-final.mjs --frames 5`; pase C con `ollama-desc.mjs`: «No hay artefactos oscuros, bandas, huecos, parpadeos, recortes ni elementos incoherentes. El movimiento/animación es continuo.»

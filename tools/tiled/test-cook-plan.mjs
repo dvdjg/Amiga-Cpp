@@ -118,5 +118,19 @@ assert.deepEqual(bindings.bindings.map((b) => [b.name, b.mode, b.occluder]), [
 	['Object Layer 1', 'occluder', true],
 ]);
 assert.ok(layerBindingsHeader(bindings).includes('kTiledLayerOccluderMask = 0x4u'));
+assert.ok(layerBindingsHeader(bindings).includes('kTiledParallaxPlane = 0xffu'));
+assert.ok(layerBindingsHeader(bindings).includes('kTiledParallaxDiv = 2u'));
+
+const parallaxPlan = { ...bindingsPlan, render: { ...bindingsPlan.render, parallax: { plane: 4, factor: 0.5 } } };
+const parallaxBindings = buildLayerBindings(parallaxPlan, ['Flowers']);
+assert.equal(parallaxBindings.parallax.plane, 4);
+assert.equal(parallaxBindings.parallax.div, 2);
+assert.ok(layerBindingsHeader(parallaxBindings).includes('kTiledParallaxPlane = 0x4u'));
+const badParallaxReport = validateCookPlan(ir, { ...valid, render: { ...valid.render, parallax: { plane: 9, div: 0, extra: true } } });
+assert.equal(badParallaxReport.ok, false);
+assert.ok(badParallaxReport.errors.some((m) => m.includes('parallax.plane')));
+assert.ok(badParallaxReport.errors.some((m) => m.includes('parallax.div')));
+assert.ok(badParallaxReport.errors.some((m) => m.includes('propiedad desconocida')));
+assert.throws(() => buildLayerBindings({ ...bindingsPlan, render: { modes: {}, parallax: { plane: 4, div: 3, factor: 0.5 } } }, []));
 
 console.log('OK: cook-plan contract');
