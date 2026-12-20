@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 import { validateCookPlan } from './validate-cook-plan.mjs';
+import { buildLayerBindings, layerBindingsHeader } from './layer-bindings.mjs';
 
 const ir = {
 	layers: [
@@ -101,5 +102,21 @@ const ehbPlan = { ...objectPlan, render: { ...objectPlan.render, shadow_mode: 'e
 const ehbReport = validateCookPlan(objectIr, ehbPlan);
 assert.equal(ehbReport.ok, true, ehbReport.errors.join('; '));
 assert.equal(ehbReport.errors.length, 0);
+
+// Clasificación de capas vivas desde metadatos del cook-plan.
+const bindingsPlan = {
+	render: { modes: { Ground: 'baked', Flowers: 'animated', Water: 'overlay', 'Object Layer 1': 'occluder' } },
+	layers: { Ground: 'baked', Flowers: 'animated', Water: 'overlay' },
+	objects: { 'Object Layer 1': 'animated' },
+};
+const bindings = buildLayerBindings(bindingsPlan, ['Flowers', 'Water', 'Object Layer 1']);
+assert.equal(bindings.coverLayer, 0xff);
+assert.equal(bindings.occluderMask, 4);
+assert.deepEqual(bindings.bindings.map((b) => [b.name, b.mode, b.occluder]), [
+	['Flowers', 'animated', false],
+	['Water', 'overlay', false],
+	['Object Layer 1', 'occluder', true],
+]);
+assert.ok(layerBindingsHeader(bindings).includes('kTiledLayerOccluderMask = 0x4u'));
 
 console.log('OK: cook-plan contract');

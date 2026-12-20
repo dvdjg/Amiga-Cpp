@@ -22,6 +22,7 @@ import { validateCookPlan } from './validate-cook-plan.mjs';
 import { composeMap } from './compose-map.mjs';
 import { packMapBundleV2, bundleHeader } from './map_bundle.mjs';
 import { cookAnimations } from './cook-animations.mjs';
+import { emitLayerBindings } from './layer-bindings.mjs';
 import { cookObjects } from './cook-objects.mjs';
 import { cookCollision, collisionHeader, collisionShapesHeader } from './cook-collision.mjs';
 import { cookShadowMask, shadowHeader } from './cook-shadow.mjs';
@@ -193,6 +194,7 @@ function writeSelected(outDir, profile, ir, plan) {
 		planes: profile.planes,
 		outDir: selectedDir,
 	});
+	if (animations != null) emitLayerBindings(plan, animations.layers ?? [], selectedDir);
 	const objects = noGameplay ? null : cookObjects({
 		ir,
 		plan,

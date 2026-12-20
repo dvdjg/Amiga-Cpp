@@ -34,6 +34,7 @@
 #include "../../../../../../out/assets/tiled/beginning-fields-live-flowers/selected/map_bundle.h"
 #include "../../../../../../out/assets/tiled/beginning-fields-live-flowers/selected/tiled_map.h"
 #include "../../../../../../out/assets/tiled/beginning-fields-live-flowers/selected/animations.h"
+#include "../../../../../../out/assets/tiled/beginning-fields-live-flowers/selected/layer_bindings.h"
 
 struct ExecBase* SysBase = nullptr;
 
@@ -635,9 +636,9 @@ struct DemoGame {
 #if defined(TILED_ANIM_COVER_LAYER) && (TILED_ANIM_COVER_LAYER != 0xffffu)
 			static_cast<eng::u8>(TILED_ANIM_COVER_LAYER);
 #else
-			0xffu;
+			kTiledLayerCoverLayer;
 #endif
-		if (!m_level.configure_layers_from_animator(animator, cover_layer)) {
+		if (!m_level.configure_layers_from_animator(animator, cover_layer, kTiledLayerOccluderMask)) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::Animation);
 			return;
 		}
