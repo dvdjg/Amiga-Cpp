@@ -13,6 +13,7 @@
 #include <eng/core/util/frame_timer.hpp>
 #include <eng/api/tiled.hpp>
 #include <eng/api/tilemap_file.hpp>
+#include <eng/api/level_file.hpp>
 #include <eng/api/world_render.hpp>
 #include <eng/field/level_presenter.hpp>
 #include <eng/field/tile_box_query.hpp>
