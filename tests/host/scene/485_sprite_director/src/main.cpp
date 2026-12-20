@@ -526,6 +526,86 @@ void test_refresh_animation() {
 
 /// La `SpriteDirectorPass` es orquestación, no una capa: entrega los placements y el
 /// plan de BOB al host y usa el camino rápido de refresh cuando solo cambian posiciones.
+/// Al cruzar dos actores en Y, `refresh_positions` debe reordenar los placements por
+/// `vstart` para que `present` emita WAITs de Copper crecientes.
+void test_refresh_sorts_crossing() {
+	using Director = eng::scene::SpriteDirector<3u, 2u, 1u, 1u, 8u, 4u>;
+	Director dir {};
+	const eng::graphics::BobTarget target = make_target();
+	const eng::graphics::BobTarget targets[1] {target};
+	eng::scene::ActorEmitContext ctx {};
+	ctx.targets = eng::Span<const eng::graphics::BobTarget> {targets, 1u};
+	ctx.display_top = eng::copper::kPalVisibleFirstLine;
+
+	eng::u16 pixels[32] {};
+	for (eng::u16 i = 0u; i < 32u; ++i) pixels[i] = 0xffffu;
+	eng::graphics::Visual visual {};
+	visual.pixels = eng::Span<const eng::u16> {pixels, 32u};
+	visual.w = 16u;
+	visual.h = 8u;
+	visual.bitplanes = 2u;
+	const auto visual_id = dir.add_visual(visual);
+	eng::scene::SpriteDesc d {};
+	d.content = eng::scene::SpriteVisualRef::simple(visual_id);
+	d.hint.policy = eng::scene::SpritePolicy::Sprite;
+	d.x = 24; d.y = 40;
+	const auto a = dir.add(d);
+	d.x = 64; d.y = 80;
+	const auto b = dir.add(d);
+	check(a.valid() && b.valid(), "refresh sort: alta de dos actores");
+
+	eng::graphics::FramePlan plan {};
+	const auto first = dir.emit(plan, ctx);
+	check(first.ok && first.hw == 2u, "refresh sort: emit inicial");
+	check(dir.placements().size() == 2u &&
+		      dir.placements()[0].vstart <= dir.placements()[1].vstart,
+	      "refresh sort: placements iniciales ordenados");
+
+	check(dir.set_position(a, 24, 100) && dir.set_position(b, 64, 20),
+	      "refresh sort: mover actores cruzandose");
+	check(dir.refresh_positions(ctx), "refresh sort: refresh aceptado");
+	check(dir.placements().size() == 2u, "refresh sort: dos placements");
+	check(dir.placements()[0].vstart == 20u && dir.placements()[1].vstart == 100u,
+	      "refresh sort: placements reordenados por vstart tras el cruce");
+	check(dir.placements()[0].hpos == 64u + eng::graphics::kSpriteScreenXOrigin &&
+		      dir.placements()[1].hpos == 24u + eng::graphics::kSpriteScreenXOrigin,
+	      "refresh sort: cada placement conserva su actor y X");
+}
+
+/// El contador vertical de sprites OCS es de 8 bits: se valida en compile-time y `emit`
+/// debe rechazar placements que terminen despues de la linea 255.
+void test_vstart_contract() {
+	static_assert(eng::graphics::sprite_vstart_in_range(196u, 16u, 44u));
+	static_assert(!eng::graphics::sprite_vstart_in_range(197u, 16u, 44u));
+	static_assert(!eng::graphics::sprite_vstart_in_range(200u, 16u, 44u));
+	static_assert(eng::graphics::sprite_vstart_in_range(240u, 16u, 0u));
+	static_assert(!eng::graphics::sprite_vstart_in_range(241u, 16u, 0u));
+	static_assert(!eng::graphics::sprite_vstart_in_range(100u, 0u, 44u));
+
+	using Director = eng::scene::SpriteDirector<1u, 1u, 1u, 1u, 4u, 1u>;
+	Director dir {};
+	eng::u16 pixels[64] {};
+	for (eng::u16 i = 0u; i < 64u; ++i) pixels[i] = 0xffffu;
+	eng::graphics::Visual visual {};
+	visual.pixels = eng::Span<const eng::u16> {pixels, 64u};
+	visual.w = 16u;
+	visual.h = 16u;
+	visual.bitplanes = 2u;
+	const auto visual_id = dir.add_visual(visual);
+	eng::scene::SpriteDesc d {};
+	d.content = eng::scene::SpriteVisualRef::simple(visual_id);
+	d.hint.policy = eng::scene::SpritePolicy::Sprite;
+	d.x = 40; d.y = 197; // 44 + 197 + 16 = 257 > 256
+	const auto actor = dir.add(d);
+	check(actor.valid(), "vstart: alta del actor");
+	eng::scene::ActorEmitContext ctx {};
+	ctx.display_top = 44u;
+	eng::graphics::FramePlan plan {};
+	const auto r = dir.emit(plan, ctx);
+	check(!r.ok && r.has(eng::scene::SpriteWarning::VstartOutOfRange),
+	      "vstart: emit rechaza y avisa del sprite fuera del contador vertical");
+}
+
 void test_sprite_pass_forwarding() {
 	struct Host {
 		eng::scene::ActorEmitContext ctx {};
@@ -587,6 +667,8 @@ int main() {
 	std::printf("== HOST-485 sprite_director ==\n");
 	test_run();
 	test_refresh_animation();
+	test_refresh_sorts_crossing();
+	test_vstart_contract();
 	test_sprite_pass_forwarding();
 	test_band_and_deadline_contracts();
 	if (g_fail == 0) {

@@ -438,6 +438,27 @@ public:
 			}
 			m_placements[m_place_count++] = ps[i];
 		}
+		// `present` emite los WAIT de Copper en orden de array: al cruzar actores en Y
+		// hay que reordenar por `vstart` (manteniendo el lider antes del par attached).
+		for (eng::u16 i = 1u; i < m_place_count; ++i) {
+			const eng::graphics::HwSpritePlacement key = m_placements[i];
+			eng::u16 j = i;
+			while (j > 0u) {
+				const eng::graphics::HwSpritePlacement& prev = m_placements[j - 1u];
+				const bool key_first = (key.vstart < prev.vstart) ||
+					(key.vstart == prev.vstart && !key.attach && prev.attach);
+				if (!key_first) break;
+				m_placements[j] = prev;
+				--j;
+			}
+			m_placements[j] = key;
+		}
+		for (eng::u16 i = 0u; i < m_place_count; ++i) {
+			const eng::graphics::HwSpritePlacement& p = m_placements[i];
+			if (!eng::graphics::sprite_vstart_in_range(p.vstart, p.height, ctx.display_top)) {
+				return false;
+			}
+		}
 		return true;
 	}
 
@@ -556,6 +577,10 @@ public:
 			const eng::graphics::HwSpritePlacement& p = m_placements[i];
 			if (p.channel >= eng::graphics::kSpriteChannels || p.height == 0u) {
 				continue;
+			}
+			if (!eng::graphics::sprite_vstart_in_range(p.vstart, p.height, ctx.display_top)) {
+				r.warn(SpriteWarning::VstartOutOfRange);
+				r.ok = false;
 			}
 			channels = static_cast<u8>(channels | (1u << p.channel));
 			++reuse_count[p.channel];

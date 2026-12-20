@@ -33,6 +33,21 @@ inline constexpr u8 kSpriteVerticalGapLines = 1u;
 /// cap. 4 (la ventana `VSTART`..`VSTOP` del sprite).
 inline constexpr u16 kSpriteMaxHeightLines = 128u;
 
+/// Limite exclusivo del contador vertical de sprites OCS/ECS: `VSTART`/`VSTOP` son de
+/// 8 bits y el comparador no alcanza las lineas 256..311 del PAL. Un sprite con
+/// `vstart = display_top + screen_y` debe terminar en `<= 256`; con `display_top=44` y
+/// altura 16, `screen_y <= 196` (el resto se recorta o desaparece).
+inline constexpr u16 kSpriteVerticalCounterLimit = 256u;
+
+/// `true` si un placement de altura `height` en `screen_y` cabe entero en el contador
+/// vertical de sprites para un display que empieza en `display_top`.
+[[nodiscard]] constexpr bool sprite_vstart_in_range(u16 screen_y, u16 height,
+						    u16 display_top) noexcept {
+	return height != 0u && height <= kSpriteMaxHeightLines &&
+		static_cast<u32>(display_top) + static_cast<u32>(screen_y) +
+		static_cast<u32>(height) <= kSpriteVerticalCounterLimit;
+}
+
 /// Separación horizontal mínima, en píxeles low-res, entre **dos reusos del mismo canal en
 /// la MISMA línea** (multiplexado horizontal por Copper). Por debajo de ~24 px el Copper no
 /// llega a reescribir `SPRxPOS` a tiempo: es una carrera contra el haz, no un presupuesto por
