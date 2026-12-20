@@ -40,6 +40,25 @@ void test_scalar(const char* label) {
 	eng::scene::ProjectilePool<S, 4u> small;
 	check(eng::scene::emit_pattern(small, eng::scene::ShotPattern::Ring16, S(0), S(0), 4, 10u) == 4u, label);
 	check(small.active_count() == 4u, label);
+
+	check(eng::scene::shot_aim_index(S(0), S(10)) == 4u, label);
+	check(eng::scene::shot_aim_index(S(10), S(0)) == 0u, label);
+	check(eng::scene::shot_aim_index(S(-10), S(0)) == 8u, label);
+	check(eng::scene::shot_aim_index(S(0), S(0)) == 0u, label);
+	eng::scene::ProjectilePool<S, 4u> aimed;
+	check(eng::scene::emit_aimed(aimed, eng::scene::ShotPattern::Single, S(0), S(0), S(0), S(10), 4, 10u) == 1u, label);
+	check(aimed.at(0).vx == S(0) && aimed.at(0).vy == S(4), label);
+
+	eng::scene::ShotRequestQueue<2u> queue;
+	eng::scene::ProjectilePool<S, 8u> target;
+	check(queue.request_emit(eng::scene::ShotRequest {eng::scene::ShotPattern::Spread3, 1, 2, 4, 10u, 0u, 1u, 0u}), label);
+	check(queue.request_emit(eng::scene::ShotRequest {eng::scene::ShotPattern::Spread5, 3, 4, 4, 10u, 0u, 1u, 0u}), label);
+	check(!queue.request_emit(eng::scene::ShotRequest {}), label);
+	check(queue.flush(target) == 2u && target.active_count() == 8u && queue.pending() == 0u, label);
+	check(queue.request_emit(eng::scene::ShotRequest {eng::scene::ShotPattern::Ring16, 0, 0, 4, 10u, 0u, 0u, 0u}), label);
+	check(queue.flush(target) == 0u && queue.pending() == 1u, label);
+	queue.clear();
+	check(queue.pending() == 0u, label);
 }
 } // namespace
 

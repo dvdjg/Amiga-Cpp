@@ -27,6 +27,7 @@
 #include <eng/scene/layer.hpp>
 #include <eng/scene/kinematic.hpp>
 #include <eng/scene/mechanisms.hpp>
+#include <eng/scene/player_state.hpp>
 #include <eng/scene/projectile_pool.hpp>
 #include <eng/scene/shot_pattern.hpp>
 #include <eng/scene/wave_director.hpp>
