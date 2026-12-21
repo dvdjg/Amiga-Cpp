@@ -44,7 +44,8 @@ namespace eng::graphics {
 /// `Bob` (más el tamaño del *frame* cuando la hoja es un atlas). Cada uno aporta algo que el otro
 /// no tiene: no se unifican.
 struct Visual {
-    Span<const u16> pixels {};  // data planar cocinada
+    Span<const u16> pixels {};  // data planar cocinada: 2 planos HW simples = DAT/DATB
+				// intercalados por fila; 4 planos attached = planos contiguos [p*h+y]
     Span<const u16> mask {};    // 1 plano, opcional (cookie-cut)
     u16 w = 0;
     u16 h = 0;

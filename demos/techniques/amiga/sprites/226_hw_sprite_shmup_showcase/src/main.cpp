@@ -35,15 +35,15 @@ static_assert(!eng::graphics::sprite_vstart_in_range(197u, kTile, eng::copper::k
 
 const char* const kPlayerRows[16] = {
 	"00000001", "00000012", "00000012", "00000123",
-	"00000123", "00001234", "00001234", "00012345",
-	"00123456", "01234567", "10012345", "10012345",
-	"00012345", "00001234", "00000123", "00000012",
+	"00000123", "00000123", "00001234", "00001234",
+	"10000123", "21000123", "32100123", "43210123",
+	"43210123", "32100123", "00000123", "00000012",
 };
 const char* const kEnemyRows[16] = {
 	"00000000", "10000000", "21000000", "32100000",
-	"43200000", "54200011", "65300122", "65300233",
-	"65300233", "54200122", "43200011", "32100000",
-	"21000000", "10000000", "00000000", "00000000",
+	"43200000", "54300001", "65400012", "76500123",
+	"76500234", "65400123", "54300012", "43200001",
+	"32100000", "21000000", "10000000", "00000000",
 };
 const char* const kBulletRows[16] = {
 	"00000000", "00000000", "00000000", "00000000",
@@ -161,7 +161,12 @@ private:
 					if ((color & static_cast<eng::u8>(1u << pl)) != 0u) bits[pl] = static_cast<eng::u16>(bits[pl] | bit);
 				}
 			}
-			for (eng::u8 pl = 0u; pl < planes; ++pl) dst[y * planes + pl] = bits[pl];
+			// Attached (4 planos) usa planos contiguos [p*h+y]; el sprite simple (2 planos)
+			// usa DAT/DATB intercalados por linea [y*2+p].
+			for (eng::u8 pl = 0u; pl < planes; ++pl) {
+				if (planes == 4u) dst[pl * kTile + y] = bits[pl];
+				else dst[y * planes + pl] = bits[pl];
+			}
 		}
 	}
 

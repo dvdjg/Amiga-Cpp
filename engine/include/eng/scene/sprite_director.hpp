@@ -422,7 +422,10 @@ public:
 	/// válido para directores sin compuestos y con placements estables; si hay BOB,
 	/// CPU, plantillas o cambia el ancho del frame, devuelve `false`.
 	/// \param ctx contexto de emisión (cámara/display) usado para recalcular el rect.
-	/// \return `false` si hay compuestos o la escena no es simple estable.
+	/// \return `false` si hay compuestos, la escena no es simple estable o el movimiento
+	///         rompe el layout hardware (contador vertical, canal o hueco entre reusos);
+	///         en ese caso el llamador debe recomponer con `emit()`. Los placements se
+	///         mantienen ordenados por `vstart` para que `present()` emita WAITs crecientes.
 	[[nodiscard]] bool refresh_positions(const eng::scene::ActorEmitContext& ctx) noexcept {
 		if (m_composites.count() != 0u ||
 		    !m_simple.refresh_simple_positions(ctx, m_budget.max_sprite_data_updates)) {
@@ -561,6 +564,11 @@ public:
 
 		sort_placements();
 		sort_palette_events();
+		if (!eng::scene::sprite_placements_sorted(
+			    eng::Span<const eng::graphics::HwSpritePlacement> {m_placements, m_place_count})) {
+			r.warn(SpriteWarning::PlacementOrder);
+			r.ok = false;
+		}
 
 		// 4) Contabilidad de placements/canales/scanline/gap.
 		r.hw = m_place_count;

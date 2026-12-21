@@ -56,6 +56,19 @@ struct SpriteComposeResult {
 
 /// Copia cocinada de un actor attached estático. Las vistas apuntan a Chip RAM y no cambian
 /// de posición con el actor; `source`/`height` invalidan la caché si cambia el contenido.
+/// `true` si los placements estan ordenados por `vstart` (y el lider de un par attached
+/// va antes que su companero) para que `present()` emita WAITs de Copper crecientes.
+[[nodiscard]] inline bool sprite_placements_sorted(
+	eng::Span<const eng::graphics::HwSpritePlacement> ps) noexcept {
+	for (eng::usize i = 1u; i < ps.size(); ++i) {
+		const eng::graphics::HwSpritePlacement& a = ps[i - 1u];
+		const eng::graphics::HwSpritePlacement& b = ps[i];
+		if (a.vstart > b.vstart) return false;
+		if (a.vstart == b.vstart && a.attach && !b.attach) return false;
+	}
+	return true;
+}
+
 struct AttachedCookedCache {
 	eng::ChipView<eng::SpriteTag> even {}; ///< estructura DMA de los planos 0–1
 	eng::ChipView<eng::SpriteTag> odd {};  ///< estructura DMA attached de los planos 2–3

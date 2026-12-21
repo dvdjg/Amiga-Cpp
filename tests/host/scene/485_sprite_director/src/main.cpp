@@ -567,6 +567,8 @@ void test_refresh_sorts_crossing() {
 	check(dir.placements().size() == 2u, "refresh sort: dos placements");
 	check(dir.placements()[0].vstart == 20u && dir.placements()[1].vstart == 100u,
 	      "refresh sort: placements reordenados por vstart tras el cruce");
+	check(eng::scene::sprite_placements_sorted(dir.placements()),
+	      "refresh sort: helper de orden acepta placements");
 	check(dir.placements()[0].hpos == 64u + eng::graphics::kSpriteScreenXOrigin &&
 		      dir.placements()[1].hpos == 24u + eng::graphics::kSpriteScreenXOrigin,
 	      "refresh sort: cada placement conserva su actor y X");
@@ -615,6 +617,8 @@ void test_refresh_sorts_sweep() {
 		}
 		const auto ps = dir.placements();
 		check(ps.size() == 4u, "refresh sweep: cuatro placements");
+		check(eng::scene::sprite_placements_sorted(ps),
+		      "refresh sweep: helper de orden de present");
 		eng::u16 bottom[eng::graphics::kSpriteChannels] {};
 		bool seen[eng::graphics::kSpriteChannels] {};
 		for (eng::usize i = 0u; i < ps.size(); ++i) {
@@ -633,10 +637,28 @@ void test_refresh_sorts_sweep() {
 			}
 		}
 	}
+	check(dir.set_position(ids[0], 0, 0) && dir.set_position(ids[1], 304, 0) &&
+		      dir.set_position(ids[2], 0, 180) && dir.set_position(ids[3], 304, 180),
+	      "refresh sweep: esquinas de pantalla");
+	if (!dir.refresh_positions(ctx)) {
+		plan.clear();
+		const auto r = dir.emit(plan, ctx);
+		check(r.ok && r.hw == 4u, "refresh sweep: esquinas con emit de reserva");
+	}
+	check(eng::scene::sprite_placements_sorted(dir.placements()) &&
+		      eng::scene::sprite_placements_layout_ok(dir.placements(), 44u),
+	      "refresh sweep: esquinas dentro de rango");
 	check(dir.set_position(ids[0], 20, 197), "refresh sweep: mover al limite invalido");
 	check(!dir.refresh_positions(ctx), "refresh sweep: rechaza y fuera del contador vertical");
 	check(dir.set_position(ids[0], 20, 180), "refresh sweep: volver a rango valido");
-	check(dir.refresh_positions(ctx), "refresh sweep: se recupera tras volver a rango");
+	if (!dir.refresh_positions(ctx)) {
+		plan.clear();
+		const auto r = dir.emit(plan, ctx);
+		check(r.ok && r.hw == 4u, "refresh sweep: recuperacion con emit de reserva");
+	}
+	check(eng::scene::sprite_placements_sorted(dir.placements()) &&
+		      eng::scene::sprite_placements_layout_ok(dir.placements(), 44u),
+	      "refresh sweep: se recupera tras volver a rango");
 }
 
 /// El contador vertical de sprites OCS es de 8 bits: se valida en compile-time y `emit`
@@ -725,7 +747,15 @@ void test_sprite_pass_forwarding() {
 
 	pass.request_emit();
 	pass.frame(backend);
-	check(pass.emit_count() == 2u, "pass: request_emit fuerza emisión");
+	check(pass.emit_count() == 2u, "pass: request_emit fuerza emision");
+
+	check(dir.set_position(actor, 60, 220), "pass: mover fuera del contador vertical");
+	pass.frame(backend);
+	check(pass.emit_count() == 3u && pass.refresh_count() == 1u,
+	      "pass: refresh invalido cae a emit");
+	check(!pass.last_report().ok &&
+		      pass.last_report().has(eng::scene::SpriteWarning::VstartOutOfRange),
+	      "pass: reporte con VstartOutOfRange tras el fallback");
 }
 
 } // namespace

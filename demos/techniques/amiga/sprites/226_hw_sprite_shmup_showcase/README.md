@@ -10,7 +10,12 @@ La clave de rendimiento es usar el camino público de composición estable de `S
 bash tools/build/build-demo.sh demos/techniques/amiga/sprites/226_hw_sprite_shmup_showcase --release
 bash tools/run/run-demo.sh demos/techniques/amiga/sprites/226_hw_sprite_shmup_showcase --release --keep-running
 node tools/debug/measure-fps.mjs 226_hw_sprite_shmup_showcase A500_release --json
+# Validación visual recurrente: secuencia + VLM local
+bash tools/run/run-demo.sh demos/techniques/amiga/sprites/226_hw_sprite_shmup_showcase --release --settle-ms 1500 --sequence-frames 4 --sequence-interval-ms 500
+node tools/analyze/vision-final.mjs 226_hw_sprite_shmup_showcase out/run/226_hw_sprite_shmup_showcase/A500_release/sequence --demo-dir demos/techniques/amiga/sprites/226_hw_sprite_shmup_showcase --frames 4
 ```
+
+Revisar también una captura ampliada (2x) además del VLM: el modelo de visión pasó por alto un empaquetado erróneo de planos *attached* que sí se veía al ampliar la imagen. El layout correcto está documentado en `Visual::pixels`: 2 planos HW simples = DAT/DATB intercalados por fila; 4 planos *attached* = planos contiguos `[p*h+y]`.
 
 ## Arquitectura
 

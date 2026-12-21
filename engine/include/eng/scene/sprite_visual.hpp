@@ -473,6 +473,7 @@ enum class SpriteWarning : eng::u32 {
 	BobBudget = 1u << 15u,
 	DataBudget = 1u << 16u,
 	VstartOutOfRange = 1u << 17u,
+	PlacementOrder = 1u << 18u,
 };
 
 /// Convierte un aviso tipado a su bit de máscara (`SpriteLoadReport::warnings`).

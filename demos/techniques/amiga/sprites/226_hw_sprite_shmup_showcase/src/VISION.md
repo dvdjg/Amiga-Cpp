@@ -2,7 +2,7 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-12-20T22:26:40.424Z
+- Fecha: 2026-12-21T00:07:55.966Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
 - Frames: frame_000.png, frame_001.png, frame_002.png, frame_003.png (4)
 - Secuencia: `out/run/226_hw_sprite_shmup_showcase/A500_release/sequence`
@@ -16,28 +16,31 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 ## Respuesta (cruda)
 
 **Imagen 1:**
-
-*   **Fondo:** Un cielo nocturno azul oscuro con un patrón de puntos que simula profundidad y estrellas dispersas.
-*   **Objetos:**
-    *   **Sprite 1 (izquierda):** Un objeto rectangular con un patrón de líneas horizontales, de color azul claro y morado, situado en la parte superior izquierda.
-    *   **Sprite 2 (derecha):** Un objeto rectangular con un patrón de líneas horizontales, de color azul claro y morado, situado en la parte superior derecha.
-    *   **Sprite 3 (centro-derecha):** Un objeto más pequeño, de forma irregular, con un patrón de colores (azul, verde, morado), situado en la parte inferior derecha.
-*   **Estado:** Todos los sprites están estacionarios en sus posiciones.
+- **Fondo:** Espacio profundo azul oscuro con un patrón de puntos (halftone) que crea una sensación de profundidad. Dispersas por todo el fondo hay estrellas blancas de tamaño variable.
+- **Objetos en movimiento:**
+  - En la parte superior izquierda, un sprite de nave espacial de diseño futurista, con forma de "T" invertido y colores azules y morados. Está orientado hacia la derecha.
+  - En la parte inferior izquierda, un sprite de nave espacial más pequeña, de color azul claro, con forma de cohete. Está orientado hacia arriba.
+  - En la parte inferior derecha, otro sprite de nave espacial idéntico al de la izquierda, también orientado hacia arriba.
+  - En la parte superior derecha, un sprite de nave espacial similar al de la izquierda, orientado hacia la izquierda.
+  - En el centro, dos proyectiles rectangulares rojos, uno más alto y otro más bajo, ambos apuntando hacia abajo.
+- **Texto en la parte superior:** "226 HW SPRITE SHOWCASE v1.0.15400 | F144 49.9FPS | HWSPR 0CH".
 
 **Imagen 2:**
-
-*   **Fondo:** Igual que en la imagen 1.
-*   **Objetos:**
-    *   **Sprite 1 (izquierda):** El sprite original en la parte superior izquierda ha desaparecido.
-    *   **Sprite 2 (derecha):** El sprite original en la parte superior derecha ha desaparecido.
-    *   **Sprite 3 (centro-derecha):** El sprite original en la parte inferior derecha ha desaparecido.
-    *   **Sprite 4 (derecha):** Un nuevo sprite, más grande y vertical, con un patrón de líneas horizontales y un efecto de "pulso" o "parpadeo" en su parte inferior, aparece en la parte superior derecha.
-    *   **Sprite 5 (centro):** Un nuevo sprite, más pequeño y con un patrón de colores, aparece en la parte central.
-    *   **Sprite 6 (izquierda):** Un nuevo sprite, más pequeño y con un patrón de colores, aparece en la parte izquierda.
-*   **Estado:** Los sprites originales han desaparecido y se han reemplazado por tres nuevos sprites en posiciones diferentes.
+- **Fondo:** Igual que en la imagen 1.
+- **Objetos en movimiento:**
+  - La nave de la parte superior izquierda ha cambiado de posición: ahora está más a la derecha, cerca del centro superior, y su orientación es hacia la derecha.
+  - La nave de la parte inferior izquierda ha cambiado de posición: ahora está más a la izquierda, cerca del centro izquierdo, y su orientación es hacia arriba.
+  - La nave de la parte inferior derecha ha cambiado de posición: ahora está más a la derecha, cerca del centro derecho, y su orientación es hacia arriba.
+  - La nave de la parte superior derecha ha cambiado de posición: ahora está más a la izquierda, cerca del centro superior derecho, y su orientación es hacia la izquierda.
+  - Los dos proyectiles rojos han cambiado de posición: ahora están más centrados, uno más alto y otro más bajo, ambos apuntando hacia abajo.
+- **Texto en la parte superior:** "226 HW SPRITE SHOWCASE v1.0.15400 | F145 49.3FPS | HWSPR 0CH".
 
 **Cambios entre imágenes:**
+- Las naves y los proyectiles se han desplazado ligeramente en sus respectivas direcciones.
+- El texto en la parte superior cambia el valor de "F" (de F144 a F145) y el valor de "HWSPR" (de 0CH a 0CH, pero el valor numérico cambia de 0 a 0, lo que parece un error o una actualización de estado).
 
-*   Los tres sprites originales (en la parte superior izquierda, superior derecha y inferior derecha) han desaparecido.
-*   Tres nuevos sprites (uno grande en la parte superior derecha, uno pequeño en el centro y uno pequeño en la izquierda) han aparecido en nuevas posiciones.
-*   El fondo permanece igual en ambas imágenes.
+**Observaciones:**
+- Los sprites de las naves tienen contornos limpios, sin halos ni artefactos visibles.
+- El fondo se mantiene uniforme y no hay artefactos ni restos de posiciones anteriores.
+- No hay elementos superpuestos ni incompletos.
+- El texto en la parte superior parece ser información de estado del programa, que cambia entre las imágenes.
