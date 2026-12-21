@@ -14,7 +14,7 @@ node tools/debug/measure-fps.mjs 227_platform_nav_level A500_release --json
 
 - **Automático:** el jugador corre, invierte al chocar y salta cada 28 frames; recoge monedas y puede romper bloques.
 - **Joystick (puerto 0):** izquierda/derecha mueven, fuego o arriba saltan; cualquier entrada manual toma el control 150 frames y luego vuelve al modo automático. Con left+right simultáneos (lectura idle del puerto) se ignora la dirección.
-- HUD de host compacto: `AUTO/MAN Cx/4 By SFX a/2 Nn [HAZ]` (monedas, bloques, voces activas y SFX disparados).
+- HUD de host compacto: `AUTO/MAN Cx/4 By SFX a/2 Nn MXc [HAZ]` (monedas, bloques, voces activas, SFX disparados y contador de interrupciones del mixer).
 
 ## SFX con presupuesto de voces
 
@@ -31,7 +31,7 @@ node tools/debug/measure-fps.mjs 227_platform_nav_level A500_release --json
 ## Rendimiento medido
 
 ```text
-227_platform_nav_level/A500_release | emulado=49.18 fps | host=49.12 fps | 144242 ciclos/frame (1.017 campos/frame)
+227_platform_nav_level/A500_release | emulado=49.13 fps | host=49.07 fps | 144389 ciclos/frame (1.018 campos/frame)
 ```
 
 Ver `VALIDATION.md` y `src/VISION.md`.

@@ -42,7 +42,8 @@ Build OK; `run-demo` termina en `ok` con READY (`detail=0x22700`).
 - `SfxMixer::init()` tras `takeover_copper`; muestras cuadradas en Chip (256 B moneda, 512 B rotura); `set_master_volume(48)`.
 - `trigger_sfx()` limita a 2 voces de juego activas; si ambas están ocupadas roba por turnos la más antigua; cuenta disparos (`m_sfx_played`).
 - Captura tardía a 9 s: `AUTO C2/4 B0 SFX0/2 N2` — HUD completo sin truncar, dos monedas y dos SFX disparados (`SfxMixer::play` devolvió canal).
-- Medida con audio: **49,18 fps / 144242 ciclos/frame**. No se verificó salida audible en este entorno (sin captura de audio); sí que el mixer arranca y los disparos devuelven canal.
+- **Contador de mezcla verificable (`MX`):** `SfxMixer::reset_counter()` tras `init`; el HUD muestra `m_sfx.counter()`. Capturas: a F129 `C2/4 B0 SFX0/2 N2 MX130`; a F401 `C2/4 B0 SFX0/2 N2 MX403`. El contador de interrupciones del mixer avanza con el tiempo y `N2` confirma que las dos recogidas dispararon SFX (`play()` devolvió canal).
+- Medida con audio: **49,13 fps / 144389 ciclos/frame**. No hay captura WAV/audio en el harness; la prueba es el contador `MX` + canales devueltos, no una verificación auditiva.
 
 ## Pendiente conocido
 

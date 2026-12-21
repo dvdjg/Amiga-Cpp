@@ -129,6 +129,7 @@ struct PlatformNavDemo {
 			return;
 		}
 		m_sfx.set_master_volume(48u);
+		m_sfx.reset_counter();
 		m_hud_stats << "NAV A* + ONEWAY + MPLAT";
 		eng::amiga::mark_ready(kReadyDetail);
 	}
@@ -207,7 +208,8 @@ struct PlatformNavDemo {
 			m_hud_stats.clear();
 			m_hud_stats << (manual ? "MAN " : "AUTO ") << "C" << m_coins << "/4 B"
 				    << m_broken << " SFX" << active_voices() << "/2 N"
-				    << m_sfx_played << (on_hazard ? " HAZ" : "");
+				    << m_sfx_played << " MX" << m_sfx.counter()
+				    << (on_hazard ? " HAZ" : "");
 			m_host_hud.draw(app.debug(), "227 PLATFORM NAV LEVEL",
 					eng::debug::Version {1u, 0u}, m_frame_counter,
 					eng::debug::prof_clock(), m_hud_stats.c_str());
