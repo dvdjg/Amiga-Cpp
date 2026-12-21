@@ -58,10 +58,18 @@ struct OneWayFlags {
 };
 eng::u8 g_cells[kCols * kRows] {};
 eng::u8 g_nav_cells[kCols * kRows] {};
-eng::s16 g_came[512] {};
-eng::u16 g_g[512] {};
-eng::u8 g_closed[512] {};
-eng::u16 g_path[128] {};
+eng::u16 g_flow_cost[512] {};
+eng::u8 g_flow_dir[512] {};
+
+constexpr eng::u8 kCoinCells[4][2] = {{6, 8}, {9, 5}, {13, 4}, {16, 8}};
+
+struct EnemyAgent {
+	eng::s16 x = 0;
+	eng::s16 y = 0;
+	eng::s16 sx = 0;
+	eng::s16 sy = 0;
+	eng::u16 wait = 0u;
+};
 
 struct PlatformNavDemo {
 	static constexpr eng::SineTable<64, 64> m_sin {};
@@ -143,31 +151,18 @@ struct PlatformNavDemo {
 			       scene::platform_solid_at(m_platform, x, y, w, h);
 		};
 		(void)scene::move_kinematic_axes(m_body, solid_x, solid_y);
+		break_head_tiles();
+		collect_coins();
 		const bool on_hazard = m_flags.has(static_cast<eng::s32>(m_body.x + m_body.w / 2) / 16,
 						   static_cast<eng::s32>(m_body.y + m_body.h - 1) / 16,
 						   eng::map::TileFlag::Hazard);
 		move_actor(m_player_id, static_cast<eng::s16>(m_body.x - 2), m_body.y);
 
-		// Enemigo: sigue el camino A* de TileNavGrid entre dos extremos.
-		if (m_path_len > 1u) {
-			const eng::u16 cell = g_path[m_path_idx];
-			const eng::s16 tx = static_cast<eng::s16>(eng::playfield::TileNavGrid<32u, 16u>::cell_x(cell) * kTile);
-			const eng::s16 ty = static_cast<eng::s16>(eng::playfield::TileNavGrid<32u, 16u>::cell_y(cell) * kTile);
-			if (m_enemy_x < tx) m_enemy_x = static_cast<eng::s16>(m_enemy_x + (tx - m_enemy_x > 1 ? 2 : 1));
-			else if (m_enemy_x > tx) m_enemy_x = static_cast<eng::s16>(m_enemy_x - (m_enemy_x - tx > 1 ? 2 : 1));
-			if (m_enemy_y < ty) m_enemy_y = static_cast<eng::s16>(m_enemy_y + (ty - m_enemy_y > 1 ? 2 : 1));
-			else if (m_enemy_y > ty) m_enemy_y = static_cast<eng::s16>(m_enemy_y - (m_enemy_y - ty > 1 ? 2 : 1));
-			if (m_enemy_x == tx && m_enemy_y == ty) {
-				if (m_nav_forward) {
-					if (m_path_idx + 1u < m_path_len) ++m_path_idx;
-					else { m_nav_forward = false; if (m_path_idx > 0u) --m_path_idx; }
-				} else {
-					if (m_path_idx > 0u) --m_path_idx;
-					else { m_nav_forward = true; if (m_path_len > 1u) ++m_path_idx; }
-				}
-			}
+		// Dos enemigos siguen el mismo campo de flujo hacia la celda (17,11).
+		for (eng::u8 i = 0u; i < 2u; ++i) {
+			step_enemy(m_enemies[i]);
+			move_actor(m_enemy_ids[i], m_enemies[i].x, m_enemies[i].y);
 		}
-		move_actor(m_enemy_id, m_enemy_x, m_enemy_y);
 
 		m_refreshed = m_dir.refresh_positions(m_ctx);
 		auto backend = app.device();
@@ -176,9 +171,10 @@ struct PlatformNavDemo {
 			++m_frame_counter;
 		}
 		m_host_hud.tick(m_frame_counter, eng::debug::prof_clock());
-		if ((t & 7u) == 0u) {
+		if ((t & 15u) == 0u) {
 			m_hud_stats.clear();
-			m_hud_stats << "NAV A* ONEWAY MPLAT ON_HAZ=" << (on_hazard ? 1u : 0u);
+			m_hud_stats << "COINS " << m_coins << "/4 BRK " << m_broken
+				    << " FLOW 2E HAZ=" << (on_hazard ? 1u : 0u);
 			m_host_hud.draw(app.debug(), "227 PLATFORM NAV LEVEL",
 					eng::debug::Version {1u, 0u}, m_frame_counter,
 					eng::debug::prof_clock(), m_hud_stats.c_str());
@@ -213,7 +209,86 @@ private:
 		for (eng::u8 y = 9u; y <= 11u; ++y) set_flag(1, y, eng::map::TileFlag::Ladder);
 		for (eng::u8 y = 6u; y <= 11u; ++y) set_flag(18, y, eng::map::TileFlag::Ladder);
 		set_flag(16, 11, eng::map::TileFlag::Hazard);
+		set_flag(10, 10, eng::map::TileFlag::Solid);
+		set_flag(10, 10, eng::map::TileFlag::Breakable);
+		set_flag(15, 10, eng::map::TileFlag::Solid);
+		set_flag(15, 10, eng::map::TileFlag::Breakable);
 		m_flags.bind(eng::Span<const eng::u8> {g_cells, kCols * kRows}, kCols, kRows);
+	}
+
+	void clear_tile_bitmap(eng::u8 tx, eng::u8 ty) {
+		constexpr eng::u16 kPlaneWords = kBytesPerRow * 256u / 2u;
+		constexpr eng::u16 kRowWords = kBytesPerRow / 2u;
+		auto words = m_bitplane_block.view.as_words();
+		eng::u16* const base = words.data();
+		for (eng::u16 y = static_cast<eng::u16>(ty * kTile);
+		     y < static_cast<eng::u16>(ty * kTile + kTile); ++y) {
+			for (eng::u8 pl = 0u; pl < kPlanes; ++pl) {
+				base[pl * kPlaneWords + y * kRowWords + tx] = 0u;
+			}
+		}
+	}
+
+	void break_head_tiles() {
+		if (!scene::has_contact(m_body.contacts, scene::contact_up) || m_body.y <= 0) return;
+		const eng::s32 row = (static_cast<eng::s32>(m_body.y) - 1) / kTile;
+		if (row < 0 || row >= kRows) return;
+		const eng::s32 tx0 = static_cast<eng::s32>(m_body.x) / kTile;
+		const eng::s32 tx1 = (static_cast<eng::s32>(m_body.x) + m_body.w - 1) / kTile;
+		for (eng::s32 tx = tx0; tx <= tx1; ++tx) {
+			if (!m_flags.has(tx, row, eng::map::TileFlag::Breakable)) continue;
+			const eng::u8 idx = static_cast<eng::u8>(row * kCols + tx);
+			const eng::u8 clear_mask = static_cast<eng::u8>(
+				~(static_cast<eng::u8>(eng::map::TileFlag::Solid) |
+				  static_cast<eng::u8>(eng::map::TileFlag::Breakable)));
+			g_cells[idx] = static_cast<eng::u8>(g_cells[idx] & clear_mask);
+			clear_tile_bitmap(static_cast<eng::u8>(tx), static_cast<eng::u8>(row));
+			++m_broken;
+		}
+	}
+
+	void collect_coins() {
+		for (eng::u8 c = 0u; c < 4u; ++c) {
+			if (m_coin_taken[c]) continue;
+			const eng::s16 cx = static_cast<eng::s16>(kCoinCells[c][0] * kTile + 8);
+			const eng::s16 cy = static_cast<eng::s16>(kCoinCells[c][1] * kTile + 8);
+			const eng::s16 px = static_cast<eng::s16>(m_body.x + m_body.w / 2);
+			const eng::s16 py = static_cast<eng::s16>(m_body.y + m_body.h / 2);
+			const eng::s16 dx = px > cx ? static_cast<eng::s16>(px - cx) : static_cast<eng::s16>(cx - px);
+			const eng::s16 dy = py > cy ? static_cast<eng::s16>(py - cy) : static_cast<eng::s16>(cy - py);
+			if (dx <= 10 && dy <= 10) {
+				m_coin_taken[c] = true;
+				clear_tile_bitmap(kCoinCells[c][0], kCoinCells[c][1]);
+				++m_coins;
+			}
+		}
+	}
+
+	void step_enemy(EnemyAgent& e) {
+		if (e.wait != 0u) {
+			--e.wait;
+			if (e.wait == 0u) {
+				e.x = e.sx;
+				e.y = e.sy;
+			}
+			return;
+		}
+		eng::u16 cell = 0u;
+		if (!m_nav.index_at_pixel(e.x, e.y, kTile, kTile, cell)) {
+			e.wait = 20u;
+			return;
+		}
+		eng::s16 tx = 0;
+		eng::s16 ty = 0;
+		if (!m_nav.flow_target(cell, eng::Span<const eng::u8> {g_flow_dir, 512u}, kTile,
+				       kTile, tx, ty)) {
+			e.wait = 40u;
+			return;
+		}
+		if (e.x < tx) e.x = static_cast<eng::s16>(e.x + (tx - e.x > 2 ? 2 : (tx - e.x)));
+		else if (e.x > tx) e.x = static_cast<eng::s16>(e.x - (e.x - tx > 2 ? 2 : (e.x - tx)));
+		if (e.y < ty) e.y = static_cast<eng::s16>(e.y + (ty - e.y > 2 ? 2 : (ty - e.y)));
+		else if (e.y > ty) e.y = static_cast<eng::s16>(e.y - (e.y - ty > 2 ? 2 : (e.y - ty)));
 	}
 
 	void build_bitmap() {
@@ -221,7 +296,6 @@ private:
 		words.fill(0u);
 		constexpr eng::u16 kPlaneWords = kBytesPerRow * 256u / 2u;
 		constexpr eng::u16 kRowWords = kBytesPerRow / 2u;
-		static constexpr eng::u8 kCoins[4][2] = {{6, 8}, {9, 5}, {13, 4}, {16, 8}};
 		eng::u16* const base = words.data();
 		for (eng::u16 y = 0u; y < 256u; ++y) {
 			for (eng::u16 x = 0u; x < 320u; ++x) {
@@ -232,7 +306,9 @@ private:
 				const eng::u8 fl = m_flags.flags_at(tx, ty);
 				const eng::u8 solid = static_cast<eng::u8>(eng::map::TileFlag::Solid);
 				eng::u8 color = 0u;
-				if ((fl & solid) != 0u) {
+				if (m_flags.has(tx, ty, eng::map::TileFlag::Breakable)) {
+					color = ((ly & 7u) == 0u || lx == 0u || lx == 15u) ? 3u : 2u;
+				} else if ((fl & solid) != 0u) {
 					color = 1u;
 					if (ty == 0u || (m_flags.flags_at(tx, ty - 1u) & solid) == 0u) color = 2u;
 					else if ((ly & 7u) == 0u || ((x + ((y >> 3) & 1u) * 8u) & 15u) == 0u) color = 0u;
@@ -248,8 +324,8 @@ private:
 					if ((x & 7u) == 0u && (y & 3u) == 0u && star < 8u) color = (star & 1u) ? 1u : 2u;
 				}
 				for (eng::u8 c = 0u; c < 4u; ++c) {
-					const eng::s16 dx = static_cast<eng::s16>(x) - static_cast<eng::s16>(kCoins[c][0] * kTile + 8);
-					const eng::s16 dy = static_cast<eng::s16>(y) - static_cast<eng::s16>(kCoins[c][1] * kTile + 8);
+					const eng::s16 dx = static_cast<eng::s16>(x) - static_cast<eng::s16>(kCoinCells[c][0] * kTile + 8);
+					const eng::s16 dy = static_cast<eng::s16>(y) - static_cast<eng::s16>(kCoinCells[c][1] * kTile + 8);
 					const eng::s16 adx = dx < 0 ? static_cast<eng::s16>(-dx) : dx;
 					const eng::s16 ady = dy < 0 ? static_cast<eng::s16>(-dy) : dy;
 					if (adx + ady <= 4) { color = 3u; break; }
@@ -288,22 +364,26 @@ private:
 	}
 
 	bool build_navigation() {
-		eng::playfield::TileNavGrid<32u, 16u> grid {};
 		// La mascara de navegacion son solo los tiles solidos (no one-way/ladder/hazard).
 		for (eng::u16 i = 0u; i < kCols * kRows; ++i) {
 			g_nav_cells[i] = (g_cells[i] & static_cast<eng::u8>(eng::map::TileFlag::Solid)) != 0u ? 1u : 0u;
 		}
 		m_nav_collision.bind(eng::Span<const eng::u8> {g_nav_cells, kCols * kRows}, kCols, kRows);
-		grid.tiles = m_nav_collision;
-		m_path_len = grid.find_path(2, 11, 17, 11, eng::Span<eng::s16> {g_came, 512u},
-					    eng::Span<eng::u16> {g_g, 512u},
-					    eng::Span<eng::u8> {g_closed, 512u},
-					    eng::Span<eng::u16> {g_path, 128u});
-		if (m_path_len < 2u) return false;
-		m_path_idx = 1u;
-		m_nav_forward = true;
-		m_enemy_x = static_cast<eng::s16>(grid.cell_x(g_path[0]) * kTile);
-		m_enemy_y = static_cast<eng::s16>(grid.cell_y(g_path[0]) * kTile);
+		m_nav = decltype(m_nav) {};
+		m_nav.tiles = m_nav_collision;
+		if (!m_nav.build_flow(17, 11, eng::Span<eng::u16> {g_flow_cost, 512u},
+				      eng::Span<eng::u8> {g_flow_dir, 512u})) {
+			return false;
+		}
+		m_enemies[0].sx = static_cast<eng::s16>(2u * kTile);
+		m_enemies[0].sy = static_cast<eng::s16>(11u * kTile);
+		m_enemies[1].sx = static_cast<eng::s16>(5u * kTile);
+		m_enemies[1].sy = static_cast<eng::s16>(11u * kTile);
+		for (eng::u8 i = 0u; i < 2u; ++i) {
+			m_enemies[i].x = m_enemies[i].sx;
+			m_enemies[i].y = m_enemies[i].sy;
+			m_enemies[i].wait = 0u;
+		}
 		return true;
 	}
 
@@ -317,15 +397,18 @@ private:
 		d.hint.channel = 0u;
 		d.content = scene::SpriteVisualRef::simple(m_visual_ids[0]);
 		m_player_id = m_dir.add(d);
-		d.hint.channel = 2u;
-		d.x = m_enemy_x; d.y = m_enemy_y;
 		d.content = scene::SpriteVisualRef::simple(m_visual_ids[1]);
-		m_enemy_id = m_dir.add(d);
-		d.hint.channel = 4u;
+		for (eng::u8 i = 0u; i < 2u; ++i) {
+			d.hint.channel = static_cast<eng::u8>(2u + i * 2u);
+			d.x = m_enemies[i].x; d.y = m_enemies[i].y;
+			m_enemy_ids[i] = m_dir.add(d);
+		}
+		d.hint.channel = 6u;
 		d.x = m_platform.x; d.y = m_platform.y;
 		d.content = scene::SpriteVisualRef::simple(m_visual_ids[2]);
 		m_platform_id = m_dir.add(d);
-		return m_player_id.valid() && m_enemy_id.valid() && m_platform_id.valid();
+		return m_player_id.valid() && m_enemy_ids[0].valid() && m_enemy_ids[1].valid() &&
+		       m_platform_id.valid();
 	}
 
 	void move_actor(scene::SpriteId id, eng::s16 x, eng::s16 y) {
@@ -371,20 +454,20 @@ private:
 	scene::SpriteDirector<4u, 4u, 2u, 2u, 16u, 4u> m_dir {};
 	eng::graphics::Visual m_visuals[3] {};
 	scene::VisualId m_visual_ids[3] {};
-	scene::SpriteId m_player_id {}, m_enemy_id {}, m_platform_id {};
+	scene::SpriteId m_player_id {}, m_enemy_ids[2] {}, m_platform_id {};
 	eng::map::TileFlagView m_flags {};
 	eng::map::TileCollisionView m_nav_collision {};
+	eng::playfield::TileNavGrid<32u, 16u> m_nav {};
 	SolidQ m_solid {};
 	OneWayQ m_oneway {};
-	eng::usize m_path_len = 0u;
-	eng::usize m_path_idx = 1u;
-	bool m_nav_forward = true;
 	scene::KinematicBody m_body {.x = 24, .y = 176, .w = 12u, .h = 16u};
 	eng::s8 m_run_dir = 1;
 	scene::MovingPlatform m_platform {.x = 120, .y = 132, .w = 16u, .h = 6u, .vx = 1,
 					  .min_x = 96, .max_x = 184, .min_y = 132, .max_y = 132};
-	eng::s16 m_enemy_x = 32;
-	eng::s16 m_enemy_y = 176;
+	EnemyAgent m_enemies[2] {};
+	bool m_coin_taken[4] {};
+	eng::u8 m_coins = 0u;
+	eng::u8 m_broken = 0u;
 	scene::SpriteLoadReport m_report {};
 	scene::ActorEmitContext m_ctx {};
 	eng::debug::HostHud m_host_hud {};

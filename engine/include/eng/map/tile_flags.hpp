@@ -19,6 +19,7 @@ enum class TileFlag : eng::u8 {
 	OneWay = 1u << 1u,
 	Ladder = 1u << 2u,
 	Hazard = 1u << 3u,
+	Breakable = 1u << 4u,
 };
 
 class TileFlagView {

@@ -106,6 +106,29 @@ struct TileNavGrid {
 		out_y = static_cast<eng::s16>(cell_y(idx) * tile_h + tile_h / 2u);
 	}
 
+	/// Indice de la celda que contiene el pixel de mundo `(px,py)`.
+	[[nodiscard]] constexpr bool index_at_pixel(eng::s32 px, eng::s32 py, eng::u16 tile_w,
+						    eng::u16 tile_h, Index& out) const noexcept {
+		if (tile_w == 0u || tile_h == 0u || px < 0 || py < 0) return false;
+		return index_of(px / tile_w, py / tile_h, out);
+	}
+
+	/// Siguiente celda objetivo segun un campo de flujo (`build_flow`) desde `current`,
+	/// expresada como esquina superior izquierda en pixeles de mundo. `false` si ya es
+	/// meta o la direccion es `None`.
+	[[nodiscard]] constexpr bool flow_target(Index current,
+						 eng::Span<const eng::u8> direction,
+						 eng::u16 tile_w, eng::u16 tile_h,
+						 eng::s16& out_x, eng::s16& out_y) const noexcept {
+		Index next = 0;
+		if (!eng::ai::flow_next<W, Index>(direction, current, next) || !walkable(next)) {
+			return false;
+		}
+		out_x = static_cast<eng::s16>(cell_x(next) * tile_w);
+		out_y = static_cast<eng::s16>(cell_y(next) * tile_h);
+		return true;
+	}
+
 	/// Construye un campo de flujo hacia `(goal_tx,goal_ty)` reutilizando
 	/// `ai::compute_flow_field`: cada celda transitable cuesta 1 y las no transitables
 	/// quedan bloqueadas. Varios agentes pueden seguirlo con `ai::flow_next`.

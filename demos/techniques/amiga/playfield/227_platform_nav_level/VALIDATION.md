@@ -1,4 +1,4 @@
-# Validación — 227 nivel G1.1 con colisión y navegación
+# Validación — 227 nivel G1.1 con colisión, interacción y flujo
 
 ## Build y ejecución
 
@@ -13,22 +13,24 @@ Build OK; `run-demo` termina en `ok` con READY (`detail=0x22700`).
 ## Rendimiento
 
 ```text
-[fps] 227_platform_nav_level/A500_release | emulado=49.82 fps | host=49.80 fps | 142384 ciclos/frame (1.004 campos/frame) | por ventana=49.5/49.9/49.5/49.9/49.9/50.3/49.5/49.9 | detail=0x22700
+[fps] 227_platform_nav_level/A500_release | emulado=49.57 fps | host=49.53 fps | 143094 ciclos/frame (1.009 campos/frame) | por ventana=49.5/49.9/49.9/49.1/49.5/49.5/49.5/49.5 | detail=0x22700
 ```
 
-`HostHud` se actualiza con `tick` cada frame y `draw` cada 8 frames (el cruce al host puede perder un VBlank). Sin trabajos de Blitter; solo DMA de 2 planos + 3 entidades HW (5 placements) y Copper.
+`HostHud` usa `tick` cada frame y `draw` cada 16 frames. Sin trabajos de Blitter; DMA de 2 planos + 4 entidades HW (7 placements) y Copper.
 
 ## Cobertura funcional
 
-- Colisión del jugador con suelo/bloque sólido, plataformas one-way (subir las atraviesa, caer aterriza), plataforma móvil y límites del mundo `320x208`; `HOST-524` cubre el contrato de `move_kinematic_axes`, `OneWayTileQuery`, `MovingPlatform` y jinete.
-- Navegación del enemigo por A* sobre la máscara de sólidos rodeando el bloque `(2,11)→(17,11)`; `HOST-535` cubre `TileNavGrid::find_path`, margen de agente, `build_flow` y flags.
-- Arte generado con `HwSpriteWriter<4>` (jugador y enemigo *attached*) y `<2>` (plataforma simple).
+- Colisión del jugador con suelo/bloque sólido, one-way, plataforma móvil y límites `320x208`; `HOST-524` cubre `move_kinematic_axes`, `OneWayTileQuery`, `MovingPlatform` y jinete.
+- Interacción: bloques rompibles (`TileFlag::Breakable`) golpeados desde abajo desaparecen de flags, colisión y bitmap; monedas recogibles limpian su tile y actualizan el contador. Captura tardía (`F361`) confirma `BRK 1` y bloques/estado coherentes.
+- Navegación: dos enemigos comparten el campo de flujo de `build_flow` hacia `(17,11)` y avanzan con `index_at_pixel`/`flow_target`/`flow_next`; `HOST-535` cubre `build_flow`, `flow_next`, `TileNavGrid::find_path`, margen de agente y flags.
+- Arte con `HwSpriteWriter<4>` (jugador y enemigos) y `<2>` (plataforma).
 
 ## Revisión visual
 
-- Captura y secuencia de 4 frames: cielo estrellado, suelo/plataformas/escaleras/pinchos/monedas legibles, jugador sobre la zona de escaleras, enemigo a la derecha, barra móvil amarilla y bloque sólido; HUD `227 PLATFORM NAV LEVEL V1.0.xxxx | F... fps | NAV A* ONEWAY MPLAT ON_HAZ=...`.
-- `vision-final` (Ollama) revisa la secuencia de 4 frames; se revisa además un zoom 2x para descartar sprites corruptos.
+- Captura y secuencia de 4 frames: cielo estrellado, suelo/bloque sólido, dos one-way cian, escaleras, pinchos, monedas, dos bloques rompibles amarillos, barra móvil y dos enemigos visibles; jugador sobre el nivel y HUD `227 PLATFORM NAV LEVEL V1.0.xxxx | F... fps | COINS x/4 BRK y FLOW 2E HAZ=...`.
+- Captura tardía a 7 s confirma progreso (`BRK 1`, enemigos desplazados hacia la meta, jugador saltando).
+- `vision-final` (Ollama) revisa la secuencia de 4 frames; se revisa además zoom 2x.
 
 ## Pendiente conocido
 
-Nivel fijo sin scroll, monedas decorativas no recogibles, sin bloques interactivos/power-ups ni audio; el enemigo sigue A* directo (no `build_flow` todavía en la demo, aunque el adaptador está cubierto en HOST-535).
+Nivel fijo sin scroll, sin bloques interactivos tipo power-up ni audio; el jugador automático no siempre recoge todas las monedas.
