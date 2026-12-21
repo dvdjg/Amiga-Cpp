@@ -138,6 +138,7 @@ private:
 		m_visuals[0] = eng::graphics::Visual {};
 		m_visuals[0].pixels = eng::Span<const eng::u16> {words, 64u};
 		m_visuals[0].w = kTile; m_visuals[0].h = kTile; m_visuals[0].bitplanes = 4u;
+		m_visuals[0].layout = eng::graphics::VisualLayout::PlanarContiguous;
 		build_sprite(words, kPlayerRows, 4u);
 		m_visuals[1] = m_visuals[0];
 		m_visuals[1].pixels = eng::Span<const eng::u16> {words + 64u, 64u};

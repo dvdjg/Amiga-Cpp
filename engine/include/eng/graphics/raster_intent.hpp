@@ -43,6 +43,14 @@ namespace eng::graphics {
 /// `mask_pack`, `draw`/`erase`); y `Sprite` (`sprite_asset.hpp`) es **azúcar de dominio** sobre un
 /// `Bob` (más el tamaño del *frame* cuando la hoja es un atlas). Cada uno aporta algo que el otro
 /// no tiene: no se unifican.
+/// Formato de los words de un `Visual`. Evita interpretar como DATA DMA un bitmap planar
+/// (o al revés): los sprites HW simples de 2 planos usan `InterleavedDma` (DAT/DATB por
+/// fila); los pares *attached* y BOB de 4 planos usan `PlanarContiguous` (`[p*h+y]`).
+enum class VisualLayout : u8 {
+	InterleavedDma,
+	PlanarContiguous,
+};
+
 struct Visual {
     Span<const u16> pixels {};  // data planar cocinada: 2 planos HW simples = DAT/DATB
 				// intercalados por fila; 4 planos attached = planos contiguos [p*h+y]
@@ -50,6 +58,7 @@ struct Visual {
     u16 w = 0;
     u16 h = 0;
     u8  bitplanes = 0;
+    VisualLayout layout = VisualLayout::InterleavedDma;
     u8  frame_count = 1;        // frames en la hoja (1 = imagen suelta)
     u32 frame_stride = 0;       // bytes entre frames (0 = denso/una sola imagen)
     u16 offset_x = 0;           // shift de blit (X no alineada a 16 px)
@@ -65,7 +74,8 @@ struct Visual {
 /// flag en el `Visual`, el mismo contenido puede servirse como BOB (4 planos contiguos)
 /// sin arrastrar un detalle de hardware.
 [[nodiscard]] constexpr bool visual_is_attached_pair(const Visual& v) noexcept {
-    return v.w > 0u && v.w <= 16u && v.bitplanes == 4u;
+    return v.w > 0u && v.w <= 16u && v.bitplanes == 4u &&
+	   v.layout == VisualLayout::PlanarContiguous;
 }
 
 /// Qué registro/grupo de registros cambia una intención de Copper.

@@ -43,6 +43,7 @@
 #include <eng/core/types/span.hpp>
 #include <eng/core/types/types.hpp>
 #include <eng/core/types/typed.hpp>
+#include <eng/graphics/raster_intent.hpp>
 
 namespace eng::graphics {
 
@@ -113,6 +114,23 @@ namespace eng::graphics {
 	od[term] = 0u;
 	od[term + 1u] = 0u;
 	return true;
+}
+
+/// Variante tipada de `cook_attached_pair`: solo acepta un `Visual` declarado como
+/// `VisualLayout::PlanarContiguous`, de 4 planos y ancho <= 16 px. Un `Visual` con words
+/// intercalados por error se rechaza (devuelve `false`) en vez de cocinar basura.
+[[nodiscard]] inline bool cook_attached_pair(const Visual& visual, u16 height, usize word_off,
+					     u16 pos, u16 ctl, ChipView<SpriteTag> even,
+					     ChipView<SpriteTag> odd) noexcept {
+	if (visual.layout != VisualLayout::PlanarContiguous || visual.bitplanes != 4u ||
+	    visual.w == 0u || visual.w > 16u || height == 0u) {
+		return false;
+	}
+	const usize need = static_cast<usize>(height) * 4u;
+	if (word_off > visual.pixels.size() || visual.pixels.size() - word_off < need) {
+		return false;
+	}
+	return cook_attached_pair(visual.pixels.subspan(word_off, need), height, pos, ctl, even, odd);
 }
 
 } // namespace eng::graphics

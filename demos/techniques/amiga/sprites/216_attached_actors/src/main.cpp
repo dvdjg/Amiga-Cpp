@@ -282,6 +282,7 @@ private:
 			d.visual.w = 16u;
 			d.visual.h = static_cast<eng::u16>(kActorH);
 			d.visual.bitplanes = 4u;
+			d.visual.layout = eng::graphics::VisualLayout::PlanarContiguous;
 			d.visual.frame_stride = static_cast<eng::u32>(kGemFrameWords) * 2u; // bytes/frame
 			d.animation = &kGemAnim;
 			d.x = static_cast<eng::s16>(m_gem_x[i]);

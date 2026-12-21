@@ -802,6 +802,7 @@ void test_compose_attached_pair() {
 		d.visual.w = 16u;
 		d.visual.h = kH;
 		d.visual.bitplanes = 4u;
+		d.visual.layout = eng::graphics::VisualLayout::PlanarContiguous;
 		d.visual.frame_stride = static_cast<eng::u32>(kFrameWords) * 2u; // bytes entre frames
 		return d;
 	};
@@ -1056,6 +1057,7 @@ void test_compose_group_and_rank() {
 	bad_store.reset();
 	ActorDesc bad = make_actor(120, 10);
 	bad.visual.bitplanes = 4u;
+	bad.visual.layout = eng::graphics::VisualLayout::PlanarContiguous;
 	bad.visual.pixels = eng::Span<const eng::u16> {g_pixel_pool, 32u};
 	bad.group = 1u;
 	bad.group_index = 0u;

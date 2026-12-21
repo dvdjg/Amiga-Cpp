@@ -88,6 +88,7 @@ int main() {
 	parts[1].visual.w = 16u;
 	parts[1].visual.h = 8u;
 	parts[1].visual.bitplanes = 4u; // par *attached* derivado al materializar
+	parts[1].visual.layout = eng::graphics::VisualLayout::PlanarContiguous;
 	parts[1].offset_x = 0;
 	parts[1].offset_y = 0;
 	parts[1].z = 1;

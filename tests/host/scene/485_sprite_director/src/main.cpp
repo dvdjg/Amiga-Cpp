@@ -113,6 +113,12 @@ void test_run() {
 	for (eng::u16& w : attached_pixels) w = 0xaaaa;
 	eng::graphics::Visual attached = make_visual(16u, 4u, 64u);
 	attached.pixels = eng::Span<const eng::u16> {attached_pixels, 64u};
+	attached.layout = eng::graphics::VisualLayout::PlanarContiguous;
+	check(eng::graphics::visual_is_attached_pair(attached), "attached: layout planar aceptado");
+	eng::graphics::Visual wrong_layout = attached;
+	wrong_layout.layout = eng::graphics::VisualLayout::InterleavedDma;
+	check(!eng::graphics::visual_is_attached_pair(wrong_layout),
+	      "attached: layout intercalado rechazado");
 
 	eng::graphics::Visual v2 = simple;
 	eng::u16 simple2_pixels[32] {};
@@ -450,6 +456,7 @@ void test_refresh_animation() {
 	pair.w = 16u;
 	pair.h = 8u;
 	pair.bitplanes = 4u;
+	pair.layout = eng::graphics::VisualLayout::PlanarContiguous;
 	pair.frame_count = 2u;
 	pair.frame_stride = 64u; // 32 words por frame
 

@@ -75,6 +75,7 @@ int main() {
 	parts[1].visual.w = 16u;
 	parts[1].visual.h = 8u;
 	parts[1].visual.bitplanes = 4u; // par *attached* derivado
+	parts[1].visual.layout = eng::graphics::VisualLayout::PlanarContiguous;
 
 	parts[2].visual.pixels = eng::Span<const eng::u16> {g_big, 96u};
 	parts[2].visual.mask = eng::Span<const eng::u16> {g_mask, 48u};

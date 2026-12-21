@@ -121,7 +121,8 @@ struct AttachedPairData {
 	eng::usize& used, eng::Ref<AttachedCookedCache> cache) noexcept {
 	AttachedPairData out {};
 	const eng::usize src_words = static_cast<eng::usize>(h) * 4u;
-	if (word_off > a.desc.visual.pixels.size() ||
+	if (a.desc.visual.layout != eng::graphics::VisualLayout::PlanarContiguous ||
+	    word_off > a.desc.visual.pixels.size() ||
 	    a.desc.visual.pixels.size() - word_off < src_words) {
 		return out;
 	}
@@ -146,7 +147,7 @@ struct AttachedPairData {
 		used += struct_bytes * 2u;
 	}
 	if (cook_needed && !eng::graphics::cook_attached_pair(
-				   source, h, eng::graphics::kSpriteOffPos,
+				   a.desc.visual, h, word_off, eng::graphics::kSpriteOffPos,
 				   eng::graphics::kSpriteOffCtl, out.even, out.odd)) {
 		return {};
 	}

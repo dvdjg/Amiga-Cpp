@@ -221,6 +221,7 @@ private:
 		m_visual_attached = m_visual;
 		m_visual_attached.pixels = eng::Span<const eng::u16> {att, kAttachedWords};
 		m_visual_attached.bitplanes = 4u;
+		m_visual_attached.layout = eng::graphics::VisualLayout::PlanarContiguous;
 		m_visual_strip0 = m_visual;
 		m_visual_strip0.pixels = eng::Span<const eng::u16> {strip, kSimpleWords};
 		m_visual_strip1 = m_visual;
