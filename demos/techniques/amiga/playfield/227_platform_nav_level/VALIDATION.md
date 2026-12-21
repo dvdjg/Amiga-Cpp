@@ -31,6 +31,12 @@ Build OK; `run-demo` termina en `ok` con READY (`detail=0x22700`).
 - Captura tardía a 7 s confirma progreso (`BRK 1`, enemigos desplazados hacia la meta, jugador saltando).
 - `vision-final` (Ollama) revisa la secuencia de 4 frames; se revisa además zoom 2x.
 
+## Control manual y modo automático
+
+- `poll_input` sobre joystick puerto 0: izquierda/derecha y fuego/arriba (flanco) toman control 150 frames; se neutralizan left+right y up+down simultáneos (lectura idle del puerto). HUD muestra `MAN` o `AUTO`.
+- Política automática: salto -10 con gravedad 1, cadencia 28 frames apoyado y al chocar. Captura a 7 s: `AUTO COINS 2/4 BRK 0`; captura a 12 s: `COINS 2/4`; el jugador automático no garantiza romper ambos bloques ni recoger las 4 monedas (con joystick sí es controlable).
+- Medida tras control: **49,38 fps / 143660 ciclos/frame**.
+
 ## Pendiente conocido
 
-Nivel fijo sin scroll, sin bloques interactivos tipo power-up ni audio; el jugador automático no siempre recoge todas las monedas.
+Nivel fijo sin scroll; HUD de juego con `eng::hud` y SFX con presupuesto de voces aún no integrados; sin bloques power-up; el jugador automático no siempre rompe ambos bloques ni recoge todas las monedas. La secuencia se regeneró, pero Ollama/VLM no respondió en esta pasada (timeout); `VISION.md` es de la pasada anterior.

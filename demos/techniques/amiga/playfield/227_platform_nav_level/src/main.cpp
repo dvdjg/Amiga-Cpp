@@ -11,6 +11,7 @@
 #include <eng/graphics/sprite_manager.hpp>
 #include <eng/graphics/sprite_writer.hpp>
 #include <eng/platform/amiga/entry.hpp>
+#include <eng/platform/amiga/input_poll.hpp>
 
 namespace {
 
@@ -128,17 +129,34 @@ struct PlatformNavDemo {
 		if (riding) m_body.x = static_cast<eng::s16>(m_body.x + pstep.dx);
 		move_actor(m_platform_id, m_platform.x, m_platform.y);
 
-		// Jugador: receta de plataformas con colision solida, one-way y plataforma movil.
-		if (scene::has_contact(m_body.contacts, scene::contact_left) ||
-		    scene::has_contact(m_body.contacts, scene::contact_right)) {
-			m_run_dir = static_cast<eng::s8>(-m_run_dir);
-			m_body.vy = -7;
-			m_body.contacts &= static_cast<eng::u8>(~(scene::contact_left | scene::contact_right));
+		// Entrada: joystick manda durante 150 frames; si no, politica automatica.
+		eng::amiga::poll_input(m_input);
+		const auto& pad = m_input.pad0;
+		const bool joy_left = pad.left && !pad.right;
+		const bool joy_right = pad.right && !pad.left;
+		const bool joy_up = pad.up && !pad.down;
+		const bool joy_fire = pad.fire;
+		if (joy_left || joy_right || joy_up || joy_fire) m_manual_frames = 150u;
+		const bool manual = m_manual_frames != 0u;
+		if (m_manual_frames != 0u) --m_manual_frames;
+		const bool grounded = scene::has_contact(m_body.contacts, scene::contact_down);
+
+		if (manual) {
+			if (joy_left) m_run_dir = -1;
+			if (joy_right) m_run_dir = 1;
+			m_body.vx = joy_left ? -2 : (joy_right ? 2 : 0);
+			if ((joy_fire || joy_up) && !m_prev_fire && grounded) m_body.vy = -10;
+		} else {
+			if (scene::has_contact(m_body.contacts, scene::contact_left) ||
+			    scene::has_contact(m_body.contacts, scene::contact_right)) {
+				m_run_dir = static_cast<eng::s8>(-m_run_dir);
+				if (grounded) m_body.vy = -10;
+				m_body.contacts &= static_cast<eng::u8>(~(scene::contact_left | scene::contact_right));
+			}
+			if (grounded && (t % 28u) == 0u) m_body.vy = -10;
+			m_body.vx = static_cast<eng::s16>(m_run_dir * 2);
 		}
-		if (scene::has_contact(m_body.contacts, scene::contact_down) && (t % 56u) == 0u) {
-			m_body.vy = -7;
-		}
-		m_body.vx = static_cast<eng::s16>(m_run_dir * 2);
+		m_prev_fire = joy_fire || joy_up;
 		m_body.vy = static_cast<eng::s16>(m_body.vy + 1);
 		if (m_body.vy > 6) m_body.vy = 6;
 		const auto solid_x = [&](eng::s32 x, eng::s32 y, eng::u16 w, eng::u16 h) {
@@ -173,7 +191,8 @@ struct PlatformNavDemo {
 		m_host_hud.tick(m_frame_counter, eng::debug::prof_clock());
 		if ((t & 15u) == 0u) {
 			m_hud_stats.clear();
-			m_hud_stats << "COINS " << m_coins << "/4 BRK " << m_broken
+			m_hud_stats << (manual ? "MAN " : "AUTO ")
+				    << "COINS " << m_coins << "/4 BRK " << m_broken
 				    << " FLOW 2E HAZ=" << (on_hazard ? 1u : 0u);
 			m_host_hud.draw(app.debug(), "227 PLATFORM NAV LEVEL",
 					eng::debug::Version {1u, 0u}, m_frame_counter,
@@ -462,6 +481,9 @@ private:
 	OneWayQ m_oneway {};
 	scene::KinematicBody m_body {.x = 24, .y = 176, .w = 12u, .h = 16u};
 	eng::s8 m_run_dir = 1;
+	eng::input::InputAggregator m_input {};
+	eng::u16 m_manual_frames = 0u;
+	bool m_prev_fire = false;
 	scene::MovingPlatform m_platform {.x = 120, .y = 132, .w = 16u, .h = 6u, .vx = 1,
 					  .min_x = 96, .max_x = 184, .min_y = 132, .max_y = 132};
 	EnemyAgent m_enemies[2] {};

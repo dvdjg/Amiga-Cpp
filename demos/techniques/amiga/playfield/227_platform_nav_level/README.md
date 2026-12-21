@@ -10,6 +10,12 @@ bash tools/run/run-demo.sh demos/techniques/amiga/playfield/227_platform_nav_lev
 node tools/debug/measure-fps.mjs 227_platform_nav_level A500_release --json
 ```
 
+## Controles
+
+- **Automático:** el jugador corre, invierte al chocar y salta cada 28 frames; recoge monedas y puede romper bloques.
+- **Joystick (puerto 0):** izquierda/derecha mueven, fuego o arriba saltan; cualquier entrada manual toma el control 150 frames y luego vuelve al modo automático. Con left+right simultáneos (lectura idle del puerto) se ignora la dirección.
+- HUD de host: `AUTO/MAN COINS x/4 BRK y FLOW 2E HAZ=...`.
+
 ## API usada
 
 - Flags: `TileFlag::Solid`, `OneWay`, `Ladder`, `Hazard`, `Breakable` en `TileFlagView`.
@@ -21,7 +27,7 @@ node tools/debug/measure-fps.mjs 227_platform_nav_level A500_release --json
 ## Rendimiento medido
 
 ```text
-227_platform_nav_level/A500_release | emulado=49.57 fps | host=49.53 fps | 143094 ciclos/frame (1.009 campos/frame)
+227_platform_nav_level/A500_release | emulado=49.38 fps | host=49.32 fps | 143660 ciclos/frame (1.013 campos/frame)
 ```
 
 Ver `VALIDATION.md` y `src/VISION.md`.
