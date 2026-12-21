@@ -1,6 +1,6 @@
-# Demo 227: nivel G1.1 con colisi?n y navegaci?n por tiles
+# Demo 227: nivel G1.1 con colisión y navegación por tiles
 
-Nivel de plataformas para A500/OCS que usa el API de niveles del engine: `TileFlagView`, `TileBoxQuery`, `OneWayTileQuery`, `MovingPlatform`, `KinematicBody`/`move_kinematic_axes` y `TileNavGrid` (A*). La nave jugadora, el enemigo y la plataforma m?vil son sprites hardware; el fondo es un bitmap de 2 planos generado en Chip una sola vez.
+Nivel de plataformas para A500/OCS que usa el API de niveles del engine: `TileFlagView`, `TileBoxQuery`, `OneWayTileQuery`, `MovingPlatform`, `KinematicBody`/`move_kinematic_axes` y `TileNavGrid` (A*). La nave jugadora, el enemigo y la plataforma móvil son sprites hardware; el fondo es un bitmap de 2 planos generado en Chip una sola vez.
 
 ## Ejecutar
 
@@ -13,8 +13,8 @@ node tools/debug/measure-fps.mjs 227_platform_nav_level A500_release --json
 ## API usada
 
 - Flags: `TileFlag::Solid`, `OneWay`, `Ladder`, `Hazard` en `TileFlagView`.
-- Colisi?n: `move_kinematic_axes` con `solid_x` (s?lidos + plataforma) y `solid_y` (s?lidos + `OneWayTileQuery` + plataforma); `MovingPlatform::step()` devuelve `dx/dy` y arrastra al jugador apoyado.
-- Navegaci?n: `TileNavGrid<32,16>::find_path` sobre la m?scara de s?lidos; el enemigo sigue `g_path` en bucle y usa `cell_x/cell_y`.
+- Colisión: `move_kinematic_axes` con `solid_x` (sólidos + plataforma) y `solid_y` (sólidos + `OneWayTileQuery` + plataforma); `MovingPlatform::step()` devuelve `dx/dy` y arrastra al jugador apoyado.
+- Navegación: `TileNavGrid<32,16>::find_path` sobre la máscara de sólidos; el enemigo sigue `g_path` en bucle y usa `cell_x/cell_y`.
 - Render: `SpriteDirector` + `refresh_positions` + `HwSpriteWriter<4>`/`<2>`, HUD `HostHud` con tick cada frame y dibujo cada 8.
 
 ## Rendimiento medido
