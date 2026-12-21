@@ -37,6 +37,13 @@ Build OK; `run-demo` termina en `ok` con READY (`detail=0x22700`).
 - Política automática: salto -10 con gravedad 1, cadencia 28 frames apoyado y al chocar. Captura a 7 s: `AUTO COINS 2/4 BRK 0`; captura a 12 s: `COINS 2/4`; el jugador automático no garantiza romper ambos bloques ni recoger las 4 monedas (con joystick sí es controlable).
 - Medida tras control: **49,38 fps / 143660 ciclos/frame**.
 
+## SFX y presupuesto de voces
+
+- `SfxMixer::init()` tras `takeover_copper`; muestras cuadradas en Chip (256 B moneda, 512 B rotura); `set_master_volume(48)`.
+- `trigger_sfx()` limita a 2 voces de juego activas; si ambas están ocupadas roba por turnos la más antigua; cuenta disparos (`m_sfx_played`).
+- Captura tardía a 9 s: `AUTO C2/4 B0 SFX0/2 N2` — HUD completo sin truncar, dos monedas y dos SFX disparados (`SfxMixer::play` devolvió canal).
+- Medida con audio: **49,18 fps / 144242 ciclos/frame**. No se verificó salida audible en este entorno (sin captura de audio); sí que el mixer arranca y los disparos devuelven canal.
+
 ## Pendiente conocido
 
-Nivel fijo sin scroll; HUD de juego con `eng::hud` y SFX con presupuesto de voces aún no integrados; sin bloques power-up; el jugador automático no siempre rompe ambos bloques ni recoge todas las monedas. La secuencia se regeneró, pero Ollama/VLM no respondió en esta pasada (timeout); `VISION.md` es de la pasada anterior.
+Nivel fijo sin scroll; HUD de juego con `eng::hud` aún no integrado (solo HUD de host); sin bloques power-up; el jugador automático no siempre rompe ambos bloques ni recoge todas las monedas. SFX integrado con presupuesto de 2 voces; salida audible no verificada aquí. Ollama/VLM no respondió en esta pasada (timeout); `VISION.md` es de una pasada anterior.

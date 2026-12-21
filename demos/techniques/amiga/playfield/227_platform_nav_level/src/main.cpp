@@ -3,6 +3,7 @@
 //   bash ./tools/build/build-demo.sh demos/techniques/amiga/playfield/227_platform_nav_level --release && bash ./tools/run/run-demo.sh demos/techniques/amiga/playfield/227_platform_nav_level --release --keep-running
 
 #include <eng/api/api.hpp>
+#include <eng/audio/sfx_mixer.hpp>
 #include <eng/core/util/text_line.hpp>
 #include <eng/debug/host_hud.hpp>
 #include <eng/debug/prof.hpp>
@@ -25,6 +26,8 @@ constexpr eng::u8 kRows = 16u;
 constexpr eng::u16 kSpriteWords = 4096u;
 constexpr eng::u16 kCookedWords = 8192u;
 constexpr eng::u32 kReadyDetail = 0x00022700u;
+constexpr eng::u32 kCoinSoundLen = 256u;
+constexpr eng::u32 kBreakSoundLen = 512u;
 
 const char* const kPlayerRows[16] = {
 	"00000001", "00000012", "00000012", "00000123",
@@ -86,11 +89,17 @@ struct PlatformNavDemo {
 		m_cooked_block = backend.memory_manager().chip().template reserve<eng::SpriteTag>(
 			static_cast<eng::u32>(kCookedWords) * 2u, 16u);
 		m_copper_block = backend.memory_manager().chip().template reserve<eng::CopperTag>(8192u, 16u);
+		m_coin_sound = backend.memory_manager().chip().template reserve<eng::AudioTag>(kCoinSoundLen, 4u);
+		m_break_sound = backend.memory_manager().chip().template reserve<eng::AudioTag>(kBreakSoundLen, 4u);
 		if (!m_bitplane_block.valid() || !m_sprite_block.valid() ||
-		    !m_cooked_block.valid() || !m_copper_block.valid()) {
+		    !m_cooked_block.valid() || !m_copper_block.valid() || !m_coin_sound.valid() ||
+		    !m_break_sound.valid()) {
 			eng::amiga::mark_failed(eng::debug::BootFail::Game);
 			return;
 		}
+		generate_square(m_coin_sound.view.data(), kCoinSoundLen, 4u);
+		generate_square(m_break_sound.view.data(), kBreakSoundLen, 16u);
+		for (eng::u8 i = 0u; i < 2u; ++i) m_voice[i] = -1;
 		build_level();
 		build_bitmap();
 		build_art();
@@ -115,6 +124,11 @@ struct PlatformNavDemo {
 			eng::amiga::mark_failed(eng::debug::BootFail::Display);
 			return;
 		}
+		if (!m_sfx.init(backend.memory_manager())) {
+			eng::amiga::mark_failed(eng::debug::BootFail::Game);
+			return;
+		}
+		m_sfx.set_master_volume(48u);
 		m_hud_stats << "NAV A* + ONEWAY + MPLAT";
 		eng::amiga::mark_ready(kReadyDetail);
 	}
@@ -191,9 +205,9 @@ struct PlatformNavDemo {
 		m_host_hud.tick(m_frame_counter, eng::debug::prof_clock());
 		if ((t & 15u) == 0u) {
 			m_hud_stats.clear();
-			m_hud_stats << (manual ? "MAN " : "AUTO ")
-				    << "COINS " << m_coins << "/4 BRK " << m_broken
-				    << " FLOW 2E HAZ=" << (on_hazard ? 1u : 0u);
+			m_hud_stats << (manual ? "MAN " : "AUTO ") << "C" << m_coins << "/4 B"
+				    << m_broken << " SFX" << active_voices() << "/2 N"
+				    << m_sfx_played << (on_hazard ? " HAZ" : "");
 			m_host_hud.draw(app.debug(), "227 PLATFORM NAV LEVEL",
 					eng::debug::Version {1u, 0u}, m_frame_counter,
 					eng::debug::prof_clock(), m_hud_stats.c_str());
@@ -235,6 +249,49 @@ private:
 		m_flags.bind(eng::Span<const eng::u8> {g_cells, kCols * kRows}, kCols, kRows);
 	}
 
+	static void generate_square(eng::u8* dst, eng::u32 len, eng::u32 half) {
+		for (eng::u32 i = 0u; i < len; ++i) {
+			dst[i] = ((i / half) & 1u) ? 24u : static_cast<eng::u8>(256u - 24u);
+		}
+	}
+
+	eng::audio::SfxSample sound_sample(bool low) const {
+		if (low) {
+			return eng::audio::SfxSample {eng::Span<const eng::u8> {
+				m_break_sound.view.as_const().data(), kBreakSoundLen}};
+		}
+		return eng::audio::SfxSample {eng::Span<const eng::u8> {
+			m_coin_sound.view.as_const().data(), kCoinSoundLen}};
+	}
+
+	eng::u8 active_voices() const {
+		eng::u8 n = 0u;
+		for (eng::u8 i = 0u; i < 2u; ++i) {
+			if (m_voice[i] >= 0 && m_sfx.is_playing(m_voice[i])) ++n;
+		}
+		return n;
+	}
+
+	/// Presupuesto de voces de juego: hasta 2 SFX simultaneos; si ambas estan ocupadas
+	/// se roba por turnos la mas antigua (`m_voice_next`).
+	void trigger_sfx(bool low) {
+		if (!m_sfx.ready()) return;
+		eng::u8 slot = 2u;
+		for (eng::u8 i = 0u; i < 2u; ++i) {
+			if (m_voice[i] < 0 || !m_sfx.is_playing(m_voice[i])) {
+				slot = i;
+				break;
+			}
+		}
+		if (slot == 2u) {
+			slot = m_voice_next;
+			m_sfx.stop(m_voice[slot]);
+		}
+		m_voice_next = static_cast<eng::u8>((slot + 1u) & 1u);
+		m_voice[slot] = m_sfx.play(sound_sample(low), low ? 2 : 3, eng::audio::LoopMode::Once);
+		if (m_voice[slot] >= 0) ++m_sfx_played;
+	}
+
 	void clear_tile_bitmap(eng::u8 tx, eng::u8 ty) {
 		constexpr eng::u16 kPlaneWords = kBytesPerRow * 256u / 2u;
 		constexpr eng::u16 kRowWords = kBytesPerRow / 2u;
@@ -263,6 +320,7 @@ private:
 			g_cells[idx] = static_cast<eng::u8>(g_cells[idx] & clear_mask);
 			clear_tile_bitmap(static_cast<eng::u8>(tx), static_cast<eng::u8>(row));
 			++m_broken;
+			trigger_sfx(true);
 		}
 	}
 
@@ -279,6 +337,7 @@ private:
 				m_coin_taken[c] = true;
 				clear_tile_bitmap(kCoinCells[c][0], kCoinCells[c][1]);
 				++m_coins;
+				trigger_sfx(false);
 			}
 		}
 	}
@@ -464,6 +523,12 @@ private:
 	eng::Block<eng::SpriteTag> m_sprite_block {};
 	eng::Block<eng::SpriteTag> m_cooked_block {};
 	eng::Block<eng::CopperTag> m_copper_block {};
+	eng::Block<eng::AudioTag> m_coin_sound {};
+	eng::Block<eng::AudioTag> m_break_sound {};
+	eng::audio::SfxMixer m_sfx {};
+	eng::audio::SfxChannel m_voice[2] {};
+	eng::u8 m_voice_next = 0u;
+	eng::u16 m_sfx_played = 0u;
 	eng::ChipView<eng::CopperTag> m_copper_view {};
 	eng::graphics::BobTarget m_target {};
 	eng::graphics::FramePlan m_frame_plan {};
@@ -493,7 +558,7 @@ private:
 	scene::SpriteLoadReport m_report {};
 	scene::ActorEmitContext m_ctx {};
 	eng::debug::HostHud m_host_hud {};
-	eng::util::TextLine<64> m_hud_stats {};
+	eng::util::TextLine<96> m_hud_stats {};
 	eng::u32 m_frame_counter = 0u;
 	bool m_refreshed = false;
 };
