@@ -2,7 +2,7 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-12-21T20:34:29.551Z
+- Fecha: 2026-12-21T22:26:29.231Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
 - Frames: frame_000.png, frame_001.png, frame_002.png, frame_003.png (4)
 - Secuencia: `out/run/227_platform_nav_level/A500_release/sequence`
@@ -17,291 +17,29 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 
 **Imagen 1:**
 
-*   **Fondo:** Escena espacial oscura con puntos de luz que simulan estrellas.
+*   **Escena general:** Un nivel de plataforma en estilo pixel art, con fondo negro y estrellas dispersas. El jugador (un pequeño personaje azul con forma de cohete) está en el centro, sobre una plataforma azul con bordes dentados.
 *   **Elementos fijos:**
-    *   En la parte inferior: una plataforma de ladrillos oscuros, sobre la cual se eleva una plataforma de color azul claro.
-    *   Sobre la plataforma azul, hay dos bloques cuadrados de color azul claro con bordes amarillos, separados por una sección de ladrillos oscuros.
-    *   A la izquierda y derecha de la plataforma, hay dos estructuras verticales de color amarillo, que parecen escaleras o torres.
-    *   En el centro, hay una plataforma horizontal de color azul claro con bordes dentados.
-    *   En la parte superior, hay una plataforma horizontal más larga, también de color azul claro con bordes dentados, con dos bloques rojos pequeños encima.
-    *   En el fondo, hay varios objetos que parecen ser enemigos o obstáculos: dos formas azules con patrones, y dos formas púrpuras con patrones, flotando en el aire.
-    *   Hay varios objetos amarillos brillantes, que parecen monedas o ítems, flotando en el aire.
-*   **Elementos móviles:**
-    *   Un personaje de color azul claro, con forma de nave espacial, está en el centro de la imagen, justo debajo de la plataforma superior.
-    *   A la izquierda, hay un segundo personaje de color azul claro, con forma de nave espacial, que parece estar en movimiento hacia la derecha.
-*   **Texto en la parte superior:** "227 PLATFORM NAV LEVEL v1.0.15425 | F05 48.6FPS | COINS 0/4 BRK 0 FLOW 2E HAZ=0".
+    *   **Base:** Una pared de ladrillos oscuros en la parte inferior.
+    *   **Plataformas:** Una plataforma azul ancha en la base, una plataforma azul más pequeña y elevada en el centro, y otra plataforma azul aún más alta en el centro-derecha.
+    *   **Objetos:** Dos ventanas amarillas cuadradas, una a cada lado de la plataforma central. Dos escaleras amarillas verticales, una a cada lado de la base. Un bloque de ladrillo oscuro en el centro de la base, entre las ventanas.
+    *   **Objetos móviles (inmóviles en esta imagen):** Dos objetos amarillos en forma de diamante (posiblemente monedas o ítems) flotan en el aire. Un objeto rojo rectangular (posiblemente un bloque o un ítem) está sobre la plataforma central.
+*   **Estado del jugador:** El jugador está en la plataforma central, con un contorno limpio y sin artefactos. El fondo detrás de él es negro con estrellas.
+*   **Información de estado en la parte superior:** "227 PLATFORM NAV LEVEL v1.0.15427 | F05 47.9FPS | AUTO COINS 1/4 BRK 0 FLOW 2E HAZ=0".
 
 **Imagen 2:**
 
-*   **Fondo:** Igual que la imagen 1.
-*   **Elementos fijos:** Todos los elementos fijos están en la misma posición que en la imagen 1.
-*   **Elementos móviles:**
-    *   El personaje azul claro en el centro ha cambiado de posición: ahora está más a la izquierda, justo encima de la plataforma azul inferior, y parece estar en movimiento hacia la izquierda.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la izquierda ha desaparecido.
-    *   El segundo personaje azul claro de la iz
+*   **Cambio principal:** El jugador ha cambiado de posición. Ahora está en la plataforma más alta, a la derecha, cerca de la escalera amarilla.
+*   **Elementos fijos:** Todos los elementos del entorno permanecen en la misma posición que en la imagen 1.
+*   **Cambio en los objetos móviles:**
+    *   El objeto rojo rectangular ha desaparecido.
+    *   Uno de los objetos amarillos en forma de diamante ha desaparecido.
+    *   El objeto amarillo que permanece ha cambiado de posición, ahora está más a la derecha, cerca del jugador.
+*   **Estado del jugador:** El jugador está en la plataforma más alta, con un contorno limpio. El fondo detrás de él es negro con estrellas.
+*   **Información de estado en la parte superior:** "227 PLATFORM NAV LEVEL v1.0.15427 | F16 49.9FPS | AUTO COINS 2/4 BRK 0 FLOW 2E HAZ=0".
+
+**Comparación y observaciones:**
+
+*   **Cambio de posición del jugador:** El jugador se ha movido de la plataforma central a la plataforma más alta, a la derecha.
+*   **Cambio en los objetos móviles:** Se han eliminado un objeto rojo y un objeto amarillo. El objeto amarillo restante se ha movido.
+*   **Contornos y fondo:** En ambas imágenes, los contornos de los objetos (incluido el jugador) son limpios, sin halos ni artefactos. El fondo negro con estrellas permanece intacto detrás de los objetos, sin evidencia de recortes o superposiciones.
+*   **Elementos extraños o incoherentes:** No se observan elementos extraños, defectuosos o incoherentes. La escena es consistente con un juego de plataformas.
