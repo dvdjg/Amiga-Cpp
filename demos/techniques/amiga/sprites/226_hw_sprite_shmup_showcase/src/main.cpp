@@ -135,40 +135,24 @@ private:
 
 	void build_art() {
 		eng::u16* const words = m_sprite_block.view.as_words().data();
-		m_visuals[0] = eng::graphics::Visual {};
-		m_visuals[0].pixels = eng::Span<const eng::u16> {words, 64u};
-		m_visuals[0].w = kTile; m_visuals[0].h = kTile; m_visuals[0].bitplanes = 4u;
-		m_visuals[0].layout = eng::graphics::VisualLayout::PlanarContiguous;
-		build_sprite(words, kPlayerRows, 4u);
-		m_visuals[1] = m_visuals[0];
-		m_visuals[1].pixels = eng::Span<const eng::u16> {words + 64u, 64u};
-		build_sprite(words + 64u, kEnemyRows, 4u);
-		m_visuals[2] = m_visuals[0];
-		m_visuals[2].pixels = eng::Span<const eng::u16> {words + 128u, 32u};
-		m_visuals[2].bitplanes = 2u;
-		build_sprite(words + 128u, kBulletRows, 2u);
+		m_visuals[0] = build_sprite<4u>(words, kPlayerRows);
+		m_visuals[1] = build_sprite<4u>(words + 64u, kEnemyRows);
+		m_visuals[2] = build_sprite<2u>(words + 128u, kBulletRows);
 		auto& assets = m_dir.assets();
 		for (eng::u8 v = 0u; v < 3u; ++v) m_visual_ids[v] = assets.add_visual(m_visuals[v]);
 	}
 
-	static void build_sprite(eng::u16* dst, const char* const* rows, eng::u8 planes) {
+	template <eng::u8 Planes>
+	static eng::graphics::Visual build_sprite(eng::u16* dst, const char* const* rows) {
+		eng::graphics::HwSpriteWriter<Planes> writer(
+			eng::Span<eng::u16> {dst, static_cast<eng::usize>(kTile) * Planes}, kTile);
 		for (eng::u16 y = 0u; y < kTile; ++y) {
-			eng::u16 bits[4] {};
 			for (eng::u16 x = 0u; x < kTile; ++x) {
 				const eng::u16 src = (x < 8u) ? x : static_cast<eng::u16>(15u - x);
-				const eng::u8 color = hex_digit(rows[y][src]);
-				const eng::u16 bit = static_cast<eng::u16>(0x8000u >> x);
-				for (eng::u8 pl = 0u; pl < planes; ++pl) {
-					if ((color & static_cast<eng::u8>(1u << pl)) != 0u) bits[pl] = static_cast<eng::u16>(bits[pl] | bit);
-				}
-			}
-			// Attached (4 planos) usa planos contiguos [p*h+y]; el sprite simple (2 planos)
-			// usa DAT/DATB intercalados por linea [y*2+p].
-			for (eng::u8 pl = 0u; pl < planes; ++pl) {
-				if (planes == 4u) dst[pl * kTile + y] = bits[pl];
-				else dst[y * planes + pl] = bits[pl];
+				writer.set_pixel(x, y, hex_digit(rows[y][src]));
 			}
 		}
+		return writer.visual();
 	}
 
 	void build_bitmap() {

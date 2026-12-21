@@ -15,7 +15,7 @@ bash tools/run/run-demo.sh demos/techniques/amiga/sprites/226_hw_sprite_shmup_sh
 node tools/analyze/vision-final.mjs 226_hw_sprite_shmup_showcase out/run/226_hw_sprite_shmup_showcase/A500_release/sequence --demo-dir demos/techniques/amiga/sprites/226_hw_sprite_shmup_showcase --frames 4
 ```
 
-Revisar también una captura ampliada (2x) además del VLM: el modelo de visión pasó por alto un empaquetado erróneo de planos *attached* que sí se veía al ampliar la imagen. El layout correcto se declara en `Visual::layout`: `InterleavedDma` para sprites HW simples de 2 planos (DAT/DATB por fila) y `PlanarContiguous` para *attached*/BOB de 4 planos (`[p*h+y]`). `visual_is_attached_pair()` y `cook_attached_pair()` rechazan un `Visual` de 4 planos sin `PlanarContiguous`; un layout mal declarado ya no se cocina como basura.
+Revisar también una captura ampliada (2x) además del VLM: el modelo de visión pasó por alto un empaquetado erróneo de planos *attached* que sí se veía al ampliar la imagen. El arte de la demo se escribe con `eng::graphics::HwSpriteWriter<4>` / `HwSpriteWriter<2>`: el escritor empaqueta el layout y `visual()` devuelve el `Visual` ya etiquetado (`PlanarContiguous` para attached, `InterleavedDma` para sprites simples). `visual_is_attached_pair()` y `cook_attached_pair()` rechazan un `Visual` de 4 planos sin `PlanarContiguous`; un layout mal declarado ya no se cocina como basura.
 
 ## Arquitectura
 

@@ -7,6 +7,7 @@
 /// No define tipos nuevos: reexporta las fuentes canónicas. El backend se sigue instanciando
 /// en `main()`; esta fachada no lo incluye.
 
+#include <eng/graphics/sprite_writer.hpp>
 #include <eng/api/scene.hpp>
 #include <eng/api/scroll.hpp>
 #include <eng/core/util/action_buffer.hpp>

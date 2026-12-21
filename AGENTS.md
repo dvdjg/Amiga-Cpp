@@ -89,6 +89,10 @@ Este es el **único orden de lectura de arranque**: cualquier otro documento que
 - Protocolo detallado de ingesta de repos/referencias externas: §6 de `docs/ai-dev-environment/DOC-MAP-PRINCIPAL.md`.
 - **Consultas a IA externa (Grok): preguntar SIEMPRE en inglés** (responde mejor en ese idioma). Si la consulta se redacta primero en castellano, guardar también la versión en inglés (`*-en.md`) y pasarle esa. Las consultas autocontenidas viven en `docs/debugging/investigaciones/consultas/` (`consulta-*.md`, con su README índice).
 
+### 1.3.1 Persistencia de reglas importantes
+
+- Una regla importante de diseño, seguridad o rendimiento **no queda vigente por estar solo en un README, `VALIDATION.md` o documento aislado**. Debe persistirse en el sitio que se consulta por defecto: `AGENTS.md`/router, la cabecera del tipo/API o, mejor, un `static_assert`, test o gate que falle. Si se desarrolla en un documento, se enlaza desde `AGENTS.md`/router y se añade la comprobación automática si es posible. Una regla que solo vive en la demo de turno se considera no persistida.
+
 ### 1.4 Encoding y finales de línea
 
 - **Todos los archivos de texto del repo deben ser UTF-8 válido (sin mojibake).** Tildes, `ñ`, `—`, `→`, `≈`, `≤`, `∝`, `φ`, etc. deben quedar en UTF-8 correcto. Evitar añadir BOM.
@@ -155,6 +159,8 @@ El objetivo es que el usuario pueda **revisar** el trabajo antes de que se conso
 - **Operación de hardware acoplada = UNA API con TODOS los elementos (tipados); las formas parciales NO se exponen.** Si el hardware exige N cosas acopladas para que una técnica sea correcta, la firma las pide todas (o el tipo las contiene): una variante con un subconjunto es **incorrecta por construcción** y no debe existir en la API. Ejemplos: `BPLCON0` solo por `bplcon0_for` (constructor único, `COHERENCIA_DE_SETUP.md`); armar/rearmar un canal de sprite exige `POS`+`CTL`+**`SPRxPT`→estructura tipada** (`emit_sprite_horizontal_rearm(r, ChipView<SpriteTag>)` — una forma POS+CTL+DATA sin PT es incorrecta: el fetch del DMA pisa los registros, `winuae/sprite-dma.md` §Armado de un canal); la `SpriteLineLayer` no se configura sin su tabla de DATA (`configure` la exige y la valida). Señal de alarma al diseñar: «esta API permite configurar la operación a medias» → cerrar la forma parcial (tipo/argumento obligatorio) o añadir validador de setup (`eng::setup`). El coste de una API más verbosa se acepta a cambio de que el estado incorrecto **no sea representable**.
 
 - **Sin punteros crudos ni aritmética de punteros en la lógica (obligatorio).** Un `Tipo*` que observa un objeto (miembro, parámetro, retorno o local) se sustituye por **`eng::Ref<T>`** (anulable), **`eng::NonNull<T>`** o una **referencia**; los buffers, por `Span`/`ChipView`/`MemView`/`Block`; las direcciones DMA, por `Address<Chip>`/`BlitPtr`. Un parámetro opcional de cache/telemetría va como `eng::Ref<T>` o referencia, **nunca** como `TilePatchStats*`/`MapCellSaveCache*`. **No se recorre memoria con `p++`, `p + n`, `p[i]` ni `&p[off]`**: el offset se calcula como entero y se aplica con `Address`/`BlitPtr`/`Span::subspan`/`MemView::subview`; el único `T*` admitido es un local transitorio de frontera hardware (`Address::ptr()`/`ChipView::raw()`), sin avanzarlo. El gate `tools/check/raw-pointer-members.mjs` vigila el engine; la frontera de hardware se cita en el comentario. Detalle: `CODING_STYLE.md` §Seguridad de tipos sobre punteros crudos.
+
+- **Datos poli-layout = tipo/escritor, nunca `Span<u16>` ambiguo.** Si el consumidor interpreta los words de una imagen de forma distinta según el camino (p. ej. sprite HW simple con DAT/DATB intercalados frente a par *attached*/BOB con planos contiguos), el layout se declara en el dato (`Visual::layout`: `InterleavedDma` o `PlanarContiguous`) y el consumidor lo valida (`visual_is_attached_pair`, `cook_attached_pair(const Visual&, ...)`). El código nuevo escribe arte con los escritores tipados (`eng::graphics::HwSpriteWriter<2>`/`<4>`) que empaquetan el layout correcto y devuelven el `Visual` ya etiquetado; no se empaquetan words a mano ni se confía en que el llamador recuerde el formato. Un `Span<u16>` plano sin layout para datos que el hardware/consumidor interpreta es un agujero de tipos, igual que pasar RAM Slow/Fast a DMA.
 
 ### 1.11 Genericidad de las cabeceras
 
@@ -317,6 +323,8 @@ Reglas críticas:
 - Para flicker, ejecutar `tools/test-regression.sh --flicker --require-flicker-ok --demo <ruta>` y declarar `flicker-baseline.json` con `max_candidates: 0` y `max_blocks_low: 0` cuando la secuencia esté limpia. Pasar flicker no sustituye el contrato de movimiento de la demo.
 - Si no cumple FPS/flicker, la demo queda **abierta/no verificada**; no relajar el umbral ni alterar telemetría/cadencia para simular cumplimiento. Perfilar el hotspot y optimizar el trabajo real del frame.
 - Literales numéricos, comentarios de línea y `constexpr`: §1.16.
+
+- **Revisión visual periódica con VLM y zoom.** Tras cualquier cambio de arte, layout, Copper o sprites, capturar una secuencia (al menos 4 frames), pasar `tools/analyze/vision-final.mjs` (Ollama local) para corroborar la imagen y revisar además un recorte ampliado 2x de al menos un frame. El VLM puede pasar por alto corrupción de layout que sí se ve al ampliar; ninguna de las dos comprobaciones sustituye a la otra.
 
 ### 3.1 Herramientas locales
 

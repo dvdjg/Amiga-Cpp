@@ -20,6 +20,7 @@
 #include <eng/graphics/copper/copper.hpp>
 #include <eng/graphics/copper/plan.hpp>
 #include <eng/graphics/copper/scheduler.hpp>
+#include <eng/graphics/sprite_writer.hpp>
 #include <eng/memory/memory_manager.hpp>
 #include <eng/scene/sprite_director.hpp>
 #include <eng/scene/sprite_pass.hpp>
@@ -702,6 +703,38 @@ void test_vstart_contract() {
 	      "vstart: emit rechaza y avisa del sprite fuera del contador vertical");
 }
 
+/// Los escritores tipados empaquetan el layout que luego exige la cocina/emision.
+void test_sprite_writer_layouts() {
+	eng::u16 words4[64] {};
+	eng::graphics::HwSpriteWriter<4u> w4 {eng::Span<eng::u16> {words4, 64u}, 16u};
+	check(w4.valid(), "writer4: valido");
+	w4.set_pixel(0u, 2u, 0x0au);
+	check(words4[2] == 0u && words4[16u + 2u] == 0x8000u &&
+		      words4[32u + 2u] == 0u && words4[48u + 2u] == 0x8000u,
+	      "writer4: plano contiguo [p*h+y], color 0b1010");
+	const eng::graphics::Visual v4 = w4.visual();
+	check(v4.layout == eng::graphics::VisualLayout::PlanarContiguous &&
+		      v4.bitplanes == 4u && v4.w == 16u && v4.h == 16u &&
+		      v4.pixels.size() == 64u &&
+		      eng::graphics::visual_is_attached_pair(v4),
+	      "writer4: visual etiquetado como attached/planar");
+	w4.set_pixel(0u, 2u, 0u);
+	check(words4[2] == 0u && words4[16u + 2u] == 0u && words4[48u + 2u] == 0u,
+	      "writer4: set_pixel borra bits al sobrescribir con 0");
+
+	eng::u16 words2[32] {};
+	eng::graphics::HwSpriteWriter<2u> w2 {eng::Span<eng::u16> {words2, 32u}, 16u};
+	check(w2.valid(), "writer2: valido");
+	w2.set_pixel(1u, 3u, 3u);
+	check(words2[3u * 2u] == 0x4000u && words2[3u * 2u + 1u] == 0x4000u,
+	      "writer2: DAT/DATB intercalados por fila");
+	const eng::graphics::Visual v2 = w2.visual();
+	check(v2.layout == eng::graphics::VisualLayout::InterleavedDma &&
+		      v2.bitplanes == 2u && v2.pixels.size() == 32u &&
+		      !eng::graphics::visual_is_attached_pair(v2),
+	      "writer2: visual etiquetado como DMA simple");
+}
+
 void test_sprite_pass_forwarding() {
 	struct Host {
 		eng::scene::ActorEmitContext ctx {};
@@ -774,6 +807,7 @@ int main() {
 	test_refresh_sorts_crossing();
 	test_refresh_sorts_sweep();
 	test_vstart_contract();
+	test_sprite_writer_layouts();
 	test_sprite_pass_forwarding();
 	test_band_and_deadline_contracts();
 	if (g_fail == 0) {

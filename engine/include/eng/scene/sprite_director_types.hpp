@@ -78,6 +78,9 @@ struct SpriteDesc {
 	BackgroundPolicy background = BackgroundPolicy::ClearRect;
 	/// Layout de la hoja para el camino BOB (`Planar` o `Interleaved`). El camino sprite
 	/// siempre espera DAT/DATB intercalado por línea.
+	/// Formato de la hoja solo para el camino BOB/CPU (`Planar`/`Interleaved`); no es el
+	/// layout de los words de origen: ese vive en `Visual::layout` (`InterleavedDma` para
+	/// sprite HW simple, `PlanarContiguous` para attached/cocina). No mezclar ambos.
 	BobLayout layout = BobLayout::Planar;
 	/// Bytes por fila de la hoja BOB si no es el contrato compacto (0 = derivarlo del
 	/// ancho/planos). Para una hoja planar compacta de 16 px suele ser 2.
