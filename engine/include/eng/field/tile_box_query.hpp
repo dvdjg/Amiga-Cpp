@@ -56,4 +56,39 @@ struct TileBoxQuery {
 	}
 };
 
+/// Consulta de plataformas de un solo sentido por tiles: solo bloquea el movimiento
+/// vertical descendente cuando el borde inferior de la caja cruza el borde superior de
+/// una celda `one_way(tx, ty) == true` (nunca al subir ni al moverse en horizontal).
+/// Se combina con `TileBoxQuery` en `solid_y` de `move_kinematic_axes`:
+/// `solid_y(x,y,w,h,old_y) = solid(x,y,w,h) || one_way_query(x,y,w,h,old_y)`.
+template <class TileOneWay, eng::u16 TileW = 16u, eng::u16 TileH = 16u>
+struct OneWayTileQuery {
+	static_assert(TileW > 0u && TileH > 0u, "OneWayTileQuery: tamano de tile > 0");
+	TileOneWay one_way {};
+	eng::s32 world_w = 0;
+	eng::s32 world_h = 0;
+
+	[[nodiscard]] constexpr bool operator()(eng::s32 x, eng::s32 y, eng::u16 w, eng::u16 h,
+						eng::s16 old_y) const noexcept {
+		if (w == 0u || h == 0u || y <= static_cast<eng::s32>(old_y)) return false;
+		if (x < 0 || y < 0) return false;
+		if (world_w > 0 && x + w > world_w) return false;
+		if (world_h > 0 && y + h > world_h) return false;
+		const eng::s32 old_bottom = static_cast<eng::s32>(old_y) + h;
+		const eng::s32 new_bottom = y + h;
+		const eng::s32 tx0 = x / TileW;
+		const eng::s32 tx1 = (x + w - 1) / TileW;
+		const eng::s32 ty0 = old_bottom / TileH;
+		const eng::s32 ty1 = (new_bottom - 1) / TileH;
+		for (eng::s32 ty = ty0; ty <= ty1; ++ty) {
+			const eng::s32 top = ty * TileH;
+			if (top < old_bottom || top >= new_bottom) continue;
+			for (eng::s32 tx = tx0; tx <= tx1; ++tx) {
+				if (one_way(tx, ty)) return true;
+			}
+		}
+		return false;
+	}
+};
+
 } // namespace eng::playfield

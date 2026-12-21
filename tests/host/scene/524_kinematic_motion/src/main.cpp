@@ -185,6 +185,65 @@ void test_platform_recipe() {
 	check(wall.body.x == 48, "receta: no atraviesa pared");
 }
 
+struct FloorTiles {
+	bool operator()(eng::s32 tx, eng::s32 ty) const noexcept {
+		if (tx < 0 || tx >= 4 || ty < 0 || ty >= 5) return true;
+		return ty >= 4;
+	}
+};
+
+struct OneWayTiles {
+	bool operator()(eng::s32 tx, eng::s32 ty) const noexcept {
+		return ty == 2 && tx >= 1 && tx <= 2;
+	}
+};
+
+void test_one_way_platforms() {
+	using SolidQ = eng::playfield::TileBoxQuery<FloorTiles, 16u, 16u>;
+	using OneWayQ = eng::playfield::OneWayTileQuery<OneWayTiles, 16u, 16u>;
+	constexpr SolidQ solid {.solid_tile = FloorTiles {}, .world_w = 64, .world_h = 80};
+	constexpr OneWayQ one_way {.one_way = OneWayTiles {}, .world_w = 64, .world_h = 80};
+	const auto solid_x = [&](eng::s32 x, eng::s32 y, eng::u16 w, eng::u16 h) {
+		return solid(x, y, w, h);
+	};
+	const auto solid_y = [&](eng::s32 x, eng::s32 y, eng::u16 w, eng::u16 h, eng::s16 old_y) {
+		return solid(x, y, w, h) || one_way(x, y, w, h, old_y);
+	};
+
+	// Cae desde arriba y aterriza sobre la plataforma semisolida (top y=32), no en el suelo.
+	KinematicBody top {.x = 24, .y = 8};
+	top.vy = 16;
+	const auto landed = eng::scene::move_kinematic_axes(top, solid_x, solid_y);
+	check(top.y == 16 && landed.moved_y == 8 && top.vy == 0 &&
+		      eng::scene::has_contact(top.contacts, eng::scene::contact_down),
+	      "one-way: aterriza sobre la plataforma desde arriba");
+
+	// Saltar hacia arriba la atraviesa.
+	KinematicBody jump {.x = 24, .y = 16};
+	jump.vy = -8;
+	const auto up = eng::scene::move_kinematic_axes(jump, solid_x, solid_y);
+	check(jump.y == 8 && up.moved_y == -8 &&
+		      !eng::scene::has_contact(jump.contacts, eng::scene::contact_up),
+	      "one-way: subir la atraviesa");
+
+	// Desde abajo se sube a traves de ella y luego se cae al suelo solido (y=48, top 64).
+	KinematicBody below {.x = 24, .y = 48};
+	below.vy = -8;
+	(void)eng::scene::move_kinematic_axes(below, solid_x, solid_y);
+	check(below.y == 40, "one-way: asciende desde abajo");
+	below.vy = 12;
+	(void)eng::scene::move_kinematic_axes(below, solid_x, solid_y);
+	check(below.y == 48 && eng::scene::has_contact(below.contacts, eng::scene::contact_down),
+	      "one-way: desde abajo cae hasta el suelo solido");
+
+	// En horizontal la plataforma no bloquea: solid_x no consulta one-way.
+	KinematicBody across {.x = 0, .y = 24};
+	across.vx = 20;
+	const auto side = eng::scene::move_kinematic_axes(across, solid_x, solid_y);
+	check(across.x == 20 && side.moved_x == 20 && side.contacts == 0u,
+	      "one-way: no bloquea el movimiento horizontal");
+}
+
 } // namespace
 
 int main() {
@@ -192,6 +251,7 @@ int main() {
 	test_action_buffer_and_timer();
 	test_tile_box_query();
 	test_platform_recipe();
+	test_one_way_platforms();
 	if (g_fail == 0) {
 		std::printf("HOST-524 OK: KinematicBody, ActionBuffer, FrameTimer y receta de plataformas.\n");
 		return 0;

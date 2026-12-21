@@ -61,15 +61,16 @@ struct KinematicMoveResult {
 /// \param body estado del cuerpo; actualiza x/y y anula vx/vy al chocar.
 /// \param solid consulta de sólidos, sin ownership; debe sobrevivir a la llamada.
 /// \return desplazamiento real y contactos `Left/Right/Up/Down` del cuerpo.
-template <class Solid>
-[[nodiscard]] KinematicMoveResult move_kinematic(KinematicBody& body, const Solid& solid) noexcept {
+template <class SolidX, class SolidY>
+[[nodiscard]] KinematicMoveResult move_kinematic_axes(KinematicBody& body, const SolidX& solid_x,
+						      const SolidY& solid_y) noexcept {
 	KinematicMoveResult out {};
 	eng::u8 contacts = 0u;
 	if (body.vx > 0) {
 		eng::s16 remaining = body.vx;
 		while (remaining > 0) {
 			const eng::s16 nx = body.x + 1;
-			if (solid(nx, body.y, body.w, body.h)) {
+			if (solid_x(nx, body.y, body.w, body.h)) {
 				contacts |= contact_right;
 				body.vx = 0;
 				break;
@@ -82,7 +83,7 @@ template <class Solid>
 		eng::s16 remaining = body.vx;
 		while (remaining < 0) {
 			const eng::s16 nx = body.x - 1;
-			if (solid(nx, body.y, body.w, body.h)) {
+			if (solid_x(nx, body.y, body.w, body.h)) {
 				contacts |= contact_left;
 				body.vx = 0;
 				break;
@@ -96,7 +97,7 @@ template <class Solid>
 		eng::s16 remaining = body.vy;
 		while (remaining > 0) {
 			const eng::s16 ny = body.y + 1;
-			if (solid(body.x, ny, body.w, body.h)) {
+			if (solid_y(body.x, ny, body.w, body.h, body.y)) {
 				contacts |= contact_down;
 				body.vy = 0;
 				break;
@@ -109,7 +110,7 @@ template <class Solid>
 		eng::s16 remaining = body.vy;
 		while (remaining < 0) {
 			const eng::s16 ny = body.y - 1;
-			if (solid(body.x, ny, body.w, body.h)) {
+			if (solid_y(body.x, ny, body.w, body.h, body.y)) {
 				contacts |= contact_up;
 				body.vy = 0;
 				break;
@@ -131,6 +132,19 @@ template <class Solid>
 /// \param bit bit `contact_*` (o máscara de varios) a sondear.
 /// \param solid consulta de sólidos, sin ownership.
 /// \return `true` si al menos uno de los lados consultados toca sólido.
+/// Mueve un cuerpo cinematico por ejes usando la misma consulta solida para X e Y
+/// (atajo de `move_kinematic_axes` cuando no hay superficies semisolidas).
+template <class Solid>
+[[nodiscard]] KinematicMoveResult move_kinematic(KinematicBody& body, const Solid& solid) noexcept {
+	const auto solid_x = [&solid](eng::s32 x, eng::s32 y, eng::u16 w, eng::u16 h) {
+		return solid(x, y, w, h);
+	};
+	const auto solid_y = [&solid](eng::s32 x, eng::s32 y, eng::u16 w, eng::u16 h, eng::s16) {
+		return solid(x, y, w, h);
+	};
+	return move_kinematic_axes(body, solid_x, solid_y);
+}
+
 template <class Solid>
 [[nodiscard]] bool probe_contact(KinematicBody& body, eng::u8 bit, const Solid& solid) noexcept {
 	bool hit = false;
