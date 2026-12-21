@@ -12,6 +12,7 @@
 /// transitables. No posee el mapa ni reserva memoria: `came_from`, `g_score`, `closed`
 /// y `out_path` los aporta el llamador.
 
+#include <eng/ai/navigation/flow_field.hpp>
 #include <eng/core/types/span.hpp>
 #include <eng/core/types/types.hpp>
 #include <eng/core/util/pathfinding.hpp>
@@ -86,6 +87,31 @@ struct TileNavGrid {
 			return 0u;
 		}
 		return eng::util::reconstruct_path<W, H, Index>(came_from, start, goal, out_path);
+	}
+
+	/// Coordenadas de celda de un indice (para convertir el camino a pixeles de mundo).
+	[[nodiscard]] static constexpr eng::s32 cell_x(Index idx) noexcept {
+		return static_cast<eng::s32>(static_cast<eng::u32>(idx) & (W - 1u));
+	}
+	[[nodiscard]] static constexpr eng::s32 cell_y(Index idx) noexcept {
+		constexpr eng::u32 kLog = static_cast<eng::u32>(eng::util::detail::log2_pow2(W));
+		return static_cast<eng::s32>(static_cast<eng::u32>(idx) >> kLog);
+	}
+
+	/// Construye un campo de flujo hacia `(goal_tx,goal_ty)` reutilizando
+	/// `ai::compute_flow_field`: cada celda transitable cuesta 1 y las no transitables
+	/// quedan bloqueadas. Varios agentes pueden seguirlo con `ai::flow_next`.
+	[[nodiscard]] constexpr bool build_flow(eng::s32 goal_tx, eng::s32 goal_ty,
+						eng::Span<Cost> integration,
+						eng::Span<eng::u8> direction) const noexcept {
+		Index goal = 0;
+		if (!index_of(goal_tx, goal_ty, goal) || !walkable(goal)) return false;
+		const Index goals[1] {goal};
+		const auto terrain = [this](Index idx) {
+			return walkable(idx) ? static_cast<Cost>(1u) : static_cast<Cost>(~Cost {0});
+		};
+		return eng::ai::compute_flow_field<W, H, Index, Cost>(
+			eng::Span<const Index> {goals, 1u}, terrain, integration, direction);
 	}
 };
 

@@ -22,6 +22,7 @@
 #include <eng/level.hpp>
 #include <eng/map/shadow_layer.hpp>
 #include <eng/map/static_object_layer.hpp>
+#include <eng/map/tile_flags.hpp>
 #include <eng/scene/actor.hpp>
 #include <eng/scene/dpf_world.hpp>
 #include <eng/scene/entity_pool.hpp>
@@ -29,6 +30,7 @@
 #include <eng/scene/layer.hpp>
 #include <eng/scene/kinematic.hpp>
 #include <eng/scene/mechanisms.hpp>
+#include <eng/scene/moving_platform.hpp>
 #include <eng/scene/player_state.hpp>
 #include <eng/scene/projectile_pool.hpp>
 #include <eng/scene/shot_pattern.hpp>

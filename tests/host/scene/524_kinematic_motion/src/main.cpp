@@ -4,6 +4,7 @@
 #include <eng/core/util/frame_timer.hpp>
 #include <eng/field/tile_box_query.hpp>
 #include <eng/scene/kinematic.hpp>
+#include <eng/scene/moving_platform.hpp>
 
 #include <cstdio>
 
@@ -244,6 +245,28 @@ void test_one_way_platforms() {
 	      "one-way: no bloquea el movimiento horizontal");
 }
 
+void test_moving_platform() {
+	eng::scene::MovingPlatform p {.x = 0, .y = 48, .w = 32u, .h = 8u, .vx = 3,
+				      .min_x = -4, .max_x = 8, .min_y = 48, .max_y = 48};
+	const auto s1 = p.step();
+	check(s1.dx == 3 && p.x == 3 && p.vx == 3, "plataforma: avance libre");
+	const auto s2 = p.step();
+	check(s2.dx == 3 && p.x == 6, "plataforma: segundo avance");
+	const auto s3 = p.step();
+	check(s3.dx == 2 && p.x == 8 && p.vx == -3, "plataforma: recorta y rebota en max_x");
+	const auto s4 = p.step();
+	check(s4.dx == -3 && p.x == 5, "plataforma: vuelve hacia la izquierda");
+	check(eng::scene::platform_solid_at(p, 6, 48, 16, 16) &&
+		      !eng::scene::platform_solid_at(p, 40, 48, 16, 16),
+	      "plataforma: consulta solida AABB");
+	// Jinete: el cuerpo apoyado recibe el desplazamiento real de la plataforma.
+	KinematicBody rider {.x = 7, .y = 32};
+	check(p.overlaps(rider.x, rider.y + rider.h, rider.w, 1u),
+	      "plataforma: detecta apoyo encima");
+	rider.x = static_cast<s16>(rider.x + s4.dx);
+	check(rider.x == 4, "plataforma: arrastra al jinete con dx real");
+}
+
 } // namespace
 
 int main() {
@@ -252,6 +275,7 @@ int main() {
 	test_tile_box_query();
 	test_platform_recipe();
 	test_one_way_platforms();
+	test_moving_platform();
 	if (g_fail == 0) {
 		std::printf("HOST-524 OK: KinematicBody, ActionBuffer, FrameTimer y receta de plataformas.\n");
 		return 0;
