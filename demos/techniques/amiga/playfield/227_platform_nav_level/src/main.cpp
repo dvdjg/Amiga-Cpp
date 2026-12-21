@@ -1,0 +1,408 @@
+// Demo 227: nivel G1.1 con colision de tiles, one-way, plataforma movil y enemigo con A*.
+// Lanzar:
+//   bash ./tools/build/build-demo.sh demos/techniques/amiga/playfield/227_platform_nav_level --release && bash ./tools/run/run-demo.sh demos/techniques/amiga/playfield/227_platform_nav_level --release --keep-running
+
+#include <eng/api/api.hpp>
+#include <eng/core/util/text_line.hpp>
+#include <eng/debug/host_hud.hpp>
+#include <eng/debug/prof.hpp>
+#include <eng/debug/version.hpp>
+#include <eng/graphics/copper/scheduler.hpp>
+#include <eng/graphics/sprite_manager.hpp>
+#include <eng/graphics/sprite_writer.hpp>
+#include <eng/platform/amiga/entry.hpp>
+
+namespace {
+
+namespace scene = eng::scene;
+
+constexpr eng::u16 kBytesPerRow = 40u;
+constexpr eng::u8 kPlanes = 2u;
+constexpr eng::u16 kTile = 16u;
+constexpr eng::u8 kCols = 20u;
+constexpr eng::u8 kRows = 16u;
+constexpr eng::u16 kSpriteWords = 4096u;
+constexpr eng::u16 kCookedWords = 8192u;
+constexpr eng::u32 kReadyDetail = 0x00022700u;
+
+const char* const kPlayerRows[16] = {
+	"00000001", "00000012", "00000012", "00000123",
+	"00000123", "00001234", "00001234", "00012345",
+	"10000123", "21000123", "32100123", "43210123",
+	"43210123", "32100123", "00000123", "00000012",
+};
+const char* const kEnemyRows[16] = {
+	"00000000", "10000000", "21000000", "32100000",
+	"43200000", "54300001", "65400012", "76500123",
+	"76500234", "65400123", "54300012", "43200001",
+	"32100000", "21000000", "10000000", "00000000",
+};
+const char* const kPlatformRows[16] = {
+	"00000000", "11111111", "22222222", "23232323",
+	"22222222", "11111111", "00000000", "00000000",
+	"00000000", "00000000", "00000000", "00000000",
+	"00000000", "00000000", "00000000", "00000000",
+};
+
+struct SolidFlags {
+	const eng::map::TileFlagView* flags = nullptr;
+	bool operator()(eng::s32 tx, eng::s32 ty) const noexcept {
+		return flags != nullptr && flags->has(tx, ty, eng::map::TileFlag::Solid);
+	}
+};
+struct OneWayFlags {
+	const eng::map::TileFlagView* flags = nullptr;
+	bool operator()(eng::s32 tx, eng::s32 ty) const noexcept {
+		return flags != nullptr && flags->has(tx, ty, eng::map::TileFlag::OneWay);
+	}
+};
+eng::u8 g_cells[kCols * kRows] {};
+eng::u8 g_nav_cells[kCols * kRows] {};
+eng::s16 g_came[512] {};
+eng::u16 g_g[512] {};
+eng::u8 g_closed[512] {};
+eng::u16 g_path[128] {};
+
+struct PlatformNavDemo {
+	static constexpr eng::SineTable<64, 64> m_sin {};
+	using SolidQ = eng::playfield::TileBoxQuery<SolidFlags, 16u, 16u>;
+	using OneWayQ = eng::playfield::OneWayTileQuery<OneWayFlags, 16u, 16u>;
+
+	void init(auto& app) {
+		auto backend = app.device();
+		m_bitplane_block = backend.memory_manager().chip().template reserve<eng::PlaneTag>(
+			kBytesPerRow * 256u * kPlanes, 16u);
+		m_sprite_block = backend.memory_manager().chip().template reserve<eng::SpriteTag>(
+			static_cast<eng::u32>(kSpriteWords) * 2u, 16u);
+		m_cooked_block = backend.memory_manager().chip().template reserve<eng::SpriteTag>(
+			static_cast<eng::u32>(kCookedWords) * 2u, 16u);
+		m_copper_block = backend.memory_manager().chip().template reserve<eng::CopperTag>(8192u, 16u);
+		if (!m_bitplane_block.valid() || !m_sprite_block.valid() ||
+		    !m_cooked_block.valid() || !m_copper_block.valid()) {
+			eng::amiga::mark_failed(eng::debug::BootFail::Game);
+			return;
+		}
+		build_level();
+		build_bitmap();
+		build_art();
+		m_solid = SolidQ {.solid_tile = SolidFlags {&m_flags}, .world_w = 320, .world_h = 208};
+		m_oneway = OneWayQ {.one_way = OneWayFlags {&m_flags}, .world_w = 320, .world_h = 208};
+		if (!build_navigation()) {
+			eng::amiga::mark_failed(eng::debug::BootFail::Game);
+			return;
+		}
+		m_target = eng::graphics::make_bob_target(
+			m_bitplane_block.mem_view_chip(), kBytesPerRow, 256u, kPlanes,
+			eng::graphics::BobLayout::Planar);
+		m_dir.set_cooked_pool(m_cooked_block.mem_view_chip());
+		m_dir.set_budget(scene::SpriteBudget::from_blit_limits(m_frame_plan.blit_budget_limits()));
+		m_ctx.targets = eng::Span<const eng::graphics::BobTarget> {&m_target, 1u};
+		m_ctx.display_top = eng::copper::kPalVisibleFirstLine;
+		if (!build_entities() || !build_frame(backend)) {
+			eng::amiga::mark_failed(eng::debug::BootFail::Game);
+			return;
+		}
+		if (!backend.takeover_copper(m_copper_view)) {
+			eng::amiga::mark_failed(eng::debug::BootFail::Display);
+			return;
+		}
+		m_hud_stats << "NAV A* + ONEWAY + MPLAT";
+		eng::amiga::mark_ready(kReadyDetail);
+	}
+
+	void update(auto& app) {
+		const eng::u16 t = static_cast<eng::u16>(app.frame());
+		// Plataforma movil: rebota y arrastra al jugador si esta apoyado encima.
+		const bool riding = m_platform.y == static_cast<eng::s16>(m_body.y + m_body.h) &&
+				    m_body.x + m_body.w > m_platform.x &&
+				    m_body.x < m_platform.x + m_platform.w;
+		const auto pstep = m_platform.step();
+		if (riding) m_body.x = static_cast<eng::s16>(m_body.x + pstep.dx);
+		move_actor(m_platform_id, m_platform.x, m_platform.y);
+
+		// Jugador: receta de plataformas con colision solida, one-way y plataforma movil.
+		if (scene::has_contact(m_body.contacts, scene::contact_left) ||
+		    scene::has_contact(m_body.contacts, scene::contact_right)) {
+			m_run_dir = static_cast<eng::s8>(-m_run_dir);
+			m_body.vy = -7;
+			m_body.contacts &= static_cast<eng::u8>(~(scene::contact_left | scene::contact_right));
+		}
+		if (scene::has_contact(m_body.contacts, scene::contact_down) && (t % 56u) == 0u) {
+			m_body.vy = -7;
+		}
+		m_body.vx = static_cast<eng::s16>(m_run_dir * 2);
+		m_body.vy = static_cast<eng::s16>(m_body.vy + 1);
+		if (m_body.vy > 6) m_body.vy = 6;
+		const auto solid_x = [&](eng::s32 x, eng::s32 y, eng::u16 w, eng::u16 h) {
+			return m_solid(x, y, w, h) ||
+			       scene::platform_solid_at(m_platform, x, y, w, h);
+		};
+		const auto solid_y = [&](eng::s32 x, eng::s32 y, eng::u16 w, eng::u16 h,
+					 eng::s16 old_y) {
+			return m_solid(x, y, w, h) || m_oneway(x, y, w, h, old_y) ||
+			       scene::platform_solid_at(m_platform, x, y, w, h);
+		};
+		(void)scene::move_kinematic_axes(m_body, solid_x, solid_y);
+		const bool on_hazard = m_flags.has(static_cast<eng::s32>(m_body.x + m_body.w / 2) / 16,
+						   static_cast<eng::s32>(m_body.y + m_body.h - 1) / 16,
+						   eng::map::TileFlag::Hazard);
+		move_actor(m_player_id, static_cast<eng::s16>(m_body.x - 2), m_body.y);
+
+		// Enemigo: sigue el camino A* de TileNavGrid entre dos extremos.
+		if (m_path_len > 1u) {
+			const eng::u16 cell = g_path[m_path_idx];
+			const eng::s16 tx = static_cast<eng::s16>(eng::playfield::TileNavGrid<32u, 16u>::cell_x(cell) * kTile);
+			const eng::s16 ty = static_cast<eng::s16>(eng::playfield::TileNavGrid<32u, 16u>::cell_y(cell) * kTile);
+			if (m_enemy_x < tx) m_enemy_x = static_cast<eng::s16>(m_enemy_x + (tx - m_enemy_x > 1 ? 2 : 1));
+			else if (m_enemy_x > tx) m_enemy_x = static_cast<eng::s16>(m_enemy_x - (m_enemy_x - tx > 1 ? 2 : 1));
+			if (m_enemy_y < ty) m_enemy_y = static_cast<eng::s16>(m_enemy_y + (ty - m_enemy_y > 1 ? 2 : 1));
+			else if (m_enemy_y > ty) m_enemy_y = static_cast<eng::s16>(m_enemy_y - (m_enemy_y - ty > 1 ? 2 : 1));
+			if (m_enemy_x == tx && m_enemy_y == ty) {
+				if (m_nav_forward) {
+					if (m_path_idx + 1u < m_path_len) ++m_path_idx;
+					else { m_nav_forward = false; if (m_path_idx > 0u) --m_path_idx; }
+				} else {
+					if (m_path_idx > 0u) --m_path_idx;
+					else { m_nav_forward = true; if (m_path_len > 1u) ++m_path_idx; }
+				}
+			}
+		}
+		move_actor(m_enemy_id, m_enemy_x, m_enemy_y);
+
+		m_refreshed = m_dir.refresh_positions(m_ctx);
+		auto backend = app.device();
+		if (build_frame(backend)) {
+			backend.commit_copper(m_copper_view);
+			++m_frame_counter;
+		}
+		m_host_hud.tick(m_frame_counter, eng::debug::prof_clock());
+		if ((t & 7u) == 0u) {
+			m_hud_stats.clear();
+			m_hud_stats << "NAV A* ONEWAY MPLAT ON_HAZ=" << (on_hazard ? 1u : 0u);
+			m_host_hud.draw(app.debug(), "227 PLATFORM NAV LEVEL",
+					eng::debug::Version {1u, 0u}, m_frame_counter,
+					eng::debug::prof_clock(), m_hud_stats.c_str());
+		}
+	}
+
+	void render(auto& app) { (void)app; }
+
+private:
+	static constexpr eng::u8 hex_digit(char c) noexcept {
+		return static_cast<eng::u8>(c >= 'A' ? (c - 'A' + 10) : (c - '0'));
+	}
+
+	void set_flag(eng::u8 tx, eng::u8 ty, eng::map::TileFlag f) noexcept {
+		if (tx < kCols && ty < kRows) {
+			g_cells[ty * kCols + tx] = static_cast<eng::u8>(
+				g_cells[ty * kCols + tx] | static_cast<eng::u8>(f));
+		}
+	}
+
+	void build_level() {
+		for (eng::u16 i = 0u; i < kCols * kRows; ++i) g_cells[i] = 0u;
+		for (eng::u8 y = 12u; y < kRows; ++y) {
+			for (eng::u8 x = 0u; x < kCols; ++x) set_flag(x, y, eng::map::TileFlag::Solid);
+		}
+		for (eng::u8 y = 10u; y <= 11u; ++y) {
+			set_flag(12, y, eng::map::TileFlag::Solid);
+			set_flag(13, y, eng::map::TileFlag::Solid);
+		}
+		for (eng::u8 x = 4u; x <= 8u; ++x) set_flag(x, 10, eng::map::TileFlag::OneWay);
+		for (eng::u8 x = 10u; x <= 14u; ++x) set_flag(x, 6, eng::map::TileFlag::OneWay);
+		for (eng::u8 y = 9u; y <= 11u; ++y) set_flag(1, y, eng::map::TileFlag::Ladder);
+		for (eng::u8 y = 6u; y <= 11u; ++y) set_flag(18, y, eng::map::TileFlag::Ladder);
+		set_flag(16, 11, eng::map::TileFlag::Hazard);
+		m_flags.bind(eng::Span<const eng::u8> {g_cells, kCols * kRows}, kCols, kRows);
+	}
+
+	void build_bitmap() {
+		auto words = m_bitplane_block.view.as_words();
+		words.fill(0u);
+		constexpr eng::u16 kPlaneWords = kBytesPerRow * 256u / 2u;
+		constexpr eng::u16 kRowWords = kBytesPerRow / 2u;
+		static constexpr eng::u8 kCoins[4][2] = {{6, 8}, {9, 5}, {13, 4}, {16, 8}};
+		eng::u16* const base = words.data();
+		for (eng::u16 y = 0u; y < 256u; ++y) {
+			for (eng::u16 x = 0u; x < 320u; ++x) {
+				const eng::u8 tx = static_cast<eng::u8>(x / kTile);
+				const eng::u8 ty = static_cast<eng::u8>(y / kTile);
+				const eng::u16 lx = static_cast<eng::u16>(x & 15u);
+				const eng::u16 ly = static_cast<eng::u16>(y & 15u);
+				const eng::u8 fl = m_flags.flags_at(tx, ty);
+				const eng::u8 solid = static_cast<eng::u8>(eng::map::TileFlag::Solid);
+				eng::u8 color = 0u;
+				if ((fl & solid) != 0u) {
+					color = 1u;
+					if (ty == 0u || (m_flags.flags_at(tx, ty - 1u) & solid) == 0u) color = 2u;
+					else if ((ly & 7u) == 0u || ((x + ((y >> 3) & 1u) * 8u) & 15u) == 0u) color = 0u;
+				} else if (m_flags.has(tx, ty, eng::map::TileFlag::OneWay)) {
+					if (ly < 3u) color = 2u;
+					else if (ly < 5u && (lx & 3u) == 0u) color = 2u;
+				} else if (m_flags.has(tx, ty, eng::map::TileFlag::Ladder)) {
+					if (lx == 5u || lx == 10u || ly == 3u || ly == 10u) color = 3u;
+				} else if (m_flags.has(tx, ty, eng::map::TileFlag::Hazard)) {
+					if (ly >= 9u && ((lx + (ly - 9u) * 3u) & 3u) < 2u) color = 3u;
+				} else {
+					const eng::u16 star = static_cast<eng::u16>((x * 37u + y * 91u) & 255u);
+					if ((x & 7u) == 0u && (y & 3u) == 0u && star < 8u) color = (star & 1u) ? 1u : 2u;
+				}
+				for (eng::u8 c = 0u; c < 4u; ++c) {
+					const eng::s16 dx = static_cast<eng::s16>(x) - static_cast<eng::s16>(kCoins[c][0] * kTile + 8);
+					const eng::s16 dy = static_cast<eng::s16>(y) - static_cast<eng::s16>(kCoins[c][1] * kTile + 8);
+					const eng::s16 adx = dx < 0 ? static_cast<eng::s16>(-dx) : dx;
+					const eng::s16 ady = dy < 0 ? static_cast<eng::s16>(-dy) : dy;
+					if (adx + ady <= 4) { color = 3u; break; }
+				}
+				const eng::u16 bit = static_cast<eng::u16>(0x8000u >> (x & 15u));
+				for (eng::u8 pl = 0u; pl < kPlanes; ++pl) {
+					if ((color & static_cast<eng::u8>(1u << pl)) != 0u) {
+						base[pl * kPlaneWords + y * kRowWords + (x >> 4)] =
+							static_cast<eng::u16>(base[pl * kPlaneWords + y * kRowWords + (x >> 4)] | bit);
+					}
+				}
+			}
+		}
+	}
+
+	template <eng::u8 Planes>
+	static eng::graphics::Visual build_sprite(eng::u16* dst, const char* const* rows) {
+		eng::graphics::HwSpriteWriter<Planes> writer(
+			eng::Span<eng::u16> {dst, static_cast<eng::usize>(kTile) * Planes}, kTile);
+		for (eng::u16 y = 0u; y < kTile; ++y) {
+			for (eng::u16 x = 0u; x < kTile; ++x) {
+				const eng::u16 src = (x < 8u) ? x : static_cast<eng::u16>(15u - x);
+				writer.set_pixel(x, y, hex_digit(rows[y][src]));
+			}
+		}
+		return writer.visual();
+	}
+
+	void build_art() {
+		eng::u16* const words = m_sprite_block.view.as_words().data();
+		m_visuals[0] = build_sprite<4u>(words, kPlayerRows);
+		m_visuals[1] = build_sprite<4u>(words + 64u, kEnemyRows);
+		m_visuals[2] = build_sprite<2u>(words + 128u, kPlatformRows);
+		auto& assets = m_dir.assets();
+		for (eng::u8 v = 0u; v < 3u; ++v) m_visual_ids[v] = assets.add_visual(m_visuals[v]);
+	}
+
+	bool build_navigation() {
+		eng::playfield::TileNavGrid<32u, 16u> grid {};
+		// La mascara de navegacion son solo los tiles solidos (no one-way/ladder/hazard).
+		for (eng::u16 i = 0u; i < kCols * kRows; ++i) {
+			g_nav_cells[i] = (g_cells[i] & static_cast<eng::u8>(eng::map::TileFlag::Solid)) != 0u ? 1u : 0u;
+		}
+		m_nav_collision.bind(eng::Span<const eng::u8> {g_nav_cells, kCols * kRows}, kCols, kRows);
+		grid.tiles = m_nav_collision;
+		m_path_len = grid.find_path(2, 11, 17, 11, eng::Span<eng::s16> {g_came, 512u},
+					    eng::Span<eng::u16> {g_g, 512u},
+					    eng::Span<eng::u8> {g_closed, 512u},
+					    eng::Span<eng::u16> {g_path, 128u});
+		if (m_path_len < 2u) return false;
+		m_path_idx = 1u;
+		m_nav_forward = true;
+		m_enemy_x = static_cast<eng::s16>(grid.cell_x(g_path[0]) * kTile);
+		m_enemy_y = static_cast<eng::s16>(grid.cell_y(g_path[0]) * kTile);
+		return true;
+	}
+
+	bool build_entities() {
+		scene::SpriteDesc d {};
+		d.hint.policy = scene::SpritePolicy::Sprite;
+		d.transparency = scene::TransparencyMode::Opaque;
+		d.background = scene::BackgroundPolicy::None;
+		d.layout = eng::graphics::BobLayout::Planar;
+		d.x = static_cast<eng::s16>(m_body.x - 2); d.y = m_body.y;
+		d.hint.channel = 0u;
+		d.content = scene::SpriteVisualRef::simple(m_visual_ids[0]);
+		m_player_id = m_dir.add(d);
+		d.hint.channel = 2u;
+		d.x = m_enemy_x; d.y = m_enemy_y;
+		d.content = scene::SpriteVisualRef::simple(m_visual_ids[1]);
+		m_enemy_id = m_dir.add(d);
+		d.hint.channel = 4u;
+		d.x = m_platform.x; d.y = m_platform.y;
+		d.content = scene::SpriteVisualRef::simple(m_visual_ids[2]);
+		m_platform_id = m_dir.add(d);
+		return m_player_id.valid() && m_enemy_id.valid() && m_platform_id.valid();
+	}
+
+	void move_actor(scene::SpriteId id, eng::s16 x, eng::s16 y) {
+		if (auto a = m_dir.actor(id)) {
+			a->desc.x = static_cast<eng::s16>(x + eng::graphics::kSpriteScreenXOrigin);
+			a->desc.y = y;
+		}
+	}
+
+	bool build_frame(auto& backend) {
+		eng::copper::SchedulerT<false> sched {m_copper_block};
+		sched.emit_planes_display(eng::copper::kPalDiwStrt, eng::copper::kPalDiwStop,
+					  eng::copper::kPalDdfStrt, eng::copper::kPalDdfStop, kBytesPerRow,
+					  eng::graphics::composition::bplcon0_for(
+						  eng::graphics::composition::SceneMode::Standard, kPlanes),
+					  kPlanes, m_bitplane_block.mem_view_chip(), kBytesPerRow * 256u);
+		sched.emit_palette(m_palette.color);
+		sched.move(eng::copper::Register::DMACON,
+			   static_cast<eng::u16>(eng::copper::DmaSetClear | eng::copper::DmaMaster |
+						 eng::copper::DmaCopper | eng::copper::DmaBitplane |
+						 eng::copper::DmaSprite));
+		m_frame_plan.clear();
+		if (!m_refreshed) m_report = m_dir.emit(m_frame_plan, m_ctx);
+		m_refreshed = false;
+		m_dir.present(sched, 32u);
+		sched.end();
+		m_copper_view = sched.chip_view();
+		const bool ok = sched.ok();
+		(void)backend.execute_frame_plan(m_frame_plan);
+		return ok;
+	}
+
+	eng::Block<eng::PlaneTag> m_bitplane_block {};
+	eng::Block<eng::SpriteTag> m_sprite_block {};
+	eng::Block<eng::SpriteTag> m_cooked_block {};
+	eng::Block<eng::CopperTag> m_copper_block {};
+	eng::ChipView<eng::CopperTag> m_copper_view {};
+	eng::graphics::BobTarget m_target {};
+	eng::graphics::FramePlan m_frame_plan {};
+	eng::Palette32 m_palette {{0x012, 0x134, 0x6cf, 0xff4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+				   0, 0xfff, 0x9ff, 0x5df, 0x45b, 0x64f, 0x83f, 0xd4f,
+				   0xfb4, 0xff3, 0xaf3, 0x5f4, 0x4f8, 0xf54, 0xaaa, 0xddd}};
+	scene::SpriteDirector<4u, 4u, 2u, 2u, 16u, 4u> m_dir {};
+	eng::graphics::Visual m_visuals[3] {};
+	scene::VisualId m_visual_ids[3] {};
+	scene::SpriteId m_player_id {}, m_enemy_id {}, m_platform_id {};
+	eng::map::TileFlagView m_flags {};
+	eng::map::TileCollisionView m_nav_collision {};
+	SolidQ m_solid {};
+	OneWayQ m_oneway {};
+	eng::usize m_path_len = 0u;
+	eng::usize m_path_idx = 1u;
+	bool m_nav_forward = true;
+	scene::KinematicBody m_body {.x = 24, .y = 176, .w = 12u, .h = 16u};
+	eng::s8 m_run_dir = 1;
+	scene::MovingPlatform m_platform {.x = 120, .y = 132, .w = 16u, .h = 6u, .vx = 1,
+					  .min_x = 96, .max_x = 184, .min_y = 132, .max_y = 132};
+	eng::s16 m_enemy_x = 32;
+	eng::s16 m_enemy_y = 176;
+	scene::SpriteLoadReport m_report {};
+	scene::ActorEmitContext m_ctx {};
+	eng::debug::HostHud m_host_hud {};
+	eng::util::TextLine<64> m_hud_stats {};
+	eng::u32 m_frame_counter = 0u;
+	bool m_refreshed = false;
+};
+
+} // namespace
+
+int main() {
+	eng::GameDisplay display {};
+	display.width = 320u;
+	display.height = 256u;
+	display.color_depth = kPlanes;
+	display.buffers = 1u;
+	display.palette = eng::Palette32 {};
+	constexpr eng::MemoryConfig memory {256u * 1024u, 16u * 1024u, 8u * 1024u, 0u};
+	PlatformNavDemo game {};
+	return eng::amiga::run_demo(game, display, memory, eng::amiga::VblankWait::Active);
+}

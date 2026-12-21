@@ -98,6 +98,14 @@ struct TileNavGrid {
 		return static_cast<eng::s32>(static_cast<eng::u32>(idx) >> kLog);
 	}
 
+	/// Centro en pixeles de mundo de la celda `idx` (para seguir caminos con una caja
+	/// de agente colocada en la esquina superior izquierda de la celda).
+	static constexpr void cell_center(Index idx, eng::u16 tile_w, eng::u16 tile_h,
+					 eng::s16& out_x, eng::s16& out_y) noexcept {
+		out_x = static_cast<eng::s16>(cell_x(idx) * tile_w + tile_w / 2u);
+		out_y = static_cast<eng::s16>(cell_y(idx) * tile_h + tile_h / 2u);
+	}
+
 	/// Construye un campo de flujo hacia `(goal_tx,goal_ty)` reutilizando
 	/// `ai::compute_flow_field`: cada celda transitable cuesta 1 y las no transitables
 	/// quedan bloqueadas. Varios agentes pueden seguirlo con `ai::flow_next`.
