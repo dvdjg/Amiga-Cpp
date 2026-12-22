@@ -420,13 +420,20 @@ if (core.length >= 3) {
     if (Math.abs(median - nominal) <= Math.max(1.0, 0.05 * nominal)) { quantizedFields = n; break; }
   }
 }
+const medianFps = core.length > 0 ? core[core.length >> 1] : emuFps;
+const medianPass = medianFps >= 49.0 && stable;
 console.log('[fps] ' + DEMO + '/' + CONFIG_NAME +
   ' | emulado=' + emuFps.toFixed(2) + ' fps' +
   ' | host=' + hostFps.toFixed(2) + ' fps' +
   ' | ' + cyclesPerFrame.toFixed(0) + ' ciclos/frame (' + nominalFieldsPerFrame.toFixed(3) + ' campos/frame)' +
   ' | por ventana=' + fpsList.map((f) => f.toFixed(1)).join('/') +
+  ' | mediana=' + medianFps.toFixed(2) + ' fps (' + (medianPass ? 'PASS' : 'FAIL') + ')' +
   ' | cuantizacion=' + (quantizedFields || '?') + ' campos/frame' +
   ' | detail=0x' + (samples[samples.length - 1].detail >>> 0).toString(16));
+if (!medianPass) {
+  console.error('[fps] GATE FAIL: mediana=' + medianFps.toFixed(2) + ' fps (umbral 49.0) stable=' + stable +
+    '; no aceptar una media aislada favorable.');
+}
 if (!stable) {
   console.error('[fps] AVISO: cadencia INESTABLE (min=' + minFps.toFixed(2) + ' max=' + maxFps.toFixed(2) +
     ' fps; dispersión ' + spread.toFixed(2) + '): el frame está en el borde del campo (alterna 1 y 2 campos)' +
@@ -458,6 +465,8 @@ if (JSON_OUT) {
     detail: '0x' + (samples[samples.length - 1].detail >>> 0).toString(16),
     watchdog: watchdogStatus,
     stable,
+    medianFps: Number(medianFps.toFixed(2)),
+    medianPass,
     quantizedFields: quantizedFields || null,
     minFps: Number(minFps.toFixed(2)),
     maxFps: Number(maxFps.toFixed(2)),
