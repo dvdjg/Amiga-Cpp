@@ -65,3 +65,9 @@ Build OK; `run-demo` termina en `ok` con READY (`detail=0x22700`).
 ## Pendiente conocido
 
 Scroll horizontal, HUD de juego con `eng::hud` y SFX con presupuesto de 2 voces integrados; sin bloques power-up; el jugador automático no siempre rompe los cuatro bloques ni recoge las ocho monedas. Salida audible no verificada con captura WAV (no disponible en el harness); `VISION.md` y zoom 2x regenerados tras el HUD.
+
+
+## Rollback de HUD temporal (bisecci?n de fps)
+
+- Bisecci?n: el `main.cpp` de `2e2716f5` compilado contra el engine actual (incluyendo `SpritePatchTable` por canal ?nico y `ScrollStage`) mide **49,53 fps / 143232 ciclos/frame**. La regresi?n de 49,5?46,5 vive en el `main.cpp` con integraci?n HUD (no en el engine ni en la medida).
+- Siguiendo la regla de volver a versi?n estable si no se cierra el objetivo, 227 vuelve al `main.cpp` de `2e2716f5` (sin `HudStrip`/`ScrollStage` en el juego); `ScrollStage`, `HudStrip` y el parcheo siguen en el engine y commits. HUD de juego con `eng::hud` queda pendiente de reintegrar aislando el coste del `main`.
