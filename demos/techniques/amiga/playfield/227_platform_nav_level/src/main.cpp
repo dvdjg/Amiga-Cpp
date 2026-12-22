@@ -10,6 +10,7 @@
 #include <eng/debug/version.hpp>
 #include <eng/field/flat_playfield.hpp>
 #include <eng/field/xlimited.hpp>
+#include <eng/hud/strip.hpp>
 #include <eng/graphics/sprite_manager.hpp>
 #include <eng/graphics/sprite_writer.hpp>
 #include <eng/platform/amiga/backend.hpp>
@@ -37,9 +38,10 @@ namespace {
 namespace scene = eng::scene;
 
 constexpr eng::u16 kWorldW = 640u;
-constexpr eng::u16 kWorldH = 256u;
+constexpr eng::u16 kWorldH = 208u;
 constexpr eng::u16 kViewW = 320u;
-constexpr eng::u16 kViewH = 256u;
+constexpr eng::u16 kViewH = 208u;
+constexpr eng::u16 kHudH = 48u;
 constexpr eng::u16 kRowBytes = kWorldW / 8u;
 constexpr eng::u8 kPlanes = 2u;
 constexpr eng::u16 kTile = 16u;
@@ -121,8 +123,13 @@ struct PlatformNavDemo {
 			static_cast<eng::u32>(kCookedWords) * 2u, 16u);
 		m_coin_sound = backend.memory_manager().chip().template reserve<eng::AudioTag>(kCoinSoundLen, 4u);
 		m_break_sound = backend.memory_manager().chip().template reserve<eng::AudioTag>(kBreakSoundLen, 4u);
+		m_hud_block = backend.memory_manager().chip().template reserve<eng::PlaneTag>(
+			static_cast<eng::u32>(kRowBytes) * kHudH * kPlanes, 16u);
+		// El lienzo HUD comparte row_bytes/layout con el mundo (640 px) para que el split
+		// del compositor use el mismo BPLMOD; la ventana solo muestra los 320 px izquierdos.
 		if (!m_sprite_block.valid() || !m_cooked_block.valid() || !m_coin_sound.valid() ||
-		    !m_break_sound.valid()) {
+		    !m_break_sound.valid() || !m_hud_block.valid() ||
+		    !m_strip.bind(m_hud_block, {kWorldW, kHudH, kPlanes, 0u})) {
 			eng::debug::mark_failed(g_eng_run_status, eng::debug::BootFail::Game);
 			return;
 		}
@@ -154,8 +161,13 @@ struct PlatformNavDemo {
 		cfg.planes = kPlanes;
 		cfg.ddfstrt = 0x0030u;
 		cfg.ddfstop = 0x00d0u;
+		draw_hud();
+		eng::playfield::XlimitedDisplayComposer::OverlayZone hud {};
+		hud.view = m_strip.canvas().hardware_view();
+		hud.palette = eng::PaletteWords {m_hud_palette, 4u};
+		hud.palette_colors = 4u;
 		if (!m_comp.init(backend.memory_manager(), cfg) ||
-		    !m_comp.compose(m_pf.hardware_view())) {
+		    !m_comp.compose(m_pf.hardware_view(), &hud)) {
 			eng::debug::mark_failed(g_eng_run_status, eng::debug::BootFail::Display);
 			return;
 		}
@@ -249,7 +261,12 @@ struct PlatformNavDemo {
 		m_refreshed = m_dir.refresh_positions(m_ctx);
 		if (!m_refreshed) m_report = m_dir.emit(m_frame_plan, m_ctx);
 		m_comp.set_sprite_placements(m_dir.placements());
-		if (m_comp.compose(m_pf.hardware_view())) {
+		if (m_hud_dirty) draw_hud();
+		eng::playfield::XlimitedDisplayComposer::OverlayZone hud {};
+		hud.view = m_strip.canvas().hardware_view();
+		hud.palette = eng::PaletteWords {m_hud_palette, 4u};
+		hud.palette_colors = 4u;
+		if (m_comp.compose(m_pf.hardware_view(), &hud)) {
 			m_comp.install(backend);
 			++m_frame_counter;
 		}
@@ -307,6 +324,46 @@ private:
 			set_flag(kBreakCols[i], 10, eng::map::TileFlag::Breakable);
 		}
 		m_flags.bind(eng::Span<const eng::u8> {g_cells, kCols * kRows}, kCols, kRows);
+	}
+
+	void draw_hud() {
+		m_hud_dirty = false;
+		eng::hud::HudDrawOp ops[8] {};
+		eng::u8 n = 0u;
+		const auto add_text = [&](eng::s16 x, eng::s16 y, const char* s, eng::u8 color) {
+			eng::usize len = 0u;
+			while (s[len] != '\0' && len < eng::hud::kHudTextMax) ++len;
+			eng::hud::HudDrawOp& op = ops[n++];
+			op.kind = eng::hud::HudOpKind::Text;
+			op.color = color;
+			op.box = eng::Box {x, y, static_cast<eng::u16>(len * 8u), 8u};
+			(void)op.set_text(eng::Span<const char> {s, len});
+		};
+		const auto fmt_digits = [](char* out, eng::u8 count, eng::u16 value) {
+			for (eng::u8 i = 0u; i < count; ++i) {
+				out[count - 1u - i] = static_cast<char>('0' + value % 10u);
+				value = static_cast<eng::u16>(value / 10u);
+			}
+			out[count] = '\0';
+		};
+		eng::hud::HudDrawOp& line = ops[n++];
+		line.kind = eng::hud::HudOpKind::Fill;
+		line.color = 2u;
+		line.box = eng::Box {0, 0, kViewW, 2u};
+		char score[7] {};
+		char coins[3] {};
+		char broken[2] {};
+		fmt_digits(score, 6u, static_cast<eng::u16>(m_coins * 100u + m_broken * 50u));
+		fmt_digits(coins, 2u, m_coins);
+		fmt_digits(broken, 1u, m_broken);
+		add_text(16, 10, "SCORE", 2u);
+		add_text(16, 26, score, 3u);
+		add_text(120, 10, "COINS", 2u);
+		add_text(120, 26, coins, 3u);
+		add_text(220, 10, "BRK", 2u);
+		add_text(220, 26, broken, 3u);
+		m_strip.clear();
+		(void)m_strip.apply(eng::Span<const eng::hud::HudDrawOp> {ops, n});
 	}
 
 	static void generate_square(eng::u8* dst, eng::u32 len, eng::u32 half) {
@@ -380,6 +437,7 @@ private:
 			g_cells[idx] = static_cast<eng::u8>(g_cells[idx] & clear_mask);
 			clear_tile_bitmap(static_cast<eng::u8>(tx), static_cast<eng::u8>(row));
 			++m_broken;
+			m_hud_dirty = true;
 			trigger_sfx(true);
 		}
 	}
@@ -397,6 +455,7 @@ private:
 				m_coin_taken[c] = true;
 				clear_tile_bitmap(kCoinCells[c][0], kCoinCells[c][1]);
 				++m_coins;
+				m_hud_dirty = true;
 				trigger_sfx(false);
 			}
 		}
@@ -589,6 +648,10 @@ private:
 	eng::Block<eng::CopperTag> m_copper_block {};
 	eng::Block<eng::AudioTag> m_coin_sound {};
 	eng::Block<eng::AudioTag> m_break_sound {};
+	eng::Block<eng::PlaneTag> m_hud_block {};
+	eng::hud::HudStrip m_strip {};
+	eng::u16 m_hud_palette[4] {0x012u, 0x6cfu, 0xff4u, 0xfffu};
+	bool m_hud_dirty = true;
 	eng::audio::SfxMixer m_sfx {};
 	eng::audio::SfxChannel m_voice[2] {};
 	eng::u8 m_voice_next = 0u;

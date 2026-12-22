@@ -299,7 +299,9 @@ private:
         emit_display_header(sched, view);
         emit_scroll_pointers(sched, view);
         m_sprite_patch.reset();
-        m_patch_view = !view.split_active && !hud.valid() && m_cfg.color_zones.empty() &&
+        // La zona HUD es estatica (mismo lienzo/paleta cada frame): sus MOVEs de split
+        // quedan en ambos bloques y `patch()` solo reescribe scroll y sprites del campo.
+        m_patch_view = !view.split_active && m_cfg.color_zones.empty() &&
                        !m_placements.empty() &&
                        !(m_cfg.sprites.valid() && m_cfg.sprites->any_enabled());
         if (m_patch_view) {

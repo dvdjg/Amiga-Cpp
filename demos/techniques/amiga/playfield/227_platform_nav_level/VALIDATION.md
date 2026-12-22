@@ -43,7 +43,15 @@ Build OK; `run-demo` termina en `ok` con READY (`detail=0x22700`).
 - Cámara: sigue al jugador entre x=1 y x=320; jugador, enemigos y plataforma se convierten a pantalla restando cámara; los actores fuera de encuadre se aparcan en -32/336 (HSTART válido, fuera de visible).
 - Nivel ampliado a 40 columnas: dos bloques sólidos, cuatro rompibles, cuatro plataformas one-way, cuatro escaleras, dos pinchos y ocho monedas; navegación en dos rejillas 20×16 (`TileNavGrid<32,16>` por pantalla, campo de flujo separado) para no cargar un heap de 1024 nodos en la pila 68k.
 - `build_bitmap()` optimizado por tiles (sin bucle de 8 monedas por píxel) para que el init termine dentro del timeout de WinUAE.
-- Medida con scroll + audio + sprites HW: **49,33 fps / 143812 ciclos/frame**. Captura tardía a 9 s muestra la segunda pantalla (escaleras x21/x38, bloque x32, HUD `C2/8 B2 SFX0/2 N4 MX461`).
+- Medida con scroll + audio + sprites HW + HUD: **49,57 fps / 143096 ciclos/frame**. Captura tardía a 9 s muestra la segunda pantalla (escaleras x21/x38, bloque x32, `C2/8 B2 SFX0/2 N4 MX461`).
+
+## HUD de juego con eng::hud sobre OverlayZone
+
+- `eng::hud::HudStrip` ligado a un bloque Chip de 640×48×2 planos (mismo `row_bytes`/layout que el mundo 640×256 para compartir `BPLMOD` en el split del compositor) y compuesto como `XlimitedDisplayComposer::OverlayZone` en la franja inferior (`view_h=208` + `48` = 256 líneas).
+- Operaciones `HudDrawOp` (`Fill` de línea separadora + `Text` con Font8): `SCORE` de 6 dígitos (`coins*100 + broken*50`), `COINS` 2 dígitos y `BRK` 1 dígito; `m_strip.apply()` sólo al cambiar marcador.
+- El compositor ahora permite `patch()` con overlay HUD estático (antes forzaba emisión completa cada frame) manteniendo los MOVEs de split en ambos bloques; medición final **49,57 fps / 143096 ciclos/frame**.
+- Zoom 2x y `VISION.md` regenerados tras el HUD: etiquetas amarillas y dígitos blancos nítidos (`SCORE 000200`, `COINS 02`, `BRK 0`), sin artefactos ni recortes.
+- Captura WAV real sigue sin estar disponible en el harness; `MX` + canales devueltos sigue siendo la evidencia de mezcla.
 
 ## SFX y presupuesto de voces
 
@@ -55,4 +63,4 @@ Build OK; `run-demo` termina en `ok` con READY (`detail=0x22700`).
 
 ## Pendiente conocido
 
-Scroll horizontal y SFX integrados; HUD de juego con `eng::hud` aún no integrado (solo HUD de host); sin bloques power-up; el jugador automático no siempre rompe los cuatro bloques ni recoge las ocho monedas. SFX con presupuesto de 2 voces; salida audible no verificada con captura de audio. `VISION.md` regenerado con Ollama sobre la secuencia actual tras el port de scroll.
+Scroll horizontal, HUD de juego con `eng::hud` y SFX con presupuesto de 2 voces integrados; sin bloques power-up; el jugador automático no siempre rompe los cuatro bloques ni recoge las ocho monedas. Salida audible no verificada con captura WAV (no disponible en el harness); `VISION.md` y zoom 2x regenerados tras el HUD.

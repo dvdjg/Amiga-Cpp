@@ -2,7 +2,7 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-12-22T13:33:29.309Z
+- Fecha: 2026-12-22T13:52:01.734Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
 - Frames: frame_000.png, frame_001.png, frame_002.png, frame_003.png (4)
 - Secuencia: `out/run/227_platform_nav_level/A500_release/sequence`
@@ -17,28 +17,40 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 
 **Imagen 1:**
 
-*   **Escena general:** Un nivel de plataforma espacial con fondo negro estrellado. El jugador controla un pequeño personaje de color azul y blanco, que se encuentra en el centro de la pantalla, flotando en el aire.
+*   **Escena general:** Un nivel de plataforma espacial con fondo negro y estrellas. El jugador controla un pequeño cohete azul y blanco que se mueve hacia la derecha.
 *   **Elementos fijos:**
-    *   **Plataformas:** Hay varias plataformas horizontales de color azul claro. Una está en la parte inferior, formando el suelo. Otras están suspendidas en el aire, a diferentes alturas.
-    *   **Escaleras:** Dos estructuras de escalera amarillas están situadas a ambos lados de la pantalla, cerca del suelo.
-    *   **Bloques:** Dos bloques cuadrados amarillos con contorno azul están en el suelo, a la derecha del centro.
-    *   **Objetos en el suelo:** Un bloque de ladrillos oscuros y una sección con rayas amarillas y negras están en el suelo, a la derecha.
+    *   **Plataformas:** Hay varias plataformas azules horizontales. Una está en la parte superior, otra en el centro y una tercera en la base. La plataforma superior tiene un bloque rojo en su centro.
+    *   **Escaleras:** Dos escaleras amarillas verticales, una a la izquierda y otra a la derecha del nivel.
+    *   **Bloques:** Dos bloques amarillos cuadrados, uno a la izquierda y otro a la derecha del centro. Un bloque negro de 3x3 píxeles está en el centro, sobre la plataforma inferior.
+    *   **Objetos:** Dos estrellas amarillas brillantes flotan en el fondo.
 *   **Elementos móviles:**
-    *   **Personaje:** El personaje está en el aire, justo encima de una plataforma suspendida. Su contorno es limpio, sin halos ni artefactos. El fondo detrás de él es el cielo estrellado, sin tapar ningún área.
-*   **Información de estado en la parte superior:** La barra de texto muestra "227 PLATFORM NAV LEVEL v1.0.15444 | F05 49.2FPS | AUTO C2/B B0 SFX0/2 N2 MX00".
+    *   **Cohete:** El cohete está en el centro de la imagen, sobre la plataforma superior, y se mueve hacia la derecha.
+    *   **Enemigo:** Un enemigo de forma de "X" azul y blanco está debajo del cohete, también moviéndose hacia la derecha.
+*   **Interfaz de usuario (UI):**
+    *   **Score:** 000100
+    *   **Coins:** 01
+    *   **BRK:** 0
+*   **Información de estado en la parte superior:**
+    *   `227 PLATFORM NAV LEVEL v1.0.15455 | F05 30.2FPS | AUTO C1/B B0 SFX0/2 N1 MX98`
 
 **Imagen 2:**
 
-*   **Escena general:** La misma escena, pero con el personaje en una posición diferente.
+*   **Escena general:** La misma escena, pero con el cohete y el enemigo más a la derecha.
 *   **Cambios observables:**
-    *   **Posición del personaje:** El personaje ha avanzado hacia la derecha y está ahora más cerca de la escalera amarilla de la derecha. Su contorno sigue siendo limpio.
-    *   **Plataformas:** La plataforma suspendida que estaba en el centro de la primera imagen ha desaparecido. En su lugar, hay una plataforma más grande y más alta a la izquierda, y otra más pequeña a la derecha.
-    *   **Bloques:** Los bloques amarillos y el bloque de ladrillos en el suelo han cambiado de posición. Ahora están más a la izquierda, y el bloque de ladrillos está parcialmente cubierto por una plataforma.
-*   **Información de estado en la parte superior:** La barra de texto muestra "227 PLATFORM NAV LEVEL v1.0.15444 | F129 49.9FPS | AUTO C2/8 B0 SFX0/2 N2 MX127".
+    *   **Cohete y enemigo:** Ambos se han desplazado hacia la derecha. El cohete está ahora sobre la plataforma superior, y el enemigo está justo debajo de él.
+    *   **Plataformas:** Se ha añadido una nueva plataforma azul horizontal en el centro, a la altura de la plataforma superior. Esta plataforma tiene un bloque rojo en su centro.
+    *   **Escaleras:** Se ha añadido una nueva escalera amarilla vertical en el centro, a la altura de la nueva plataforma.
+    *   **Bloques:** Se ha añadido un nuevo bloque azul cuadrado a la izquierda del nivel, debajo de la nueva plataforma.
+*   **Interfaz de usuario (UI):**
+    *   **Score:** 000200
+    *   **Coins:** 02
+    *   **BRK:** 0
+*   **Información de estado en la parte superior:**
+    *   `227 PLATFORM NAV LEVEL v1.0.15455 | F145 39.3FPS | AUTO C2/8 B0 SFX0/2 N2 MX165`
 
-**Comparación y observaciones:**
+**Observaciones:**
 
-*   **Cambio de posición del personaje:** El personaje se ha movido de la plataforma central a la derecha, cerca de la escalera.
-*   **Cambio de entorno:** Las plataformas y los bloques en el suelo han cambiado de posición, lo que sugiere que el nivel es dinámico o que el personaje ha avanzado y desencadenado un cambio en el entorno.
-*   **Contornos y fondo:** En ambas imágenes, el contorno del personaje es limpio y no hay artefactos. El fondo detrás del personaje es el cielo estrellado, sin tapar áreas.
-*   **Elementos extraños o incoherentes:** No se observan elementos extraños, defectuosos o incoherentes. La escena es coherente y los elementos se mueven de forma lógica.
+*   **Contornos de los objetos:** Los contornos de los objetos (cohete, enemigo, plataformas, escaleras) son limpios y no presentan bandas, halos ni píxeles cortados.
+*   **Fondo:** El fondo negro con estrellas permanece igual en ambos cuadros. No hay artefactos visibles.
+*   **Elementos superpuestos:** No hay elementos superpuestos ni incompletos.
+*   **Posiciones raras:** La aparición de una nueva plataforma y escalera en la segunda imagen es inusual, pero es lo que se observa. La posición del cohete y el enemigo también cambia, lo cual es esperado en un juego de plataformas.
