@@ -8,8 +8,7 @@
 #include <eng/debug/host_hud.hpp>
 #include <eng/debug/prof.hpp>
 #include <eng/debug/version.hpp>
-#include <eng/field/flat_playfield.hpp>
-#include <eng/field/xlimited.hpp>
+#include <eng/field/scroll_stage.hpp>
 #include <eng/hud/strip.hpp>
 #include <eng/graphics/sprite_manager.hpp>
 #include <eng/graphics/sprite_writer.hpp>
@@ -111,9 +110,9 @@ struct PlatformNavDemo {
 			eng::debug::mark_failed(g_eng_run_status, eng::debug::BootFail::Game);
 			return;
 		}
-		if (!m_pf.begin(backend.memory_manager(), {.world_w = kWorldW, .world_h = kWorldH,
-							    .view_w = kViewW, .view_h = kViewH,
-							    .planes = kPlanes, .fetch_bytes = 42u})) {
+		if (!m_stage.begin(backend.memory_manager(), {.world_w = kWorldW, .world_h = kWorldH,
+								 .view_w = kViewW, .view_h = kViewH,
+								 .planes = kPlanes, .fetch_bytes = 42u})) {
 			eng::debug::mark_failed(g_eng_run_status, eng::debug::BootFail::Game);
 			return;
 		}
@@ -129,7 +128,7 @@ struct PlatformNavDemo {
 		// del compositor use el mismo BPLMOD; la ventana solo muestra los 320 px izquierdos.
 		if (!m_sprite_block.valid() || !m_cooked_block.valid() || !m_coin_sound.valid() ||
 		    !m_break_sound.valid() || !m_hud_block.valid() ||
-		    !m_strip.bind(m_hud_block, {kWorldW, kHudH, kPlanes, 0u})) {
+		    !m_stage.bind_hud(m_hud_block, {kWorldW, kHudH, kPlanes, 0u}, eng::PaletteWords {m_hud_palette, 4u})) {
 			eng::debug::mark_failed(g_eng_run_status, eng::debug::BootFail::Game);
 			return;
 		}
@@ -154,24 +153,15 @@ struct PlatformNavDemo {
 		}
 		m_frame_plan.clear();
 		m_report = m_dir.emit(m_frame_plan, m_ctx);
-		m_comp.set_sprite_placements(m_dir.placements());
-		eng::playfield::XlimitedDisplayComposer::Config cfg {};
-		cfg.palette = eng::PaletteWords {m_palette.color, 32u};
-		cfg.copper_bytes = 4096u;
-		cfg.planes = kPlanes;
-		cfg.ddfstrt = 0x0030u;
-		cfg.ddfstop = 0x00d0u;
+		m_stage.set_sprite_placements(m_dir.placements());
 		draw_hud();
-		eng::playfield::XlimitedDisplayComposer::OverlayZone hud {};
-		hud.view = m_strip.canvas().hardware_view();
-		hud.palette = eng::PaletteWords {m_hud_palette, 4u};
-		hud.palette_colors = 4u;
-		if (!m_comp.init(backend.memory_manager(), cfg) ||
-		    !m_comp.compose(m_pf.hardware_view(), &hud)) {
+		if (!m_stage.init_composer(backend.memory_manager(),
+					   eng::PaletteWords {m_palette.color, 32u}, 4096u) ||
+		    !m_stage.compose(backend)) {
 			eng::debug::mark_failed(g_eng_run_status, eng::debug::BootFail::Display);
 			return;
 		}
-		m_comp.takeover(backend);
+		m_stage.takeover(backend);
 		if (!m_sfx.init(backend.memory_manager())) {
 			eng::debug::mark_failed(g_eng_run_status, eng::debug::BootFail::Game);
 			return;
@@ -242,7 +232,7 @@ struct PlatformNavDemo {
 		eng::s16 cam = static_cast<eng::s16>(m_body.x - 140);
 		if (cam < 1) cam = 1;
 		if (cam > static_cast<eng::s16>(kWorldW - kViewW)) cam = static_cast<eng::s16>(kWorldW - kViewW);
-		m_pf.cam_x().position = cam;
+		m_stage.set_camera(cam, 0);
 		const auto to_screen = [cam](eng::s16 wx) {
 			eng::s16 x = static_cast<eng::s16>(wx - cam);
 			if (x < -32) x = -32;
@@ -260,16 +250,9 @@ struct PlatformNavDemo {
 
 		m_refreshed = m_dir.refresh_positions(m_ctx);
 		if (!m_refreshed) m_report = m_dir.emit(m_frame_plan, m_ctx);
-		m_comp.set_sprite_placements(m_dir.placements());
+		m_stage.set_sprite_placements(m_dir.placements());
 		if (m_hud_dirty) draw_hud();
-		eng::playfield::XlimitedDisplayComposer::OverlayZone hud {};
-		hud.view = m_strip.canvas().hardware_view();
-		hud.palette = eng::PaletteWords {m_hud_palette, 4u};
-		hud.palette_colors = 4u;
-		if (m_comp.compose(m_pf.hardware_view(), &hud)) {
-			m_comp.install(backend);
-			++m_frame_counter;
-		}
+		if (m_stage.compose(backend)) ++m_frame_counter;
 		m_host_hud.tick(m_frame_counter, eng::debug::prof_clock());
 		if ((t & 15u) == 0u) {
 			m_hud_stats.clear();
@@ -362,8 +345,8 @@ private:
 		add_text(120, 26, coins, 3u);
 		add_text(220, 10, "BRK", 2u);
 		add_text(220, 26, broken, 3u);
-		m_strip.clear();
-		(void)m_strip.apply(eng::Span<const eng::hud::HudDrawOp> {ops, n});
+		m_stage.hud().clear();
+		(void)m_stage.hud().apply(eng::Span<const eng::hud::HudDrawOp> {ops, n});
 	}
 
 	static void generate_square(eng::u8* dst, eng::u32 len, eng::u32 half) {
@@ -410,7 +393,7 @@ private:
 	}
 
 	void clear_tile_bitmap(eng::u8 tx, eng::u8 ty) {
-		eng::u8* const base = m_pf.bitmap().bytes().data();
+		eng::u8* const base = m_stage.field().bitmap().bytes().data();
 		constexpr eng::u16 kRowStride = kRowBytes * kPlanes;
 		for (eng::u16 y = static_cast<eng::u16>(ty * kTile);
 		     y < static_cast<eng::u16>(ty * kTile + kTile); ++y) {
@@ -492,7 +475,7 @@ private:
 	}
 
 	void build_bitmap() {
-		eng::u8* const base = m_pf.bitmap().bytes().data();
+		eng::u8* const base = m_stage.field().bitmap().bytes().data();
 		constexpr eng::u16 kRowStride = kRowBytes * kPlanes;
 		for (eng::u16 i = 0u; i < kRowStride * kWorldH; ++i) base[i] = 0u;
 		const eng::u8 solid = static_cast<eng::u8>(eng::map::TileFlag::Solid);
@@ -640,8 +623,7 @@ private:
 		}
 	}
 
-	eng::playfield::FlatScrollPlayfield m_pf {};
-	eng::playfield::XlimitedDisplayComposer m_comp {};
+	eng::playfield::ScrollStage m_stage {};
 	eng::Block<eng::PlaneTag> m_bitplane_block {};
 	eng::Block<eng::SpriteTag> m_sprite_block {};
 	eng::Block<eng::SpriteTag> m_cooked_block {};
@@ -649,7 +631,6 @@ private:
 	eng::Block<eng::AudioTag> m_coin_sound {};
 	eng::Block<eng::AudioTag> m_break_sound {};
 	eng::Block<eng::PlaneTag> m_hud_block {};
-	eng::hud::HudStrip m_strip {};
 	eng::u16 m_hud_palette[4] {0x012u, 0x6cfu, 0xff4u, 0xfffu};
 	bool m_hud_dirty = true;
 	eng::audio::SfxMixer m_sfx {};

@@ -17,6 +17,7 @@
 #include <eng/api/level_file.hpp>
 #include <eng/api/world_render.hpp>
 #include <eng/field/level_presenter.hpp>
+#include <eng/field/scroll_stage.hpp>
 #include <eng/field/tile_box_query.hpp>
 #include <eng/field/tile_nav.hpp>
 #include <eng/level.hpp>
