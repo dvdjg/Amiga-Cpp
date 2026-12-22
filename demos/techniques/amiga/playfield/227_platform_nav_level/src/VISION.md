@@ -2,7 +2,7 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-12-22T00:45:51.982Z
+- Fecha: 2026-12-22T13:33:29.309Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
 - Frames: frame_000.png, frame_001.png, frame_002.png, frame_003.png (4)
 - Secuencia: `out/run/227_platform_nav_level/A500_release/sequence`
@@ -17,38 +17,28 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 
 **Imagen 1:**
 
-*   **Escena general:** Un nivel de plataforma en un entorno espacial, con fondo negro y estrellas dispersas.
-*   **Personaje principal (nave):** Una nave espacial de color azul claro con detalles blancos y púrpuras, ubicada en el centro superior de la imagen. Está en movimiento hacia la derecha.
-*   **Elementos del nivel:**
-    *   **Plataformas:** Hay varias plataformas horizontales de color azul claro. Una está en la parte inferior, otra más arriba y a la derecha, y una tercera más arriba y a la izquierda.
-    *   **Escaleras:** Dos escaleras amarillas verticales, una a la izquierda y otra a la derecha de la imagen.
-    *   **Bloques:** Dos bloques cuadrados amarillos con un borde azul, situados en la parte inferior, a la izquierda y a la derecha de la plataforma principal.
-    *   **Bloque de pared:** Un bloque de pared de color gris oscuro, con un patrón de cuadrícula, está en el centro de la plataforma inferior.
-    *   **Elemento de peligro:** Un pequeño bloque con rayas amarillas y negras, situado en la plataforma inferior, a la derecha del bloque de pared.
-*   **Texto en la parte superior:** "227 PLATFORM NAV LEVEL v1.0.15443 | F05 49.2FPS | AUTO C2/B B0 SFX0/2 N2 MX08".
+*   **Escena general:** Un nivel de plataforma espacial con fondo negro estrellado. El jugador controla un pequeño personaje de color azul y blanco, que se encuentra en el centro de la pantalla, flotando en el aire.
+*   **Elementos fijos:**
+    *   **Plataformas:** Hay varias plataformas horizontales de color azul claro. Una está en la parte inferior, formando el suelo. Otras están suspendidas en el aire, a diferentes alturas.
+    *   **Escaleras:** Dos estructuras de escalera amarillas están situadas a ambos lados de la pantalla, cerca del suelo.
+    *   **Bloques:** Dos bloques cuadrados amarillos con contorno azul están en el suelo, a la derecha del centro.
+    *   **Objetos en el suelo:** Un bloque de ladrillos oscuros y una sección con rayas amarillas y negras están en el suelo, a la derecha.
+*   **Elementos móviles:**
+    *   **Personaje:** El personaje está en el aire, justo encima de una plataforma suspendida. Su contorno es limpio, sin halos ni artefactos. El fondo detrás de él es el cielo estrellado, sin tapar ningún área.
+*   **Información de estado en la parte superior:** La barra de texto muestra "227 PLATFORM NAV LEVEL v1.0.15444 | F05 49.2FPS | AUTO C2/B B0 SFX0/2 N2 MX00".
 
 **Imagen 2:**
 
-*   **Escena general:** La misma escena, pero con el personaje y los elementos reubicados.
-*   **Personaje principal (nave):** La nave ha avanzado hacia la derecha y ahora está posicionada sobre una escalera amarilla central, más cerca de la parte superior de la imagen.
-*   **Elementos del nivel:**
-    *   **Plataformas:** La plataforma inferior sigue en la misma posición. Las plataformas superiores han cambiado de posición: la que estaba a la izquierda ahora está más a la derecha, y la que estaba a la derecha ahora está más a la izquierda.
-    *   **Escaleras:** Las escaleras amarillas ahora están en posiciones diferentes. La escalera de la izquierda ha desplazado su posición hacia la derecha, y la escalera de la derecha ha desplazado su posición hacia la izquierda.
-    *   **Bloques:** Los bloques amarillos y el bloque de pared permanecen en la misma posición relativa a la plataforma inferior.
-    *   **Elemento de peligro:** El bloque con rayas amarillas y negras también ha cambiado de posición, ahora está más a la derecha de la plataforma inferior.
-*   **Texto en la parte superior:** "227 PLATFORM NAV LEVEL v1.0.15443 | F145 49.9FPS | AUTO C2/B B0 SFX0/2 N2 MX178".
+*   **Escena general:** La misma escena, pero con el personaje en una posición diferente.
+*   **Cambios observables:**
+    *   **Posición del personaje:** El personaje ha avanzado hacia la derecha y está ahora más cerca de la escalera amarilla de la derecha. Su contorno sigue siendo limpio.
+    *   **Plataformas:** La plataforma suspendida que estaba en el centro de la primera imagen ha desaparecido. En su lugar, hay una plataforma más grande y más alta a la izquierda, y otra más pequeña a la derecha.
+    *   **Bloques:** Los bloques amarillos y el bloque de ladrillos en el suelo han cambiado de posición. Ahora están más a la izquierda, y el bloque de ladrillos está parcialmente cubierto por una plataforma.
+*   **Información de estado en la parte superior:** La barra de texto muestra "227 PLATFORM NAV LEVEL v1.0.15444 | F129 49.9FPS | AUTO C2/8 B0 SFX0/2 N2 MX127".
 
-**Cambios entre imágenes:**
+**Comparación y observaciones:**
 
-*   **Posición del personaje:** La nave se ha movido hacia la derecha y ahora está sobre una escalera.
-*   **Posición de las plataformas:** Las plataformas superiores han cambiado de posición, creando un nuevo patrón de obstáculos.
-*   **Posición de las escaleras:** Las escaleras amarillas han cambiado de posición, desplazándose hacia el centro.
-*   **Posición del bloque de peligro:** El bloque con rayas amarillas y negras ha cambiado de posición.
-*   **Texto en la parte superior:** El valor de "F" ha cambiado de "F05" a "F145", y el valor de "MX" ha cambiado de "MX08" a "MX178", lo que indica que el juego ha avanzado en el tiempo.
-
-**Observaciones:**
-
-*   **Contorno de los objetos:** Los contornos de los objetos son limpios y no presentan bandas, halos ni píxeles cortados.
-*   **Fondo:** El fondo se mantiene uniforme y no hay artefactos visibles.
-*   **Elementos superpuestos:** No hay elementos superpuestos.
-*   **Posiciones raras:** Las posiciones de los elementos cambian de forma coherente con el movimiento del personaje, lo que sugiere que es un nivel de juego en curso.
+*   **Cambio de posición del personaje:** El personaje se ha movido de la plataforma central a la derecha, cerca de la escalera.
+*   **Cambio de entorno:** Las plataformas y los bloques en el suelo han cambiado de posición, lo que sugiere que el nivel es dinámico o que el personaje ha avanzado y desencadenado un cambio en el entorno.
+*   **Contornos y fondo:** En ambas imágenes, el contorno del personaje es limpio y no hay artefactos. El fondo detrás del personaje es el cielo estrellado, sin tapar áreas.
+*   **Elementos extraños o incoherentes:** No se observan elementos extraños, defectuosos o incoherentes. La escena es coherente y los elementos se mueven de forma lógica.

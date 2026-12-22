@@ -27,7 +27,7 @@ Build OK; `run-demo` termina en `ok` con READY (`detail=0x22700`).
 
 ## Revisión visual
 
-- Captura y secuencia de 4 frames: cielo estrellado, suelo/bloque sólido, dos one-way cian, escaleras, pinchos, monedas, dos bloques rompibles amarillos, barra móvil y dos enemigos visibles; jugador sobre el nivel y HUD `227 PLATFORM NAV LEVEL V1.0.xxxx | F... fps | COINS x/4 BRK y FLOW 2E HAZ=...`.
+- Captura y secuencia de 4 frames (tras scroll y aparcado en -32/336): zoom 2x limpio, sin fragmento de sprite en los bordes; `VISION.md` regenerado con VLM sobre la secuencia actual. HUD de host `AUTO/MAN Cx/8 By SFX a/2 Nn MXc`.
 - Captura tardía a 7 s confirma progreso (`BRK 1`, enemigos desplazados hacia la meta, jugador saltando).
 - `vision-final` (Ollama) revisa la secuencia de 4 frames; se revisa además zoom 2x.
 
