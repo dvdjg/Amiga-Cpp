@@ -233,8 +233,8 @@ struct PlatformNavDemo {
 		m_pf.cam_x().position = cam;
 		const auto to_screen = [cam](eng::s16 wx) {
 			eng::s16 x = static_cast<eng::s16>(wx - cam);
-			if (x < -20) x = -20;
-			if (x > 324) x = 324;
+			if (x < -32) x = -32;
+			if (x > 336) x = 336;
 			return x;
 		};
 		move_actor(m_platform_id, to_screen(m_platform.x), m_platform.y);

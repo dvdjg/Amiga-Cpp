@@ -40,7 +40,7 @@ Build OK; `run-demo` termina en `ok` con READY (`detail=0x22700`).
 ## Scroll horizontal (FlatScrollPlayfield + XlimitedDisplayComposer)
 
 - Fondo migrado de bitmap propio 320×208 a `FlatScrollPlayfield` con mundo **640×256**, 2 planos **interleaved** (`fetch_bytes=42`, DDF `$30/$d0`) y `XlimitedDisplayComposer`; los sprites HW se publican con `set_sprite_placements()` y se instalan con `patch/compose + install` (doble buffer Copper del compositor).
-- Cámara: sigue al jugador entre x=1 y x=320; jugador, enemigos y plataforma se convierten a pantalla restando cámara; los actores fuera de encuadre se aparcan en -20/324 (HSTART válido, fuera de visible).
+- Cámara: sigue al jugador entre x=1 y x=320; jugador, enemigos y plataforma se convierten a pantalla restando cámara; los actores fuera de encuadre se aparcan en -32/336 (HSTART válido, fuera de visible).
 - Nivel ampliado a 40 columnas: dos bloques sólidos, cuatro rompibles, cuatro plataformas one-way, cuatro escaleras, dos pinchos y ocho monedas; navegación en dos rejillas 20×16 (`TileNavGrid<32,16>` por pantalla, campo de flujo separado) para no cargar un heap de 1024 nodos en la pila 68k.
 - `build_bitmap()` optimizado por tiles (sin bucle de 8 monedas por píxel) para que el init termine dentro del timeout de WinUAE.
 - Medida con scroll + audio + sprites HW: **49,33 fps / 143812 ciclos/frame**. Captura tardía a 9 s muestra la segunda pantalla (escaleras x21/x38, bloque x32, HUD `C2/8 B2 SFX0/2 N4 MX461`).
