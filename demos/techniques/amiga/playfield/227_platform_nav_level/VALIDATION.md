@@ -37,6 +37,14 @@ Build OK; `run-demo` termina en `ok` con READY (`detail=0x22700`).
 - Política automática: salto -10 con gravedad 1, cadencia 28 frames apoyado y al chocar. Captura a 7 s: `AUTO COINS 2/4 BRK 0`; captura a 12 s: `COINS 2/4`; el jugador automático no garantiza romper ambos bloques ni recoger las 4 monedas (con joystick sí es controlable).
 - Medida tras control: **49,38 fps / 143660 ciclos/frame**.
 
+## Scroll horizontal (FlatScrollPlayfield + XlimitedDisplayComposer)
+
+- Fondo migrado de bitmap propio 320×208 a `FlatScrollPlayfield` con mundo **640×256**, 2 planos **interleaved** (`fetch_bytes=42`, DDF `$30/$d0`) y `XlimitedDisplayComposer`; los sprites HW se publican con `set_sprite_placements()` y se instalan con `patch/compose + install` (doble buffer Copper del compositor).
+- Cámara: sigue al jugador entre x=1 y x=320; jugador, enemigos y plataforma se convierten a pantalla restando cámara; los actores fuera de encuadre se aparcan en -20/324 (HSTART válido, fuera de visible).
+- Nivel ampliado a 40 columnas: dos bloques sólidos, cuatro rompibles, cuatro plataformas one-way, cuatro escaleras, dos pinchos y ocho monedas; navegación en dos rejillas 20×16 (`TileNavGrid<32,16>` por pantalla, campo de flujo separado) para no cargar un heap de 1024 nodos en la pila 68k.
+- `build_bitmap()` optimizado por tiles (sin bucle de 8 monedas por píxel) para que el init termine dentro del timeout de WinUAE.
+- Medida con scroll + audio + sprites HW: **49,33 fps / 143812 ciclos/frame**. Captura tardía a 9 s muestra la segunda pantalla (escaleras x21/x38, bloque x32, HUD `C2/8 B2 SFX0/2 N4 MX461`).
+
 ## SFX y presupuesto de voces
 
 - `SfxMixer::init()` tras `takeover_copper`; muestras cuadradas en Chip (256 B moneda, 512 B rotura); `set_master_volume(48)`.
@@ -47,4 +55,4 @@ Build OK; `run-demo` termina en `ok` con READY (`detail=0x22700`).
 
 ## Pendiente conocido
 
-Nivel fijo sin scroll; HUD de juego con `eng::hud` aún no integrado (solo HUD de host); sin bloques power-up; el jugador automático no siempre rompe ambos bloques ni recoge todas las monedas. SFX integrado con presupuesto de 2 voces; salida audible no verificada aquí. Ollama/VLM no respondió en esta pasada (timeout); `VISION.md` es de una pasada anterior.
+Scroll horizontal y SFX integrados; HUD de juego con `eng::hud` aún no integrado (solo HUD de host); sin bloques power-up; el jugador automático no siempre rompe los cuatro bloques ni recoge las ocho monedas. SFX con presupuesto de 2 voces; salida audible no verificada con captura de audio. `VISION.md` regenerado con Ollama sobre la secuencia actual tras el port de scroll.

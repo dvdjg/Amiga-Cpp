@@ -1,6 +1,6 @@
 ## Qué hace
 
-Demo 227: nivel de plataformas 320x208 para A500/OCS con colisión por tiles, plataformas de un solo sentido, plataforma móvil, escaleras y pinchos como flags semánticos, bloques rompibles al golpear desde abajo, monedas recogibles y dos enemigos que siguen un campo de flujo compartido hacia la misma meta. El jugador es un `KinematicBody` con gravedad y salto automáticos que usa `move_kinematic_axes` con consultas separadas por eje.
+Demo 227: nivel de plataformas de **640×256 con scroll horizontal** (ventana 320×256) para A500/OCS, con colisión por tiles, plataformas de un solo sentido, plataforma móvil, escaleras y pinchos como flags semánticos, bloques rompibles al golpear desde abajo, monedas recogibles y dos enemigos que siguen campos de flujo por pantalla. El jugador es un `KinematicBody` con gravedad y salto automáticos que usa `move_kinematic_axes` con consultas separadas por eje.
 
 ## Qué pretende demostrar
 

@@ -26,12 +26,13 @@ node tools/debug/measure-fps.mjs 227_platform_nav_level A500_release --json
 - Colisión: `move_kinematic_axes` con `solid_x` (sólidos + plataforma) y `solid_y` (sólidos + `OneWayTileQuery` + plataforma); `MovingPlatform::step()` devuelve `dx/dy` y arrastra al jugador apoyado.
 - Interacción: bloques `Breakable` golpeados desde abajo se eliminan de flags, colisión y bitmap; monedas recogibles limpian su celda y suman marcador.
 - Navegación: campo de flujo compartido con `TileNavGrid::build_flow`; cada enemigo usa `index_at_pixel` + `flow_target` + `ai::flow_next`.
+- Scroll: `FlatScrollPlayfield` con mundo **640×256**, 2 planos **interleaved** y `XlimitedDisplayComposer` (`map_flat_scroll` + `set_sprite_placements` + `patch/install`); la cámara sigue al jugador entre x=1 y x=320 sin blits por frame.
 - Render: `SpriteDirector` + `refresh_positions` + `HwSpriteWriter<4>`/`<2>`, HUD `HostHud` con tick cada frame y dibujo cada 16.
 
 ## Rendimiento medido
 
 ```text
-227_platform_nav_level/A500_release | emulado=49.13 fps | host=49.07 fps | 144389 ciclos/frame (1.018 campos/frame)
+227_platform_nav_level/A500_release | emulado=49.33 fps | host=49.26 fps | 143812 ciclos/frame (1.014 campos/frame)
 ```
 
 Ver `VALIDATION.md` y `src/VISION.md`.
