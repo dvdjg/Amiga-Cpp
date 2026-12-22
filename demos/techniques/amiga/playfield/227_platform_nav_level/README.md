@@ -32,7 +32,7 @@ node tools/debug/measure-fps.mjs 227_platform_nav_level A500_release --json
 ## Rendimiento medido
 
 ```text
-227_platform_nav_level/A500_release | emulado=49.57 fps | host=49.54 fps | 143096 ciclos/frame (1.009 campos/frame)
+227_platform_nav_level/A500_release | emulado=46.51 fps | host=46.48 fps | 152516 ciclos/frame (1.075 campos/frame) | con HUD overlay; sin HUD 49,2 fps
 ```
 
 Ver `VALIDATION.md` y `src/VISION.md`.

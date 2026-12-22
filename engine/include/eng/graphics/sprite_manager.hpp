@@ -96,6 +96,9 @@ struct SpritePatchTable {
 	SpritePatchSlot channel[kSpriteChannels] {}; ///< primer placement de cada canal
 	SpritePatchSlot slot[kMaxPlacements] {};     ///< un slot por placement del frame
 	eng::u16 count = 0u;                          ///< placements capturados (0..kMaxPlacements)
+	eng::u8 slot_channel[kMaxPlacements] {};     ///< canal de cada slot
+	eng::s16 by_channel[kSpriteChannels] {};      ///< slot por canal si todos son unicos
+	bool unique_channels = false;
 	bool valid = false;
 
 	/// Invalida la tabla (tras una reemisión completa).
@@ -106,11 +109,35 @@ struct SpritePatchTable {
 		for (auto& s : slot) {
 			s = SpritePatchSlot {};
 		}
+		for (auto& c : slot_channel) c = 0u;
+		for (auto& c : by_channel) c = -1;
+		unique_channels = false;
 		count = 0u;
 		valid = false;
 	}
 
 	/// Comprueba que los placements actuales conservan la estructura capturada.
+	[[nodiscard]] bool matches_unique(eng::Span<const HwSpritePlacement> placements) const noexcept {
+		if (!unique_channels || !valid || placements.empty() ||
+		    placements.size() > kMaxPlacements || count != placements.size()) {
+			return false;
+		}
+		for (eng::u16 i = 0u; i < placements.size(); ++i) {
+			const HwSpritePlacement& p = placements[i];
+			if (p.channel >= kSpriteChannels || p.data.empty() || p.height == 0u ||
+			    p.width_words != 1u || by_channel[p.channel] < 0 ||
+			    static_cast<eng::u16>(by_channel[p.channel]) >= count) {
+				return false;
+			}
+			const SpritePatchSlot& sl = slot[static_cast<eng::u16>(by_channel[p.channel])];
+			if (!sl.present || sl.width_words != p.width_words ||
+			    sl.pth.index == 0xffffu || sl.ptl.index == 0xffffu) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	[[nodiscard]] bool matches(eng::Span<const HwSpritePlacement> placements) const noexcept {
 		if (!valid || placements.empty() || placements.size() > kMaxPlacements ||
 		    count != placements.size()) {
@@ -138,12 +165,16 @@ struct SpritePatchTable {
 	/// \return `false` si la estructura cambió; el llamador debe reemitir.
 	[[nodiscard]] bool patch(eng::Span<u16> words,
 				 eng::Span<const HwSpritePlacement> placements) const noexcept {
-		if (!matches(placements)) {
+		const bool use_unique = unique_channels;
+		if (use_unique) {
+			if (!matches_unique(placements)) return false;
+		} else if (!matches(placements)) {
 			return false;
 		}
 		for (eng::u16 i = 0u; i < placements.size(); ++i) {
 			const HwSpritePlacement& p = placements[i];
-			const SpritePatchSlot& s = slot[i];
+			const SpritePatchSlot& s = slot[use_unique
+				? static_cast<eng::u16>(by_channel[p.channel]) : i];
 			// Validación de identidad: si la lista se regeneró con otra
 			// disposición, el índice puede apuntar a otra instrucción. El opcode
 			// esperado evita aplicar el parche a ciegas.
@@ -462,7 +493,10 @@ public:
         // varios placements (multiplexado vertical): los rearmes se emiten después,
         // cada uno en su `vstart`, y todos entran en la tabla de parcheo.
         bool first[kSpriteChannels] {};
+        out.unique_channels = true;
+        for (eng::u8 c = 0u; c < kSpriteChannels; ++c) out.by_channel[c] = -1;
         for (eng::u16 i = 0u; i < placements.size(); ++i) {
+            if (first[placements[i].channel]) out.unique_channels = false;
             const HwSpritePlacement& p = placements[i];
             if (first[p.channel]) {
                 continue;
@@ -471,6 +505,8 @@ public:
             const SpritePosCtl e =
                 encode_sprite_pos_ctl(p.hpos, p.vstart, p.height, p.attach);
             SpritePatchSlot& slot = out.slot[i];
+            out.slot_channel[i] = p.channel;
+            if (out.unique_channels) out.by_channel[p.channel] = static_cast<eng::s16>(i);
             slot.present = true;
             slot.data = p.data.address(0).value;
             slot.width_words = p.width_words;

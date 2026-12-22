@@ -66,6 +66,8 @@ public:
 	[[nodiscard]] const FlatScrollPlayfield& field() const noexcept { return m_field; }
 	[[nodiscard]] eng::hud::HudStrip& hud() noexcept { return m_strip; }
 	[[nodiscard]] bool hud_bound() const noexcept { return m_has_hud; }
+	[[nodiscard]] eng::u32 debug_patch_hits() const noexcept { return m_comp.debug_patch_hits(); }
+	[[nodiscard]] eng::u32 debug_full_emits() const noexcept { return m_comp.debug_full_emits(); }
 
 	void set_camera(eng::s32 x, eng::s32 y = 0) noexcept {
 		m_field.cam_x().position = x;
