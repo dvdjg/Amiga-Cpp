@@ -75,5 +75,5 @@ Scroll horizontal, HUD de juego con `eng::hud` y SFX con presupuesto de 2 voces 
 
 ## Aislamiento final del coste HUD
 
-- `main` e4baa148 con overlay desactivado (`compose(view)` sin HUD) sigue en 46,66 fps; sin ninguna llamada a `draw_hud()` vuelve a **49,57 fps**. Con `draw_hud()` s?lo cada 16 frames tambi?n baja a 46,61: el coste no es el overlay del compositor ni el binding, est? ligado a la ruta de dibujo/llamada de `HudStrip` en el `main` (posible c?digo/registro/alineaci?n o estado dirty).
+- `main` e4baa148 con overlay desactivado (`compose(view)` sin HUD) sigue en 46,66 fps; sin ninguna llamada a `draw_hud()` vuelve a **49,57 fps**. Con `draw_hud()` solo cada 16 frames también baja a 46,61: el coste no es el overlay del compositor ni el binding, está ligado a la ruta de dibujo/llamada de `HudStrip` en el `main` (posible código/registro/alineación o estado dirty).
 - Se revierte de nuevo la demo al `main` estable 2e2716f5: **49,47 fps / 143382 ciclos/frame**; HUD de juego pendiente de resolver esa ruta.
