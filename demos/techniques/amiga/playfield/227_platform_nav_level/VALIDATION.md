@@ -71,3 +71,9 @@ Scroll horizontal, HUD de juego con `eng::hud` y SFX con presupuesto de 2 voces 
 
 - Bisecci?n: el `main.cpp` de `2e2716f5` compilado contra el engine actual (incluyendo `SpritePatchTable` por canal ?nico y `ScrollStage`) mide **49,53 fps / 143232 ciclos/frame**. La regresi?n de 49,5?46,5 vive en el `main.cpp` con integraci?n HUD (no en el engine ni en la medida).
 - Siguiendo la regla de volver a versi?n estable si no se cierra el objetivo, 227 vuelve al `main.cpp` de `2e2716f5` (sin `HudStrip`/`ScrollStage` en el juego); `ScrollStage`, `HudStrip` y el parcheo siguen en el engine y commits. HUD de juego con `eng::hud` queda pendiente de reintegrar aislando el coste del `main`.
+
+
+## Aislamiento final del coste HUD
+
+- `main` e4baa148 con overlay desactivado (`compose(view)` sin HUD) sigue en 46,66 fps; sin ninguna llamada a `draw_hud()` vuelve a **49,57 fps**. Con `draw_hud()` s?lo cada 16 frames tambi?n baja a 46,61: el coste no es el overlay del compositor ni el binding, est? ligado a la ruta de dibujo/llamada de `HudStrip` en el `main` (posible c?digo/registro/alineaci?n o estado dirty).
+- Se revierte de nuevo la demo al `main` estable 2e2716f5: **49,47 fps / 143382 ciclos/frame**; HUD de juego pendiente de resolver esa ruta.
