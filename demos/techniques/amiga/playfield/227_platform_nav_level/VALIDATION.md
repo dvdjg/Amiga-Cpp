@@ -77,3 +77,5 @@ Scroll horizontal, HUD de juego con `eng::hud` y SFX con presupuesto de 2 voces 
 
 - `main` e4baa148 con overlay desactivado (`compose(view)` sin HUD) sigue en 46,66 fps; sin ninguna llamada a `draw_hud()` vuelve a **49,57 fps**. Con `draw_hud()` solo cada 16 frames también baja a 46,61: el coste no es el overlay del compositor ni el binding, está ligado a la ruta de dibujo/llamada de `HudStrip` en el `main` (posible código/registro/alineación o estado dirty).
 - Se revierte de nuevo la demo al `main` estable 2e2716f5: **49,47 fps / 143382 ciclos/frame**; HUD de juego pendiente de resolver esa ruta.
+
+- Aislamiento adicional: en e4baa148 sin overlay ni draw_hud 49,57 fps; con draw_hud solo al cambiar contadores o movido a render() sigue 46,6 fps. El coste aparece al ejecutar draw_hud una vez (la escritura del HUD en Chip/cambio de estado dispara el coste), no por llamadas repetidas. Pendiente perfilar `HudStrip::apply`/`clear` (posible CPU alto o interferencia con el compositor) y bajar el HUD a operaciones/delta.
