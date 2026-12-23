@@ -3,9 +3,10 @@
 //   & 'C:\Program Files\Git\bin\bash.exe' ./tools/run/run-demo.sh games/500_caverna --config A500_release
 
 // 500 Caverna: primer consumidor jugable de la fachada de juego. El juego declara un
-// `scene::DpfWorld` (BG con scroll + capa FG + actores) y lo registra/arranca con
-// `world.begin(app, plan)`; el `App` conduce la capa y la pasada de sprites por frame.
-// La lógica no ve `XlimitedScene`, `FramePlan`, planos, Copper ni el backend.
+// `eng::TilemapWorld` (planner §7: elige `Dpf`/`Single` y cámara desde el `ScenePlan`; BG con
+// scroll + capa FG + actores) y lo registra/arranca con `world.begin(app, plan)`; el `App`
+// conduce la capa y la pasada de sprites por frame. La lógica no ve `XlimitedScene`,
+// `DpfWorld`, `FramePlan`, planos, Copper ni el backend.
 //
 // El arte es procedural y vive en `caverna_art.cpp`: este fichero solo contiene la
 // lógica de juego (entrada, física, cámara, actores y HUD), que es lo que un lector
@@ -123,7 +124,7 @@ struct CavernaGame {
 	static constexpr eng::u8 kVisualCount = static_cast<eng::u8>(kSpriteCount + 1u);
 	static constexpr eng::u16 kSpriteBytes = 64u;
 	// Fachada de juego: capa BG con scroll + capa FG + actores, todo conducido por el App.
-	using World = eng::scene::DpfWorld<eng::amiga::AmigaBackend, MapView, kScroll,
+	using World = eng::TilemapWorld<eng::amiga::AmigaBackend, MapView, kScroll,
 					  static_cast<eng::u16>(kActorCount + kMaxBullets + kMaxSparks),
 					  static_cast<eng::u16>(kVisualCount), 1u, 1u, 40u, 4u>;
 	World m_world {};
@@ -644,6 +645,20 @@ struct CavernaGame {
 	/// contra el tilemap antes de mover la cámara y refrescar los sprites.
 	void update(auto& app) {
 		if (!ready) return;
+#if defined(CAVERNA_CIA_PROBE)
+		// Sonda CIA-B: inicio del trabajo de este frame (`update`+`render`), excluyendo la
+		// espera al VBlank. Medida en ticks E (709 kHz PAL, ~1,4 µs) con `eng::os::ticks_now()`.
+		{
+			const eng::u32 now = eng::os::ticks_now();
+			if (app.frame() >= kCiaProbeSkipFrames && m_cia_have_prev) {
+				m_cia_period_sum += now - m_cia_prev_start;
+				++m_cia_period_n;
+			}
+			m_cia_prev_start = now;
+			m_cia_have_prev = true;
+			m_cia_frame_start = now;
+		}
+#endif
 #if defined(CAVERNA_ANIMATION_GATE)
 		// Gate de arte: la escena y los actores quedan quietos; solo avanza el
 		// actor que usa `graphics::Animation`, para que el diff de frames mida
@@ -756,6 +771,9 @@ struct CavernaGame {
 		}
 		// La capa de sprites (conducida por el `App`) compone/refresca después de este
 		// update y antes del scroll; el juego no publica placements ni copperlist.
+#if defined(CAVERNA_CIA_PROBE)
+		m_cia_update_ticks = eng::os::ticks_now() - m_cia_frame_start;
+#endif
 	}
 
 	/// El `App` materializa el mundo y conduce el motor; el juego solo publica telemetría.
@@ -764,13 +782,25 @@ struct CavernaGame {
 	/// frame) mantiene la ventana de fps. Con audio de juego activo, redibujar cada 8
 	/// frames perdía ~15 k ciclos/frame (DT-052); el presupuesto se muestrea cada 8.
 	void render(auto& app) {
+#if defined(CAVERNA_CIA_PROBE)
+		m_cia_render_start = eng::os::ticks_now();
+#endif
 #if !defined(CAVERNA_ANIMATION_GATE)
 		const bool sample_budget = (app.frame() & kBudgetSampleMask) == 0u;
 		if (sample_budget) budget_tight = !app.frame_budget().within_budget();
 		m_host_hud.tick(app.frame(), eng::debug::prof_clock());
 		if (sample_budget && (app.frame() & (kHudDrawFrames - 1u)) == 0u) {
-			const auto budget = app.frame_budget();
+#if defined(CAVERNA_CIA_PROBE)
+			const eng::u32 cia_hud_t0 = eng::os::ticks_now();
+#endif
 			eng::util::TextLine<128> stats;
+#if defined(CAVERNA_CIA_PROBE)
+			// Ticks CIA-B: periodo entre updates, trabajo por frame (update+render) y bloque HUD.
+			stats << "CP" << (m_cia_period_n != 0u ? m_cia_period_sum / m_cia_period_n : 0u)
+			      << " CW" << (m_cia_work_n != 0u ? m_cia_work_sum / m_cia_work_n : 0u)
+			      << "/" << m_cia_work_max << " HH" << m_cia_hud_max;
+#else
+			const auto budget = app.frame_budget();
 			stats << "J" << budget.blit.jobs << "/" << budget.blit.words
 			      << " H" << m_hits << " R" << m_respawns << " U" << m_reuses
 			      << " HW" << budget.sprites.hw << " BOB" << budget.sprites.bob
@@ -778,13 +808,44 @@ struct CavernaGame {
 			      << " A" << budget.audio_voices << "/" << budget.audio_channels
 			      << " B" << eng::util::scaled(budget.bus.remaining_pct10, 1u) << "%";
 			if (budget_tight) stats << " !";
+#endif
 			m_host_hud.draw(app.debug(), "CAVERNA DEMO 500", eng::debug::Version {1u, 0u},
 					app.frame(), eng::debug::prof_clock(), stats.c_str());
+#if defined(CAVERNA_CIA_PROBE)
+			const eng::u32 cia_hud_dt = eng::os::ticks_now() - cia_hud_t0;
+			if (cia_hud_dt > m_cia_hud_max) m_cia_hud_max = cia_hud_dt;
+#endif
+		}
+#endif
+#if defined(CAVERNA_CIA_PROBE)
+		// Trabajo del frame = update (medido antes del wait) + render (este tramo), sin la
+		// espera al VBlank intermedia (`update -> wait_vblank -> render`).
+		if (app.frame() >= kCiaProbeSkipFrames) {
+			const eng::u32 work_ticks =
+				m_cia_update_ticks + (eng::os::ticks_now() - m_cia_render_start);
+			m_cia_work_sum += work_ticks;
+			++m_cia_work_n;
+			if (work_ticks > m_cia_work_max) m_cia_work_max = work_ticks;
 		}
 #endif
 	}
 
 	eng::debug::HostHud m_host_hud {};
+#if defined(CAVERNA_CIA_PROBE)
+	/// Ticks E de CIA-B al empezar el `update` del frame (sonda `CAVERNA_CIA_PROBE`).
+	eng::u32 m_cia_frame_start = 0u;
+	eng::u32 m_cia_update_ticks = 0u;
+	eng::u32 m_cia_render_start = 0u;
+	eng::u32 m_cia_work_sum = 0u;
+	eng::u32 m_cia_work_max = 0u;
+	eng::u32 m_cia_work_n = 0u;
+	eng::u32 m_cia_hud_max = 0u;
+	eng::u32 m_cia_prev_start = 0u;
+	eng::u32 m_cia_period_sum = 0u;
+	eng::u32 m_cia_period_n = 0u;
+	bool m_cia_have_prev = false;
+	static constexpr eng::u32 kCiaProbeSkipFrames = 200u;
+#endif
 };
 
 /// Instancia única del juego en BSS: escena, director y buffers son grandes; en la pila de
