@@ -80,6 +80,12 @@ Scroll horizontal, HUD de juego con `eng::hud` y SFX con presupuesto de 2 voces 
 
 - Aislamiento adicional: en e4baa148 sin overlay ni draw_hud 49,57 fps; con draw_hud solo al cambiar contadores o movido a render() sigue 46,6 fps. El coste aparece al ejecutar draw_hud una vez (la escritura del HUD en Chip/cambio de estado dispara el coste), no por llamadas repetidas. Pendiente perfilar `HudStrip::apply`/`clear` (posible CPU alto o interferencia con el compositor) y bajar el HUD a operaciones/delta.
 
+## Animación multipose de actores (2026-12-23)
+
+- **Arte**: cada actor (jugador, dos enemigos y plataforma) tiene dos frames en su hoja Chip; el segundo desplaza una columna las filas inferiores (piernas, tentáculos y propulsores) para dar ciclo de marcha/aleteo. La hoja 4-planos ocupa 64 words/frame (`frame_stride=128 B`) y la de 2 planos 32 words/frame (`frame_stride=64 B`).
+- **Motor**: el `SpriteDirector` avanza `Animation` cada 8 frames (`m_dir.tick(1u)`) y `SpriteDirectorPass::refresh_positions` actualiza solo la DATA/POS/CTL de los actores, sin reemitir la copperlist; mismo coste de presupuesto que el refresco de posiciones.
+- **Medida**: `227_platform_nav_level/A500_release` con audio + HUD + animación multipose: **49,13 fps PASS** (145 564 ciclos/frame, 1,026 campos, ventanas 47,1/48,7/47,9/49,1/49,1/48,7/49,9/49,1; `detail=0x22700`). Captura de 4 frames y `VISION.md` regenerados: movimiento del jugador, enemigos y HUD sin artefactos ni recortes.
+
 ## Cierre del coste HUD: clear directo + HudTextRow delta + fachada (2026-12-23)
 
 - **Causa raíz medida** (instrumentación en init/update): el `draw_hud()` completo de e4baa148 costaba **~1,4 M ciclos por llamada** (`clear` ~984 k + `apply` ~430 k); cada moneda/rotura disparaba un draw y el promedio caía a 46,5 fps. No era el compositor, el overlay ni el binding.

@@ -44,6 +44,12 @@ constexpr eng::u16 kCookedWords = 8192u;
 constexpr eng::u32 kReadyDetail = 0x00022700u;
 constexpr eng::u32 kCoinSoundLen = 256u;
 constexpr eng::u32 kBreakSoundLen = 512u;
+/// Dos poses por actor (cuerpo/base fija y piernas/tentáculos/propulsores desplazados
+/// una columna); el director cambia DATA cada 8 frames con presupuesto acotado.
+constexpr eng::graphics::Frame kAnimFrames[2] {
+	{0u, 0u, 16u, 16u, 1u, 0u},
+	{0u, 0u, 16u, 16u, 1u, 0u},
+};
 
 // Sprites HW de 16x16 (filas con 16 digitos hex: 0 = transparente, 1..F = color de sprite).
 // Paleta de sprites: 1 blanco, 4 azul, 5 violeta, 6 magenta, 7 rosa, 8 naranja, 9 amarillo,
@@ -314,6 +320,9 @@ struct PlatformNavDemo {
 			move_actor(m_enemy_ids[i], to_screen(m_enemies[i].x), m_enemies[i].y);
 		}
 		if (m_hud_dirty) draw_hud_values();
+		// Animación multipose: avanza el estado lógico cada 8 frames; la pasada de
+		// sprites refresca solo la DATA de los actores (sin reemitir canales).
+		if (m_frame_counter != 0u && (m_frame_counter & 7u) == 0u) m_dir.tick(1u);
 		++m_frame_counter;
 		m_host_hud.tick(m_frame_counter, eng::debug::prof_clock());
 		// El overlay de host se redibuja cada 256 frames (~5,1 s): `HostHud::draw` cruza a
@@ -792,24 +801,41 @@ private:
 
 	template <eng::u8 Planes>
 	static eng::graphics::Visual build_sprite(eng::u16* dst, const char* const* rows,
-						  bool alt_enemy = false) {
-		eng::graphics::HwSpriteWriter<Planes> writer(
-			eng::Span<eng::u16> {dst, static_cast<eng::usize>(kTile) * Planes}, kTile);
-		for (eng::u16 y = 0u; y < kTile; ++y) {
-			for (eng::u16 x = 0u; x < kTile; ++x) {
-				const char ch = alt_enemy ? alt_enemy_digit(rows[y][x]) : rows[y][x];
-				writer.set_pixel(x, y, hex_digit(ch));
+						  bool alt_enemy = false,
+						  eng::u8 anim_from_row = 16u) {
+		constexpr eng::usize kFrameWords = static_cast<eng::usize>(kTile) * Planes;
+		eng::graphics::Visual visual {};
+		for (eng::u8 pose = 0u; pose < 2u; ++pose) {
+			eng::graphics::HwSpriteWriter<Planes> writer(
+				eng::Span<eng::u16> {dst + pose * kFrameWords, kFrameWords}, kTile);
+			for (eng::u16 y = 0u; y < kTile; ++y) {
+				for (eng::u16 x = 0u; x < kTile; ++x) {
+					const char ch = alt_enemy ? alt_enemy_digit(rows[y][x]) : rows[y][x];
+					eng::u16 px = x;
+					if (pose != 0u && y >= anim_from_row) {
+						const eng::s16 shifted = static_cast<eng::s16>(x) +
+									 (((y & 1u) != 0u) ? 1 : -1);
+						if (shifted < 0 || shifted >= static_cast<eng::s16>(kTile)) continue;
+						px = static_cast<eng::u16>(shifted);
+					}
+					writer.set_pixel(px, y, hex_digit(ch));
+				}
 			}
+			if (pose == 0u) visual = writer.visual();
 		}
-		return writer.visual();
+		visual.pixels = eng::Span<const eng::u16> {dst, kFrameWords * 2u};
+		visual.frame_count = 2u;
+		visual.frame_stride = static_cast<eng::u32>(kFrameWords * 2u);
+		return visual;
 	}
 
 	void build_art() {
 		eng::u16* const words = m_sprite_block.view.as_words().data();
-		m_visuals[0] = build_sprite<4u>(words, kPlayerRows);
-		m_visuals[1] = build_sprite<4u>(words + 64u, kEnemyRows);
-		m_visuals[2] = build_sprite<2u>(words + 128u, kPlatformRows);
-		m_visuals[3] = build_sprite<4u>(words + 192u, kEnemyRows, true);
+		// Dos frames por sprite: 4 planos = 64 words/frame; 2 planos = 32 words/frame.
+		m_visuals[0] = build_sprite<4u>(words, kPlayerRows, false, 12u);
+		m_visuals[1] = build_sprite<4u>(words + 128u, kEnemyRows, false, 11u);
+		m_visuals[2] = build_sprite<2u>(words + 256u, kPlatformRows, false, 8u);
+		m_visuals[3] = build_sprite<4u>(words + 320u, kEnemyRows, true, 11u);
 		auto& assets = m_dir.assets();
 		for (eng::u8 v = 0u; v < 4u; ++v) m_visual_ids[v] = assets.add_visual(m_visuals[v]);
 	}
@@ -852,17 +878,20 @@ private:
 		d.x = static_cast<eng::s16>(m_body.x - 2); d.y = m_body.y;
 		d.hint.channel = 0u;
 		d.content = scene::SpriteVisualRef::simple(m_visual_ids[0]);
+		d.animation = &m_anim;
 		m_player_id = m_dir.add(d);
 		for (eng::u8 i = 0u; i < 2u; ++i) {
 			d.hint.channel = static_cast<eng::u8>(2u + i * 2u);
 			d.x = m_enemies[i].x; d.y = m_enemies[i].y;
 			// Dos enemigos con la misma silueta y paletas diferenciadas (violeta / verde).
 			d.content = scene::SpriteVisualRef::simple(m_visual_ids[i == 0u ? 1u : 3u]);
+			d.animation = &m_anim;
 			m_enemy_ids[i] = m_dir.add(d);
 		}
 		d.hint.channel = 6u;
 		d.x = m_platform.x; d.y = m_platform.y;
 		d.content = scene::SpriteVisualRef::simple(m_visual_ids[2]);
+		d.animation = &m_anim;
 		m_platform_id = m_dir.add(d);
 		return m_player_id.valid() && m_enemy_ids[0].valid() && m_enemy_ids[1].valid() &&
 		       m_platform_id.valid();
@@ -889,6 +918,8 @@ private:
 				   0xfb4, 0xff3, 0xaf3, 0x5f4, 0x4f8, 0xf54, 0xaaa, 0xddd}};
 	eng::u16 m_hud_palette[4] {0x114u, 0xf84u, 0x735u, 0xffdu};
 	Director m_dir {};
+	eng::graphics::Animation m_anim {
+		eng::Span<const eng::graphics::Frame> {kAnimFrames, 2u}, true};
 	Pass m_pass {};
 	eng::graphics::Visual m_visuals[4] {};
 	scene::VisualId m_visual_ids[4] {};
