@@ -176,6 +176,9 @@ int main() {
 	SysBase = *reinterpret_cast<struct ExecBase**>(4UL);
 	eng::debug::reset(g_eng_run_status);
 	eng::amiga::AmigaBackend backend {};
+	// Bajo el runner (AmigaDOS vivo) `Wait()` del planificador puede apagarse: espera activa
+	// de VBlank (familia 212/DT-011; guard 0xE212 de `App::run`).
+	backend.set_vblank_sleep(false);
 	if (!backend.configure_memory({300u * 1024u, 16u * 1024u, 0u})) {
 		eng::debug::mark_failed(g_eng_run_status, 0x00013004u);
 		return 0;

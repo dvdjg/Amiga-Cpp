@@ -178,6 +178,9 @@ int main() {
 	eng::debug::reset(g_eng_run_status);
 
 	eng::amiga::AmigaBackend backend {};
+	// Bajo el runner (AmigaDOS vivo) `Wait()` del planificador puede apagarse: espera activa
+	// de VBlank (familia 212/DT-011; guard 0xE212 de `App::run`).
+	backend.set_vblank_sleep(false);
 	// Anillo = ancho del mapa (60 words) x 3 planos x 448 ≈ 158 KB; + banco del atlas (111 KB) +
 	// display de `App`. Presupuesto Chip explícito (~300 KB, dentro de lo libre tras Kickstart).
 	if (!backend.configure_memory({300u * 1024u, 16u * 1024u, 0u})) {
