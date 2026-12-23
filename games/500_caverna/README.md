@@ -2,7 +2,13 @@
 
 Primer consumidor de la fachada de juego para la slice «Caverna»: mapa de tiles fijo de **256×32** celdas, cámara horizontal, jugador con salto/gravedad y **proyectiles dinámicos**, **ocho enemigos** repartidos por el nivel y HUD de host. El juego usa `scene::DpfWorld` + `App`/`Screen`/`input` y no ve `XlimitedScene`, `FramePlan`, planos, Copper ni memoria.
 
-Estado actual: **esqueleto jugable V0/V1/V2/V3**. La fachada `DpfWorld` posee el fondo `FixedTileLayerMap<256>` con scroll XLimited X/Y, **DPF 3+3** (320×208), la capa FG y el director de actores; el juego declara el plan con `world.begin(app, plan)` y usa `add_actor`/`move_actor`/`set_camera`. Nueve actores y hasta **seis proyectiles** en runtime. El arte de actores y callbacks vive en `src/caverna_art.cpp`; los tilemaps se registran desde `assets.manifest.json` (`kind:"tilemap"`). La instancia del juego vive en **BSS**. El jugador colisiona con el tilemap y salta; los enemigos patrullan, son impactados y reaparecen. El HUD muestra `CAVERNA DEMO 500` y el presupuesto de frame. No hay audio ni pitidos. Quedan plataformas de tilemap más ricas y la reacción completa de enemigos.
+Estado actual: **esqueleto jugable V0/V1/V2/V3 + audio V4**. La fachada `DpfWorld` posee el fondo `FixedTileLayerMap<256>` con scroll XLimited X/Y, **DPF 3+3** (320×208), la capa FG y el director de actores; el juego declara el plan con `world.begin(app, plan)` y usa `add_actor`/`move_actor`/`set_camera`. Nueve actores y hasta **seis proyectiles** en runtime. El arte de actores y callbacks vive en `src/caverna_art.cpp`; los tilemaps, la paleta, la música y los SFX se registran desde `assets.manifest.json` (7 assets). La instancia del juego vive en **BSS**. El jugador colisiona con el tilemap y salta; los enemigos patrullan, son impactados y reaparecen. El HUD muestra `CAVERNA DEMO 500` y el presupuesto de frame (`J/HW/BOB/D/A/B`).
+
+## Audio de juego (J2, 2026-12-23)
+
+El juego usa la fachada de audio: `app.audio_init()` tras el takeover, `app.define_sfx("jump"/"shot"/"hit", SfxSpec)` con muestras del manifiesto (`kind:"sample"`, generadas por `tools/assets/gen-sfx-samples.mjs`), `app.play_music("theme")` (P61) y `app.play_sfx(nombre)` en salto, disparo e impacto. El `App` conduce `GameAudio` (política de voces/cooldown/ducking) y la música; el juego no ve `SfxMixer`, `SfxDef` ni canales. El HUD muestra `A<voces>/<canales>`; el overlay de host (`HostHud`) se actualiza con `tick` cada frame y `draw` cada 128 frames. Gate: `src/audio-gate.sh` (`-DCAVERNA_AUDIO_GATE=1 -DCAVERNA_STRESS=1`, detalle `0xca000002`: música sonando + mixer avanzando + ≥2 SFX aceptados). El audio está activo por defecto; `-DCAVERNA_NO_AUDIO=1` lo desactiva.
+
+Medición WinUAE 2026-12-23, A500_release, ventana de 20 s con audio activo por defecto: **49,65 fps** (143 810 ciclos/frame, 1,014 campos/frame, medianas por ventana 48,0–49,9); `audio-gate.sh` PASS (detalle `0xca000002`) y `collision-gate.sh` PASS. El coste real en hardware A500 sigue pendiente de verificar con CIA (`AUDIO_MIXER.md` §Rendimiento).
 
 ## Cierre A500: manifiesto, scroll X/Y, colisión y gate (2026-12-13)
 
@@ -29,7 +35,7 @@ El enemigo 0 usa `graphics::Animation` con dos frames y `DpfWorld::advance_anima
 - **Joystick**: conectar en el **puerto 2**; izquierda/derecha mueven al jugador; arriba salta; el botón de fuego salta y **dispara**. Los mensajes `Joystick` también llegan por `eng::os`.
 - Los proyectiles son un alta/baja **dinámica** a través de `DpfWorld`: `add_actor`/`remove_actor` piden la emisión completa y el compositor reemite la estructura cuando cambia; `move_actor` usa el camino rápido. Medido con fuego mantenido: **49,67 fps** (142 805 ciclos/frame, 1,007 campos, `stable=true`).
 - La velocidad horizontal es 2 px/frame; con la tabla de parcheo por placement, nueve actores y DPF 3+3 el frame cabe a 50 fps.
-- El programa no reproduce audio.
+- El audio suena por defecto (música P61 + 3 SFX por nombre; `-DCAVERNA_NO_AUDIO=1` lo desactiva y `src/audio-gate.sh` lo valida).
 
 ## Ejecutar
 
@@ -38,4 +44,4 @@ bash tools/build/build-demo.sh games/500_caverna --release
 bash tools/run/run-demo.sh games/500_caverna --config A500_release
 ```
 
-Medición: `2026-10-25`, A500_release, ventana de 20 s: **49,82 fps** estático (142384 ciclos/frame) y **49,87 fps** con entrada real sostenida a 2 px/frame (142242 ciclos/frame), `stable=true`. La evaluación de visión y el band-diff están en `src/VISION.md` y `VALIDATION.md`.
+Medición vigente 2026-12-23 (ver arriba): **49,65 fps con audio por defecto** (143 810 ciclos/frame, medianas por ventana 48,0–49,9); DT-052 queda resuelta al espaciar el `draw` del HUD de host. La evaluación de visión y el band-diff están en `src/VISION.md` y `VALIDATION.md`.

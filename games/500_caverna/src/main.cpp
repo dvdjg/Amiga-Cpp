@@ -86,7 +86,12 @@ constexpr eng::graphics::Frame kEnemyFrames[2] {
 };
 constexpr eng::s16 kBulletSpeed = 4;
 constexpr eng::u16 kBulletLife = 40u;
-#if defined(CAVERNA_STRESS)
+/// El overlay de host se redibuja cada 128 frames (~2,6 s a 50 Hz): `HostHud::draw` cruza
+/// a UaeLib del host y puede costar un VBlank si se llama a menudo (`host_hud.hpp`).
+constexpr eng::u32 kHudDrawFrames = 128u;
+/// El presupuesto se muestrea cada 8 frames (política low-latency de degradación).
+constexpr eng::u32 kBudgetSampleMask = 7u;
+#if defined(CAVERNA_STRESS) || defined(CAVERNA_AUDIO_GATE)
 constexpr eng::u16 kEnemyRespawnFrames = 18u;
 constexpr bool kStressAutoFire = true;
 #else
@@ -98,11 +103,20 @@ constexpr eng::u32 kGateFailDetail = 0xCA000000u;
 constexpr eng::u16 kGateMinHits = 2u;
 constexpr eng::u16 kGateMinRespawns = 1u;
 constexpr eng::u16 kGateMinReuses = 1u;
-#if defined(CAVERNA_COLLISION_GATE)
+#ifdef CAVERNA_COLLISION_GATE
 constexpr bool kCollisionGate = true;
 #else
 constexpr bool kCollisionGate = false;
 #endif
+#ifdef CAVERNA_AUDIO_GATE
+constexpr bool kAudioGate = true;
+#else
+constexpr bool kAudioGate = false;
+#endif
+/// Gate de audio de juego (J2): detalle propio y minimos de evidencia observable.
+constexpr eng::u32 kAudioGateReadyDetail = 0xCA000002u;
+constexpr eng::u32 kAudioGateFailDetail = 0xCA000003u;
+constexpr eng::u16 kAudioGateMinSfx = 2u;
 
 struct CavernaGame {
 	static constexpr eng::u8 kSpriteCount = static_cast<eng::u8>(kActorCount + 1u + kAnimSlots);
@@ -172,6 +186,8 @@ struct CavernaGame {
 	eng::u16 m_hits = 0u;
 	eng::u16 m_respawns = 0u;
 	eng::u16 m_reuses = 0u;
+	/// Disparos aceptados por la fachada de audio (`play_sfx >= 0`), evidencia del gate J2.
+	eng::u16 m_sfx_ok = 0u;
 	bool gate_done = false;
 
 	[[nodiscard]] eng::s16 player_screen_x() const {
@@ -380,8 +396,10 @@ struct CavernaGame {
 	}
 
 	/// Avanza los proyectiles en mundo, recicla los que salen o caducan y refresca su
-	/// posición de pantalla con la cámara de este frame.
-	void update_bullets() {
+	/// posición de pantalla con la cámara de este frame. Devuelve `true` si alguno
+	/// impactó en un enemigo (el llamador emite el SFX `hit` una vez por frame).
+	bool update_bullets() {
+		bool touched_enemy = false;
 		for (eng::u8 i = 0u; i < kMaxBullets; ++i) {
 			Bullet& b = m_bullets[i];
 			if (!b.id.valid()) continue;
@@ -400,6 +418,7 @@ struct CavernaGame {
 				enemy_alive[e] = false;
 				enemy_respawn[e] = kEnemyRespawnFrames;
 				++m_hits;
+				touched_enemy = true;
 				if (eng::budget_degrade(budget_tight, budget_policy).particles) spawn_spark(enemy_x[e], enemy_y[e]);
 				hit = true;
 				break;
@@ -412,6 +431,7 @@ struct CavernaGame {
 			(void)m_world.move_actor(b.id, static_cast<eng::s16>(b.wx - m_world.camera_x()),
 						 static_cast<eng::s16>(b.y - m_world.camera_y()));
 		}
+		return touched_enemy;
 	}
 
 	/// Chispa decorativa de impacto; usa el arte del proyectil y se retira sola.
@@ -550,13 +570,74 @@ struct CavernaGame {
 		}
 		m_world.set_animation_budget(animation_budget);
 		init_sprites();
+		// **Audio de juego por nombre** (activo por defecto; `-DCAVERNA_NO_AUDIO=1` lo
+		// desactiva): `audio_init` arranca el mixer tras el takeover; `define_sfx` registra la
+		// politica de cada SFX (muestra + cooldown/instancias/ducking) desde el manifiesto y
+		// `play_music` arranca el tema (el `App` lo avanza en VBlank y aplica la politica en
+		// `update`). El juego no ve canales, `SfxDef` ni el mixer. `src/audio-gate.sh` valida
+		// musica + SFX aceptados con detalle 0xca000002; el coste del mixer en WinUAE no es
+		// apreciable frente al build sin audio (ver AUDIO_MIXER.md §Rendimiento).
+#if !defined(CAVERNA_NO_AUDIO)
+		if (!app.audio_init()) {
+			eng::amiga::mark_failed(eng::debug::BootFail::Game);
+			return;
+		}
+		if (!app.define_sfx("jump", {.priority = 2u, .max_instances = 2u,
+					    .cooldown_frames = 4u, .duck_music = false}) ||
+		    !app.define_sfx("shot", {.priority = 3u, .max_instances = 3u,
+					    .cooldown_frames = 2u, .duck_music = false}) ||
+		    !app.define_sfx("hit", {.priority = 4u, .max_instances = 2u,
+					   .cooldown_frames = 6u, .duck_music = true})) {
+			eng::amiga::mark_failed(eng::debug::BootFail::Game);
+			return;
+		}
+		if (!app.play_music("theme")) {
+			eng::amiga::mark_failed(eng::debug::BootFail::Game);
+			return;
+		}
+#endif
 #if defined(CAVERNA_ANIMATION_GATE)
 		enemy_x[0] = 32;
 		enemy_y[0] = 88;
 		(void)m_world.move_actor(m_actor_ids[1], 32, 88);
 #endif
 		ready = true;
-		if (!kCollisionGate) eng::amiga::mark_ready();
+		if (!kCollisionGate && !kAudioGate) eng::amiga::mark_ready();
+	}
+
+	/// SFX por nombre a traves de la fachada: contabiliza que el engine acepto el disparo
+	/// (canal valido tras aplicar la politica del `GameAudio`). El juego no ve canales.
+	/// Con `-DCAVERNA_NO_AUDIO=1` es un no-op (no se arranca el mixer).
+	template <class App>
+	void sfx(App& app, const char* name) {
+#if !defined(CAVERNA_NO_AUDIO)
+		if (app.play_sfx(name) >= 0) ++m_sfx_ok;
+#else
+		(void)app;
+		(void)name;
+#endif
+	}
+
+	/// Comprobacion del gate de audio (J2): musica sonando + mixer avanzando + SFX aceptados.
+	void check_audio_gate(auto& app) {
+#if !defined(CAVERNA_NO_AUDIO)
+		if (!kAudioGate || gate_done || app.frame() < 120u) return;
+		gate_done = true;
+		const bool ok = app.audio().music_playing() && app.audio().sfx().counter() > 0u &&
+				m_sfx_ok >= kAudioGateMinSfx;
+		if (ok) {
+			eng::amiga::mark_ready(kAudioGateReadyDetail);
+		} else {
+			// Detalle de fallo con los SFX aceptados en el byte alto (diagnostico del gate).
+			constexpr eng::u32 kSfxCountMask = 0xffu;
+			const eng::u32 sfx_bits =
+				static_cast<eng::u32>(m_sfx_ok & kSfxCountMask) << 8u;
+			eng::debug::mark_failed(eng::debug::g_eng_run_status,
+						kAudioGateFailDetail | sfx_bits);
+		}
+#else
+		(void)app;
+#endif
 	}
 
 	/// Lee entrada por mensajes, integra gravedad/salto y resuelve la colisión
@@ -605,8 +686,14 @@ struct CavernaGame {
 		const bool fire_down = (joy_fire != 0u) || ((mouse_buttons & 1u) != 0u);
 		const bool jump_pressed = jump_down && !jump_prev;
 
-		if (fire_down && !fire_prev) spawn_bullet();
-		if (kStressAutoFire && (app.frame() & 7u) == 0u) spawn_bullet();
+		if (fire_down && !fire_prev) {
+			spawn_bullet();
+			sfx(app, "shot");
+		}
+		if (kStressAutoFire && (app.frame() & 7u) == 0u) {
+			spawn_bullet();
+			sfx(app, "shot");
+		}
 		jump_prev = jump_down;
 		fire_prev = fire_down;
 
@@ -622,6 +709,7 @@ struct CavernaGame {
 				m_coyote.clear();
 				m_player.contacts &= static_cast<eng::u8>(~eng::scene::contact_down);
 				jumped = true;
+				sfx(app, "jump");
 			}
 		}
 		m_player.vx = dx;
@@ -636,15 +724,17 @@ struct CavernaGame {
 			(void)m_actions.consume(kActionJump);
 			m_player.vy = kJump;
 			m_player.contacts &= static_cast<eng::u8>(~eng::scene::contact_down);
+			sfx(app, "jump");
 		}
 		m_actions.tick();
 
 		resolve_enemy_hits(old_wx);
 		follow_camera();
-		update_bullets();
+		if (update_bullets()) sfx(app, "hit");
 		place_player();
 		update_enemies(app.frame());
 		update_sparks();
+		check_audio_gate(app);
 		if (eng::budget_degrade(budget_tight, budget_policy).animate) {
 			animate_enemies(app.frame());
 			const auto anim_state = eng::actor_animation_state(
@@ -669,12 +759,17 @@ struct CavernaGame {
 	}
 
 	/// El `App` materializa el mundo y conduce el motor; el juego solo publica telemetría.
+	/// El overlay de host (`HostHud`) se **sortea** cada `kHudDrawFrames`: `draw` cruza a
+	/// UaeLib del host y puede costar un VBlank (`host_hud.hpp`), mientras `tick` (cada
+	/// frame) mantiene la ventana de fps. Con audio de juego activo, redibujar cada 8
+	/// frames perdía ~15 k ciclos/frame (DT-052); el presupuesto se muestrea cada 8.
 	void render(auto& app) {
 #if !defined(CAVERNA_ANIMATION_GATE)
-		if ((app.frame() & 7u) == 0u) {
+		const bool sample_budget = (app.frame() & kBudgetSampleMask) == 0u;
+		if (sample_budget) budget_tight = !app.frame_budget().within_budget();
+		m_host_hud.tick(app.frame(), eng::debug::prof_clock());
+		if (sample_budget && (app.frame() & (kHudDrawFrames - 1u)) == 0u) {
 			const auto budget = app.frame_budget();
-			budget_tight = budget.blit_report.status != eng::graphics::BlitBudgetStatus::Ok ||
-				budget.bus.remaining_slots < 0 || !budget.sprites.ok;
 			eng::util::TextLine<128> stats;
 			stats << "J" << budget.blit.jobs << "/" << budget.blit.words
 			      << " H" << m_hits << " R" << m_respawns << " U" << m_reuses

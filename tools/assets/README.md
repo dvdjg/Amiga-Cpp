@@ -5,6 +5,7 @@ Herramientas de host que convierten assets **fuente** de `assets/` en blobs y ca
 | Herramienta | Qué hace |
 |---|---|
 | `gen-manifest.mjs` | Genera `assets.manifest.hpp` desde `assets.manifest.json` (blobs + geometría + `register_assets`). Contrato en `docs/tools/ASSET_MANIFEST.md`. |
+| `gen-sfx-samples.mjs` | Genera las muestras SFX PCM8 deterministas de `games/500_caverna/assets/` (`jump.raw`, `shot.raw`, `hit.raw`): 8-bit con signo, longitud múltiplo de 4 y pico ≤ `floor(127/voices)` (contrato del mixer). Uso: `node tools/assets/gen-sfx-samples.mjs [dir]`. |
 | `hud-atlas.mjs` | **Atlas de iconos del HUD** (`eng::hud::IconAtlas`): hoja PNG → cuantización → planar interleaved por filas → `.bin` Chip + `.hpp` + `.json` + preview. Formato en `docs/engine/architecture/HUD_SYSTEM.md` §8.2. |
 
 ## `hud-atlas.mjs`
