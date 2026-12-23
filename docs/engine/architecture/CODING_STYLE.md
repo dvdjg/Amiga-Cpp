@@ -247,6 +247,7 @@ aporta sus propias piezas de seguridad de C++23 sin depender de `std::span`:
   (documento vivo: [✓] verificado / [✗] corregido / [P] pendiente contra el toolchain,
   con bitácora de descubrimientos en su §8 y sonda reproducible en
   `docs/guides/optimization/_probe_gpp68000.cpp`).
+- **GCC 15.2 no mejora por sí solo el codegen m68k**: la release 15.2 es de correcciones y el backend `gcc/config/m68k` no cambia frente a 15.1; las sondas de bucles/autoincremento y `codegen-report` dan el mismo asm (ver `docs/guides/optimization/OPTIMIZACION_GPP_68000.md` §0.1). No asumir que actualizar el toolchain vaya a generar `dbra`/`(%aN)+` en bucles que hoy no lo hacen: escribir el patrón countdown, usar punteros en registros de dirección y verificar el `.s` (o bajar a asm), y mantener las reglas de `u16`/`Fixed<s16>` y los workarounds de `docs/reference/toolchain/m68k-gcc.md`.
 
 ## Texto formateado (HUD/diagnóstico)
 
