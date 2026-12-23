@@ -70,6 +70,34 @@ static_assert(requires(const MiniApp& app) { app.frame_budget().blit.jobs; });
 } // namespace
 
 int main() {
+	// Informe unico de presupuesto (J4): `within_budget()` y el mapa de bits de exceso.
+	eng::FrameBudgetReport r {};
+	if (!r.within_budget() || r.over_budget_flags() != 0u) {
+		std::printf("FAIL: informe por defecto deberia caber en presupuesto\n");
+		return 1;
+	}
+	r.blit_report.status = eng::graphics::BlitBudgetStatus::Warning;
+	if (r.within_budget() || (r.over_budget_flags() & 1u) == 0u) {
+		std::printf("FAIL: Blitter Warning debe marcar exceso bit 0\n");
+		return 1;
+	}
+	r.blit_report.status = eng::graphics::BlitBudgetStatus::Ok;
+	r.bus.remaining_slots = -1;
+	if (r.within_budget() || (r.over_budget_flags() & 2u) == 0u) {
+		std::printf("FAIL: bus sin slots debe marcar exceso bit 1\n");
+		return 1;
+	}
+	r.bus.remaining_slots = 0;
+	r.sprites.ok = false;
+	if (r.within_budget() || (r.over_budget_flags() & 4u) == 0u) {
+		std::printf("FAIL: sprites no ok debe marcar exceso bit 2\n");
+		return 1;
+	}
+	r.sprites.ok = true;
+	if (!r.within_budget() || r.over_budget_flags() != 0u) {
+		std::printf("FAIL: estado saneado deberia volver a caber\n");
+		return 1;
+	}
 	std::printf("OK: juego minimo (Screen + input + present) compila por la fachada.\n");
 	return 0;
 }

@@ -38,3 +38,4 @@ Categoría `ui` de la batería host (L1). El índice de categorías está en [..
 | HOST-484 | [hud_budget](484_hud_budget/README.md) | HUD H4 (`eng/hud/budget.hpp`): coste de backing, conflicto de canales, escalera de degradación, telemetría y `hud_budget_check`. |
 | HOST-494 | [minimal_game_api](494_minimal_game_api/README.md) | Contrato de compilación del juego mínimo: `App` + `Screen` + `input` + `present`, sin planos/FramePlan/memoria. |
 | HOST-496 | [host_hud_bounds](496_host_hud_bounds/README.md) | `HostHud` con nombre/telemetría largos: truncado seguro de `TextLine`, canarios intactos y texto acotado por `kTextCapacity`. |
+| HOST-536 | [hud_delta](536_hud_delta/README.md) | HUD incremental (`HudTextRow` sobre `DiffText` + `HudStrip::clear` directo): solo se repintan las celdas de 16 px cuyo par de glifos cambia y el borrado es O(bytes) en 4 planos. |
