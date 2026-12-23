@@ -137,7 +137,17 @@ public:
             return true;
         }
         if (!patch(view)) {
+            // **Cambio de estructura** (p. ej. altas/bajas de placements o paso de lista vacía a
+            // con sprites): reemitir los DOS bloques. Si solo se reescribiera el inactivo, el
+            // activo conservaría los handles de slot viejos y el `patch()` del frame siguiente
+            // parchearía palabras que no son las del MOVE esperado (misma lección que
+            // `XlimitedDualComposer::compose`). El coste extra solo ocurre al cambiar la
+            // estructura, no en el camino por frame.
             if (!emit_full(view, hud)) return false;
+            m_copper.flip();
+            if (!emit_full(view, hud)) return false;
+            m_copper.flip();
+            return true;
         }
         m_copper.flip();
         return true;
@@ -170,7 +180,9 @@ public:
             return false;
         }
         ++m_patch_hits;
-        m_copper.flip();
+        // **No** se hace `flip()` aquí: `compose()` es el único punto que avanza el doble
+        // buffer tras parchear (un flip extra dejaría activo el bloque viejo y la imagen
+        // quedaría congelada salvo el HUD/bitmap leído por punteros estáticos).
         return true;
     }
 

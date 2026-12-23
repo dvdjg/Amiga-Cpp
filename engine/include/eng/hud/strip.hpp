@@ -6,13 +6,22 @@
 /// de H1 (`ROADMAP_HUD.md`): el compositor de escena publica la banda (split de `ModeSwitchZone`);
 /// este presentador no toca registros ni conoce el chipset. Diseño: `HUD_SYSTEM.md` §6.3.
 ///
-/// Verificación: **HOST-468**. La demo `302_hud_band` ejercita la banda en hardware (franja de
-/// 2 planos con paleta propia, deltas y presupuesto de 1 campo).
+/// **Coste y camino incremental.** `apply()`/`clear()` son la ruta de pintado completo (setup o
+/// cambio de escena). Para valores que cambian en caliente (marcadores, vidas, tiempo) el
+/// presentador ofrece `HudTextRow<MaxChars>` (envuelve `playfield::DiffText`): pinta **sólo las
+/// celdas de 16 px cuyo par de glifos cambió** sobre la fila ya dibujada, sin limpiar la franja
+/// ni repintar las etiquetas estáticas. `clear()` escribe el lienzo directamente (no pasa por el
+/// `Rasterizer` genérico) para que su coste sea O(bytes) aun en 4 planos.
+///
+/// Verificación: **HOST-468** (H1) y **HOST-536** (limpieza rápida + `HudTextRow` incremental).
+/// La demo `302_hud_band` ejercita la banda en hardware (franja de 2 planos con paleta propia,
+/// deltas y presupuesto de 1 campo).
 
 #include <eng/core/types/box.hpp>
 #include <eng/core/types/span.hpp>
 #include <eng/core/types/types.hpp>
 #include <eng/field/canvas_playfield.hpp>
+#include <eng/field/diff_text.hpp>
 #include <eng/field/surface.hpp>
 #include <eng/hud/model.hpp>
 
@@ -139,10 +148,12 @@ public:
 	}
 
 	/// Limpia la franja con el color de fondo del tema.
-	void clear() noexcept {
-		playfield::Surface s = surface();
-		(void)s.fill_rect(0, 0, m_cfg.width, m_cfg.height, m_cfg.background);
-	}
+	///
+	/// Escribe directamente el lienzo (`CanvasPlayfield::clear`, O(bytes)) en vez de pasar por
+	/// `Surface::fill_rect`/`CpuRaster` (coste medido en 227 con `Surface`: ~984k ciclos por un
+	/// 640×48×2; el borrado directo es una o dos pasadas de memoria). Es la ruta de setup; para
+	/// actualizar valores en caliente usar `HudTextRow` (delta), no `clear()`+`apply()`.
+	void clear() noexcept { m_canvas.clear(m_cfg.background); }
 
 	/// Aplica las operaciones del modelo (ruta CPU) y devuelve cuántas se materializaron.
 	[[nodiscard]] eng::u16 apply(eng::Span<const HudDrawOp> ops) noexcept {
@@ -157,6 +168,67 @@ private:
 	playfield::CanvasPlayfield m_canvas {};
 	HudStripConfig m_cfg {};
 	bool m_ok = false;
+};
+
+/// **Fila de texto incremental del HUD** (`HudTextRow<MaxChars>`): envuelve
+/// `playfield::DiffText<MaxChars>` y fija la posición `(x, y)` y el color de una fila de la
+/// franja. `paint(strip, text)` compara con la última cadena pintada y repinta **solo las
+/// celdas de 16 px (pares de glifos) que cambiaron** (`Surface::draw_text_words`); si el texto
+/// no cambia no escribe nada. Es la forma correcta de actualizar marcadores/contadores en
+/// caliente sin llamar a `HudStrip::clear()`/`apply()` completos.
+///
+/// Contrato (heredado de `DiffText` + `draw_text_words`):
+///   - `x` debe ser **múltiplo de 16** (celdas de 2 glifos) y la fila de 8 px debe caber en el
+///     clip de la franja (`y >= 0`, `y + 8 <= height`); si no, `paint` devuelve `false` y no
+///     avanza el estado (las celdas pendientes se reintentan en la siguiente llamada).
+///   - Los bytes se tratan como code points directos ASCII/LATIN-1 (sin decodificar UTF-8).
+///   - `MaxChars` debe ser par (estático en `DiffText`); por defecto 64.
+///   - El estado del último texto vive en la fila (sin heap); copiar/mover la fila conserva el
+///     estado. `reset()` fuerza a repintar todas las celdas en el siguiente `paint`.
+///
+/// \tparam MaxChars capacidad máxima de la fila en caracteres (par, por defecto 64).
+template <eng::u16 MaxChars = 64u>
+class HudTextRow {
+public:
+	/// Fila vacía en (0,0) con color 1; fijar posición/color antes de `paint` (o usar el ctor).
+	constexpr HudTextRow() noexcept = default;
+
+	/// Fila en `(x, y)` con `color` (índice de la paleta de la franja).
+	/// \param x      coordenada X en píxeles de la banda; **múltiplo de 16**.
+	/// \param y      coordenada Y (fila superior de los glifos de 8 px).
+	/// \param color  índice de color del tema (0..2^planes-1).
+	constexpr HudTextRow(eng::s16 x, eng::s16 y, eng::u8 color) noexcept
+		: m_x(x), m_y(y), m_color(color) {}
+
+	/// Pinta `text` en la fila repintando solo las celdas cambiadas.
+	/// \param strip  franja ligada (su `Surface` se recorta al lienzo de la banda).
+	/// \param text   cadena NUL-terminada (ASCII/LATIN-1); `nullptr` equivale a cadena vacía.
+	/// \return `false` si `draw_text_words` rechazó una celda (x sin alinear o fila fuera del
+	///         clip); en ese caso el estado no avanza esa celda y se reintenta después.
+	[[nodiscard]] bool paint(HudStrip& strip, const char* text) noexcept {
+		playfield::Surface s = strip.surface();
+		return m_row.paint(s, m_x, m_y, text, m_color);
+	}
+
+	/// Olvida la última cadena pintada: la próxima `paint` repinta todas las celdas de la fila.
+	void reset() noexcept { m_row.reset(); }
+
+	/// Posición X en píxeles de la banda (múltiplo de 16 para que `paint` no falle).
+	[[nodiscard]] constexpr eng::s16 x() const noexcept { return m_x; }
+	/// Posición Y en píxeles de la banda (fila superior del glifo).
+	[[nodiscard]] constexpr eng::s16 y() const noexcept { return m_y; }
+	/// Color lógico de la fila.
+	[[nodiscard]] constexpr eng::u8 color() const noexcept { return m_color; }
+	/// Reubica la fila (no invalida la caché: el texto es el mismo; mover `x`/`y` exige `reset`).
+	void set_position(eng::s16 x, eng::s16 y) noexcept { m_x = x; m_y = y; }
+	/// Cambia el color; repintar todo requiere `reset()` (el color no forma parte de la caché).
+	void set_color(eng::u8 color) noexcept { m_color = color; }
+
+private:
+	playfield::DiffText<MaxChars> m_row {};
+	eng::s16 m_x = 0;
+	eng::s16 m_y = 0;
+	eng::u8 m_color = 1u;
 };
 
 } // namespace eng::hud

@@ -9,9 +9,11 @@
 /// ciclos; la división solo al cerrar la ventana de 1 s). `draw` cruza a la UaeLib
 /// del host (`support/gcc8_c_support.c:231`, `debug_cmd`) y esa llamada puede
 /// hacer perder un VBlank: no es coste de CPU emulada, es latencia del host. El
-/// camino recomendado es `tick` cada frame y `draw` a baja cadencia. `clear=false`
-/// no borra el texto anterior (la capa de texto del host no tiene fondo): úsalo
-/// solo si el overlay ya se limpia por otra vía.
+/// camino recomendado es `tick` cada frame y `draw` a baja cadencia (p. ej. cada
+/// 128 frames; con audio activo, `draw` cada 8 frames tumbaba `500_caverna` a
+/// 44,4 fps y cada 128 da 49,65; DT-052). `clear=false` no borra el texto
+/// anterior (la capa de texto del host no tiene fondo): úsalo solo si el overlay
+/// ya se limpia por otra vía.
 ///
 /// Es la vía recomendada por `AGENTS.md` §0 y `API_ERGONOMICS.md` §6; las demos no
 /// duplican el formato ni el cálculo de fps.

@@ -36,6 +36,7 @@
 /// representación de cámara de cada tipo de mapa es la línea que cierra `ROADMAP_GAME_API.md` §7
 /// (planner de cámara/tilemap): el juego declara su cámara con el tipo que le corresponde.
 
+#include <eng/field/flat_scroll_layer.hpp>
 #include <eng/field/scroll_layer.hpp>
 #include <eng/field/scroll_route.hpp>
 #include <eng/field/strip_layer.hpp>
