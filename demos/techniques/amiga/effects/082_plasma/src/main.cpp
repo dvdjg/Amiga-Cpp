@@ -153,7 +153,10 @@ int main() {
 	amiga::AmigaBackend backend {};
 	PlasmaDemo game {};
 	eng::Engine engine {backend, game};
-	engine.run_frames(0xffff); // modo por defecto: interrupt-driven
+	// Bajo el runner (AmigaDOS vivo) `Wait()` en el planificador puede quedarse dormido:
+	// espera activa de VBlank (latido por IRQ + sondeo de VPOSR, familia 212/DT-011).
+	backend.set_vblank_sleep(false);
+	engine.run_frames(0xffff);
 
 	return 0;
 }

@@ -1142,7 +1142,9 @@ int main() {
 	// La demo no usa la cola de fondo: sin servicio de Blitter, las esperas del Blitter
 	// son un sondeo apretado sin llamadas de servicio por vuelta (mas barato por linea).
 	engine.set_blit_service_enabled(false);
-	// Bucle por defecto: VBlank por IRQ + espera bloqueada en `Wait()` (sin sondeo de VPOSR).
+	// Bajo el runner (AmigaDOS vivo) `Wait()` en el planificador puede quedarse dormido:
+	// espera activa de VBlank (latido por IRQ + sondeo de VPOSR, familia 212/DT-011).
+	backend.set_vblank_sleep(false);
 	engine.run_frames(0xffff);
 
 	return 0;
