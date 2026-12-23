@@ -41,9 +41,19 @@ public:
 	/// Enlaza este `GameAudio` a un `AudioSystem` (p. ej. `backend.audio()`).
 	void attach(AudioSystem& system) { m_audio = system; }
 
+	/// ¿Hay un `AudioSystem` enlazado? (El backend lo enlaza al arrancar su audio.)
+	[[nodiscard]] bool attached() const noexcept { return m_audio.valid(); }
+
+	/// ¿El nombre está registrado en el banco? (`true` = `play(name, frame)` aplica política.)
+	[[nodiscard]] bool has(eng::util::StringView name) const noexcept {
+		return m_bank.find_id(name) != kSfxInvalid;
+	}
+
 	/// Inicia el SFX mixer del `AudioSystem` referenciado (buffer Chip +
-	/// handler). La música se arranca con `play_music`.
+	/// handler). La música se arranca con `play_music`. `false` si no hay sistema enlazado o
+	/// la reserva falla.
 	bool init(MemoryManager& memory) {
+		if (!m_audio.valid()) return false;
 		return m_audio->init(memory);
 	}
 
@@ -58,8 +68,9 @@ public:
 	// ---- SFX --------------------------------------------------------------
 
 	/// Dispara el sonido `id` aplicando la política (cooldown, límite, grupo,
-	/// prioridad). Devuelve el canal (>=0) o -1 si se rechazó.
+	/// prioridad). Devuelve el canal (>=0) o -1 si se rechazó o el mixer no está listo.
 	SfxChannel play(u8 id, u32 frame) {
+		if (!m_audio.valid() || !m_audio->sfx().ready()) return -1;
 		const SfxDef* def = m_bank.find(id);
 		if (def == nullptr || !allow_trigger(frame, *def, m_voices[id])) {
 			return -1;
@@ -108,8 +119,10 @@ public:
 	constexpr bool is_ducking() const { return m_ducking; }
 
 	/// Poda las voces acabadas y aplica el ducking de la música. Llamar una vez
-	/// por frame (en `update`), antes de `update_music`.
+	/// por frame (en `update`), antes de `update_music`. No hace nada si el mixer no está
+	/// inicializado (el `App` la llama en cada frame aunque el juego no use audio).
 	void update(u32) {
+		if (!m_audio.valid() || !m_audio->sfx().ready()) return;
 		prune();
 		apply_ducking();
 	}

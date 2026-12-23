@@ -15,6 +15,8 @@
 ///   takeover completo o una mezcla de ambos.
 
 #include <eng/audio/audio_system.hpp>
+#include <eng/audio/game_audio.hpp>
+#include <eng/audio/sfx_spec.hpp>
 #include <eng/audio/synth_playback_plan.hpp>
 #include <eng/api/assets.hpp>
 #include <eng/core/types/domains.hpp>
@@ -839,19 +841,48 @@ public:
 	/// sincroniza aqui antes de reprogramar registros o mostrar el buffer.
 	bool wait_blitter();
 
-	/// Inicia el subsistema de audio (SFX mixer + reproductores de música).
-	/// Debe llamarse después de `configure_memory` (necesita el bloque Chip para el
-	/// buffer del mixer) y después de `takeover_display` (el mixer instala su
-	/// interrupción de audio).
+	/// Inicia el subsistema de audio (SFX mixer + reproductores de música) y enlaza el
+	/// `GameAudio` de la capa de juego a este `AudioSystem`. Debe llamarse después de
+	/// `configure_memory` (necesita el bloque Chip para el buffer del mixer) y después de
+	/// `takeover_display` (el mixer instala su interrupción de audio).
 	bool audio_init() {
 		if (m_composition_playing) return false;
-		return m_audio.init(m_memmanager);
+		m_game_audio.attach(m_audio);
+		if (!m_game_audio.init(m_memmanager)) return false;
+		return true;
 	}
 
 	/// Acceso al subsistema de audio (SFX + música). Úsalo desde el juego para
 	/// `play_sfx`/`play_music` sin instanciar un `AudioSystem` por demo.
 	eng::audio::AudioSystem& audio() { return m_audio; }
 	const eng::audio::AudioSystem& audio() const { return m_audio; }
+
+	/// **Audio de juego** (`GameAudio`): banco por nombre + política de voces + ducking sobre
+	/// el `AudioSystem`. Se enlaza por pereza al `AudioSystem` la primera vez que se pide para
+	/// que `App::play_sfx`/`App::game_audio()` funcionen sin inicializar si el juego no usa audio.
+	eng::audio::GameAudio& game_audio() {
+		if (!m_game_audio.attached()) m_game_audio.attach(m_audio);
+		return m_game_audio;
+	}
+	const eng::audio::GameAudio& game_audio() const { return m_game_audio; }
+
+	/// **Registra un SFX de juego por nombre de asset** en el banco de `game_audio`: resuelve la
+	/// muestra del manifiesto (`game_assets().sample(name)`) y guarda la política `SfxSpec`
+	/// (prioridad, máximo de instancias, cooldown y ducking). El nombre es una vista no
+	/// propietaria en el banco: debe sobrevivir (literal o tabla estática). Devuelve `false` si
+	/// la muestra no existe o la muestra está vacía. Lo usa `App::define_sfx`.
+	[[nodiscard]] bool define_sfx_asset(eng::util::StringView name,
+					    const eng::audio::SfxSpec& spec) {
+		const eng::AudioSample sample = m_game_assets.sample(name);
+		if (sample.raw().empty()) return false;
+		eng::audio::SfxDef def {};
+		def.data = sample.raw();
+		def.priority = spec.priority;
+		def.max_instances = spec.max_instances;
+		def.cooldown_frames = spec.cooldown_frames;
+		def.duck_music = spec.duck_music;
+		return game_audio().bank().add(name, def);
+	}
 
 	/// Inicia/reanuda Paula DMA para un buffer PCM8 Chip ya preparado. El playback ACP1 es exclusivo.
 	void start_audio_buffer(u8 channel, const u8* sample, u16 words, u16 period, u8 volume) {
@@ -989,6 +1020,7 @@ private:
 	eng::Assets m_game_assets {}; ///< assets de dominio (manifiesto/INCBIN)
 	DebugOverlay m_debug {}; ///< overlay de debug (host/WinUAE)
 	eng::audio::AudioSystem m_audio {}; ///< sistema de audio
+	eng::audio::GameAudio m_game_audio {}; ///< capa de juego: banco por nombre + política + ducking
 	eng::amiga::PaulaAudio m_paula {}; ///< escritura tipada de registros del backend Paula.
 	volatile bool m_composition_playing = false; ///< Estado compartido entre el backend y el callback nivel 4.
 	ServiceSlot m_blitter_slot {}; ///< servicio de espera de Blitter

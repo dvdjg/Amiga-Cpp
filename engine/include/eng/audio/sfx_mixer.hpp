@@ -223,13 +223,14 @@ public:
 	/// Reserva el buffer **Chip** de salida (obligatorio) y arranca el handler. El mixer
 	/// sintetiza en `mixer_buffer` y Paula lo **reproduce por DMA**: ese buffer **debe** estar en
 	/// Chip (`MixerSetup` doc: «A0 must point to a block of memory in **Chip RAM**»). Los buffers
-	/// de plugins (desactivados en `mixer_config.i`) admiten **cualquier** RAM: van a Fast→Slow,
-	/// nunca a Chip (no son DMA). Sin Chip para la salida, `init` falla (no hay fallback).
+	/// de plugins (desactivados en `mixer_config.i`) admiten **cualquier** RAM y no son DMA: se
+	/// usan **buffers estáticos BSS** (960 B) en vez de reservar Fast/Slow. Así el audio no exige
+	/// Slow/Fast en máquinas sin expansión (perfil A500 solo-Chip) y no consume Chip. Sin Chip
+	/// para la salida, `init` falla (no hay fallback).
 	///
 	/// NOTA: aunque los plugins estén desactivados, `MixerSetup` y el handler esperan punteros NO
 	/// nulos para `plugin_buffer`/`plugin_data` (como en el ejemplo `CMixer.c`); pasar `nullptr`
-	/// deja la mezcla en silencio. Por eso se reservan aquí (cualquier RAM) y se pasan a
-	/// `MixerSetup`. Ver `MEMORY_OWNERSHIP.md` §"Bancos y contratos" y `GAME_AUDIO.md` §4.
+	/// deja la mezcla en silencio. Ver `MEMORY_OWNERSHIP.md` §"Bancos y contratos" y `GAME_AUDIO.md` §4.
 	/// Inicializa transaccionalmente: reinicia el estado y, ante cualquier fallo, no deja bloques vivos.
 	bool init(MemoryManager& memory) {
 		shutdown();
@@ -246,20 +247,9 @@ public:
 		}
 
 		// Plugins desactivados (MIXER_ENABLE_PLUGINS=0 en mixer_config.i): el mixer NO usa estos
-		// buffers, pero espera punteros válidos. Aceptan **cualquier RAM** (no son DMA) ->
-		// `NoChip` (Fast -> Slow, sin consumir RAM DMA).
+		// buffers, pero espera punteros válidos. Son memoria estática del objeto (no DMA).
 		m_plugin_buffer_size = kPluginBufferBytes;
-		m_plugin_buffer = eng::fast_or_slow<eng::MixerBufferTag>(memory, m_plugin_buffer_size, 4u);
-		m_plugin_data = eng::fast_or_slow<eng::MixerBufferTag>(memory, kPluginDataBytes, 4u);
-		if (!m_plugin_buffer.valid() || !m_plugin_data.valid()) {
-			release_buffers();
-			m_memory.reset();
-			m_buffer_size = 0u;
-			m_plugin_buffer_size = 0u;
-			return false;
-		}
-
-		mixer_amiga::setup(m_buffer.view.data(), m_plugin_buffer.view.data(), m_plugin_data.view.data(),
+		mixer_amiga::setup(m_buffer.view.data(), m_plugin_buffer, m_plugin_data,
 			MixPal, static_cast<u16>(kPluginDataBytes));
 		mixer_amiga::install_handler(nullptr, 0); // VBR=0 (68000), guardar vector
 		mixer_amiga::start();
@@ -363,7 +353,7 @@ public:
 	u16 counter() const { return m_ready ? mixer_amiga::get_counter() : 0u; }
 
 private:
-	/// Devuelve mixer-buffer a Chip y buffers opcionales al banco CPU efectivo que los asignó.
+	/// Devuelve el buffer Chip de salida al banco (los de plugins son BSS estático).
 	void release_buffers() noexcept {
 		if (!m_memory.valid()) {
 			return;
@@ -372,25 +362,6 @@ private:
 			m_memory->chip().release(m_buffer);
 			m_buffer = {};
 		}
-		release_any(m_plugin_buffer);
-		release_any(m_plugin_data);
-	}
-
-	/// Libera un buffer no-DMA según el MemoryKind efectivo conservado en el Block.
-	void release_any(eng::Block<eng::MixerBufferTag>& block) noexcept {
-		if (!block.valid()) {
-			block = {};
-			return;
-		}
-		if (block.kind == eng::MemoryKind::Fast) {
-			m_memory->fast().release(block.view.data());
-		} else if (block.kind == eng::MemoryKind::Slow) {
-			m_memory->slow().release(block.view.data());
-		} else if (block.kind == eng::MemoryKind::Chip) {
-			m_memory->chip().release(block.view.data());
-		}
-		block.invalidate();
-		block = {};
 	}
 
 	bool m_ready = false;
@@ -398,8 +369,10 @@ private:
 	u32 m_buffer_size = 0;
 	u32 m_plugin_buffer_size = 0;
 	eng::Block<eng::MixerBufferTag, eng::MemoryKind::Chip> m_buffer {};
-	eng::Block<eng::MixerBufferTag> m_plugin_buffer {};
-	eng::Block<eng::MixerBufferTag> m_plugin_data {};
+	/// Buffer de plugins (no DMA, plugins desactivados): estático para no exigir Slow/Fast.
+	alignas(4) eng::u8 m_plugin_buffer[kPluginBufferBytes] {};
+	/// Datos de plugins (no DMA): estático; `MixerSetup` exige puntero no nulo.
+	alignas(4) eng::u8 m_plugin_data[kPluginDataBytes] {};
 };
 
 } // namespace eng::audio

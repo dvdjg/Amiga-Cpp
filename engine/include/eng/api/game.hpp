@@ -24,6 +24,7 @@
 /// Es **evolutivo**: cubre lo que ya existe y se amplía cuando lleguen los demás módulos.
 
 #include <eng/api/device.hpp>
+#include <eng/audio/sfx_spec.hpp>
 #include <eng/api/display.hpp>
 #include <eng/ui/pointer.hpp>
 #include <eng/api/screen.hpp>
@@ -80,6 +81,26 @@ struct FrameBudgetReport {
 	eng::u8 audio_voices = 0u;
 	eng::u8 audio_channels = 0u;
 	eng::hw::BusBudgetResult bus {};
+
+	/// **¿El último frame cabe en el presupuesto declarado?** `true` si el Blitter está `Ok`
+	/// (sin avisos ni exceso), el bus A500 conserva slots (`remaining_slots >= 0`) y el reporte
+	/// de sprites es `ok`. El juego lo consulta en `render`/`update` y lo pasa a
+	/// `eng::budget_degrade`/`actor_animation_state` o decide degradar por su cuenta.
+	[[nodiscard]] constexpr bool within_budget() const noexcept {
+		return blit_report.status == graphics::BlitBudgetStatus::Ok &&
+		       bus.remaining_slots >= 0 && sprites.ok;
+	}
+
+	/// **Motivo del exceso** en bits (para telemetría/gates): bit 0 = Blitter fuera de
+	/// presupuesto (`status != Ok`), bit 1 = bus sin slots, bit 2 = reporte de sprites no `ok`.
+	/// `0` equivale a `within_budget() == true`.
+	[[nodiscard]] constexpr eng::u8 over_budget_flags() const noexcept {
+		eng::u8 f = 0u;
+		if (blit_report.status != graphics::BlitBudgetStatus::Ok) f |= 1u;
+		if (bus.remaining_slots < 0) f |= 2u;
+		if (!sprites.ok) f |= 4u;
+		return f;
+	}
 };
 
 /// **Aplicación de juego**: bucle + pantalla + tareas, sin exponer el backend ni `GameContext`.
@@ -348,6 +369,21 @@ public:
 		return m_backend.audio();
 	}
 
+	/// **Arranca el audio del backend** (`AudioSystem` + mixer) una vez, después del takeover
+	/// del display (el mixer instala su IRQ de audio) y antes de `play_music`/`play_sfx`. El
+	/// juego no llama a `AudioSystem::init` ni reserva el buffer del mixer a mano. Devuelve
+	/// `false` si el backend no tiene audio o la reserva falla.
+	template <class B = Backend>
+	bool audio_init() {
+		if constexpr (requires(B& b) { b.audio_init(); }) {
+			return m_backend.audio_init();
+		} else if constexpr (requires(B& b) { b.audio().init(b.memory_manager()); }) {
+			return m_backend.audio().init(m_backend.memory_manager());
+		} else {
+			return false;
+		}
+	}
+
 	/// **Música por nombre de asset**: une `assets().music(name)` + `audio().play_music(...)`, de
 	/// modo que el juego no nombra `MusicModule` ni elige formato; el engine detecta formato y
 	/// buffer de descompresión (§2). Es la llamada de la música **de una escena**: en el `enter` de
@@ -376,12 +412,50 @@ public:
 		}
 	}
 
-	/// **SFX por nombre de asset**: resuelve `assets().sample(name)` y lo reproduce en el
-	/// mixer del backend. Devuelve el canal asignado o `-1` si no hay audio/sample/voz.
-	/// `priority` permite que un golpe gane a un sonido ambiental. El juego no nombra
-	/// `SfxSample`, `SfxDef` ni canales; `assets().sample` conserva la muestra en Chip.
+	/// **Audio de juego** (`GameAudio` del backend si lo expone): banco por nombre, política de
+	/// voces (cooldown/límite) y ducking. El juego normal usa `define_sfx` + `play_sfx`; esta
+	/// vista es el escape para volúmenes (`set_music_volume`/`set_duck_volume`) o el banco.
+	template <class B = Backend>
+	[[nodiscard]] decltype(auto) game_audio() {
+		return m_backend.game_audio();
+	}
+
+	/// **Declara la política de un SFX por nombre de asset** (`SfxSpec`: prioridad, instancias
+	/// simultáneas máximas, cooldown en frames y ducking de la música). Resuelve la muestra del
+	/// manifiesto por nombre en el `GameAssets` del backend y la registra en el `SampleBank` de
+	/// su `GameAudio`; después `play_sfx(name)` aplica esa política. Llamar en `init` **antes**
+	/// de `play_sfx`; el nombre debe ser estático (literal/tabla: el banco guarda un `StringView`).
+	/// Devuelve `false` si el backend no tiene audio de juego, el asset no existe o la muestra
+	/// está vacía. Requiere `audio_init()` antes de disparar (no para registrar).
+	template <class B = Backend>
+	bool define_sfx(eng::util::StringView name, eng::audio::SfxSpec spec = {}) {
+		if constexpr (requires(B& b, eng::util::StringView n) {
+				      b.define_sfx_asset(n, eng::audio::SfxSpec {});
+			      }) {
+			return m_backend.define_sfx_asset(name, spec);
+		} else {
+			(void)name;
+			(void)spec;
+			return false;
+		}
+	}
+
+	/// **SFX por nombre de asset**: si el nombre se declaró con `define_sfx`, dispara por el
+	/// `GameAudio` del backend (aplica cooldown, máximo de instancias, prioridad y ducking del
+	/// `SfxSpec`; el parámetro `priority` no se usa entonces). Si no está declarado, cae al
+	/// camino directo: resuelve la muestra del manifiesto y la reproduce con `priority`.
+	/// Devuelve el canal asignado o `-1` si no hay audio/sample/voz o la política lo rechaza.
+	/// El juego no nombra `SfxSample`, `SfxDef` ni canales.
 	template <class B = Backend>
 	eng::s32 play_sfx(eng::util::StringView name, eng::s16 priority = 0) {
+		if constexpr (requires(B& b, eng::util::StringView n) {
+				      b.game_audio().has(n);
+				      b.game_audio().play(n, eng::u32 {});
+			      }) {
+			if (m_backend.game_audio().has(name)) {
+				return static_cast<eng::s32>(m_backend.game_audio().play(name, m_frame));
+			}
+		}
 		if constexpr (requires(B& b, eng::util::StringView n) {
 				      b.audio().play_sfx(b.game_assets().sample(n), eng::s16 {});
 			      }) {
@@ -1168,6 +1242,12 @@ private:
 		void update(Backend&, GameContext& ctx) {
 			self->m_context = ctx;
 			self->m_frame = ctx.frame.frame_index;
+			// **Audio de juego**: poda voces acabadas y aplica ducking de la música antes de la
+			// lógica (una llamada por frame; no-op si el mixer no está inicializado). La música
+			// frame-driven se avanza en el hook de VBlank (`on_vblank`).
+			if constexpr (requires { self->m_backend.game_audio().update(eng::u32 {}); }) {
+				self->m_backend.game_audio().update(ctx.frame.frame_index);
+			}
 			// Telemetría de frames del MOTOR (igual que los bucles del Engine): el bucle de
 			// la fachada es propio, así que si el juego no marca `g_eng_run_status` el
 			// contador queda congelado (measure-fps daba 0 fps / 1001,59 campos).
