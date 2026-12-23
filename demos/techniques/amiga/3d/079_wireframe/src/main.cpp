@@ -464,6 +464,9 @@ int main() {
 	engine.set_blit_service_enabled(false);
 	// Bucle por defecto: VBlank por IRQ + espera bloqueada en `Wait()` (sin sondeo de
 	// VPOSR); el marco donde el balon no puede pintar (las esperas) queda para el fondo.
+	// Bajo el runner (AmigaDOS vivo) `Wait()` en el planificador puede quedarse dormido:
+	// espera activa de VBlank (latido por IRQ + sondeo de VPOSR, familia 212/DT-011).
+	backend.set_vblank_sleep(false);
 	engine.run_frames(0xffff);
 
 	return 0;

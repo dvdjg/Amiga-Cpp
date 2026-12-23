@@ -321,6 +321,9 @@ int main() {
 	// **Modelo de mensajes**: el latido (frame + puerto) va por la IRQ de VBlank y el bucle
 	// principal **duerme en `Wait()`** cuando no hay nada que procesar (sin sondear VPOSR).
 	(void)eng::os::init(engine, 0u); // sin productores de entrada: solo el latido
+	// Bajo el runner (AmigaDOS vivo) `Wait()` en el planificador puede quedarse dormido:
+	// espera activa de VBlank (latido por IRQ + sondeo de VPOSR, familia 212/DT-011).
+	backend.set_vblank_sleep(false);
 	engine.run_frames(0xffff);
 
 	return 0;

@@ -307,6 +307,9 @@ int main() {
 	eng::amiga::AmigaBackend backend {};
 	SplitScreenDemo game {};
 	eng::Engine engine {backend, game};
+	// Bajo el runner (AmigaDOS vivo) `Wait()` en el planificador puede quedarse dormido:
+	// espera activa de VBlank (latido por IRQ + sondeo de VPOSR, familia 212/DT-011).
+	backend.set_vblank_sleep(false);
 	engine.run_frames(0xffffu);
 	return 0;
 }

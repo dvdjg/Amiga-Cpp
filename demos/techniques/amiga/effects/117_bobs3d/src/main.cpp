@@ -655,6 +655,9 @@ int main() {
 	// por VBlank sin usarse.
 	(void)eng::os::init(engine, 0u);
 #if K_117_IRQ
+	// Bajo el runner (AmigaDOS vivo) `Wait()` en el planificador puede quedarse dormido:
+	// espera activa de VBlank (latido por IRQ + sondeo de VPOSR, familia 212/DT-011).
+	backend.set_vblank_sleep(false);
 	engine.run_frames(0xffff);
 #else
 	engine.run_frames_polling(0xffff);
