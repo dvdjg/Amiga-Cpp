@@ -31,6 +31,15 @@ No está todavía **cerrado ni es robusto para cualquier juego**. Faltan tres bl
 
 En una frase: **la técnica de animación está esencialmente resuelta para A500; lo que falta es el contenido, el sonido y la exigibilidad de presupuestos. A1200/AGA queda aplazado.**
 
+## 1.1 Estado de cierre (2026-12-23)
+
+- **J0 (ciclo de vida dinámico) — cerrado en API**: alta/baja canónica con `SpriteDirectorPass`/`emit` y `request_emit` (Caverna: proyectiles con colisión/respawn), estrés host **HOST-537** (200 ciclos con 2 pares *attached* + anillo de 3 simples; ids invalidados, emisiones `ok`, canales válidos, `refresh_positions` sin diferir DATA) y `collision-gate.sh` PASS. El camino legacy de la 064 queda declarado legacy (no es el camino de la fachada).
+- **J1 (assets) — cerrado**: el manifiesto soporta `bitmap/sprite/music/sample/tilemap/palette`; `Assets::load<T>` cubre los cuatro dominios (`HOST-538`: `AudioSample`, `Sprite`, `MusicModule`, `TilemapView`); Caverna registra 7 assets (2 tilemaps + paleta + música + 3 SFX) por manifiesto, sin `INCBIN`/memcpy en el juego; `asset-manifests` OK.
+- **J2 (audio de juego) — API cerrada; hardware pendiente**: `App::audio_init/define_sfx/play_sfx/play_music`, `GameAudio` en el backend (política de voces/ducking, poda por frame en `App`, música en VBlank) y `games/500_caverna/src/audio-gate.sh` PASS (música P61 + ≥2 SFX aceptados, detalle `0xca000002`). Buffers de plugins del mixer en **BSS estático** (no exige Slow/Fast). OctaMED/AHX fuera del cierre A500 (P61/Protracker). Medición WinUAE 2026-12-23 con audio por defecto: **49,65 fps / 143 810 ciclos/frame / 1,014 campos/frame** (PASS; el pico de 44,37 fps era `HostHud::draw` cada 8 frames más la IRQ del mixer, **DT-052** resuelta con `tick` por frame y `draw` cada 128 frames); falta medición en hardware real con CIA.
+- **J4 (presupuesto exigible) — parcial**: `FrameBudgetReport::within_budget()`/`over_budget_flags()` en `App` (HOST-494); Caverna degrada con `within_budget()`; matriz de Chip RAM por modo en `ROADMAP_VERTICAL_SLICE_2D.md`; DT-032/DT-017 siguen abiertos (acotados al camino `App`/Plan con commit por frame).
+- **Consumidor de intención pura**: 227 usa `run_demo` + `FlatScrollLayer` + `SpriteDirectorPass` + `HudTextRow` (sin compositor/memoria/`configure_memory`/Copper en el juego); `HudStrip::clear` O(bytes) y `HudTextRow` delta (**HOST-536**) tras medir que un `clear()+apply()` completo costaba ~1,4 M ciclos; mediana **49,13 fps PASS**. 227 sigue **NO VERIFICADA** por atractivo (arte provisional).
+- **Pendiente para «API cerrado»** (§8): criterio 2 (V5 con audio/budget medidos en real), criterio 4 (informe con fallo tipado en `start()` y umbrales de budget), criterio 6 (DT-017/DT-032), criterio 7 (docs) y que el planner elija motor sin que el juego lo nombre (§7); J5 (A1200/AGA) aplazado.
+
 ## 2. Lo que ya está cerrado y con evidencia
 
 | Área | Estado | Evidencia principal |
@@ -50,11 +59,15 @@ En una frase: **la técnica de animación está esencialmente resuelta para A500
 
 ### B1 — Ciclo de vida dinámico de actores
 
+**Estado 2026-12-23: J0 cerrado en API** (estrés HOST-537 + colisión/respawn en Caverna con `collision-gate.sh` PASS). El texto siguiente es el diagnóstico original.
+
 **El camino canónico ya publica altas dinámicas.** La Caverna dispara proyectiles con `m_dir.add` dentro de `update` + `SpriteDirectorPass::request_emit`; la pasada recompone y el compositor reemite al cambiar la estructura. Medido con `--joy 1:fire`: **49,59 fps emulados, 143 037 ciclos/frame, 1,008 campos, `stable=true`**; la secuencia canónica muestra los proyectiles sin artefactos. HOST-485 verifica que `refresh_positions` rechaza un actor nuevo no representado y obliga a `emit`.
 
 El fallo de la 064 queda acotado al camino **legacy** (`SpriteScene` directo y su publicación de copperlist), no al API de juego. Cierre que queda: prueba de estrés de alta/baja (varias balas, muerte y reutilización de canal), colisión de proyectiles y retirar el workaround de la 064 o declararlo explícitamente legacy.
 
 ### B2 — Assets de juego completos
+
+**Estado 2026-12-23: J1 cerrado** (manifiesto con sample/music/tilemap/sprite; `Assets::load<T>` en HOST-538; Caverna usa los 7 assets por manifiesto; `asset-manifests` OK). Queda llevar el mismo camino a consumidores nuevos (227 usa arte procedural).
 
 El manifiesto generado (`tools/assets/gen-manifest.mjs`) resuelve bitmap, sprite (con geometría) y música, y `Assets` los registra por nombre. Faltan:
 
@@ -67,6 +80,8 @@ Progreso 2026-12-13: Caverna registra tilemaps `kind:"tilemap"` y paleta desde m
 Cierre exigible: manifiesto con `sample` y `tilemap`, `Assets::sfx/tilemap`, `SampleBank` registrado desde manifiesto, y la Caverna usando **solo** assets de manifiesto (mapa, sprites, música y SFX) sin `INCBIN` en el juego.
 
 ### B3 — Sonido de juego cerrado
+
+**Estado 2026-12-23: API cerrada** (`App::audio_init/define_sfx/play_sfx/play_music`, `GameAudio` en backend, `audio-gate.sh` PASS; plugin buffers en BSS). **Pendiente**: verificación audible y coste real en hardware A500 (CIA), streaming IRQ rate, y decisión tomada: OctaMED/AHX fuera del cierre A500 (P61/Protracker).
 
 Lo que falta para «gestión de sonido robusta»:
 
@@ -82,6 +97,8 @@ Lo que falta para «gestión de sonido robusta»:
 Cierre exigible: `app.play_sfx`/`play_music` por nombre, 1 música + 4 SFX sin underrun en 12 s, informe de voces/canales, coste medido con contador CIA o hardware real, y decisión explícita sobre OctaMED/AHX (soportado o fuera de alcance).
 
 ### B4 — Presupuesto de recursos no exigible
+
+**Estado 2026-12-23: avance J4**: `FrameBudgetReport` incluye `within_budget()`/`over_budget_flags()` (HOST-494) y Caverna lo usa para `budget_tight`; matriz de Chip RAM documentada en `ROADMAP_VERTICAL_SLICE_2D.md`. Siguen abiertos DT-032 (parcheo seguro de lista activa) y DT-017 (crash a ROM) y el fallo tipado de escena imposible en `start()` (existe `StartError` para display/memoria/bus).
 
 La base es buena: memoria Chip tipada, `MemoryManager` por bancos, `validate` de composición, modelo de bus con preflight, `BlitBudget`, `AudioBudget`, `SpriteBudget` y política de Fast RAM. Pero:
 

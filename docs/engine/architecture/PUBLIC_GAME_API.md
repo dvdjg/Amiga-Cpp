@@ -310,10 +310,15 @@ app.resources().used_chip();                          // memoria Chip antes de p
 11. **`World`/`Layer` + planner** (§2.1.3): el contenedor **hecho** (`eng/scene/world.hpp`: capas + `ActorStore` + `emit`; `app.world()`, HOST-327/329) y la **entrada del planner de actores** `app.draw_world()` (emite el mundo al plan del frame; gate `214_app_sprite`, que dibuja un sprite por `screen.sprite` y un actor por `draw_world`); falta la **materialización de capas** (playfield/tilemap/efecto) y el reparto de recursos (`SCENE_AND_RESOURCES.md`).
 12. **Servicios de hardware en `App`**: **hecho** — `app.wait_blitter()`, `app.install_raster(scene)`, `app.blitter_clear/or_bobs/collide(...)`, `app.execute_frame_plan(plan)`, `app.takeover_copper(plan)`/`app.commit_copper(plan)`, `app.scene()`/`app.copper()`/`app.copper_scheduler()` (reenvían al backend si lo soporta); gates en `204_collide_game` y `086_bob_objects`. Faltan más servicios (sprites/copper por objeto de alto nivel) según los pidan las demos.
 
-**Criterio actual de limpieza:** parcial. `api.hpp` incluye `App`/`Screen`, hay operaciones de dibujo
-por dominio y un escape agrupado en `Device`; pero un juego aún configura memoria, liga una `Scene`,
-puede obtener `DrawTarget` vía `Screen::target()`, y el `World` no materializa capas de fondo/tilemap.
-Por tanto es una base útil y evolutiva, no todavía la fachada simple prometida para un juego completo.
+**Piezas de fachada añadidas en el cierre A500 (2026-12-23):**
+
+- `playfield::FlatScrollLayer<Backend>` (`field/flat_scroll_layer.hpp`, exportada en `api/scroll.hpp`): capa `ScrollLayer` con mundo bitmap `FlatScrollPlayfield` + `XlimitedDisplayComposer` + `HudStrip` `OverlayZone` opcional; `App::add_scroll_layer(layer)` la arranca (`begin` reserva y hace takeover) y la conduce (`frame`). El juego sólo configura `config()`/`hud_config()`, mueve la cámara y escribe el contenido. Evita `XlimitedDisplayComposer`/`configure_memory`/`Block<PlaneTag>`/`takeover` en la lógica (227 es el consumidor).
+- `eng::hud::HudTextRow<MaxChars>` (`hud/strip.hpp`): HUD incremental por diferencias (`DiffText` + `draw_text_words`, celdas de 16 px); `HudStrip::clear` O(bytes). `HOST-536`.
+- Audio de juego en `App`: `audio_init()`, `define_sfx(nombre, eng::audio::SfxSpec)`, `play_sfx(nombre)`, `play_music(nombre)`/`stop_music()`, `game_audio()`; el `App` poda/duckea `GameAudio` por frame y avanza la música en VBlank. Assets `sample`/`music` por manifiesto (`HOST-538`); consumidor `500_caverna` con `audio-gate.sh`.
+- Presupuesto: `FrameBudgetReport::within_budget()`/`over_budget_flags()` (blit/bus/sprites) y `app.frame_budget()`; `HOST-494` + Caverna degradando con `within_budget`.
+- `Assets::load<T>` cubre `Sprite`, `AudioSample`, `MusicModule`, `TilemapView` y tags (`HOST-538`).
+
+**Criterio actual de limpieza (actualizado):** el consumidor 227 y `500_caverna` ya no nombran compositor/memoria/Copper/`FramePlan`/canales de audio; quedan fuera de la fachada el planner que elige motor sin que el juego lo nombre (§7), la plantilla/tutorial (§9) y la verificación de audio/presupuesto en hardware real.
 
 ## 6. Referencias
 

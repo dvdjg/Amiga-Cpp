@@ -1,5 +1,11 @@
 # Roadmap de audio (`eng::audio`)
 
+## Estado de cierre A500 (2026-12-23)
+
+- **Integración en la fachada**: `App::audio_init()`, `App::play_music(nombre)`/`stop_music()`, `App::define_sfx(nombre, SfxSpec)` y `App::play_sfx(nombre)` con `GameAudio` en el backend (política de voces/ducking podada por el `App`, música frame-driven en `on_vblank`). Buffers de plugins del mixer en BSS estático (no exige Slow/Fast). Gate: `games/500_caverna/src/audio-gate.sh` (música P61 + SFX aceptados, detalle `0xca000002`).
+- **Formatos de juego**: P61 y Protracker (detección por cabecera). **Decisión**: OctaMED y AHX quedan fuera del cierre A500 (no bloquean la API de juego); `OctaMEDPlayer` sigue opt-in `ENG_AUDIO_OCTAMED`.
+- **Pendiente**: verificación audible/coste real en hardware A500 (CIA o medidor externo); ritmo de IRQ del streaming (A5, demo 272); reparto multi-canal del mixer (`MIXER_MULTI`). Medición emulada 2026-12-23 en Caverna con audio por defecto: 49,65 fps / 143 810 ciclos/frame (PASS; DT-052 resuelta al espaciar el `draw` del HUD de host, que sumado a la IRQ del mixer tumbaba el frame del HUD).
+
 Plan para completar la capa de audio del engine: modos y reparto de canales, reproductores de
 música, integración con el mini-SO, **streaming digital desde disquete** y **decodificadores**.
 Diseño en [`GAME_AUDIO.md`](../../engine/architecture/GAME_AUDIO.md),

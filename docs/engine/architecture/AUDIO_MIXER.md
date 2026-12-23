@@ -243,6 +243,8 @@ instrucción), no del hardware real; aun así hay que verificarlo.
 5. Confirmar en hardware real (A500) o en un emulador con perfil de CPU más
    rápido antes de dar el rendimiento por bueno.
 
+**Medición 2026-12-23 (`500_caverna`, `A500_release`, ventana de 20 s):** **49,65 fps / 143 810 ciclos/frame / 1,014 campos/frame** con audio activo por defecto (música P61 + mixer + SFX; `audio-gate.sh` PASS). La caída a 44,37 fps era el `HostHud::draw` cada 8 frames (latencia de host que pierde un VBlank) más la IRQ del mixer, resuelta en `DT-052` con `tick` por frame y `draw` cada 128 frames; sin dibujar el HUD y con el mixer activo la medida de diagnóstico era 49,92 fps. Sigue sin verificarse en hardware real. Nota de implementación: los buffers de plugins (896+64 B, plugins desactivados) son **estáticos BSS** y no consumen Fast/Slow; así el `AudioSystem` arranca en perfiles que solo tienen Chip (`audio_init` fallaba en `500_caverna` por `fast_or_slow` sin Slow/Fast).
+
 ## Música
 
 El `MusicPlayer` (reproductores de tracker) es una capa separada: ver

@@ -2,15 +2,7 @@
 > **Alcance vigente (2026-12-13): A500/OCS.** A1200/AGA no forma parte del cierre activo; se retomará cuando el API y el engine A500 estén maduros. Los perfiles AGA se mantienen documentados como referencia, no como objetivo de la fase.
 
 
-Estado: **en curso**. §1 (arranque cero-config) y §3 (ocultar composición/escena) **hechos para la
-213** vía `App::start()` + `GameDisplay` declarativo (la 213 ya no escribe `configure_memory`,
-`compose`, `SceneResources`, `ocs_a500`, `BPLCON0`, `takeover`; 49,9 fps). §5 con `Anim` + colisión
-de caja. §2 (audio auto-conducido: formato + buffer P61 + `App::play_music`) y §4 (el `INCBIN` sale
-del juego a un manifiesto) con su base hecha. §6 (estados de escena) **base hecha**: pila de escenas
-en la fachada (`push_scene`/`pop_scene`/`set_scene`, HOST-240). **Pendientes**: §4 (generador del
-manifiesto), §7 (cámara/tilemap de juego), §8 (vocabulario), §9 (plantilla + 213 sin una línea
-técnica; base en `games/000_template`). El contrato de §0 («juego de 30 líneas») **aún no compila**
-del todo.
+Estado: **en curso (cierre A500)**. §1 (arranque cero-config) y §3 (ocultar composición/escena) cubiertos vía `App::start()` + `GameDisplay` declarativo y `run_demo` (213/227/500_caverna). §2 audio auto-conducido: `App::audio_init/play_music/stop_music/define_sfx/play_sfx` + `GameAudio` en el backend (música P61/Protracker en VBlank, política/ducking por frame, `audio-gate.sh` en Caverna); OctaMED/AHX fuera del cierre A500; medición real en hardware pendiente. §4 assets: manifiesto con `bitmap/sprite/music/sample/tilemap/palette`, `Assets::load<T>` (`HOST-538`), Caverna con 7 assets sin `INCBIN` en el juego. §5 `Anim` + colisión. §6 pila de escenas (`push_scene/pop_scene/set_scene`, HOST-240). §7: `DpfWorld` (DPF 3+3) y **`playfield::FlatScrollLayer`** (mundo bitmap + compositor + HUD overlay, registrada con `App::add_scroll_layer`; 227 ya no ve el compositor) + `TileScroll`; falta el **planner** que elija motor sin que el juego lo nombre. HUD: `HudStrip::clear` O(bytes) + **`HudTextRow` delta** (`HOST-536`). Presupuesto: `FrameBudgetReport::within_budget()`/`over_budget_flags()` (HOST-494). **Pendientes de cierre**: §7 planner/cámara automáticos, §9 plantilla/tutorial y migrar consumidores, medición de audio en hardware real, DT-017/DT-032.
 Origen: revisión honesta de lo que la demo 213 necesita escribir (ver
 [`GAME_API_TWO_LEVELS.md`](../../engine/architecture/GAME_API_TWO_LEVELS.md)). El objetivo de este roadmap es que una
 persona pueda **cerrar un juego 2D sin bajar al metal**: la "capa A" debe bastar.

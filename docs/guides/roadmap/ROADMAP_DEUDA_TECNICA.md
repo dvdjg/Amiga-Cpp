@@ -135,6 +135,8 @@ Siguiente paso: 101 y 104 — identificar el frame exacto (los nombres `frame_NN
 
 ## DT-017 · Demos que vuelven al SO (crash) tras READY: contador de frame congelado
 
+**Estado J4 (2026-12-23): sigue ABIERTA**; el camino de juego con `App`/`run_polling` (500_caverna, 227) no la reproduce. Acotada a las demos históricas listadas; sigue sin test host que la cierre.
+
 **Síntoma**: la demo alcanza READY y renderiza (la captura del arranque es correcta), pero a los pocos frames el contador de `g_eng_run_status.frame` se congela y el PC acaba en la ROM del KickStart (`0xFCxxxx`): la demo **vuelve al SO**. `measure-fps` lo reporta como 0 fps / ~1001,6 campos/frame (el contador no avanza en la ventana); el `analyze` de la regresión **no lo ve** (captura antes del crash).
 
 **Verificado**: `221_sprite_palette_split` (se congela en el frame 39; pc=0x00FC0F90, sr con S=1) — **preexistente**: recompilada con el engine anterior a los fixes de sprites (`b22013a2`) el crash es idéntico. Misma firma en `130_app_scroll_ladder`, `132_runtime_geometry`, `204_app_strip_scroll`, `214_floppy_raw`, `071_mixer_four_voices`.
@@ -429,6 +431,8 @@ Referencia: `docs/engine/architecture/OBJECT_SYSTEM.md` §2/§14.8; evidencia de
 
 ## DT-032 - `PatchHandle` corrompe la copperlist activa en escenas sin `commit()` por frame - ABIERTA (mitigada en 080)
 
+**Estado J4 (2026-12-23): sigue ABIERTA**; contrato para el cierre A500: `PatchHandle`/`Plan::patchable` solo es válido dentro del ciclo `begin_frame`/`end_frame`/`commit` (el `App`/`Plan` lo cumple; el camino de juego `FlatScrollLayer`/`DpfWorld`/`XlimitedScrollLayer` no parchea la lista activa). Un consumidor que use `PatchHandle` fuera de ese ciclo (080) queda fuera de la garantía hasta añadir el test host de validación contra bloque activo.
+
 **Síntoma:** en la demo 080 (`3d/080_camera_pan_window`) el frame quedaba efectivamente colgado (~0,2 fps; el contador de frames avanzaba 1 por ventana de 5 s) y la palabra 0 de la copperlist activa aparecía corrupta (`word0=0x58B0` en vez del opcode del `MOVE DMACON`).
 
 **Evidencia:** `profile.mjs` mostró 89 frames/4 s con `-DK080_SKIP_PATCH` (parcheo desactivado) frente a 1 frame/6 s con el parche; aislado con `-DK080_PATCH_NO_BPLCON1` vs `-DK080_PATCH_NO_PLANES`: el parche de `BPLCON1` hecho con `PatchHandle::set` (`Scheduler::patchable`) ralentiza el bucle ~100× y corrompe la lista; sustituido por `move_at` + `copper::patch_data(active_span())` la demo vuelve a ~22 fps. La 080 no llama a `Scene::commit()` por frame (gestiona los buffers a mano) y el handle escribe a través del emisor del `Plan`.
@@ -672,4 +676,12 @@ Referencias: `docs/debugging/investigaciones/consultas/consulta-224-intena-vertb
 **Evidencia:** `measure-fps` del 2026-12-12; los assets de 206/208/209/213 se regeneraron con `tools/tiled/prepare-beginning-fields-assets.sh`. El fallo de 206 es de apertura/validación del bundle, no de compilación; 208 requiere revisar la resolución de símbolos del runner en release; 213 queda por debajo del presupuesto de 50 fps y su `VALIDATION.md` ya declaraba la medición como pendiente.
 
 **Plan:** instrumentar `LevelPresenter::open`/`Level::open` con el `LevelError` real en 206 y 208; comprobar si el bundle v3 actual exige arenas de objetos o un plan de cocción distinto; para 213, perfilar la reemisión de la copperlist/streaming y decidir si el objetivo es 50 fps o un presupuesto documentado. Gate de cierre: 206/208 READY y 213 con presupuesto explícito y secuencia visual validada.
+
+## DT-052 - `500_caverna` mide 44,37 fps con audio en HEAD (docs: 50,04) - RESUELTA
+
+**Síntoma (2026-12-23):** `measure-fps 500_caverna A500_release` da **44,37 fps / 159 825 ciclos/frame / medianas 44,4 estables en las 8 ventanas** (detalle 0x0), frente a los 49,82–50,04 fps históricos. Un worktree limpio a HEAD `c3a15cb4` con el `main.cpp` y el manifiesto originales mide **49,22 fps PASS**; con el `main.cpp` actual y `-DCAVERNA_NO_AUDIO=1` mide **49,13 fps PASS**; con el audio de juego activo (aunque no se dispare ningún SFX ni suene música: sólo `audio_init` con el mixer de IRQ) cae a **44,4 fps**. El `git stash` de la primera investigación dejó objetos de build mezclados y no era evidencia válida.
+
+**Causa:** el frame que redibuja el HUD de host de Caverna cada 8 frames (`HostHud::draw`, que cruza a UaeLib del host y puede costar un VBlank, `host_hud.hpp:8`) ya estaba en el borde del presupuesto; la IRQ del mixer de audio empuja ese frame por encima del campo PAL y pierde un VBlank cada 8 frames (~17,7 k ciclos/frame de media; 159,8 k vs 142 k). Sin el dibujo del HUD, Caverna con el mixer activo mide **49,92 fps**; sin audio mide **49,13**. No es coste del reproductor P61 ni de los SFX: el mixer de IRQ basta para el pico.
+
+**Resolución:** Caverna llama `HostHud::tick` cada frame (ventana de fps barata) y redibuja el overlay cada **128 frames** (`kHudDrawFrames`, ~2,6 s) conservando toda la línea de telemetría; el presupuesto se sigue muestreando cada 8 frames (`kBudgetSampleMask`) para que `budget_tight` no envejezca. Medida final con audio activo por defecto: **49,65 fps / 143 810 ciclos/frame / 1,014 campos/frame** (ventana de 20 s, A500_release, `stable`), `audio-gate.sh` PASS (detalle `0xca000002`) y `collision-gate.sh` PASS. La regla de baja cadencia para `HostHud::draw` queda en `AGENTS.md` §1.10.1 y en `host_hud.hpp`.
 

@@ -506,6 +506,14 @@ Región + presupuesto                (Band / Overlay / Screen)
 Compositor de escena                (LayerPlan + FramePlan + doble buffer)
 ```
 
+## 11.1 HUD incremental en caliente (`HudTextRow`) y limpieza directa
+
+- **`HudStrip::clear()`** escribe el lienzo con `CanvasPlayfield::clear(bg)` (O(bytes), `memset` para 0) en vez de pasar por el `Rasterizer`; medido en 227: `Surface::fill_rect` sobre 640×48×2 costaba ~984 k ciclos, el borrado directo es una o dos pasadas de memoria.
+- **`eng::hud::HudTextRow<MaxChars>`** (en `strip.hpp`) envuelve `playfield::DiffText<MaxChars>` y fija `x/y/color`: `paint(strip, texto)` compara con la última cadena y repinta **sólo las celdas de 16 px cuyo par de glifos cambió** (`draw_text_words`). No limpia la franja ni repinta etiquetas estáticas. Contrato: `x` múltiplo de 16, fila de 8 px dentro del clip, bytes ASCII/LATIN-1; texto idéntico no escribe; `reset()` fuerza repintado completo. **HOST-536** lo verifica (centinelas en celdas no tocadas).
+- **Regla de uso**: `clear()`+`apply()` completos sólo en setup/cambio de escena; para contadores/marcadores/vidas/tiempo en caliente, `HudTextRow`. Un `clear()+apply()` por evento cuesta ~1,4 M ciclos (medido en la integración HUD de 227) y tumba el presupuesto de 50 fps.
+- Verificación: HOST-468 (H1) y HOST-536 (limpieza directa + delta); consumidor: 227 (`SCORE/COINS/BRK` con tres `HudTextRow<8>`, mediana 49,13 fps PASS).
+- **Overlay de depuración del host (`HostHud`)**: `tick` cada frame (ventana de fps, coste mínimo) y `draw` a baja cadencia (64–128 frames): `draw` cruza a la UaeLib del host y puede costar un VBlank (`host_hud.hpp`). Con `draw` cada 8 frames y audio activo, `500_caverna` medía 44,37 fps; con `draw` cada 128 frames mide 49,65 fps PASS (DT-052).
+
 ## 12. Referencias
 
 - [`GUI_LIBRARY.md`](GUI_LIBRARY.md): chrome, fuentes, tema, eventos y compositor de ventanas de `eng::ui`.
