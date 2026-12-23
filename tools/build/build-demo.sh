@@ -364,13 +364,18 @@ cpp_flags_for() {
 ENGINE_CPP_FLAGS="$(cpp_flags_for "$ENGINE_OPT")"
 DEMO_CPP_FLAGS="$(cpp_flags_for "$DEMO_OPT")"
 # Los objetos del engine no dependen de la demo: se comparten por configuración
-# (máquina + defines + modo + optimización + pila). Un cambio en el engine los
-# invalida a todos; una demo distinta de la misma configuración los reutiliza.
+# (máquina + defines + modo + optimización + pila + versión de GCC). Un cambio en el
+# engine o en el compilador los invalida a todos; una demo distinta de la misma
+# configuración los reutiliza.
 ENGINE_OPT_TOKEN="$(echo "$ENGINE_OPT" | tr -cd 'A-Za-z0-9_')"
 # Subir CACHE_SCHEMA al cambiar flags del engine (no los de la demo) garantiza
-# que una caché vieja no se reutilice con una configuración distinta.
+# que una caché vieja no se reutilice con una configuración distinta. La versión
+# de GCC entra en la clave: actualizar el toolchain no puede reutilizar objetos
+# compilados por otra versión (el build no mira mtime del compilador).
+GXX_VERSION="$("$GXX" --version 2>/dev/null | awk 'NR==1{for(i=1;i<=NF;i++) if($i ~ /^[0-9]+\.[0-9]/) v=$i} END{print v}')"
+GXX_VERSION_TOKEN="$(printf '%s' "${GXX_VERSION:-unknown}" | tr -cd 'A-Za-z0-9._')"
 ENGINE_CACHE_SCHEMA=1
-ENGINE_CACHE_ID="${CONFIG_ID}_${ENGINE_OPT_TOKEN}_fs${FAST_STACK:-0}_v${ENGINE_CACHE_SCHEMA}"
+ENGINE_CACHE_ID="${CONFIG_ID}_${ENGINE_OPT_TOKEN}_fs${FAST_STACK:-0}_g${GXX_VERSION_TOKEN}_v${ENGINE_CACHE_SCHEMA}"
 ENGINE_OBJ_DIR="$ROOT/obj/engine/$ENGINE_CACHE_ID"
 mkdir -p "$ENGINE_OBJ_DIR"
 # `DEMO_FLAGS`: flags extra SOLO para el TU de la demo (p. ej. limites de constexpr).

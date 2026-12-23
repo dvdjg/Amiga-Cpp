@@ -42,9 +42,9 @@ Medir con `-ftime-report`, `-M`, build limpio y build repetido antes de tocar la
 
 ### C1 — Objetos del engine compartidos por configuración (hecho)
 
-Compilar `engine/src/**/*.cpp` una vez por configuración (`CONFIG_ID` + `ENGINE_OPT` + `FAST_STACK`), reutilizar los objetos entre demos y reconstruirlos solo si cambia una fuente o una cabecera del engine. El build de la demo conserva sus propios objetos.
+Compilar `engine/src/**/*.cpp` una vez por configuración (`CONFIG_ID` + `ENGINE_OPT` + `FAST_STACK` + versión de GCC), reutilizar los objetos entre demos y reconstruirlos solo si cambia una fuente o una cabecera del engine o el compilador. El build de la demo conserva sus propios objetos.
 
-Estado: los objetos viven en `obj/engine/<CONFIG_ID>_<OPT>_fs<N>_v<schema>`; una segunda demo de la misma configuración muestra `C++ ... (cache)`. El build limpio de 086 baja de ~7,5 s a ~5,0 s. Un cambio en `engine/include` invalida la caché (comprobado) y el ejecutable conserva el comportamiento. La fase de engine usa un lock por configuración para que `build-all-demos.sh -j N` no escriba el mismo objeto desde dos procesos; la demo y el enlazado siguen en paralelo.
+Estado: los objetos viven en `obj/engine/<CONFIG_ID>_<OPT>_fs<N>_g<GCC>_v<schema>`; una segunda demo de la misma configuración muestra `C++ ... (cache)`. El build limpio de 086 baja de ~7,5 s a ~5,0 s. Un cambio en `engine/include` o en la versión de GCC invalida la caché (comprobado) y el ejecutable conserva el comportamiento. La fase de engine usa un lock por configuración para que `build-all-demos.sh -j N` no escriba el mismo objeto desde dos procesos; la demo y el enlazado siguen en paralelo.
 
 ### C2 — Fachada granular (piloto hecho)
 
