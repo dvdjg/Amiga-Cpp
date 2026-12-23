@@ -26,22 +26,35 @@ TimerService g_timers {};        ///< timers de usuario (`add_timer`)
 void (*g_frame_task)(void*, eng::u16) = nullptr; ///< tarea de frame del mini-SO (`set_frame_task`)
 void* g_frame_task_user = nullptr;
 
-/// **Estado del reloj de µs (CIA-B Timer B continuo)**. El Timer B decrementa en cada tick del E
-/// clock; se lee su latch de 16 bits y se extiende a 32 bits contando las vueltas por el salto
+/// **Estado del reloj de µs (CIA-B Timer A continuo)**. El Timer A decrementa en cada tick del
+/// E clock; se lee su latch de 16 bits y se extiende a 32 bits contando las vueltas por el salto
 /// entre lecturas. Es un reloj monotónico estable (TIME-003), con precisión de µs; el sondeo sigue
 /// siendo por VBlank, así que un timer µs vence con latencia de hasta un frame (TIME-004 se
-/// resuelve con un pump más fino, fuera del alcance de esta pasada). Ver `MINI_OS_TIME.md`.
-eng::u16 g_ciab_last = 0u;      ///< última lectura del contador de 16 bits de CIA-B
+/// resuelve con un pump más fino, fuera del alcance de esta pasada). El **Timer A** de CIA-B
+/// queda libre: P61 usa su Timer B (`$bfd600/$bfd700` para `P61_dmason`, `P6112-Play.i:1747`) y
+/// el teclado/fondo usan CIA-A; leer Timer B aquí colisionaba con la música P61. Ver
+/// `MINI_OS_TIME.md`.
+eng::u16 g_ciab_last = 0u;      ///< última lectura del contador de 16 bits de CIA-B (Timer A)
 eng::u32 g_ciab_high = 0u;      ///< vueltas acumuladas (bits altos del reloj de 32 bits)
 bool g_ciab_ready = false;
 
-/// Lee el contador de CIA-B Timer B y lo extiende a 32 bits. En cada lectura, si el valor de 16
+/// Lee el contador de CIA-B Timer A y lo extiende a 32 bits. En cada lectura, si el valor de 16
 /// bits **bajó** respecto a la anterior, el contador dio una vuelta (decrementa): sube `high`.
 eng::u32 ciab_ticks_now() {
 	using eng::amiga::detail::ciab_reg;
 	// Los dos bytes de TALO/TAHI forman el contador descendente de 16 bits (hardware -> u16).
-	const eng::u16 lo = *ciab_reg(6u);
-	const eng::u16 hi = *ciab_reg(7u);
+	// Lectura coherente: el byte alto se lee antes y después del bajo; si cambió (el contador
+	// cruzó un límite de 256 o el emulador no latchea el alto al leer el bajo, WinUAE
+	// `cia.cpp:1487` devuelve `tval` vivo), se reintenta. Sin esto una lectura a caballo de un
+	// decremento parecía una vuelta de 65536 y los deltas de tiempo se inflaban ~20%.
+	eng::u16 hi = *ciab_reg(5u);
+	eng::u16 lo = 0u;
+	for (eng::u8 tries = 0u; tries < 4u; ++tries) {
+		lo = *ciab_reg(4u);
+		const eng::u16 hi2 = *ciab_reg(5u);
+		if (hi2 == hi) break;
+		hi = hi2;
+	}
 	const eng::u16 value = static_cast<eng::u16>(lo | static_cast<eng::u16>(hi << 8u));
 	if (g_ciab_ready && value > g_ciab_last) {
 		g_ciab_high += 0x10000u; // envolvió
@@ -51,19 +64,20 @@ eng::u32 ciab_ticks_now() {
 	return g_ciab_high + (0xffffu - value); // contador descendente -> ascendente
 }
 
-/// Arranca el **Timer B de CIA-B (modo continuo, reloj E)** como reloj libre de µs. Se usa CIA-B
-/// para no colisionar con el timer de fondo (CIA-A Timer A) ni con el teclado (SP de CIA-A).
+/// Arranca el **Timer A de CIA-B (modo continuo, reloj E)** como reloj libre de µs. Se usa CIA-B
+/// Timer A para no colisionar con P61 (CIA-B Timer B), con el timer de fondo (CIA-A Timer A) ni
+/// con el teclado (SP de CIA-A).
 void start_ciab_clock() {
 	using eng::amiga::detail::ciab_reg;
-	volatile eng::u8* const crb = ciab_reg(0x0fu); // CRB
-	volatile eng::u8* const tbhi = ciab_reg(7u);
-	volatile eng::u8* const tblo = ciab_reg(6u);
-	*crb = 0x00u;                                  // parar; INMODE=0 (reloj E)
-	*tbhi = 0xffu;
-	*tblo = 0xffu;
-	*crb = 0x10u;                                  // LOAD (continuo: RUNMODE=0)
-	*crb = 0x11u;                                  // LOAD|START
-	(void)*tblo;
+	volatile eng::u8* const cra = ciab_reg(0x0eu); // CRA
+	volatile eng::u8* const tahi = ciab_reg(5u);
+	volatile eng::u8* const talo = ciab_reg(4u);
+	*cra = 0x00u;                                  // parar; INMODE=0 (reloj E)
+	*tahi = 0xffu;
+	*talo = 0xffu;
+	*cra = 0x10u;                                  // LOAD (continuo: RUNMODE=0)
+	*cra = 0x11u;                                  // LOAD|START
+	(void)*talo;
 }
 
 /// Lee el registro de desplazamiento del **pad CD32** del puerto 2. Devuelve 9 bits: `bit i` = nivel
@@ -131,6 +145,13 @@ void os_kbd_isr() {
 MsgPort<32>& system_port() { return g_port; }
 
 eng::u32 frame_count() { return g_frame; }
+
+eng::u32 ticks_now() {
+	if (!g_ciab_ready) {
+		start_ciab_clock();
+	}
+	return ciab_ticks_now();
+}
 
 void post_user(eng::u32 code, eng::u32 a, eng::u32 b) {
 	Msg m {};

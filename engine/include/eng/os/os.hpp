@@ -20,6 +20,13 @@ namespace eng::os {
 /// Contador de frames (VBlank).
 [[nodiscard]] eng::u32 frame_count();
 
+/// **Reloj de µs del mini-SO** (ticks E de CIA-B Timer A, ~709 379 Hz PAL, ~1,4 µs/tick): avanza
+/// también fuera de los VBlanks y no colisiona con P61 (que usa CIA-B Timer B). Lo usa la
+/// medición on-target (p. ej. `CAVERNA_CIA_PROBE`) con el mismo código en A500 real y en
+/// WinUAE; requiere que el mini-SO haya arrancado (`tick`/`init`). Devuelve 0 si el
+/// backend no tiene reloj de CIA.
+[[nodiscard]] eng::u32 ticks_now();
+
 /// **Tick del mini-SO**: incrementa el frame, marca el `VBlankLatch` (`SigVBlank`) y pollea los
 /// productores de entrada (ratón/joystick/pad) posteando los mensajes que cambien. Lo llama el
 /// bucle principal una vez por frame. Lo implementa el backend Amiga.

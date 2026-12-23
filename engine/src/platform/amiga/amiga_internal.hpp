@@ -128,8 +128,9 @@ inline volatile unsigned char* ciaa_reg(unsigned short index) {
 	     + static_cast<unsigned long>(index) * 0x100u;
 }
 
-// CIA-B: registros a 0xBFD000 + reg*0x100. El reloj libre de µs conviene aqui (Timer B continuo)
-// para no colisionar con el timer de fondo (CIA-A Timer A) ni con el teclado (SP de CIA-A).
+// CIA-B: registros a 0xBFD000 + reg*0x100. El reloj libre de µs conviene aquí con Timer A
+// (reloj E) para no colisionar con P61 (CIA-B Timer B), el timer de fondo (CIA-A Timer A) ni
+// el teclado (SP de CIA-A).
 inline volatile unsigned char* ciab_reg(unsigned short index) {
 	return reinterpret_cast<volatile unsigned char*>(0xbfd000)
 	     + static_cast<unsigned long>(index) * 0x100u;
