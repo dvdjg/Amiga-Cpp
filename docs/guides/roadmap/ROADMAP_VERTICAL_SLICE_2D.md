@@ -42,8 +42,8 @@ La base de la 202 ya mide **≈32,6k ciclos** de CPU activa con DPF 3+3 y scroll
 | **V1 - mundo** | cámara, mapa fijo 256×20, scroll DPF y colisión de cajas | V1 parcial: cámara/mapa/DPF 3+3 y colisión 16×16 contra tiles sólidos; faltan plataformas de mapa ricas |
 | **V2 - jugador** | movimiento, salto, gravedad, suelo/plataformas, cámara dead-zone | V2 parcial: movimiento, salto/gravedad y suelo; faltan dead-zone y plataformas |
 | **V3 - enemigos y sprites** | ocho actores, animación, prioridad y reacción; cinco canales | V3 parcial: ocho enemigos con patrulla y animación; faltan reacción completa y el presupuesto de cinco canales simultáneos |
-| **V4 - audio y HUD** | música + cuatro SFX, HUD 1 línea, eventos de sonido | V4 audio integrado (música P61 + SFX por nombre, `audio-gate.sh` PASS; build por defecto con audio) y HUD 1 línea con nombre/fps; queda la verificación audible en hardware real |
-| **V5 - cierre** | carga por manifiesto, sin memoria dinámica, presupuesto congelado | V5 parcial: manifiesto completo (7 assets, `load<T>` HOST-538), sin reservas/heap por frame en el juego; faltan presupuesto congelado con audio en hardware real y `run-headroom-gate` |
+| **V4 - audio y HUD** | música + cuatro SFX, HUD 1 línea, eventos de sonido | V4 cerrado: audio integrado (música P61 + SFX por nombre, `audio-gate.sh` PASS; build por defecto con audio), HUD 1 línea y coste medido con CIA-B en WinUAE (`CAVERNA_CIA_PROBE`; emulador de confianza) |
+| **V5 - cierre** | carga por manifiesto, sin memoria dinámica, presupuesto congelado | V5 parcial: manifiesto completo (7 assets, `load<T>` HOST-538), sin reservas/heap por frame en el juego; falta `run-headroom-gate` y cerrar 214/DT-017 |
 
 ### Matriz de Chip RAM por modo (A500)
 
