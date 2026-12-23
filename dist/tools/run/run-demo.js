@@ -242,7 +242,7 @@ function findWinuaeDir(extensionRoot) {
     }
     return path.join(extensionRoot, 'bin/win32');
 }
-function patchConfig(configText, extensionRoot, stagedOutDir, warpEnabled, immediateBlits, diskAdf = '', cd32Pad = false) {
+function patchConfig(configText, extensionRoot, stagedOutDir, warpEnabled, immediateBlits, cd32Pad = false) {
     const dh0 = path.join(extensionRoot, 'bin/dh0');
     const normalizedDh0 = dh0.replace(/\//g, '\\');
     const normalizedOut = stagedOutDir.replace(/\//g, '\\');
@@ -306,7 +306,13 @@ function patchConfig(configText, extensionRoot, stagedOutDir, warpEnabled, immed
     else {
         out += `\r\nfilesystem2=rw,dh1:dh1:${normalizedOut},-128\r\n`;
     }
-    // Disquete opcional (imagen ADF) montado como DF0: (lectura/escritura).
+    // El disquete opcional (`--disk`) se declara en el runner para que `currprefs` tenga la
+    // ruta, pero WinUAE libera la imagen de DF0 en `reset_drive` durante el reset inicial
+    // (`disk.cpp:853-860`) y `DISK_vsync` no la reinserta si `currprefs` y `changed_prefs`
+    // coinciden (`disk.cpp:3463`). Por eso ademas se inserta en caliente con el comando
+    // monitor `df0 insert` usando separadores `/` (cadena distinta a la del `.uae`): evita el
+    // retorno temprano de `disk_insert_2` (`disk.cpp:3328`) y deja la imagen cargada en DF0
+    // (DT-017/214).
     if (diskAdf !== '') {
         const normalizedAdf = diskAdf.replace(/\//g, '\\');
         out = setConfigValue(out, 'floppy0', normalizedAdf);
@@ -1419,7 +1425,7 @@ fs.writeFileSync(startupPath, 'stack 131072\ncd dh1:\n:a.exe\n', 'utf8');
 const baseConfigPath = path.join(root, 'config/mcp-amiga-c-debug.uae');
 const runnerConfigPath = path.join(outputDir, 'runner.uae');
 const configText = fs.readFileSync(baseConfigPath, 'utf8');
-fs.writeFileSync(runnerConfigPath, patchConfig(configText, extensionRoot, stagedDir, warpEnabled, immediateBlits, diskAdf, cd32Pad), 'utf8');
+fs.writeFileSync(runnerConfigPath, patchConfig(configText, extensionRoot, stagedDir, warpEnabled, immediateBlits, cd32Pad), 'utf8');
 const gdbPort = parseInt(process.env.WINUAE_GDB_PORT || '2345', 10);
 /// PIDs que están ESCUCHANDO en alguno de `ports` (Windows, vía `netstat -ano`).
 /// Se usa `netstat` y no una conexión TCP porque el GDB server de WinUAE-DBG acepta
@@ -1479,6 +1485,7 @@ const report = {
     sequenceFrames,
     sequenceIntervalMs,
     warpEnabled,
+    diskAdf: diskAdf || null,
     loadTimeoutMs,
     settleMs,
     status: 'started',
@@ -1536,6 +1543,18 @@ try {
         await protocol.setBreakpoint(readyProbeSymbol);
     }
     await protocol.continue();
+    if (diskAdf !== '') {
+        // El reset inicial de WinUAE (`m68k_go`/`custom_reset`) libera DF0; qRcmd exige la CPU
+        // detenida. Se deja pasar el reset, se para brevemente la CPU (aun en el arranque de
+        // Kickstart, mucho antes de la demo), se inserta el disco y se reanuda (DT-017/214).
+        const insertPath = diskAdf.replace(/\\/g, '/');
+        await new Promise((resolve) => setTimeout(resolve, 5000));
+        await protocol.pause();
+        const insertReply = await protocol.sendMonitorCommand(`df0 insert "${insertPath}"`, 5000);
+        report.diskInsert = insertReply;
+        console.log(`[run-demo] DF0 insert: ${insertPath}`);
+        await protocol.continue();
+    }
     if (hasArg('--require-launch-marker')) {
         console.log(`[run-demo] waiting for startup launch marker (${loadTimeoutMs} ms)`);
         const launch = await waitForStatusFile(statusFilePath, loadTimeoutMs);
