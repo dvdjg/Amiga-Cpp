@@ -205,7 +205,7 @@ m_cam_x += vx;  m_cam_y += vy;             // el vocabulario de juego
 
 Un mapa **acotado** usa `follow_camera(layer->camera())` (`scene::Camera2D` recorta a sus límites); un mapa **toroidal** usa `track_camera` con una posición `s32` sin recortar (el motor envuelve). Elegir la representación de cámara por tipo de mapa es la línea que cierra el **planner de cámara/tilemap** (`ROADMAP_GAME_API.md` §7); hasta entonces el juego elige el motor y declara su cámara con el tipo que le corresponde. Gates: `204_app_strip_scroll` (App + capa de tiras, validada con Ollama) y `205_xy_limited_scroll` (corcóscru).
 
-**Mundo DPF de juego (`scene::DpfWorld`)**: para el caso canónico de A500 con **BG de tiles con scroll + capa FG + actores**, la fachada nivel A posee `XlimitedScene`, su `ScrollLayer` y el `SpriteDirector`/pasada, y los registra en el `App` con `begin(app, plan)`. El juego usa `add_actor`/`remove_actor`/`move_actor`/`set_camera`/`advance_animations` y consulta `report()`; `scene()`/`director()` son el escape. Contrato completo: [`DPF_WORLD.md`](DPF_WORLD.md). La Caverna está migrada y mide 49,67 fps.
+**Mundo DPF de juego (`scene::DpfWorld`)**: para el caso canónico de A500 con **BG de tiles con scroll + capa FG + actores**, la fachada nivel A posee `XlimitedScene`, su `ScrollLayer` y el `SpriteDirector`/pasada, y los registra en el `App` con `begin(app, plan)`. El juego usa `add_actor`/`remove_actor`/`move_actor`/`set_camera`/`advance_animations` y consulta `report()`; `scene()`/`director()` son el escape. Contrato completo: [`DPF_WORLD.md`](DPF_WORLD.md). **Planner público (2026-12-23):** `eng::TilemapWorld` (`scene/tilemap_world.hpp`) y `eng::BitmapStage` (`field/bitmap_stage.hpp`) envuelven esos motores y eligen estrategia/cámara desde `ScenePlan`/`ScrollPlan` (`apply_scene_plan`, `HOST-539`); los consumidores (`500_caverna`, `227`) ya no nombran `DpfWorld`/`FlatScrollLayer`. La Caverna mide 49,52 fps y 227 49,10 fps con audio y HUD.
 
 #### Planner de escena: vocabulario + estrategias (`eng/scene/plan.hpp`)
 
@@ -318,7 +318,7 @@ app.resources().used_chip();                          // memoria Chip antes de p
 - Presupuesto: `FrameBudgetReport::within_budget()`/`over_budget_flags()` (blit/bus/sprites) y `app.frame_budget()`; `HOST-494` + Caverna degradando con `within_budget`.
 - `Assets::load<T>` cubre `Sprite`, `AudioSample`, `MusicModule`, `TilemapView` y tags (`HOST-538`).
 
-**Criterio actual de limpieza (actualizado):** el consumidor 227 y `500_caverna` ya no nombran compositor/memoria/Copper/`FramePlan`/canales de audio; quedan fuera de la fachada el planner que elige motor sin que el juego lo nombre (§7), la plantilla/tutorial (§9) y la verificación de audio/presupuesto en hardware real.
+**Criterio actual de limpieza (actualizado):** el consumidor 227 y `500_caverna` ya no nombran compositor/memoria/Copper/`FramePlan`/canales de audio ni los motores (`FlatScrollLayer`/`DpfWorld`): usan `eng::BitmapStage`/`eng::TilemapWorld` con `ScenePlan`/`ScrollPlan`. Quedan fuera de la fachada que el `App` posea el objeto motor/geometría runtime (§7), la plantilla/tutorial (§9) y la verificación de audio/presupuesto en A500 físico (sonda CIA lista).
 
 ## 6. Referencias
 

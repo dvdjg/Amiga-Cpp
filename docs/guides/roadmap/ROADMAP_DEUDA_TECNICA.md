@@ -133,15 +133,15 @@ Siguiente paso: 101 y 104 — identificar el frame exacto (los nombres `frame_NN
 
 **Lo que queda**: el fps sigue bajo (borrado por CPU — `add_line` con color 0 no se encola — y coste por job del Blitter). Ficha en el listado de calidad: `docs/guides/roadmap/DEMOS_A_ELIMINAR_O_MEJORAR.md`. La familia 077/078 (mismas líneas CPU) y 079 (Blitter, coste/job) queda en el mismo listado.
 
-## DT-017 · Demos que vuelven al SO (crash) tras READY: contador de frame congelado
+## DT-017 · Demos que vuelven al SO (crash) tras READY: contador de frame congelado - PARCIAL (221 resuelta 2026-12-23)
 
-**Estado J4 (2026-12-23): sigue ABIERTA**; el camino de juego con `App`/`run_polling` (500_caverna, 227) no la reproduce. Acotada a las demos históricas listadas; sigue sin test host que la cierre.
+**Revisión (2026-12-23):** `221_sprite_palette_split` (antes congelada en frame 39 y PC en `0xFC0F90`) alcanza READY en frame 1467 y mide **49,92 fps / 142 111 ciclos/frame / 1,002 campos, PASS** con el engine actual (`A500_release`); se da por resuelta. Las demás no reproducen el crash en el engine actual, pero quedan bloqueadas antes del bucle: `130_app_scroll_ladder`, `132_runtime_geometry` y `204_app_strip_scroll` fallan con el guard de `run_frames` en modo `Signal` bajo AmigaDOS, detalle `0xe212` (familia 212/DT-011; migrar su `main` a `VblankWait::Active`/`Polling`, `takeover_system` o `set_vblank_sleep(false)`); `214_floppy_raw` no alcanza READY (`state=2`, `detail=0x214010`, fallo de init de su E/S de disquete). `071_mixer_four_voices` no se ha re-medido. El camino de juego con `App`/`run_polling` (500_caverna, 227) no reproduce DT-017.
 
-**Síntoma**: la demo alcanza READY y renderiza (la captura del arranque es correcta), pero a los pocos frames el contador de `g_eng_run_status.frame` se congela y el PC acaba en la ROM del KickStart (`0xFCxxxx`): la demo **vuelve al SO**. `measure-fps` lo reporta como 0 fps / ~1001,6 campos/frame (el contador no avanza en la ventana); el `analyze` de la regresión **no lo ve** (captura antes del crash).
+**Síntoma original**: la demo alcanza READY y renderiza (la captura del arranque es correcta), pero a los pocos frames el contador de `g_eng_run_status.frame` se congela y el PC acaba en la ROM del KickStart (`0xFCxxxx`): la demo **vuelve al SO**. `measure-fps` lo reporta como 0 fps / ~1001,6 campos/frame (el contador no avanza en la ventana); el `analyze` de la regresión **no lo ve** (captura antes del crash).
 
-**Verificado**: `221_sprite_palette_split` (se congela en el frame 39; pc=0x00FC0F90, sr con S=1) — **preexistente**: recompilada con el engine anterior a los fixes de sprites (`b22013a2`) el crash es idéntico. Misma firma en `130_app_scroll_ladder`, `132_runtime_geometry`, `204_app_strip_scroll`, `214_floppy_raw`, `071_mixer_four_voices`.
+**Verificado históricamente**: `221_sprite_palette_split` (se congela en el frame 39; pc=0x00FC0F90, sr con S=1) — **preexistente**: recompilada con el engine anterior a los fixes de sprites (`b22013a2`) el crash es idéntico. Misma firma en `130_app_scroll_ladder`, `132_runtime_geometry`, `204_app_strip_scroll`, `214_floppy_raw`, `071_mixer_four_voices`.
 
-**Siguiente paso**: capturar el marco de excepción completo (SSP) en el momento del crash (breakpoint en el vector de excepción, `winuae_postmortem_capture`) y localizar la rutina; el crash a frame fijo (~39) apunta a un estado de animación concreto (pistón/paleta en 221). Listado de calidad asociado: `docs/guides/roadmap/DEMOS_A_ELIMINAR_O_MEJORAR.md`.
+**Siguiente paso**: generar `runner.uae` con `run-demo` y medir 130/132/214/071 en el engine actual; si alguno sigue volviendo al SO, capturar el marco de excepción (SSP) en el momento del crash (breakpoint en el vector de excepción, `winuae_postmortem_capture`) y localizar la rutina. Listado de calidad asociado: `docs/guides/roadmap/DEMOS_A_ELIMINAR_O_MEJORAR.md`.
 
 ## DT-007 · Demo 085 a 16,6 fps (3 fields) y mancha blanca del disco — RESUELTO
 
@@ -429,9 +429,9 @@ Referencia: `docs/engine/architecture/OBJECT_SYSTEM.md` §2/§14.8; evidencia de
 
 **Estado: CERRADA** (resuelta por el frente 116/wireframe, que es el autor de ambas cabeceras).
 
-## DT-032 - `PatchHandle` corrompe la copperlist activa en escenas sin `commit()` por frame - ABIERTA (mitigada en 080)
+## DT-032 - `PatchHandle` corrompe la copperlist activa en escenas sin `commit()` por frame - RESUELTA (2026-12-23)
 
-**Estado J4 (2026-12-23): sigue ABIERTA**; contrato para el cierre A500: `PatchHandle`/`Plan::patchable` solo es válido dentro del ciclo `begin_frame`/`end_frame`/`commit` (el `App`/`Plan` lo cumple; el camino de juego `FlatScrollLayer`/`DpfWorld`/`XlimitedScrollLayer` no parchea la lista activa). Un consumidor que use `PatchHandle` fuera de ese ciclo (080) queda fuera de la garantía hasta añadir el test host de validación contra bloque activo.
+**Resolución:** `SchedulerT::protect_active_span()` guarda la vista del bloque activo y los parches (`patch_data`/`patch_move_reg`/`patch_wait`/`patch_move32`) rechazan cualquier palabra que caiga dentro de él, contando el rechazo en `active_patch_rejects()` (`engine/include/eng/graphics/copper/scheduler.hpp`). `Plan::begin_frame`/`end_frame`/`flip` actualizan la protección tras cada retarget/flip (`plan.hpp`); un `PatchHandle::set()` ejecutado fuera del ciclo `begin_frame`/`end_frame` (p. ej. la 080 sin `commit()` por frame) ya no puede corromper la lista que el Copper ejecuta. El mismo handle sigue siendo válido en el frame siguiente cuando el `Plan` vuelve a emitir la estructura en el bloque inactivo. Gate: `HOST-214` (`tests/host/graphics/214_copper_patch`) reproduce el caso: rechazo sobre el bloque activo, contador de rechazos y publicación correcta al parchear el inactivo en el ciclo siguiente. El contrato de `patchable` queda documentado en `scheduler.hpp`.
 
 **Síntoma:** en la demo 080 (`3d/080_camera_pan_window`) el frame quedaba efectivamente colgado (~0,2 fps; el contador de frames avanzaba 1 por ventana de 5 s) y la palabra 0 de la copperlist activa aparecía corrupta (`word0=0x58B0` en vez del opcode del `MOVE DMACON`).
 
