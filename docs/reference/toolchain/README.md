@@ -7,4 +7,4 @@ reproducible, para **re-verificar al actualizar** las versiones. Mismo patrón q
 
 | Herramienta | Versión auditada | Ficha |
 |---|---|---|
-| GNU m68k-amiga-elf (GCC) | 15.1.0 | [m68k-gcc.md](m68k-gcc.md) |
+| GNU m68k-amiga-elf (GCC) | 15.2.0 | [m68k-gcc.md](m68k-gcc.md) |

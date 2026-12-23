@@ -1,6 +1,6 @@
 # Optimización C++ para 68000 con amiga-gcc (g++ 15.x)
 
-Documento vivo de recomendaciones para escribir C++23 eficiente orientado a 68000 (Amiga 500). El toolchain de este repo (GCC 15.1.0; 15.2.0 verificado como candidato, ver §0.1) usa el backend m68k estándar de GCC, limitado comparado con backends modernos: pocos registros, sin caché de instrucciones útil, bus de 16 bits, operaciones de 32 bits más caras. Las mejoras experimentales de m68k (PeyloW: cost models, dbra, autoincrement, peepholes) pertenecen a una rama externa de `m68k-atari-mint` y **no** están en este toolchain. El objetivo es **código pequeño + uso inteligente de registros + evitar runtime de la librería**, no "máxima agresividad de optimización".
+Documento vivo de recomendaciones para escribir C++23 eficiente orientado a 68000 (Amiga 500). El toolchain activo de este repo es GCC 15.2.0 (árbol oficial de upstream `6e03ed2`, fork commit `c19ace2`; antes 15.1.0; ver §0.1) y usa el backend m68k estándar de GCC, limitado comparado con backends modernos: pocos registros, sin caché de instrucciones útil, bus de 16 bits, operaciones de 32 bits más caras. Las mejoras experimentales de m68k (PeyloW: cost models, dbra, autoincrement, peepholes) pertenecen a una rama externa de `m68k-atari-mint` y **no** están en este toolchain. El objetivo es **código pequeño + uso inteligente de registros + evitar runtime de la librería**, no "máxima agresividad de optimización".
 
 Convención de marcas (es un doc que se completa con descubrimientos):
 - `[✓]` afirmación **verificada** contra el toolchain de este repo (fecha y comando abajo).
@@ -53,8 +53,9 @@ y `copper-timing-and-budget.md`. La regla de **hardware** (DMA, bus, competencia
 ## 0. Entorno de verificación (evidencia reproducible)
 
 ```
-Toolchain   : m68k-amiga-elf-g++ (GCC) 15.1.0 — fork amiga-gcc/bebbo (ELF, freestanding)
-Candidato   : GCC 15.2.0 (binarios Windows de upstream 6e03ed2; ver §0.1)
+Toolchain   : m68k-amiga-elf-g++ (GCC) 15.2.0 — fork amiga-gcc/bebbo (ELF, freestanding)
+Origen      : árbol oficial de upstream vscode-amiga-debug@6e03ed2; fork commit c19ace2
+Anterior    : GCC 15.1.0 (comparativa 15.1 vs 15.2 en §0.1)
 Ruta (VS Code): <ext>\bin\win32\opt\bin\m68k-amiga-elf-g++.exe
 Compilado   : -m68000 -std=gnu++23 [-O2 | -Os] -fomit-frame-pointer -fno-exceptions -fno-rtti
 Probe       : docs/guides/optimization/_probe_gpp68000.cpp (o fragmentos en engine/docs)
@@ -65,7 +66,7 @@ La comprobación rápida de cualquier patrón caliente: `m68k-amiga-elf-g++ -m68
 
 ### 0.1 GCC 15.2.0 frente a 15.1.0: qué trae y qué no (verificado 2026-12-23)
 
-Se comparó el toolchain instalado 15.1.0 con los binarios Windows 15.2.0 de upstream `vscode-amiga-debug` (`6e03ed2`) en una copia temporal (sin portar aún el repo). **15.2 es una release de correcciones sobre 15.1; no añade las optimizaciones de m68k de la rama experimental de PeyloW** (`cost model`, `dbra`, autoincremento, peepholes), que viven en `th-otto/m68k-atari-mint-gcc` (`mint/gcc-15-experimental`) y no están en el toolchain de Bartman. Evidencia reproducible:
+Se comparó el toolchain 15.1.0 con los binarios oficiales Windows 15.2.0 de upstream `vscode-amiga-debug` (`6e03ed2`) y se sustituyó el toolchain activo (`bin/win32/opt` del fork en `c19ace2`, idéntico al árbol oficial; también copiado a la extensión VS Code instalada 1.8.2). **15.2 es una release de correcciones sobre 15.1; no añade las optimizaciones de m68k de la rama experimental de PeyloW** (`cost model`, `dbra`, autoincremento, peepholes), que viven en `th-otto/m68k-atari-mint-gcc` (`mint/gcc-15-experimental`) y no están en el toolchain de Bartman. Evidencia reproducible:
 
 - `gcc/config/m68k` no tiene ningún commit entre `releases/gcc-15.1.0` y `releases/gcc-15.2.0` (mirror oficial de GCC); `gcc-barto.patch` es idéntico en ambos builds.
 - Sondas de bucles `docs/guides/optimization/_probe_gcc15_loops.cpp` y `docs/guides/optimization/_probe_gcc15_autoinc.cpp` compiladas con `-std=gnu++23 -m68000 -fomit-frame-pointer -fno-exceptions -fno-rtti -fno-strict-aliasing -ffunction-sections -fdata-sections -nostdlib -S` a `-O1`, `-O2`, `-O3` y `-Os`: el ensamblador es **byte a byte idéntico** entre 15.1 y 15.2 salvo la línea `.ident` de versión. Única excepción: dos bucles anidados de copia/escalado de filas a `-O2` reordenan el caso `words == 0` y ahorran una instrucción; el bucle interior sigue siendo el mismo `move.w (%a0)+,(%a1)+` en ambas versiones.
@@ -74,7 +75,7 @@ Se comparó el toolchain instalado 15.1.0 con los binarios Windows 15.2.0 de ups
 - En unidades reales del engine (`amiga.cpp`, `amiga_blitter.cpp`, `amiga_os.cpp`) hay diferencias puntuales y mixtas, ninguna mejora sistemática de bucle/autoincremento: `wait_vblank_run` 118→106 instrucciones (mismo bucle interno; cambia el código de sondeo), `level3_dispatch` 46→47, `blitter_fill_polygon` 44→41 y `amiga_os::wait` 65→69.
 - Defectos conocidos (ver `docs/reference/toolchain/m68k-gcc.md`): la sonda de ICE a `-O0` compila con **ambos**; las libcalls (`U __mulsi3`) son iguales en ambos; y la demo 212 con `DEMO_OPT=-O1` llega a READY con `timers=8` en **ambos** con el engine actual. Ninguno de esos resultados es una mejora atribuible a 15.2. Correcciones genéricas de 15.2 que conviene conocer (bugs, no optimizaciones m68k): `rtl-ssa` rechaza usos fuera de dirección de registros `autoinc` (PR120347), ICE de rango en IVOPTS (PR120654) y *wrong-code* de DSE RTL con direcciones constantes (PR120182).
 
-**Conclusión**: actualizar a 15.2 es mantenimiento (correcciones genéricas), **no** una vía para obtener mejor asm en bucles o autoincremento; hasta que se incorpore una rama con esos pases o se escriba asm, siguen vigentes todas las reglas de este documento. La actualización de toolchain además requiere invalidar la caché de objetos del engine: `build-demo.sh` ya incluye la versión de GCC en `ENGINE_CACHE_ID` desde `obj/engine/..._g15.1.0_v1`.
+**Conclusión**: la versión activa es 15.2 (mantenimiento: correcciones genéricas), **no** una vía para obtener mejor asm en bucles o autoincremento; hasta que se incorpore una rama con esos pases o se escriba asm, siguen vigentes todas las reglas de este documento. La caché de objetos del engine incluye la versión de GCC en `ENGINE_CACHE_ID` (`obj/engine/..._g15.2.0_v1`), así que el cambio de toolchain no mezcla objetos de 15.1 y 15.2.
 
 ---
 
@@ -107,7 +108,7 @@ Se comparó el toolchain instalado 15.1.0 con los binarios Windows 15.2.0 de ups
 
 ## 2. Tipos de variables
 
-- `[✓]` Preferir `short`/`unsigned short` (16 bits) cuando el rango lo permita: el 68000 trabaja bien con word y las operaciones 16 bits son más baratas. **Con ambos operandos del mismo signo, GCC 15.1 emite `MULS.W`/`MULU.W`/`DIVS.W`/`DIVU.W` nativos** (verificado: `mul_short` → `muls.w`, `div_short` → `divu.w`), en lugar de llamar a `__mulsi3`/`__divsi3` (costosísimos).
+- `[✓]` Preferir `short`/`unsigned short` (16 bits) cuando el rango lo permita: el 68000 trabaja bien con word y las operaciones 16 bits son más baratas. **Con GCC 15.1/15.2 (mismo backend m68k), con ambos operandos del mismo signo, GCC emite `MULS.W`/`MULU.W`/`DIVS.W`/`DIVU.W` nativos** (verificado: `mul_short` → `muls.w`, `div_short` → `divu.w`), en lugar de llamar a `__mulsi3`/`__divsi3` (costosísimos).
 - `int`/`long` = 32 bits. Multiplicar/dividir `int` acaba en llamadas runtime de 32 bits. Si el rango lo permite, cast a `short` y el compilador usa la instrucción nativa.
 - Evitar `char` con signo en aritmética (extensiones de signo frecuentes). Usar `eng::u8`/`uint8_t` y tipos sin signo donde no haga falta signo.
 - Punteros y direcciones: siempre 32 bits; cada puntero ocupa un registro de dirección (a0-a6, más escasos que los de datos).

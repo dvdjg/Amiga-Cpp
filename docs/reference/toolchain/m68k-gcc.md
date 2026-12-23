@@ -4,7 +4,7 @@ Defectos **reproducidos** del compilador del toolchain (`m68k-amiga-elf-g++`) qu
 el **caso mínimo** y cómo **re-verificar en cada actualización de versión**. Ver `AGENTS.md` §1.11
 (la implementación es la referencia de facto) aplicado al compilador.
 
-> **Versión auditada**: GCC **15.1.0** (`vscode-amiga-debug/bin/win32/opt/bin/m68k-amiga-elf-g++`, ver `--version`). **Candidato 15.2.0**: verificado en copia temporal (sección «Resultado con GCC 15.2.0»); aún no se ha portado el toolchain del repo. **Al subir de versión, ejecutar la sección «Re-verificación»** y actualizar el resultado aquí (y los `#pragma`/workarounds que estos defectos obligan a mantener en el engine).
+> **Versión auditada y activa**: GCC **15.2.0** (`vscode-amiga-debug/bin/win32/opt/bin/m68k-amiga-elf-g++`, ver `--version`), árbol oficial de upstream `BartmanAbyss/vscode-amiga-debug@6e03ed2` portado al fork local en el commit `c19ace2` (sustituye a 15.1.0; también copiado a la extensión VS Code instalada 1.8.2). **Al subir de versión, ejecutar la sección «Re-verificación»** y actualizar el resultado aquí (y los `#pragma`/workarounds que estos defectos obligan a mantener en el engine).
 
 ## 1. ICE de CFI con `constexpr`/lambdas a `-O0`
 
@@ -110,15 +110,16 @@ EOF
 # (c) codegen -O1: demo 212 con add_timer(1u, 2u) -> READY con msgs/timers != 0 (si sale 0, defecto 3 presente)
 ```
 
-### Resultado con GCC 15.2.0 (candidato, 2026-12-23)
+### Verificación con GCC 15.2.0 (versión activa, 2026-12-23)
 
-Se comparó el toolchain instalado 15.1.0 con los binarios Windows 15.2.0 de upstream `vscode-amiga-debug` (`6e03ed2`) en una copia temporal, sin portar aún el repo (la adaptación del fork está pendiente). Evidencia:
+Se comparó el toolchain 15.1.0 con los binarios oficiales Windows 15.2.0 de upstream `vscode-amiga-debug` (`6e03ed2`) y se sustituyó el árbol activo `bin/win32/opt` del fork (`c19ace2`, idéntico byte a byte a ese commit de upstream; también aplicado a la extensión VS Code instalada 1.8.2). Evidencia:
 
 - **Sin cambios de backend/optimización m68k**: `gcc/config/m68k` no cambia entre `releases/gcc-15.1.0` y `releases/gcc-15.2.0`, `gcc-barto.patch` es idéntico y las sondas de bucles/autoincremento y `codegen-report` dan el mismo asm (salvo `.ident`); detalle y límites en `docs/guides/optimization/OPTIMIZACION_GPP_68000.md` §0.1. 15.2 es una release de correcciones (más de 123 PRs genéricos), no una mejora de rendimiento.
 - **Defecto 1 (ICE CFI a `-O0`)**: la sonda mínima del script compila sin ICE **con 15.1.0 y con 15.2.0**; el caso original de cuerpo grande/`constexpr` no se reprodujo en esta pasada, así que no hay evidencia de que 15.2 lo arregle. Mantener los workarounds hasta probar el caso real (la sonda mínima actual no lo dispara).
 - **Defecto 2 (libcalls)**: igual en ambos (`U __mulsi3` en la sonda); las reglas de `u16`/`Fixed<s16>` siguen vigentes.
 - **Defecto 3 (codegen `-O1` de la 212)**: con `DEMO_OPT=-O1` en `build.args` y el engine actual, `212_message_loop` llega a `READY` con `detail=0x21230008` (`timers=8`) **tanto con 15.1.0 como con 15.2.0**; no es una mejora atribuible a 15.2. El workaround `DEMO_OPT=-O2` puede revisarse aparte, pero no se elimina con esta comparación.
 - **Correcciones genéricas de 15.2** útiles de conocer (no son optimizaciones m68k): `2efe8cc555` (`rtl-ssa` rechaza usos de registros `autoinc` fuera de dirección, PR120347), `d8a9467163` (ICE de rango con IVOPTS, PR120654) y `44792a6c42` (*wrong-code* de DSE RTL con direcciones constantes, PR120182). Son correcciones de robustez/correctitud, no nuevos pases de bucle o autoincremento.
+- **Tras el port**: con el toolchain ya sustituido se compiló `000_toolchain_cpp23` (`[build] toolchain: ... (gcc 15.2.0)`, caché `A500_debug_O1_fs0_g15.2.0_v1`) y pasaron `test-regression.sh --demo` de `000_toolchain_cpp23`, `116_flatshade_convex` y `212_message_loop`.
 
 ## 3.1 ICE al envolver ASM con ABI de registro (inline-asm)
 
@@ -166,7 +167,7 @@ sin que el build falle ni se vea una libcall en el asm.
 
 **Observación histórica (GCC 15 m68k)**: se había reportado que `dk_port_xl` A1200/AGA (`-m68020 -DK_AGA=1`) con engine `-O1` se quedaba en `g_eng_run_status.state=1`, `frame=0`. La prueba original no conservó el comando completo ni un binario reproducible.
 
-**Matriz controlada actual (GCC 15.1.0, misma fuente, `DEMO_OPT=-O1`)**:
+**Matriz controlada con GCC 15.1.0 (histórica; el toolchain activo es 15.2.0 desde el fork commit `c19ace2`; pendiente repetir esta matriz con 15.2)**:
 
 | Engine | Perfil y flags adicionales | Resultado A1200/KS 3.1 |
 |---|---|---|

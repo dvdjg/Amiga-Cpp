@@ -5,7 +5,7 @@ Este documento describe el **ecosistema completo** para compilar, ejecutar, depu
 ```text
   C:\Users\dvdjg\Documents\programa\AI\Amiga\
   ├── Amiga-Cpp\            Engine C++23 + demos + tools (build/run/analyze) + docs canónicas
-  ├── vscode-amiga-debug\   Extensión VS Code "Amiga C/C++" (gcc 15.1, gdb 17, winuae-gdb) — fork de BartmanAbyss
+  ├── vscode-amiga-debug\   Extensión VS Code "Amiga C/C++" (gcc 15.2, gdb 17, winuae-gdb) — fork de BartmanAbyss
   ├── WinUAE-DBG\           WinUAE 6.0 + servidor GDB + canal lateral + perfilador + monitor extendido (fork)
   └── mcp-winuae-emu\       Servidor MCP (Node) con ~60 tools de depuración sobre WinUAE-GDB
 ```
@@ -55,8 +55,8 @@ Esta guía es la **vista transversal** (todo el ecosistema en un documento); cad
 
 ## 1. Toolchain
 
-- Compilador: `m68k-amiga-elf-gcc` / `g++` (GCC **15.1.0**) y ensambladores `m68k-amiga-elf-as`, `vasmm68k_mot`.
-- Ubicación habitual: `vscode-amiga-debug\bin\win32\opt\bin\m68k-amiga-elf-*.exe`. También en las extensiones instaladas (`%USERPROFILE%\.vscode\extensions\bartmanabyss.amiga-debug-*\bin\win32` y `.cursor\...`).
+- Compilador: `m68k-amiga-elf-gcc` / `g++` (GCC **15.2.0**, árbol oficial de upstream `6e03ed2`; fork local commit `c19ace2`) y ensambladores `m68k-amiga-elf-as`, `vasmm68k_mot`.
+- Ubicación habitual: `vscode-amiga-debug\bin\win32\opt\bin\m68k-amiga-elf-*.exe`. También en las extensiones instaladas (`%USERPROFILE%\.vscode\extensions\bartmanabyss.amiga-debug-*\bin\win32` y `.cursor\...`); la extensión VS Code instalada 1.8.2 también tiene ya el árbol 15.2.0.
 - El build del repo resuelve el toolchain probando, por orden: `AMIGA_BIN_PATH`, extensiones de Cursor, extensiones de VS Code, y el `PATH`; **elige el GCC más moderno** (`sort -V`) e imprime `[build] toolchain: ... (gcc X.Y.Z)`.
 
 ```powershell
@@ -65,7 +65,7 @@ $env:AMIGA_BIN_PATH = "$env:USERPROFILE/Documents/programa/AI/Amiga/vscode-amiga
 Test-Path "$env:AMIGA_BIN_PATH/opt/bin/m68k-amiga-elf-g++.exe"   # debe dar True
 ```
 
-- Defectos conocidos del GCC 15.1 (ICE de CFI a `-O0` con lambdas, libcalls `__mulsi3`/`__divsf3` en `-nostdlib`, etc.), con workarounds y re-verificación: `Amiga-Cpp/docs/reference/toolchain/m68k-gcc.md`.
+- Defectos conocidos del toolchain GCC 15.2 (heredados de 15.1: ICE de CFI a `-O0` con lambdas, libcalls `__mulsi3`/`__divsf3` en `-nostdlib`, etc.), con workarounds y re-verificación: `Amiga-Cpp/docs/reference/toolchain/m68k-gcc.md`.
 - Requisitos del host: **Windows + Git Bash + Node.js**. **No usar WSL**.
 
 ---
