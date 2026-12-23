@@ -187,14 +187,16 @@ struct PlatformNavDemo {
 			return;
 		}
 		m_dir.set_cooked_pool(m_cooked_block.mem_view_chip());
-		// **Escenario bitmap + HUD** (`eng::BitmapStage`): el planner recibe un `ScenePlan`
-		// de una capa (`Single`) y deriva viewport/planos/paleta del `ScrollPlan`; el mundo
-		// bitmap 640x256 y la franja HUD de 48 lineas comparten geometria (`BPLMOD`).
-		m_layer.config() = {
+		// **Escenario bitmap + HUD propiedad del `App`** (`app.bitmap_stage()`): el planner
+		// recibe un `ScenePlan` de una capa (`Single`) y deriva viewport/planos/paleta del
+		// `ScrollPlan`; el juego no declara ni posee el motor y conserva solo un `Ref`.
+		auto& stage = app.bitmap_stage();
+		m_layer = stage;
+		stage.config() = {
 			.world_w = kWorldW, .world_h = kWorldH, .view_w = kViewW, .view_h = kViewH,
 			.planes = kPlanes, .fetch_bytes = 42u,
 			.palette = eng::PaletteWords {m_palette.color, 32u}, .copper_bytes = 4096u};
-		m_layer.hud_config() = {
+		stage.hud_config() = {
 			.strip = eng::hud::HudStripConfig {kWorldW, kHudH, kPlanes, 0u},
 			.palette = eng::PaletteWords {m_hud_palette, 4u}, .enabled = true};
 		eng::playfield::ScrollPlan stage_plan {};
@@ -206,7 +208,7 @@ struct PlatformNavDemo {
 		stage_plan.tilemap.palette = eng::PaletteWords {m_palette.color, 32u};
 		eng::ScenePlan<2u> scene_plan {};
 		(void)scene_plan.add(eng::LayerRole::Background, eng::LayerPlacement {}, stage_plan);
-		if (!m_layer.begin(app, scene_plan)) {
+		if (!stage.begin(app, scene_plan)) {
 			eng::amiga::mark_failed(eng::debug::BootFail::Display);
 			return;
 		}
@@ -215,9 +217,11 @@ struct PlatformNavDemo {
 		build_bitmap();
 		build_hud_static();
 		draw_hud_values();
-		m_layer.set_camera(1);
-		// **Pasada de sprites** (`SpriteDirectorPass`): el `App` la ejecuta antes de la capa
-		// (emite/refresca actores y publica placements en `m_layer`); el juego no ve `FramePlan`.
+		m_layer->set_camera(1);
+		// **Pasada de sprites** (`SpriteDirectorPass`): se enlaza al host del `App` y el `App`
+		// la ejecuta antes de la capa (emite/refresca actores y publica placements); el juego
+		// no ve `FramePlan`.
+		m_pass.bind(m_dir, stage);
 		if (!app.add_sprite_pass(m_pass)) {
 			eng::amiga::mark_failed(eng::debug::BootFail::Display);
 			return;
@@ -294,7 +298,7 @@ struct PlatformNavDemo {
 		eng::s16 cam = static_cast<eng::s16>(m_body.x - 140);
 		if (cam < 1) cam = 1;
 		if (cam > static_cast<eng::s16>(kWorldW - kViewW)) cam = static_cast<eng::s16>(kWorldW - kViewW);
-		m_layer.set_camera(cam, 0);
+		m_layer->set_camera(cam, 0);
 		const auto to_screen = [cam](eng::s16 wx) {
 			eng::s16 x = static_cast<eng::s16>(wx - cam);
 			if (x < -32) x = -32;
@@ -389,7 +393,7 @@ private:
 		add_text(16, 8, "SCORE", 1u);
 		add_text(128, 8, "COINS", 1u);
 		add_text(240, 8, "BRK", 1u);
-		(void)m_layer.hud().apply(eng::Span<const eng::hud::HudDrawOp> {ops, n});
+		(void)m_layer->hud().apply(eng::Span<const eng::hud::HudDrawOp> {ops, n});
 	}
 
 	/// Formatea `value` con `count` digitos (relleno de ceros) y NUL. Solo se llama al
@@ -412,9 +416,9 @@ private:
 		format_digits(score, 6u, static_cast<eng::u16>(m_coins * 100u + m_broken * 50u));
 		format_digits(coins, 2u, m_coins);
 		format_digits(broken, 1u, m_broken);
-		(void)m_hud_score.paint(m_layer.hud(), score);
-		(void)m_hud_coins.paint(m_layer.hud(), coins);
-		(void)m_hud_brk.paint(m_layer.hud(), broken);
+		(void)m_hud_score.paint(m_layer->hud(), score);
+		(void)m_hud_coins.paint(m_layer->hud(), coins);
+		(void)m_hud_brk.paint(m_layer->hud(), broken);
 	}
 
 	static void generate_square(eng::u8* dst, eng::u32 len, eng::u32 half) {
@@ -519,7 +523,7 @@ private:
 	/// Restaura el fondo procedural en la celda `(tx, ty)` (tras romper un bloque o
 	/// recoger una moneda): el paisaje no deja un bloque negro.
 	void clear_tile_bitmap(eng::u8 tx, eng::u8 ty) {
-		eng::u8* const base = m_layer.field().bitmap().bytes().data();
+		eng::u8* const base = m_layer->field().bitmap().bytes().data();
 		for (eng::u16 ly = 0u; ly < kTile; ++ly) {
 			for (eng::u16 lx = 0u; lx < kTile; ++lx) {
 				const eng::u16 x = static_cast<eng::u16>(tx * kTile + lx);
@@ -616,7 +620,7 @@ private:
 	/// escaleras, pinchos, bloques rompibles) y monedas de oro. Es contenido del nivel; la
 	/// cámara y la copperlist las conduce `eng::BitmapStage`.
 	void build_bitmap() {
-		eng::u8* const base = m_layer.field().bitmap().bytes().data();
+		eng::u8* const base = m_layer->field().bitmap().bytes().data();
 		constexpr eng::u16 kRowStride = kRowBytes * kPlanes;
 		// Estrellas del cielo: 96 posiciones pseudoaleatorias (LFSR) en la franja superior.
 		for (eng::u16 i = 0u; i < static_cast<eng::u16>(sizeof(g_star_bits)); ++i) {
@@ -871,7 +875,8 @@ private:
 		}
 	}
 
-	Layer m_layer {};
+	/// Observador del escenario que **posee el `App`** (`app.bitmap_stage()`), no el juego.
+	eng::Ref<Layer> m_layer {};
 	eng::Block<eng::SpriteTag> m_sprite_block {};
 	eng::Block<eng::SpriteTag> m_cooked_block {};
 	eng::Block<eng::AudioTag> m_coin_sound {};
@@ -884,7 +889,7 @@ private:
 				   0xfb4, 0xff3, 0xaf3, 0x5f4, 0x4f8, 0xf54, 0xaaa, 0xddd}};
 	eng::u16 m_hud_palette[4] {0x114u, 0xf84u, 0x735u, 0xffdu};
 	Director m_dir {};
-	Pass m_pass {m_dir, m_layer};
+	Pass m_pass {};
 	eng::graphics::Visual m_visuals[4] {};
 	scene::VisualId m_visual_ids[4] {};
 	scene::SpriteId m_player_id {}, m_enemy_ids[2] {}, m_platform_id {};

@@ -38,6 +38,7 @@
 #include <eng/core/util/noncopyable.hpp>
 #include <eng/debug/telemetry.hpp>
 #include <eng/engine.hpp>
+#include <eng/field/bitmap_stage.hpp>
 #include <eng/field/strip_layer.hpp>
 #include <eng/field/scroll_ladder.hpp>
 #include <eng/field/level_presenter.hpp>
@@ -742,6 +743,15 @@ public:
 	[[nodiscard]] scene::World<GameDisplay::kWorldLayerCapacity>& world() noexcept { return m_world; }
 	[[nodiscard]] const scene::World<GameDisplay::kWorldLayerCapacity>& world() const noexcept { return m_world; }
 
+	/// **Escenario bitmap plano propiedad del `App`** (§7.1): el juego configura
+	/// `app.bitmap_stage().config()/hud_config()` y llama `begin(app, plan)`; el `App`
+	/// posee el motor (`FlatScrollLayer`), lo arranca/registra y lo conduce por frame. El
+	/// juego no declara ni posee el objeto motor; conserva un `Ref` si lo necesita.
+	[[nodiscard]] playfield::BitmapStage<Backend>& bitmap_stage() noexcept { return m_owned_bitmap_stage; }
+	[[nodiscard]] const playfield::BitmapStage<Backend>& bitmap_stage() const noexcept {
+		return m_owned_bitmap_stage;
+	}
+
 	/// **Registra una capa de scroll** (`playfield::ScrollLayer<Backend>` — p. ej.
 	/// `StripScrollLayer` o `XlimitedScrollLayer`): `App` la **arranca** con su memoria (bloques
 	/// **tageados** por banco) y su backend, y la **conduce por frame**; el juego no ve el compositor,
@@ -1363,6 +1373,8 @@ private:
 	eng::os::VBlankLatch m_frame_latch {};              ///< latch coherente del modo `Latch`
 	eng::Ref<graphics::composition::Scene> m_scene {};  ///< escena del juego (no propietaria)
 	scene::World<GameDisplay::kWorldLayerCapacity> m_world {}; ///< mundo retenido (capas + cámaras)
+	/// Escenario bitmap plano **propiedad del `App`** (si el juego usa `bitmap_stage()`).
+	playfield::BitmapStage<Backend> m_owned_bitmap_stage {};
 	/// Capas de scroll que conduce el `App` (**observadores no propietarios**: las posee el juego).
 	eng::Ref<eng::playfield::ScrollLayer<Backend>> m_scroll_layers[kMaxScrollLayers] {};
 	u8 m_scroll_count = 0u;

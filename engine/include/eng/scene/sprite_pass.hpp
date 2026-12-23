@@ -117,11 +117,26 @@ class SpriteDirectorPass final : public SpritePass<Backend> {
 	}, "SpriteDirectorPass: Host debe exponer sprite_context/set_sprite_placements/attach_sprite_plan");
 
 public:
-	/// Liga el director y su host. Ambos los posee el juego y deben sobrevivir a la pasada.
+	SpriteDirectorPass() noexcept = default;
+
+	/// Liga el director y su host. El director lo posee el juego; el host puede ser del
+	/// juego o del `App` (`BitmapStage`) y ambos deben sobrevivir a la pasada.
 	/// \param director  fachada de actores ya configurada.
 	/// \param host      escena/destino que recibe placements y BOB.
 	SpriteDirectorPass(Director& director, Host& host) noexcept
 		: m_director(director), m_host(host) {}
+
+	/// **Enlaza (o reenlaza)** director y host cuando no existen al construir la pasada
+	/// (p. ej. director en el juego y host `app.bitmap_stage()` del `App`). Ambos deben
+	/// sobrevivir a la pasada; hasta el bind `frame()` es no-op.
+	void bind(Director& director, Host& host) noexcept {
+		m_director = director;
+		m_host = host;
+	}
+
+	/// **Enlaza (o reenlaza) el host** conservando el director.
+	/// \param host escena/destino que recibe placements y BOB.
+	void bind_host(Host& host) noexcept { m_host = host; }
 
 	/// El director y el host ya están arrancados por el juego; no reserva nada.
 	[[nodiscard]] bool begin(MemoryManager&, Backend&) noexcept override {
@@ -139,27 +154,28 @@ public:
 	/// 4. entrega placements y plan de BOB al host.
 	/// \param backend  backend del `App` (la pasada no lo usa: el host materializa).
 	void frame(Backend&) noexcept override {
-		const eng::scene::ActorEmitContext ctx = m_host.sprite_context();
+		if (!m_director.valid() || !m_host.valid()) return;
+		const eng::scene::ActorEmitContext ctx = m_host->sprite_context();
 		m_plan.clear();
 		if (!m_initialized || m_force_emit) {
-			m_report = m_director.emit(m_plan, ctx);
+			m_report = m_director->emit(m_plan, ctx);
 			m_initialized = true;
 			m_force_emit = false;
 			++m_emit_count;
-		} else if (!m_director.refresh_positions(ctx)) {
-			m_report = m_director.emit(m_plan, ctx);
+		} else if (!m_director->refresh_positions(ctx)) {
+			m_report = m_director->emit(m_plan, ctx);
 			++m_emit_count;
 		} else {
-			m_report.data_updates = m_director.last_data_updates();
-			m_report.data_deferred = m_director.last_data_deferred();
+			m_report.data_updates = m_director->last_data_updates();
+			m_report.data_deferred = m_director->last_data_deferred();
 			m_report.warnings &= ~eng::scene::warning_bit(eng::scene::SpriteWarning::DataBudget);
 			if (m_report.data_deferred != 0u) {
 				m_report.warn(eng::scene::SpriteWarning::DataBudget);
 			}
 			++m_refresh_count;
 		}
-		m_host.set_sprite_placements(m_director.placements());
-		m_host.attach_sprite_plan(m_plan);
+		m_host->set_sprite_placements(m_director->placements());
+		m_host->attach_sprite_plan(m_plan);
 	}
 
 	/// Pide una **emisión completa** en el siguiente frame (alta/baja de actores,
@@ -176,8 +192,8 @@ public:
 	[[nodiscard]] eng::u16 refresh_count() const noexcept { return m_refresh_count; }
 
 private:
-	Director& m_director; ///< fachada de actores (no propietaria)
-	Host& m_host;         ///< receptor de placements/BOB (no propietario)
+	eng::Ref<Director> m_director {}; ///< fachada de actores (no propietaria; bind diferido)
+	eng::Ref<Host> m_host {}; ///< receptor de placements/BOB (no propietario; puede ser del App)
 	eng::graphics::FramePlan m_plan {}; ///< plan de BOB del frame (se limpia tras ejecutarlo)
 	eng::scene::SpriteLoadReport m_report {}; ///< copia del último reporte
 	eng::u16 m_emit_count = 0u;   ///< frames con emit completo
