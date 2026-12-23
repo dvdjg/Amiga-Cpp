@@ -1478,7 +1478,6 @@ bool DemoGame::FramePass::after_actors(eng::graphics::FramePlan& plan, eng::Leve
 
 } // namespace
 
-inline void* operator new(eng::usize, void* ptr) noexcept { return ptr; }
 
 alignas(eng::amiga::AmigaBackend) static eng::u8 g_backend_storage[sizeof(eng::amiga::AmigaBackend)] {};
 alignas(DemoGame) static eng::u8 g_game_storage[sizeof(DemoGame)] {};

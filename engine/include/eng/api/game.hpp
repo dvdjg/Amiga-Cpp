@@ -68,7 +68,23 @@
 #include <eng/scene/world.hpp>
 #include <eng/task/background.hpp>
 
+/// Placement new mínimo del engine (sin heap): construcción en almacenamiento estático/al
+/// lado del `App` (`own_world`/`bitmap_stage`). No asigna ni lanza.
+inline void* operator new(eng::usize, void* ptr) noexcept { return ptr; }
+
 namespace eng {
+
+namespace detail {
+/// Almacenamiento estático por tipo para los mundos que posee el `App` (`App::own_world`).
+/// No construye ni destruye por sí mismo: el `App` hace placement new/destroy; así un
+/// mundo de ~99 KB no ocupa la pila del `App`. Vive en `.data` (no `.bss`) para conservar
+/// la disposición de memoria del hunk cargado que usaba el `g_game` global: al pasar el
+/// mundo a `.bss`, `reserve` de los bloques de tiles en Chip fallaba en Caverna.
+template <class T>
+struct OwnedWorldStorage {
+	alignas(16) inline static eng::u8 bytes[sizeof(T)] __attribute__((section(".data"))) = {};
+};
+} // namespace detail
 
 /// **Informe de presupuesto del frame** visible al juego: Blitter (jobs/palabras y su estado) y
 /// memoria Chip usada/libre. Es una foto del último `FramePlan` de `App`, no reserva ni ejecuta.
@@ -120,6 +136,7 @@ public:
 	}
 	~App() {
 		shutdown();
+		destroy_owned_world();
 		for (u8 i = 0u; i < m_bitmap_owner_count; ++i) {
 			if (m_memory.valid() && m_bitmap_owners[i].valid()) m_memory->chip().release(m_bitmap_owners[i]);
 		}
@@ -742,6 +759,33 @@ public:
 	/// Capas de actores/tilemaps se conservan para sus caminos específicos.
 	[[nodiscard]] scene::World<GameDisplay::kWorldLayerCapacity>& world() noexcept { return m_world; }
 	[[nodiscard]] const scene::World<GameDisplay::kWorldLayerCapacity>& world() const noexcept { return m_world; }
+
+	/// **Construye y posee un mundo de juego** (`TilemapWorld` u otro motor de capacidad
+	/// fija/de tamaño de compilación) (§7.1): el juego no declara ni posee el objeto motor,
+	/// solo guarda un `Ref<WorldT>` al devuelto. El almacenamiento vive en **`.data` estático
+	/// por tipo** (`detail::OwnedWorldStorage<WorldT>`, sin heap ni pila: un `TilemapWorld`
+	/// de Caverna mide ~99 KB y no cabe en la pila del `App`); el `App` construye el objeto,
+	/// gestiona su vida (destruye el anterior/el suyo en `~App`) y lo expone. `WorldT` debe
+	/// ser construible por defecto y `noexcept`. Un solo `App` por tipo de mundo a la vez.
+	/// \tparam WorldT tipo concreto del mundo (p. ej. `eng::TilemapWorld<...>`).
+	/// \return referencia al mundo propiedad del `App`, viva hasta su destrucción o hasta otro `own_world`.
+	template <class WorldT>
+	[[nodiscard]] WorldT& own_world() noexcept {
+		destroy_owned_world();
+		void* const ptr = static_cast<void*>(detail::OwnedWorldStorage<WorldT>::bytes);
+		m_owned_world_destroy = [](void* p) noexcept { static_cast<WorldT*>(p)->~WorldT(); };
+		m_owned_world_ptr = ptr;
+		return *::new (ptr) WorldT;
+	}
+
+	/// Destruye el mundo propiedad de `own_world()` si existe (idempotente).
+	void destroy_owned_world() noexcept {
+		if (m_owned_world_destroy != nullptr && m_owned_world_ptr != nullptr) {
+			m_owned_world_destroy(m_owned_world_ptr);
+		}
+		m_owned_world_destroy = nullptr;
+		m_owned_world_ptr = nullptr;
+	}
 
 	/// **Escenario bitmap plano propiedad del `App`** (§7.1): el juego configura
 	/// `app.bitmap_stage().config()/hud_config()` y llama `begin(app, plan)`; el `App`
@@ -1375,6 +1419,10 @@ private:
 	scene::World<GameDisplay::kWorldLayerCapacity> m_world {}; ///< mundo retenido (capas + cámaras)
 	/// Escenario bitmap plano **propiedad del `App`** (si el juego usa `bitmap_stage()`).
 	playfield::BitmapStage<Backend> m_owned_bitmap_stage {};
+	/// Estado del mundo propiedad de `own_world()` (el objeto vive en
+	/// `detail::OwnedWorldStorage<WorldT>` en `.data`; el `App` gestiona su vida).
+	void* m_owned_world_ptr = nullptr;
+	void (*m_owned_world_destroy)(void*) noexcept = nullptr;
 	/// Capas de scroll que conduce el `App` (**observadores no propietarios**: las posee el juego).
 	eng::Ref<eng::playfield::ScrollLayer<Backend>> m_scroll_layers[kMaxScrollLayers] {};
 	u8 m_scroll_count = 0u;

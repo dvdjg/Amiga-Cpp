@@ -127,7 +127,8 @@ struct CavernaGame {
 	using World = eng::TilemapWorld<eng::amiga::AmigaBackend, MapView, kScroll,
 					  static_cast<eng::u16>(kActorCount + kMaxBullets + kMaxSparks),
 					  static_cast<eng::u16>(kVisualCount), 1u, 1u, 40u, 4u>;
-	World m_world {};
+	/// Observador del mundo que **posee el `App`** (`app.own_world<World>()`).
+	eng::Ref<World> m_world {};
 	eng::Block<eng::TileBankTag> m_xlim_bg {};
 	eng::Block<eng::TileBankTag> m_xlim_fg {};
 	eng::scene::KinematicBody m_player {.x = 152, .y = 112};
@@ -192,7 +193,7 @@ struct CavernaGame {
 	bool gate_done = false;
 
 	[[nodiscard]] eng::s16 player_screen_x() const {
-		const eng::s32 sx = static_cast<eng::s32>(m_player.x) - m_world.camera_x();
+		const eng::s32 sx = static_cast<eng::s32>(m_player.x) - m_world->camera_x();
 		if (sx < 0) return 0;
 		if (sx > static_cast<eng::s32>(kWidth - kPlayerSize)) {
 			return static_cast<eng::s16>(kWidth - kPlayerSize);
@@ -201,7 +202,7 @@ struct CavernaGame {
 	}
 
 	[[nodiscard]] eng::s16 player_screen_y() const {
-		const eng::s32 sy = static_cast<eng::s32>(m_player.y) - m_world.camera_y();
+		const eng::s32 sy = static_cast<eng::s32>(m_player.y) - m_world->camera_y();
 		if (sy < 0) return 0;
 		if (sy > static_cast<eng::s32>(kHeight - kPlayerSize)) {
 			return static_cast<eng::s16>(kHeight - kPlayerSize);
@@ -210,15 +211,15 @@ struct CavernaGame {
 	}
 
 	[[nodiscard]] eng::s16 enemy_screen_x(eng::u8 i) const {
-		return static_cast<eng::s16>(enemy_x[i] - m_world.camera_x());
+		return static_cast<eng::s16>(enemy_x[i] - m_world->camera_x());
 	}
 
 	[[nodiscard]] eng::s16 enemy_screen_y(eng::u8 i) const {
-		return static_cast<eng::s16>(enemy_y[i] - m_world.camera_y());
+		return static_cast<eng::s16>(enemy_y[i] - m_world->camera_y());
 	}
 
 	void init_sprites() {
-		m_sprite_words = m_world.sprite_words();
+		m_sprite_words = m_world->sprite_words();
 		m_sprite_words.fill(0u);
 		// Slot 0: jugador; 1..8: los tres tipos de enemigo; 9: proyectil.
 		for (eng::u8 slot = 0u; slot < kSpriteCount; ++slot) {
@@ -234,7 +235,7 @@ struct CavernaGame {
 			visual.w = 16u;
 			visual.h = 16u;
 			visual.bitplanes = 2u;
-			m_visuals[slot] = m_world.add_visual(visual);
+			m_visuals[slot] = m_world->add_visual(visual);
 		}
 		caverna_art::write_actor_art(m_sprite_words, kAnimFirstSlot, 1u, 0u);
 		caverna_art::write_actor_art(m_sprite_words, static_cast<eng::u8>(kAnimFirstSlot + 1u), 1u, 1u);
@@ -248,7 +249,7 @@ struct CavernaGame {
 			anim.bitplanes = 2u;
 			anim.frame_count = 2u;
 			anim.frame_stride = 64u;
-			m_anim_visual = m_world.add_visual(anim);
+			m_anim_visual = m_world->add_visual(anim);
 			if (!m_anim_visual.valid()) eng::amiga::mark_failed(eng::debug::BootFail::Game);
 		}
 		for (eng::u8 i = 0u; i < kEnemyCount; ++i) {
@@ -263,7 +264,7 @@ struct CavernaGame {
 		desc.hint.channel = 0u;
 		desc.x = player_screen_x();
 		desc.y = player_screen_y();
-		m_actor_ids[0] = m_world.add_actor(desc);
+		m_actor_ids[0] = m_world->add_actor(desc);
 		if (!m_actor_ids[0].valid()) eng::amiga::mark_failed(eng::debug::BootFail::Game);
 	}
 
@@ -281,34 +282,57 @@ struct CavernaGame {
 		if (i + 1u < 8u) desc.hint.channel = static_cast<eng::u8>(i + 1u);
 		desc.x = enemy_screen_x(i);
 		desc.y = enemy_screen_y(i);
-		m_actor_ids[static_cast<eng::u8>(i + 1u)] = m_world.add_actor(desc);
+		m_actor_ids[static_cast<eng::u8>(i + 1u)] = m_world->add_actor(desc);
 		if (!m_actor_ids[static_cast<eng::u8>(i + 1u)].valid()) return false;
 		enemy_alive[i] = true;
 		enemy_respawn[i] = 0u;
 		return true;
 	}
 
-	/// Mantiene al jugador en una posición estable de pantalla y desplaza el
-	/// mundo: la cámara no se mueve a la vez que el sprite, sino que lo sigue.
+	/// Cámara con **zonas muertas** en ambos ejes: mantiene al jugador dentro de una
+	/// ventana segura y solo desplaza el mundo al salir de ella. El temblor del ratón o el
+	/// relieve ya no hacen oscilar la cámara cada frame: invertir el scroll del ring
+	/// XLimited cada frame costaba varios blits extra y tiraba los fps (~40 fps medidos;
+	/// con la zona muerta, ~49,5).
 	void follow_camera() {
-		constexpr eng::s32 kScreenAnchor = 152;
-		eng::s32 target = static_cast<eng::s32>(m_player.x) - kScreenAnchor;
-		if (target < 0) target = 0;
+		constexpr eng::s32 kAnchorX = 152;
+		constexpr eng::s32 kDeadzoneX = 32;
+		constexpr eng::s32 kDeadzoneTop = 48;
+		constexpr eng::s32 kDeadzoneBottom = 48;
 		const eng::s32 max_x = static_cast<eng::s32>(kMapWidth * kTile) - kWidth;
-		if (target > max_x) target = max_x;
-		constexpr eng::s32 kScreenAnchorY = (static_cast<eng::s32>(kHeight) - kPlayerSize) / 2;
-		eng::s32 target_y = static_cast<eng::s32>(m_player.y) - kScreenAnchorY;
-		if (target_y < 0) target_y = 0;
 		const eng::s32 max_y = static_cast<eng::s32>(kMapHeight * kTile) - kHeight;
+		const eng::s32 current_x = m_world->camera_x();
+		const eng::s32 current_y = m_world->camera_y();
+		const eng::s32 screen_x = static_cast<eng::s32>(m_player.x) - current_x;
+		const eng::s32 left = kAnchorX - kDeadzoneX;
+		const eng::s32 right = kAnchorX + kDeadzoneX;
+		eng::s32 target_x = current_x;
+		if (screen_x < left) {
+			target_x = static_cast<eng::s32>(m_player.x) - left;
+		} else if (screen_x > right) {
+			target_x = static_cast<eng::s32>(m_player.x) - right;
+		}
+		if (target_x < 0) target_x = 0;
+		if (target_x > max_x) target_x = max_x;
+
+		eng::s32 target_y = current_y;
+		const eng::s32 screen_y = static_cast<eng::s32>(m_player.y) - current_y;
+		const eng::s32 bottom = static_cast<eng::s32>(kHeight - kPlayerSize - kDeadzoneBottom);
+		if (screen_y < kDeadzoneTop) {
+			target_y = static_cast<eng::s32>(m_player.y) - kDeadzoneTop;
+		} else if (screen_y > bottom) {
+			target_y = static_cast<eng::s32>(m_player.y) - bottom;
+		}
+		if (target_y < 0) target_y = 0;
 		if (target_y > max_y) target_y = max_y;
-		m_world.set_camera(target, target_y);
+		m_world->set_camera(target_x, target_y);
 	}
 
 	void place_player() {
 		const eng::s16 sx = player_screen_x();
 		const eng::s16 sy = player_screen_y();
 		if (sx == m_player_sx && sy == m_player_sy) return;
-		if (!m_world.move_actor(m_actor_ids[0], sx, sy)) return;
+		if (!m_world->move_actor(m_actor_ids[0], sx, sy)) return;
 		m_player_sx = sx;
 		m_player_sy = sy;
 	}
@@ -354,7 +378,7 @@ struct CavernaGame {
 			const eng::u8 bob = !degrade.bob
 				? 0u : static_cast<eng::u8>((frame + static_cast<eng::u32>(i) * 3u) & 7u);
 			enemy_y[i] = static_cast<eng::s16>(enemy_base_y[i] + kBob[bob]);
-			(void)m_world.move_actor(m_actor_ids[static_cast<eng::u8>(i + 1u)],
+			(void)m_world->move_actor(m_actor_ids[static_cast<eng::u8>(i + 1u)],
 						 enemy_screen_x(i), enemy_screen_y(i));
 		}
 	}
@@ -380,7 +404,7 @@ struct CavernaGame {
 		Bullet& b = m_bullets[m_next_bullet];
 		if (++m_next_bullet >= kMaxBullets) m_next_bullet = 0u;
 		if (b.id.valid()) {
-			(void)m_world.remove_actor(b.id);
+			(void)m_world->remove_actor(b.id);
 			b.id = {};
 			++m_reuses;
 		}
@@ -390,7 +414,7 @@ struct CavernaGame {
 		desc.hint.policy = eng::scene::SpritePolicy::Sprite;
 		desc.x = static_cast<eng::s16>(player_screen_x() + 8);
 		desc.y = static_cast<eng::s16>(player_screen_y() + 4);
-		b.id = m_world.add_actor(desc);
+		b.id = m_world->add_actor(desc);
 		b.wx = static_cast<eng::s16>(m_player.x + 8);
 		b.y = static_cast<eng::s16>(m_player.y + 4);
 		b.life = kBulletLife;
@@ -414,7 +438,7 @@ struct CavernaGame {
 				if (!enemy_alive[e]) continue;
 				if (!eng::overlaps(bullet, eng::Box { enemy_x[e], enemy_y[e],
 							      kPlayerSize, kPlayerSize })) continue;
-				(void)m_world.remove_actor(m_actor_ids[static_cast<eng::u8>(e + 1u)]);
+				(void)m_world->remove_actor(m_actor_ids[static_cast<eng::u8>(e + 1u)]);
 				m_actor_ids[static_cast<eng::u8>(e + 1u)] = {};
 				enemy_alive[e] = false;
 				enemy_respawn[e] = kEnemyRespawnFrames;
@@ -425,12 +449,12 @@ struct CavernaGame {
 				break;
 			}
 			if (hit || out) {
-				(void)m_world.remove_actor(b.id);
+				(void)m_world->remove_actor(b.id);
 				b.id = {};
 				continue;
 			}
-			(void)m_world.move_actor(b.id, static_cast<eng::s16>(b.wx - m_world.camera_x()),
-						 static_cast<eng::s16>(b.y - m_world.camera_y()));
+			(void)m_world->move_actor(b.id, static_cast<eng::s16>(b.wx - m_world->camera_x()),
+						 static_cast<eng::s16>(b.y - m_world->camera_y()));
 		}
 		return touched_enemy;
 	}
@@ -440,16 +464,16 @@ struct CavernaGame {
 		Spark& s = m_sparks[m_next_spark];
 		if (++m_next_spark >= kMaxSparks) m_next_spark = 0u;
 		if (s.id.valid()) {
-			(void)m_world.remove_actor(s.id);
+			(void)m_world->remove_actor(s.id);
 			s.id = {};
 		}
 		if (!m_bullet_visual.valid()) return;
 		eng::scene::SpriteDesc desc {};
 		desc.content = eng::scene::SpriteVisualRef::simple(m_bullet_visual);
 		desc.hint.policy = eng::scene::SpritePolicy::Sprite;
-		desc.x = static_cast<eng::s16>(wx - m_world.camera_x());
-		desc.y = static_cast<eng::s16>(y - m_world.camera_y());
-		s.id = m_world.add_actor(desc);
+		desc.x = static_cast<eng::s16>(wx - m_world->camera_x());
+		desc.y = static_cast<eng::s16>(y - m_world->camera_y());
+		s.id = m_world->add_actor(desc);
 		s.wx = wx;
 		s.y = y;
 		s.vx = static_cast<eng::s8>((wx & 1) ? -2 : 2);
@@ -460,7 +484,7 @@ struct CavernaGame {
 	void clear_sparks() {
 		for (eng::u8 i = 0u; i < kMaxSparks; ++i) {
 			if (!m_sparks[i].id.valid()) continue;
-			(void)m_world.remove_actor(m_sparks[i].id);
+			(void)m_world->remove_actor(m_sparks[i].id);
 			m_sparks[i].id = {};
 		}
 	}
@@ -480,12 +504,12 @@ struct CavernaGame {
 			if (s.life == 0u || s.wx < 0 || s.y < 0 ||
 			    s.wx > static_cast<eng::s16>(kMapWidth * kTile - 1u) ||
 			    s.y > static_cast<eng::s16>(kMapHeight * kTile - 1u)) {
-				(void)m_world.remove_actor(s.id);
+				(void)m_world->remove_actor(s.id);
 				s.id = {};
 				continue;
 			}
-			(void)m_world.move_actor(s.id, static_cast<eng::s16>(s.wx - m_world.camera_x()),
-						 static_cast<eng::s16>(s.y - m_world.camera_y()));
+			(void)m_world->move_actor(s.id, static_cast<eng::s16>(s.wx - m_world->camera_x()),
+						 static_cast<eng::s16>(s.y - m_world->camera_y()));
 		}
 	}
 
@@ -541,35 +565,38 @@ struct CavernaGame {
 		(void)plan.add(eng::scene::LayerRole::Foreground,
 			       eng::scene::LayerPlacement {0u, 0u, 2u}, fg);
 		// El plan siembra geometría/paleta/roles al arrancar; los mapas y callbacks son del juego.
+		// El mundo lo **posee el App** (§7.1): el juego solo guarda un Ref; `own_world`
+		// lo construye en el almacén del App (sin heap) y lo destruye al terminar.
+		m_world = app.template own_world<World>();
 		// Scroll hardware 8-way: X e Y por el motor XLimited, con la cámara siguiendo al jugador.
-		m_world.config().y_mode = playfield::AxisPolicy::Ring;
-		m_world.config().direction = playfield::DirectionPolicy::Bidirectional;
-		m_world.config().max_step = 2u;
+		m_world->config().y_mode = playfield::AxisPolicy::Ring;
+		m_world->config().direction = playfield::DirectionPolicy::Bidirectional;
+		m_world->config().max_step = 2u;
 		// map = PF1 (cueva de fondo); map2 = PF2 (terreno delante).
-		m_world.config().map.cells = eng::Span<const eng::u16> {bg_asset.tiles, static_cast<eng::usize>(bg_asset.cols) * bg_asset.rows};
-		m_world.config().map.height = kMapHeight;
-		m_world.config().map.wrap_x = 0u;
-		m_world.config().map.wrap_y = 0u;
-		m_world.config().map.empty_tile = 15u;
-		m_world.config().map2.cells = eng::Span<const eng::u16> {fg_asset.tiles, static_cast<eng::usize>(fg_asset.cols) * fg_asset.rows};
-		m_world.config().map2.height = kMapHeight;
-		m_world.config().map2.wrap_x = 0u;
-		m_world.config().map2.wrap_y = 0u;
-		m_world.config().map2.empty_tile = 0u; // el tile 0 de PF2 es transparente
-		m_world.config().tileset_count = kTilesetCount;
-		m_world.config().fg_row_fn = &caverna_art::cave_row;    // PF1: muro de cueva
-		m_world.config().bg_row_fn = &caverna_art::terrain_row; // PF2: terreno
-		m_world.config().blocks_prebuilt = m_xlim_bg.data();
-		m_world.config().blocks_prebuilt_size = static_cast<eng::u32>(m_xlim_bg.size());
-		m_world.config().blocks_prebuilt2 = m_xlim_fg.data();
-		m_world.config().blocks_prebuilt2_size = static_cast<eng::u32>(m_xlim_fg.size());
-		m_world.config().sprite_data_bytes = kSpriteCount * kSpriteBytes;
-		m_world.config().max_step = 2u;
-		if (!m_world.begin(app, plan)) {
+		m_world->config().map.cells = eng::Span<const eng::u16> {bg_asset.tiles, static_cast<eng::usize>(bg_asset.cols) * bg_asset.rows};
+		m_world->config().map.height = kMapHeight;
+		m_world->config().map.wrap_x = 0u;
+		m_world->config().map.wrap_y = 0u;
+		m_world->config().map.empty_tile = 15u;
+		m_world->config().map2.cells = eng::Span<const eng::u16> {fg_asset.tiles, static_cast<eng::usize>(fg_asset.cols) * fg_asset.rows};
+		m_world->config().map2.height = kMapHeight;
+		m_world->config().map2.wrap_x = 0u;
+		m_world->config().map2.wrap_y = 0u;
+		m_world->config().map2.empty_tile = 0u; // el tile 0 de PF2 es transparente
+		m_world->config().tileset_count = kTilesetCount;
+		m_world->config().fg_row_fn = &caverna_art::cave_row;    // PF1: muro de cueva
+		m_world->config().bg_row_fn = &caverna_art::terrain_row; // PF2: terreno
+		m_world->config().blocks_prebuilt = m_xlim_bg.data();
+		m_world->config().blocks_prebuilt_size = static_cast<eng::u32>(m_xlim_bg.size());
+		m_world->config().blocks_prebuilt2 = m_xlim_fg.data();
+		m_world->config().blocks_prebuilt2_size = static_cast<eng::u32>(m_xlim_fg.size());
+		m_world->config().sprite_data_bytes = kSpriteCount * kSpriteBytes;
+		m_world->config().max_step = 2u;
+		if (!m_world->begin(app, plan)) {
 			eng::amiga::mark_failed(eng::debug::BootFail::Game);
 			return;
 		}
-		m_world.set_animation_budget(animation_budget);
+		m_world->set_animation_budget(animation_budget);
 		init_sprites();
 		// **Audio de juego por nombre** (activo por defecto; `-DCAVERNA_NO_AUDIO=1` lo
 		// desactiva): `audio_init` arranca el mixer tras el takeover; `define_sfx` registra la
@@ -600,7 +627,7 @@ struct CavernaGame {
 #if defined(CAVERNA_ANIMATION_GATE)
 		enemy_x[0] = 32;
 		enemy_y[0] = 88;
-		(void)m_world.move_actor(m_actor_ids[1], 32, 88);
+		(void)m_world->move_actor(m_actor_ids[1], 32, 88);
 #endif
 		ready = true;
 		if (!kCollisionGate && !kAudioGate) eng::amiga::mark_ready();
@@ -663,7 +690,7 @@ struct CavernaGame {
 		// Gate de arte: la escena y los actores quedan quietos; solo avanza el
 		// actor que usa `graphics::Animation`, para que el diff de frames mida
 		// exclusivamente sus frames animados.
-		m_world.advance_animations(1u);
+		m_world->advance_animations(1u);
 		return;
 #endif
 		eng::s16 mouse_dx = 0;
@@ -754,7 +781,7 @@ struct CavernaGame {
 			animate_enemies(app.frame());
 			const auto anim_state = eng::actor_animation_state(
 				budget_tight, app.frame(), animation_budget);
-			if (anim_state.update) m_world.advance_animations(anim_state.ticks);
+			if (anim_state.update) m_world->advance_animations(anim_state.ticks);
 		}
 		if (kCollisionGate && !gate_done && (app.frame() & 1u) == 0u && app.frame() >= 120u) {
 			gate_done = true;
