@@ -193,6 +193,7 @@ private:
 	/// Compacta la lista de voces activas (quita las acabadas) y recalcula los
 	/// contadores por sonido y por grupo.
 	void prune() {
+		if (m_active_count == 0u) return; // sin voces activas, contadores ya a cero
 		u8 w = 0;
 		for (u8 i = 0; i < m_active_count; ++i) {
 			if (m_audio->sfx().is_playing(m_active[i].channel)) {
@@ -200,6 +201,15 @@ private:
 			}
 		}
 		m_active_count = w;
+		if (m_active_count == 0u) {
+			for (u8 i = 0; i < kMaxSfx; ++i) {
+				m_voices[i].active = 0;
+			}
+			for (u8 g = 0; g < kMaxGroups; ++g) {
+				m_group_active[g] = 0;
+			}
+			return;
+		}
 
 		for (u8 i = 0; i < kMaxSfx; ++i) {
 			m_voices[i].active = 0;

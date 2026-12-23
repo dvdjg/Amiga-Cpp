@@ -37,16 +37,25 @@
 /// (planner de cámara/tilemap): el juego declara su cámara con el tipo que le corresponde.
 
 #include <eng/field/flat_scroll_layer.hpp>
+#include <eng/field/bitmap_stage.hpp>
 #include <eng/field/scroll_layer.hpp>
 #include <eng/field/scroll_route.hpp>
 #include <eng/field/strip_layer.hpp>
 #include <eng/field/strip_scroller.hpp>
 #include <eng/field/tilemap_view.hpp>
 #include <eng/field/xlimited_scroll_layer.hpp>
+#include <eng/scene/tilemap_world.hpp>
 #include <eng/scene/virtual_scene.hpp>
 #include <eng/scene/world.hpp>
 
 namespace eng {
+
+/// **Mundo de tilemap con planner** (§7): elige `Single`/`Dpf` y la cámara desde el
+/// `ScenePlan`/`ScrollPlan`; el juego no nombra `DpfWorld`.
+using scene::TilemapWorld;
+/// **Escenario bitmap plano con planner** (§7): capa plana + HUD overlay, estrategia `Single`;
+/// el juego no nombra `FlatScrollLayer`.
+using playfield::BitmapStage;
 
 /// **Vocabulario de scroll** de una capa, re-exportado al espacio de nombres de juego para que el
 /// desarrollo se escriba sin prefijos internos (`scene::`).
