@@ -55,11 +55,14 @@ struct KinematicMoveResult {
 	return (contacts & bit) != 0u;
 }
 
-/// Mueve un cuerpo cinemático por ejes (X y después Y) contra `solid`.
-/// \tparam Solid consulta `bool(s32 x, s32 y, u16 w, u16 h)`: `true` si la caja
-///         choca; debe cubrir los límites del mundo si son sólidos para el juego.
+/// Mueve un cuerpo cinemático por ejes (X y después Y) contra `solid_x`/`solid_y`.
+/// \tparam SolidX consulta `bool(s32 x, s32 y, u16 w, u16 h)`: `true` si la caja choca en el
+///         eje X (sólidos, límite de mundo…).
+/// \tparam SolidY consulta `bool(s32 x, s32 y, u16 w, u16 h, s16 old_y)`: `true` si bloquea el
+///         movimiento en el eje Y (incluye one-way con `old_y`).
 /// \param body estado del cuerpo; actualiza x/y y anula vx/vy al chocar.
-/// \param solid consulta de sólidos, sin ownership; debe sobrevivir a la llamada.
+/// \param solid_x consulta de sólidos X, sin ownership; debe sobrevivir a la llamada.
+/// \param solid_y consulta de sólidos Y, sin ownership; debe sobrevivir a la llamada.
 /// \return desplazamiento real y contactos `Left/Right/Up/Down` del cuerpo.
 template <class SolidX, class SolidY>
 [[nodiscard]] KinematicMoveResult move_kinematic_axes(KinematicBody& body, const SolidX& solid_x,
@@ -125,15 +128,13 @@ template <class SolidX, class SolidY>
 	return out;
 }
 
-/// Sondea un contacto estático del cuerpo (p. ej. apoyo en suelo tras moverse sin
-/// caída). No borra bits no consultados; `move_kinematic` ya reinicia el estado.
-/// \tparam Solid consulta `bool(s32 x, s32 y, u16 w, u16 h)`.
-/// \param body cuerpo a consultar; añade el bit si hay sólido en ese lado.
-/// \param bit bit `contact_*` (o máscara de varios) a sondear.
-/// \param solid consulta de sólidos, sin ownership.
-/// \return `true` si al menos uno de los lados consultados toca sólido.
 /// Mueve un cuerpo cinematico por ejes usando la misma consulta solida para X e Y
 /// (atajo de `move_kinematic_axes` cuando no hay superficies semisolidas).
+/// \tparam Solid consulta `bool(s32 x, s32 y, u16 w, u16 h)`: `true` si la caja choca; debe
+///         cubrir los límites del mundo si son sólidos para el juego.
+/// \param body estado del cuerpo; actualiza x/y y anula vx/vy al chocar.
+/// \param solid consulta de sólidos, sin ownership; debe sobrevivir a la llamada.
+/// \return desplazamiento real y contactos `Left/Right/Up/Down` del cuerpo.
 template <class Solid>
 [[nodiscard]] KinematicMoveResult move_kinematic(KinematicBody& body, const Solid& solid) noexcept {
 	const auto solid_x = [&solid](eng::s32 x, eng::s32 y, eng::u16 w, eng::u16 h) {
@@ -145,6 +146,13 @@ template <class Solid>
 	return move_kinematic_axes(body, solid_x, solid_y);
 }
 
+/// Sondea un contacto estático del cuerpo (p. ej. apoyo en suelo tras moverse sin
+/// caída). No borra bits no consultados; `move_kinematic` ya reinicia el estado.
+/// \tparam Solid consulta `bool(s32 x, s32 y, u16 w, u16 h)` de sólidos en un eje.
+/// \param body cuerpo a consultar; añade el bit si hay sólido en ese lado.
+/// \param bit bit `contact_*` (o máscara de varios) a sondear.
+/// \param solid consulta de sólidos, sin ownership.
+/// \return `true` si al menos uno de los lados consultados toca sólido.
 template <class Solid>
 [[nodiscard]] bool probe_contact(KinematicBody& body, eng::u8 bit, const Solid& solid) noexcept {
 	bool hit = false;

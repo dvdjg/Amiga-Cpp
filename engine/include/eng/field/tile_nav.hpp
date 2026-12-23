@@ -20,16 +20,25 @@
 
 namespace eng::playfield {
 
+/// Rejilla de navegación de gameplay sobre `map::TileCollisionView` (`W x H` celdas).
+/// \tparam W ancho de la rejilla en celdas: **potencia de dos** (`static_assert`) para que el
+///         índice sea `(ty << log2(W)) | tx`; el mapa enlazado puede ser más estrecho.
+/// \tparam H alto de la rejilla en celdas; `W*H` debe caber en `Index` con signo.
+/// \tparam Index tipo de índice de celda (por defecto `u16`; debe poder representar `W*H`).
+/// \tparam Cost tipo de coste de `ai::compute_flow_field`/A* (por defecto `u16`; `Cost` grande
+///         reserva valores altos para celdas no transitables).
 template <eng::u16 W, eng::u16 H, class Index = eng::u16, class Cost = eng::u16>
 struct TileNavGrid {
 	static_assert(eng::util::has_single_bit(W), "TileNavGrid: W potencia de dos");
 	static_assert(static_cast<eng::u32>(W) * H <= eng::util::signed_max<Index>,
 		      "TileNavGrid: W*H debe caber en Index con signo");
 
-	eng::map::TileCollisionView tiles {};
+	eng::map::TileCollisionView tiles {}; ///< máscara de colisión enlazada (no propietaria)
 	eng::u8 agent_w = 1u; ///< ancho del agente en celdas (>=1)
 	eng::u8 agent_h = 1u; ///< alto del agente en celdas (>=1)
 
+	/// ¿La rejilla está utilizable? `tiles` válido, agente no vacío y el mapa enlazado no
+	/// excede `W x H`.
 	[[nodiscard]] constexpr bool valid() const noexcept {
 		return tiles.valid() && agent_w != 0u && agent_h != 0u &&
 		       tiles.width() <= W && tiles.height() <= H;
@@ -59,6 +68,10 @@ struct TileNavGrid {
 		return true;
 	}
 
+	/// ¿La celda con índice `idx` es transitable para el agente? Convierte el índice a
+	/// `(tx, ty)` (máscara/desplazamiento, sin división) y aplica `cell_clear`.
+	/// \param idx índice de celda en la rejilla lógica `W x H`.
+	/// \return `true` si el rectángulo `agent_w x agent_h` cabe sin tocar sólidos.
 	[[nodiscard]] constexpr bool walkable(Index idx) const noexcept {
 		constexpr eng::u32 kMask = W - 1u;
 		constexpr eng::u32 kLog = static_cast<eng::u32>(eng::util::detail::log2_pow2(W));

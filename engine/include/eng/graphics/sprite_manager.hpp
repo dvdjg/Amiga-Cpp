@@ -138,6 +138,9 @@ struct SpritePatchTable {
 		return true;
 	}
 
+	/// Comprueba que los placements actuales conservan la estructura capturada en el **modo
+	/// por placement** (canales repetidos por multiplexado vertical): mismo número de
+	/// placements, canal/datos/altura válidos y slots con `SPRxPTH/L` capturados.
 	[[nodiscard]] bool matches(eng::Span<const HwSpritePlacement> placements) const noexcept {
 		if (!valid || placements.empty() || placements.size() > kMaxPlacements ||
 		    count != placements.size()) {

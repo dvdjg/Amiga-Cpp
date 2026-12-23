@@ -61,13 +61,25 @@ struct TileBoxQuery {
 /// una celda `one_way(tx, ty) == true` (nunca al subir ni al moverse en horizontal).
 /// Se combina con `TileBoxQuery` en `solid_y` de `move_kinematic_axes`:
 /// `solid_y(x,y,w,h,old_y) = solid(x,y,w,h) || one_way_query(x,y,w,h,old_y)`.
+/// \tparam TileOneWay predicado `bool(s32 tx, s32 ty)` del juego: `true` si la celda es
+///         una plataforma de un solo sentido; se invoca solo dentro del mundo.
+/// \tparam TileW ancho de celda en píxeles (>0, constante de compilación).
+/// \tparam TileH alto de celda en píxeles (>0, constante de compilación).
 template <class TileOneWay, eng::u16 TileW = 16u, eng::u16 TileH = 16u>
 struct OneWayTileQuery {
 	static_assert(TileW > 0u && TileH > 0u, "OneWayTileQuery: tamano de tile > 0");
-	TileOneWay one_way {};
-	eng::s32 world_w = 0;
-	eng::s32 world_h = 0;
+	TileOneWay one_way {}; ///< predicado de plataforma one-way, copiado del juego.
+	eng::s32 world_w = 0;  ///< ancho del mundo en píxeles (0 = sin límite X).
+	eng::s32 world_h = 0;  ///< alto del mundo en píxeles (0 = sin límite Y).
 
+	/// Comprueba si la caja `(x, y, w, h)` que baja de `old_y` a `y` aterriza sobre una celda
+	/// one-way (cruce del borde superior `ty*TileH` entre el borde inferior anterior y el nuevo).
+	/// \param x      borde izquierdo de la caja en píxeles de mundo.
+	/// \param y      nuevo borde superior (debe ser `> old_y` para que aplique; si no, `false`).
+	/// \param w      ancho de la caja en píxeles.
+	/// \param h      alto de la caja en píxeles.
+	/// \param old_y  borde superior anterior (para detectar el cruce del borde del tile).
+	/// \return `true` si algún tile one-way bloquea el descenso en este paso.
 	[[nodiscard]] constexpr bool operator()(eng::s32 x, eng::s32 y, eng::u16 w, eng::u16 h,
 						eng::s16 old_y) const noexcept {
 		if (w == 0u || h == 0u || y <= static_cast<eng::s32>(old_y)) return false;
