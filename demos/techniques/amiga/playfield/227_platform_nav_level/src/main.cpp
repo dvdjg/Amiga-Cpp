@@ -135,8 +135,40 @@ constexpr eng::u16 kStarW = kWorldW;
 constexpr eng::u16 kStarH = 74u;
 eng::u8 g_star_bits[(kStarW / 8u) * kStarH] {};
 
+/// Medios bloques de rampa por celda (`g_slopes`): 0 sin rampa, `kSlopeUp` sube hacia
+/// la derecha (`/`) y `kSlopeDown` baja hacia la derecha (`\`). La superficie se evalúa
+/// por columna local 0..15; la colisión no trata la rampa como caja completa.
+enum SlopeType : eng::s8 { kSlopeNone = 0, kSlopeUp = 1, kSlopeDown = 2 };
+eng::s8 g_slopes[kCols * kRows] {};
+
+/// Sello 16x16 ya empaquetado en dos planos (palabras de 16 px, MSB = píxel 0): pintar
+/// un tile es fusionar 16 palabras por plano, no recorrer 256 píxeles.
+struct TileStamp {
+	eng::u16 mask[16] {};
+	eng::u16 p0[16] {};
+	eng::u16 p1[16] {};
+};
+enum TileStampId : eng::u8 {
+	kStampSolidTop = 0, kStampSolidFill, kStampOneWay, kStampLadder, kStampHazard,
+	kStampBreakable, kStampSlopeUp, kStampSlopeDown, kStampCount
+};
+TileStamp g_tile_stamps[kStampCount] {};
+
+/// Fondo (cielo+sol+sierra) de las 12 celdas que pueden restaurarse al romper un bloque
+/// o recoger una moneda; se cocina una vez y `clear_tile_bitmap` copia palabras.
+struct BackdropStamp {
+	eng::u16 p0[16] {};
+	eng::u16 p1[16] {};
+};
+constexpr eng::u8 kRestoreCellCount = 12u;
+constexpr eng::u8 kRestoreCells[kRestoreCellCount][2] = {
+	{6, 8}, {9, 5}, {13, 4}, {16, 8}, {26, 8}, {29, 5}, {33, 4}, {36, 8},
+	{10, 10}, {15, 10}, {30, 10}, {35, 10}};
+BackdropStamp g_restore_cache[kRestoreCellCount] {};
+
 constexpr eng::u8 kCoinCells[8][2] = {
 	{6, 8}, {9, 5}, {13, 4}, {16, 8}, {26, 8}, {29, 5}, {33, 4}, {36, 8}};
+constexpr eng::u8 kBreakCols[4] = {10u, 15u, 30u, 35u};
 
 struct EnemyAgent {
 	eng::s16 x = 0;
@@ -293,6 +325,9 @@ struct PlatformNavDemo {
 			       scene::platform_solid_at(m_platform, x, y, w, h);
 		};
 		(void)scene::move_kinematic_axes(m_body, solid_x, solid_y);
+		// Rampas: el cuerpo no choca contra la celda como caja (solo se apoya en la
+		// superficie de la columna); si los pies quedan a <=4 px, se fija a la pendiente.
+		snap_to_slope_surface();
 		break_head_tiles(app);
 		if (m_coins < 8u) collect_coins(app);
 		const bool on_hazard = m_flags.has(static_cast<eng::s32>(m_body.x + m_body.w / 2) / 16,
@@ -353,10 +388,19 @@ private:
 	}
 
 	void build_level() {
-		for (eng::u16 i = 0u; i < kCols * kRows; ++i) g_cells[i] = 0u;
+		for (eng::u16 i = 0u; i < kCols * kRows; ++i) {
+			g_cells[i] = 0u;
+			g_slopes[i] = kSlopeNone;
+		}
 		for (eng::u8 y = 12u; y < kRows; ++y) {
 			for (eng::u8 x = 0u; x < kCols; ++x) set_flag(x, y, eng::map::TileFlag::Solid);
 		}
+		// Rampas inclinadas integradas en el suelo (suben/bajan 16 px en 16 px): dos
+		// colinas de una celda de alto en las zonas libres bajo las plataformas.
+		g_slopes[11u * kCols + 8u] = kSlopeUp;
+		g_slopes[11u * kCols + 9u] = kSlopeDown;
+		g_slopes[11u * kCols + 26u] = kSlopeUp;
+		g_slopes[11u * kCols + 27u] = kSlopeDown;
 		for (eng::u8 y = 10u; y <= 11u; ++y) {
 			set_flag(12, y, eng::map::TileFlag::Solid);
 			set_flag(13, y, eng::map::TileFlag::Solid);
@@ -373,7 +417,6 @@ private:
 		for (eng::u8 y = 6u; y <= 11u; ++y) set_flag(38, y, eng::map::TileFlag::Ladder);
 		set_flag(16, 11, eng::map::TileFlag::Hazard);
 		set_flag(36, 11, eng::map::TileFlag::Hazard);
-		static constexpr eng::u8 kBreakCols[4] = {10u, 15u, 30u, 35u};
 		for (eng::u8 i = 0u; i < 4u; ++i) {
 			set_flag(kBreakCols[i], 10, eng::map::TileFlag::Solid);
 			set_flag(kBreakCols[i], 10, eng::map::TileFlag::Breakable);
@@ -529,19 +572,6 @@ private:
 		return c;
 	}
 
-	/// Restaura el fondo procedural en la celda `(tx, ty)` (tras romper un bloque o
-	/// recoger una moneda): el paisaje no deja un bloque negro.
-	void clear_tile_bitmap(eng::u8 tx, eng::u8 ty) {
-		eng::u8* const base = m_layer->field().bitmap().bytes().data();
-		for (eng::u16 ly = 0u; ly < kTile; ++ly) {
-			for (eng::u16 lx = 0u; lx < kTile; ++lx) {
-				const eng::u16 x = static_cast<eng::u16>(tx * kTile + lx);
-				const eng::u16 y = static_cast<eng::u16>(ty * kTile + ly);
-				write_pixel(base, x, y, backdrop_color(x, y));
-			}
-		}
-	}
-
 	template <class App>
 	void break_head_tiles(App& app) {
 		if (!scene::has_contact(m_body.contacts, scene::contact_up) || m_body.y <= 0) return;
@@ -624,10 +654,186 @@ private:
 		if (e.x == tx && e.y == ty) e.has_goal = false;
 	}
 
-	/// Pinta el mundo de 640x256 (2 planos, 4 colores): fondo procedural (atardecer, sol,
-	/// sierras), tiles con textura (suelo de piedra, plataformas de madera con enredaderas,
-	/// escaleras, pinchos, bloques rompibles) y monedas de oro. Es contenido del nivel; la
-	/// cámara y la copperlist las conduce `eng::BitmapStage`.
+	/// Altura local (0..15) de la superficie de una rampa en la columna `lx`.
+	static constexpr eng::u8 slope_top(eng::s8 kind, eng::u8 lx) noexcept {
+		return kind == kSlopeUp ? static_cast<eng::u8>(15u - lx) : lx;
+	}
+
+	/// Superficie superior (px de mundo) de la primera celda sólida o rampa en la columna
+	/// `x`; las plataformas one-way no se incluyen (no soportan este sondeo).
+	[[nodiscard]] eng::s32 solid_surface_at(eng::s32 x) const noexcept {
+		if (x < 0 || x >= static_cast<eng::s32>(kWorldW)) return -1;
+		const eng::s32 tx = x / kTile;
+		const eng::u8 lx = static_cast<eng::u8>(x & 15);
+		for (eng::s32 ty = 0; ty < static_cast<eng::s32>(kRows); ++ty) {
+			const eng::u32 idx = static_cast<eng::u32>(ty) * kCols + tx;
+			if (g_slopes[idx] != kSlopeNone) {
+				return ty * kTile + slope_top(g_slopes[idx], lx);
+			}
+			if ((g_cells[idx] & static_cast<eng::u8>(eng::map::TileFlag::Solid)) != 0u) {
+				return ty * kTile;
+			}
+		}
+		return -1;
+	}
+
+	/// Fija al cuerpo en la rampa (o suelo) cuando los pies están a <=4 px de la superficie;
+	/// permite subir y bajar pendientes sin atravesar el triángulo sólido. La caja descansa
+	/// en la superficie más alta de su anchura (contacto en el borde que sube).
+	void snap_to_slope_surface() noexcept {
+		if (m_body.vy < 0) return; // en ascenso no se engancha a la pendiente
+		const eng::s32 bottom = static_cast<eng::s32>(m_body.y) + m_body.h;
+		eng::s32 support = -1;
+		for (eng::s32 px = m_body.x; px < static_cast<eng::s32>(m_body.x) + m_body.w; ++px) {
+			const eng::s32 sy = solid_surface_at(px);
+			if (sy >= bottom - 4 && sy <= bottom + 3 && (support < 0 || sy < support)) {
+				support = sy;
+			}
+		}
+		if (support >= 0) {
+			m_body.y = static_cast<eng::s16>(support - m_body.h);
+			if (m_body.vy > 0) m_body.vy = 0;
+			m_body.contacts |= scene::contact_down;
+		}
+	}
+
+	/// Empaqueta el fondo de una celda 16x16 en dos palabras por fila (16 píxeles/word).
+	void backdrop_cell_words(eng::u16 tx, eng::u16 ty, eng::u16* out0, eng::u16* out1) const {
+		for (eng::u16 ly = 0u; ly < kTile; ++ly) {
+			eng::u16 p0 = 0u;
+			eng::u16 p1 = 0u;
+			const eng::u16 y = static_cast<eng::u16>(ty * kTile + ly);
+			const eng::u16 x0 = static_cast<eng::u16>(tx * kTile);
+			for (eng::u16 lx = 0u; lx < kTile; ++lx) {
+				const eng::u8 c = backdrop_color(static_cast<eng::u16>(x0 + lx), y);
+				const eng::u16 bit = static_cast<eng::u16>(0x8000u >> lx);
+				if ((c & 1u) != 0u) p0 = static_cast<eng::u16>(p0 | bit);
+				if ((c & 2u) != 0u) p1 = static_cast<eng::u16>(p1 | bit);
+			}
+			out0[ly] = p0;
+			out1[ly] = p1;
+		}
+	}
+
+	/// Escribe las palabras de una celda en el bitmap interleaved (2 planos).
+	void write_cell_words(eng::u8* base, eng::u16 tx, eng::u16 ty, const eng::u16* p0,
+			      const eng::u16* p1) const {
+		constexpr eng::u16 kRowStride = kRowBytes * kPlanes;
+		for (eng::u16 ly = 0u; ly < kTile; ++ly) {
+			const eng::u32 row = static_cast<eng::u32>(ty * kTile + ly) * kRowStride;
+			const eng::u32 off0 = row + tx * 2u;
+			const eng::u32 off1 = off0 + kRowBytes;
+			base[off0] = static_cast<eng::u8>(p0[ly] >> 8u);
+			base[off0 + 1u] = static_cast<eng::u8>(p0[ly] & 0xffu);
+			base[off1] = static_cast<eng::u8>(p1[ly] >> 8u);
+			base[off1 + 1u] = static_cast<eng::u8>(p1[ly] & 0xffu);
+		}
+	}
+
+	[[nodiscard]] static eng::s8 restore_slot(eng::u8 tx, eng::u8 ty) noexcept {
+		for (eng::u8 i = 0u; i < kRestoreCellCount; ++i) {
+			if (kRestoreCells[i][0] == tx && kRestoreCells[i][1] == ty) {
+				return static_cast<eng::s8>(i);
+			}
+		}
+		return -1;
+	}
+
+	/// Cocina una vez los sellos 16x16 de cada tipo de tile: el nivel se pinta luego con
+	/// 16 operaciones de palabra por plano en vez de 256 píxeles por celda.
+	static void put_stamp_pixel(TileStamp& st, eng::u16 lx, eng::u16 ly, eng::u8 color) {
+		if (color == 0xffu) return;
+		const eng::u16 bit = static_cast<eng::u16>(0x8000u >> lx);
+		st.mask[ly] = static_cast<eng::u16>(st.mask[ly] | bit);
+		if ((color & 1u) != 0u) st.p0[ly] = static_cast<eng::u16>(st.p0[ly] | bit);
+		if ((color & 2u) != 0u) st.p1[ly] = static_cast<eng::u16>(st.p1[ly] | bit);
+	}
+
+	static void build_tile_stamps() {
+		for (eng::u16 i = 0u; i < kStampCount; ++i) {
+			g_tile_stamps[i] = TileStamp {};
+		}
+		for (eng::u16 ly = 0u; ly < kTile; ++ly) {
+			for (eng::u16 lx = 0u; lx < kTile; ++lx) {
+				// Roca sólida con textura de ladrillo/musgo (borde superior iluminado).
+				const bool mortar = (ly % 5u) == 0u ||
+					((lx + ((ly / 5u) & 1u) * 8u) & 15u) == 0u;
+				const eng::u8 stone = mortar ? 0u :
+					((((lx >> 2u) + (ly >> 2u)) & 1u) != 0u ? 1u : 2u);
+				const eng::u8 top = ly < 2u ? 3u : (ly < 5u ? (((lx + ly) & 1u) != 0u ? 2u : 3u) : stone);
+				put_stamp_pixel(g_tile_stamps[kStampSolidTop], lx, ly, top);
+				eng::u8 fill = stone;
+				if ((lx == 2u || lx == 13u) && (ly == 7u || ly == 13u)) fill = 2u;
+				put_stamp_pixel(g_tile_stamps[kStampSolidFill], lx, ly, fill);
+				// Plataforma de madera one-way.
+				eng::u8 wood = 0xffu;
+				if (ly < 2u) wood = 3u;
+				else if (ly < 5u) wood = (lx % 8u) == 0u ? 0u : 2u;
+				else if (ly < 9u && (lx == 3u || lx == 6u || lx == 9u || lx == 12u)) {
+					wood = ((ly & 1u) != 0u) ? 1u : 2u;
+				}
+				put_stamp_pixel(g_tile_stamps[kStampOneWay], lx, ly, wood);
+				// Escalera de mano.
+				eng::u8 ladder = 0xffu;
+				if (lx == 3u || lx == 11u) ladder = 3u;
+				else if (lx == 4u || lx == 12u) ladder = 2u;
+				else if (ly % 5u == 2u && lx > 4u && lx < 11u) ladder = 2u;
+				put_stamp_pixel(g_tile_stamps[kStampLadder], lx, ly, ladder);
+				// Pinchos.
+				eng::u8 hazard = 0xffu;
+				if (ly >= 6u) {
+					const eng::u8 u = static_cast<eng::u8>(lx & 7u);
+					const eng::u16 h = u < 4u ? static_cast<eng::u16>(2u + u) :
+						static_cast<eng::u16>(10u - u);
+					if (ly >= static_cast<eng::u16>(16u - h)) {
+						hazard = ly < static_cast<eng::u16>(18u - h) ? 3u : 2u;
+					}
+				}
+				put_stamp_pixel(g_tile_stamps[kStampHazard], lx, ly, hazard);
+				// Bloque rompible con remaches.
+				eng::u8 brk = 0xffu;
+				{
+					const bool edge = lx == 0u || lx == 15u || ly == 0u || ly == 15u;
+					const bool bm = (ly % 5u) == 2u ||
+						((lx + ((ly / 5u) & 1u) * 8u) & 15u) == 0u;
+					const bool bolt = (lx == 3u || lx == 12u) && (ly == 3u || ly == 12u);
+					eng::u8 c = bolt ? 0u : (edge ? 3u : (bm ? 0u : 2u));
+					if (!edge && !bm && !bolt && ly < 5u && lx > 3u && lx < 12u) c = 3u;
+					brk = c;
+				}
+				put_stamp_pixel(g_tile_stamps[kStampBreakable], lx, ly, brk);
+				// Rampas: triángulo sólido bajo la diagonal, con borde superior iluminado.
+				const eng::u8 up_top = static_cast<eng::u8>(15u - lx);
+				const eng::u8 down_top = static_cast<eng::u8>(lx);
+				if (ly >= up_top) {
+					const eng::u8 c = ly == up_top ? 3u :
+						(ly == up_top + 1u ? 2u : (((((lx + ly) & 3u) == 0u) ? 0u :
+						((((lx >> 2u) + (ly >> 2u)) & 1u) != 0u ? 1u : 2u))));
+					put_stamp_pixel(g_tile_stamps[kStampSlopeUp], lx, ly, c);
+				}
+				if (ly >= down_top) {
+					const eng::u8 c = ly == down_top ? 3u :
+						(ly == down_top + 1u ? 2u : (((((lx + ly) & 3u) == 0u) ? 0u :
+						((((lx >> 2u) + (ly >> 2u)) & 1u) != 0u ? 1u : 2u))));
+					put_stamp_pixel(g_tile_stamps[kStampSlopeDown], lx, ly, c);
+				}
+			}
+		}
+	}
+
+	/// Restaura el fondo del área de una celda que se rompió/recogió: copia 16 palabras por
+	/// plano desde la caché cocinada (sin divisiones ni bucle de píxeles en gameplay).
+	void clear_tile_bitmap(eng::u8 tx, eng::u8 ty) {
+		const eng::s8 slot = restore_slot(tx, ty);
+		if (slot < 0) return;
+		eng::u8* const base = m_layer->field().bitmap().bytes().data();
+		const BackdropStamp& st = g_restore_cache[slot];
+		write_cell_words(base, tx, ty, st.p0, st.p1);
+	}
+
+	/// Fondo del mundo: se cocina una vez en init por celdas de 16 px (palabras de plano);
+	/// los tiles se estampan con sellos de 16 palabras y el gameplay solo restaura desde la
+	/// caché de 12 celdas (monedas/bloques). Coste por frame del paisaje: cero.
 	void build_bitmap() {
 		eng::u8* const base = m_layer->field().bitmap().bytes().data();
 		constexpr eng::u16 kRowStride = kRowBytes * kPlanes;
@@ -650,7 +856,7 @@ private:
 					g_star_bits[sy * (kStarW / 8u) + (sx >> 3u)] | (0x80u >> (sx & 7u)));
 			}
 		}
-		// Crestas de las sierras por columna (una vez; el bucle por píxel solo consulta).
+		// Crestas de las sierras por columna (una vez; el fondo por celda solo consulta).
 		for (eng::u16 x = 0u; x < kWorldW; ++x) {
 			const eng::u16 fx = static_cast<eng::u16>(x % 160u);
 			const eng::u16 fd = fx < 80u ? fx : static_cast<eng::u16>(160u - fx);
@@ -659,119 +865,78 @@ private:
 			const eng::u16 nd = nx < 112u ? nx : static_cast<eng::u16>(224u - nx);
 			g_near_ridge[x] = static_cast<eng::u16>(190u - ((112u - nd) * 30u) / 112u);
 		}
-		// 1) Fondo procedural empaquetado por celdas de 16 px (rápido y sin división aquí).
-		for (eng::u16 y = 0u; y < kWorldH; ++y) {
-			for (eng::u8 tx = 0u; tx < kCols; ++tx) {
-				eng::u16 p0 = 0u;
-				eng::u16 p1 = 0u;
-				for (eng::u16 lx = 0u; lx < kTile; ++lx) {
-					const eng::u8 c = backdrop_color(static_cast<eng::u16>(tx * kTile + lx),
-									 y);
-					if ((c & 1u) != 0u) p0 = static_cast<eng::u16>(p0 | (0x8000u >> lx));
-					if ((c & 2u) != 0u) p1 = static_cast<eng::u16>(p1 | (0x8000u >> lx));
+		// Caché de fondo para las celdas que el gameplay puede limpiar (monedas/bloques).
+		for (eng::u8 i = 0u; i < kRestoreCellCount; ++i) {
+			backdrop_cell_words(kRestoreCells[i][0], kRestoreCells[i][1],
+					    g_restore_cache[i].p0, g_restore_cache[i].p1);
+		}
+		// 1) Fondo por celdas de 16 píxeles, empaquetado en dos palabras por fila.
+		for (eng::u16 ty = 0u; ty < kRows; ++ty) {
+			for (eng::u16 tx = 0u; tx < kCols; ++tx) {
+				const eng::s8 slot = restore_slot(static_cast<eng::u8>(tx), static_cast<eng::u8>(ty));
+				if (slot >= 0) {
+					const BackdropStamp& st = g_restore_cache[slot];
+					write_cell_words(base, tx, ty, st.p0, st.p1);
+				} else {
+					eng::u16 p0[16];
+					eng::u16 p1[16];
+					backdrop_cell_words(tx, ty, p0, p1);
+					write_cell_words(base, tx, ty, p0, p1);
 				}
-				base[y * kRowStride + tx * 2u] = static_cast<eng::u8>(p0 >> 8u);
-				base[y * kRowStride + tx * 2u + 1u] = static_cast<eng::u8>(p0 & 0xffu);
-				base[y * kRowStride + kRowBytes + tx * 2u] = static_cast<eng::u8>(p1 >> 8u);
-				base[y * kRowStride + kRowBytes + tx * 2u + 1u] =
-					static_cast<eng::u8>(p1 & 0xffu);
 			}
 		}
-		// 2) Tiles del nivel con textura (el fondo queda donde el tile no pinta).
-		const eng::u8 solid = static_cast<eng::u8>(eng::map::TileFlag::Solid);
-		for (eng::u8 ty = 0u; ty < kRows; ++ty) {
-			for (eng::u8 tx = 0u; tx < kCols; ++tx) {
+		// 2) Tiles del nivel con sellos 16x16 ya cocinados: 16 fusiones de palabra por plano.
+		build_tile_stamps();
+		for (eng::u16 ty = 0u; ty < kRows; ++ty) {
+			for (eng::u16 tx = 0u; tx < kCols; ++tx) {
+				const eng::u32 idx = static_cast<eng::u32>(ty) * kCols + tx;
 				const eng::u8 fl = m_flags.flags_at(tx, ty);
-				if (fl == 0u) continue;
-				const bool solid_top = (fl & solid) != 0u &&
-					(ty == 0u || (m_flags.flags_at(tx, ty - 1u) & solid) == 0u);
-				const bool brk = m_flags.has(tx, ty, eng::map::TileFlag::Breakable);
-				const bool oneway = m_flags.has(tx, ty, eng::map::TileFlag::OneWay);
-				const bool ladder = m_flags.has(tx, ty, eng::map::TileFlag::Ladder);
-				const bool hazard = m_flags.has(tx, ty, eng::map::TileFlag::Hazard);
-				for (eng::u16 ly = 0u; ly < kTile; ++ly) {
-					eng::u16 p0 = 0u;
-					eng::u16 p1 = 0u;
-					eng::u16 drawn = 0u;
-					for (eng::u16 lx = 0u; lx < kTile; ++lx) {
-						eng::u8 color = 0xffu; // 0xff = no pinta: conserva el fondo
-						if (brk) {
-							const bool edge = lx == 0u || lx == 15u || ly == 0u || ly == 15u;
-							const bool mortar = (ly % 5u) == 2u ||
-								((lx + ((ly / 5u) & 1u) * 8u) & 15u) == 0u;
-							const bool bolt = (lx == 3u || lx == 12u) &&
-								(ly == 3u || ly == 12u);
-							color = bolt ? 0u : (edge ? 3u : (mortar ? 0u : 2u));
-							if (!edge && !mortar && !bolt && ly < 5u && lx > 3u && lx < 12u) {
-								color = 3u;
-							}
-						} else if ((fl & solid) != 0u) {
-							if (solid_top) {
-								if (ly < 2u) {
-									color = 3u;
-								} else if (ly < 5u) {
-									color = (((lx + ly) & 1u) != 0u) ? 2u : 3u;
-								} else {
-									const bool mortar = (ly % 5u) == 0u ||
-										((lx + ((ly / 5u) & 1u) * 8u) & 15u) == 0u;
-									color = mortar ? 0u :
-										((((lx >> 2u) + (ly >> 2u)) & 1u) != 0u ? 1u : 2u);
-								}
-							} else {
-								const bool mortar = (ly % 5u) == 0u ||
-									((lx + ((ly / 5u) & 1u) * 8u) & 15u) == 0u;
-								color = mortar ? 0u :
-									((((lx >> 2u) + (ly >> 2u)) & 1u) != 0u ? 0u : 1u);
-								if ((lx == 2u || lx == 13u) && (ly == 7u || ly == 13u)) {
-									color = 2u;
-								}
-							}
-						} else if (oneway) {
-							if (ly < 2u) {
-								color = 3u;
-							} else if (ly < 5u) {
-								color = (lx % 8u) == 0u ? 0u : 2u;
-							} else if (ly < 9u && (lx == 3u || lx == 6u || lx == 9u ||
-									       lx == 12u)) {
-								color = ((ly & 1u) != 0u) ? 1u : 2u;
-							}
-						} else if (ladder) {
-							if (lx == 3u || lx == 11u) {
-								color = 3u;
-							} else if (lx == 4u || lx == 12u) {
-								color = 2u;
-							} else if (ly % 5u == 2u && lx > 4u && lx < 11u) {
-								color = 2u;
-							}
-						} else if (hazard) {
-							if (ly >= 6u) {
-								const eng::u8 u = static_cast<eng::u8>(lx & 7u);
-								const eng::u16 h = u < 4u ? static_cast<eng::u16>(2u + u) :
-											   static_cast<eng::u16>(10u - u);
-								if (ly >= static_cast<eng::u16>(16u - h)) {
-									color = ly < static_cast<eng::u16>(18u - h) ? 3u : 2u;
-								}
-							}
-						}
-						if (color != 0xffu) {
-							drawn = static_cast<eng::u16>(drawn | (0x8000u >> lx));
-							if ((color & 1u) != 0u) {
-								p0 = static_cast<eng::u16>(p0 | (0x8000u >> lx));
-							}
-							if ((color & 2u) != 0u) {
-								p1 = static_cast<eng::u16>(p1 | (0x8000u >> lx));
-							}
-						}
+				if (g_slopes[idx] != kSlopeNone) {
+					const TileStamp& st = g_tile_stamps[g_slopes[idx] == kSlopeUp
+						? kStampSlopeUp : kStampSlopeDown];
+					for (eng::u16 ly = 0u; ly < kTile; ++ly) {
+						const eng::u32 row = static_cast<eng::u32>(ty * kTile + ly) * kRowStride + tx * 2u;
+						const eng::u16 c0 = static_cast<eng::u16>(
+							(static_cast<eng::u16>(base[row]) << 8u) | base[row + 1u]);
+						const eng::u16 c1 = static_cast<eng::u16>(
+							(static_cast<eng::u16>(base[row + kRowBytes]) << 8u) |
+							base[row + kRowBytes + 1u]);
+						const eng::u16 n0 = static_cast<eng::u16>((c0 & ~st.mask[ly]) | st.p0[ly]);
+						const eng::u16 n1 = static_cast<eng::u16>((c1 & ~st.mask[ly]) | st.p1[ly]);
+						base[row] = static_cast<eng::u8>(n0 >> 8u);
+						base[row + 1u] = static_cast<eng::u8>(n0 & 0xffu);
+						base[row + kRowBytes] = static_cast<eng::u8>(n1 >> 8u);
+						base[row + kRowBytes + 1u] = static_cast<eng::u8>(n1 & 0xffu);
 					}
-					const eng::u16 y = static_cast<eng::u16>(ty * kTile + ly);
-					const eng::u8 mh = static_cast<eng::u8>(drawn >> 8u);
-					const eng::u8 ml = static_cast<eng::u8>(drawn & 0xffu);
-					eng::u8* const r0 = base + y * kRowStride + tx * 2u;
-					r0[0] = static_cast<eng::u8>((r0[0] & ~mh) | static_cast<eng::u8>(p0 >> 8u));
-					r0[1] = static_cast<eng::u8>((r0[1] & ~ml) | static_cast<eng::u8>(p0 & 0xffu));
-					eng::u8* const r1 = base + y * kRowStride + kRowBytes + tx * 2u;
-					r1[0] = static_cast<eng::u8>((r1[0] & ~mh) | static_cast<eng::u8>(p1 >> 8u));
-					r1[1] = static_cast<eng::u8>((r1[1] & ~ml) | static_cast<eng::u8>(p1 & 0xffu));
+					continue;
+				}
+				if (fl == 0u) continue;
+				const eng::u8 solid_bit = static_cast<eng::u8>(eng::map::TileFlag::Solid);
+				enum { kNone = -1, kTop = 0, kFill, kOneWay, kLadder, kHazard, kBrk };
+				eng::s8 stamp_id = kNone;
+				if (m_flags.has(tx, ty, eng::map::TileFlag::Breakable)) stamp_id = kBrk;
+				else if ((fl & solid_bit) != 0u) {
+					const bool solid_top = ty == 0u ||
+						(m_flags.flags_at(tx, static_cast<eng::s8>(ty) - 1) & solid_bit) == 0u;
+					stamp_id = solid_top ? kTop : kFill;
+				} else if (m_flags.has(tx, ty, eng::map::TileFlag::OneWay)) stamp_id = kOneWay;
+				else if (m_flags.has(tx, ty, eng::map::TileFlag::Ladder)) stamp_id = kLadder;
+				else if (m_flags.has(tx, ty, eng::map::TileFlag::Hazard)) stamp_id = kHazard;
+				if (stamp_id == kNone) continue;
+				const TileStamp& st = g_tile_stamps[stamp_id];
+				for (eng::u16 ly = 0u; ly < kTile; ++ly) {
+					const eng::u32 row = static_cast<eng::u32>(ty * kTile + ly) * kRowStride + tx * 2u;
+					const eng::u16 c0 = static_cast<eng::u16>(
+						(static_cast<eng::u16>(base[row]) << 8u) | base[row + 1u]);
+					const eng::u16 c1 = static_cast<eng::u16>(
+						(static_cast<eng::u16>(base[row + kRowBytes]) << 8u) |
+						base[row + kRowBytes + 1u]);
+					const eng::u16 n0 = static_cast<eng::u16>((c0 & ~st.mask[ly]) | st.p0[ly]);
+					const eng::u16 n1 = static_cast<eng::u16>((c1 & ~st.mask[ly]) | st.p1[ly]);
+					base[row] = static_cast<eng::u8>(n0 >> 8u);
+					base[row + 1u] = static_cast<eng::u8>(n0 & 0xffu);
+					base[row + kRowBytes] = static_cast<eng::u8>(n1 >> 8u);
+					base[row + kRowBytes + 1u] = static_cast<eng::u8>(n1 & 0xffu);
 				}
 			}
 		}

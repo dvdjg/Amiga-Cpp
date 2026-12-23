@@ -80,6 +80,12 @@ Scroll horizontal, HUD de juego con `eng::hud` y SFX con presupuesto de 2 voces 
 
 - Aislamiento adicional: en e4baa148 sin overlay ni draw_hud 49,57 fps; con draw_hud solo al cambiar contadores o movido a render() sigue 46,6 fps. El coste aparece al ejecutar draw_hud una vez (la escritura del HUD en Chip/cambio de estado dispara el coste), no por llamadas repetidas. Pendiente perfilar `HudStrip::apply`/`clear` (posible CPU alto o interferencia con el compositor) y bajar el HUD a operaciones/delta.
 
+## Fondo por sellos, coste de máquina y rampas inclinadas (2026-12-23)
+
+- **Fondo/tiles**: el paisaje se cocina una sola vez en init por celdas de 16 px empaquetadas en dos palabras de plano (16 píxeles por palabra); los tiles se estampan con sellos `16x16` (16 fusiones de palabra por plano en vez de 256 píxeles por celda). El coste por frame del fondo es cero. Las 12 celdas que el gameplay restaura (8 monedas + 4 bloques rompibles) tienen su fondo pre-cocinado en `g_restore_cache`; `clear_tile_bitmap` copia 16 palabras por plano, sin divisiones ni bucle de píxeles.
+- **Rampas**: dos colinas de rampa de 16 px (columnas 8-9 y 26-27, fila 11) con `g_slopes` (`/` y `\`). La colisión trata la rampa por la superficie de cada columna (no como caja completa): `snap_to_slope_surface` fija los pies a <=4 px de la pendiente si el cuerpo no asciende, permitiendo subir/bajar sin atravesar el triángulo; el resto de sólidos sigue usando `TileBoxQuery`/`OneWayTileQuery`.
+- **Medida**: `227_platform_nav_level/A500_release` con audio + HUD + multipose + rampas: **49,25 fps PASS** (145 269 ciclos/frame, 1,024 campos; ventanas 48,3/47,5/47,9/49,2/49,2/49,4/49,1/49,9; `detail=0x22700`). Secuencia de 4 frames y `VISION.md` regenerados.
+
 ## Animación multipose de actores (2026-12-23)
 
 - **Arte**: cada actor (jugador, dos enemigos y plataforma) tiene dos frames en su hoja Chip; el segundo desplaza una columna las filas inferiores (piernas, tentáculos y propulsores) para dar ciclo de marcha/aleteo. La hoja 4-planos ocupa 64 words/frame (`frame_stride=128 B`) y la de 2 planos 32 words/frame (`frame_stride=64 B`).
