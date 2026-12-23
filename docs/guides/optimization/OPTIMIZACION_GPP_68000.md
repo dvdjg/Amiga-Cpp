@@ -1,6 +1,6 @@
 # Optimización C++ para 68000 con amiga-gcc (g++ 15.x)
 
-Documento vivo de recomendaciones para escribir C++23 eficiente orientado a 68000 (Amiga 500). El backend de GCC para m68k ha mejorado mucho con el trabajo reciente (PeyloW: cost models, dbra, autoincrement, peepholes), pero sigue siendo limitado comparado con backends modernos: pocos registros, sin caché de instrucciones útil, bus de 16 bits, operaciones de 32 bits más caras. El objetivo es **código pequeño + uso inteligente de registros + evitar runtime de la librería**, no "máxima agresividad de optimización".
+Documento vivo de recomendaciones para escribir C++23 eficiente orientado a 68000 (Amiga 500). El toolchain de este repo (GCC 15.1.0; 15.2.0 verificado como candidato, ver §0.1) usa el backend m68k estándar de GCC, limitado comparado con backends modernos: pocos registros, sin caché de instrucciones útil, bus de 16 bits, operaciones de 32 bits más caras. Las mejoras experimentales de m68k (PeyloW: cost models, dbra, autoincrement, peepholes) pertenecen a una rama externa de `m68k-atari-mint` y **no** están en este toolchain. El objetivo es **código pequeño + uso inteligente de registros + evitar runtime de la librería**, no "máxima agresividad de optimización".
 
 Convención de marcas (es un doc que se completa con descubrimientos):
 - `[✓]` afirmación **verificada** contra el toolchain de este repo (fecha y comando abajo).
@@ -54,13 +54,27 @@ y `copper-timing-and-budget.md`. La regla de **hardware** (DMA, bus, competencia
 
 ```
 Toolchain   : m68k-amiga-elf-g++ (GCC) 15.1.0 — fork amiga-gcc/bebbo (ELF, freestanding)
+Candidato   : GCC 15.2.0 (binarios Windows de upstream 6e03ed2; ver §0.1)
 Ruta (VS Code): <ext>\bin\win32\opt\bin\m68k-amiga-elf-g++.exe
 Compilado   : -m68000 -std=gnu++23 [-O2 | -Os] -fomit-frame-pointer -fno-exceptions -fno-rtti
 Probe       : docs/guides/optimization/_probe_gpp68000.cpp (o fragmentos en engine/docs)
-Verificado  : 2026-08-31
+Verificado  : 2026-08-31; comparativa 15.1 vs 15.2: 2026-12-23
 ```
 
 La comprobación rápida de cualquier patrón caliente: `m68k-amiga-elf-g++ -m68000 -O2 -S fichero.cpp` y leer el `.s` (o `-fverbose-asm`). El fork sigue generando cosas subóptimas que se detectan a ojo.
+
+### 0.1 GCC 15.2.0 frente a 15.1.0: qué trae y qué no (verificado 2026-12-23)
+
+Se comparó el toolchain instalado 15.1.0 con los binarios Windows 15.2.0 de upstream `vscode-amiga-debug` (`6e03ed2`) en una copia temporal (sin portar aún el repo). **15.2 es una release de correcciones sobre 15.1; no añade las optimizaciones de m68k de la rama experimental de PeyloW** (`cost model`, `dbra`, autoincremento, peepholes), que viven en `th-otto/m68k-atari-mint-gcc` (`mint/gcc-15-experimental`) y no están en el toolchain de Bartman. Evidencia reproducible:
+
+- `gcc/config/m68k` no tiene ningún commit entre `releases/gcc-15.1.0` y `releases/gcc-15.2.0` (mirror oficial de GCC); `gcc-barto.patch` es idéntico en ambos builds.
+- Sondas de bucles `out/tmp/gcc152-ab/loops.cpp` y `autoinc.cpp` compiladas con `-std=gnu++23 -m68000 -fomit-frame-pointer -fno-exceptions -fno-rtti -fno-strict-aliasing -ffunction-sections -fdata-sections -nostdlib -S` a `-O1`, `-O2`, `-O3` y `-Os`: el ensamblador es **byte a byte idéntico** entre 15.1 y 15.2 salvo la línea `.ident` de versión. Única excepción: dos bucles anidados de copia/escalado de filas a `-O2` reordenan el caso `words == 0` y ahorran una instrucción; el bucle interior sigue siendo el mismo `move.w (%a0)+,(%a1)+` en ambas versiones.
+- `node tools/analyze/codegen-report.mjs` con 15.1 y con 15.2 produce las mismas 181 líneas de informe y un `out/tmp/codegen-probe.s` idéntico byte a byte: mismos conteos de libcalls, `muls.w`, bucles plegados/desplegados y `bad020 = 0`.
+- Patrones que la rama experimental mejora y que el 15.2 stock **sigue dejando subóptimos**: `strcmp` con punteros (`addq.l #1,%a0/%a1` en vez de `(%a0)+`), bucle countdown a `-O2` (`subq.w #1,%d2; jne`, sin `dbra`), clears desordenados (`move.w #0,6(%a0)`/`2(%a0)`/`4(%a0)`/`(%a0)` sin fusionar) y copias con `#pragma GCC unroll` que llaman a `memcpy` externo.
+- En unidades reales del engine (`amiga.cpp`, `amiga_blitter.cpp`, `amiga_os.cpp`) hay diferencias puntuales y mixtas, ninguna mejora sistemática de bucle/autoincremento: `wait_vblank_run` 118→106 instrucciones (mismo bucle interno; cambia el código de sondeo), `level3_dispatch` 46→47, `blitter_fill_polygon` 44→41 y `amiga_os::wait` 65→69.
+- Defectos conocidos (ver `docs/reference/toolchain/m68k-gcc.md`): la sonda de ICE a `-O0` compila con **ambos**; las libcalls (`U __mulsi3`) son iguales en ambos; y la demo 212 con `DEMO_OPT=-O1` llega a READY con `timers=8` en **ambos** con el engine actual. Ninguno de esos resultados es una mejora atribuible a 15.2. Correcciones genéricas de 15.2 que conviene conocer (bugs, no optimizaciones m68k): `rtl-ssa` rechaza usos fuera de dirección de registros `autoinc` (PR120347), ICE de rango en IVOPTS (PR120654) y *wrong-code* de DSE RTL con direcciones constantes (PR120182).
+
+**Conclusión**: actualizar a 15.2 es mantenimiento (correcciones genéricas), **no** una vía para obtener mejor asm en bucles o autoincremento; hasta que se incorpore una rama con esos pases o se escriba asm, siguen vigentes todas las reglas de este documento. La actualización de toolchain además requiere invalidar la caché de objetos del engine: `build-demo.sh` ya incluye la versión de GCC en `ENGINE_CACHE_ID` desde `obj/engine/..._g15.1.0_v1`.
 
 ---
 
@@ -147,6 +161,7 @@ do {
 - `[✓]` **Con `-O2` solo, NO**: GCC fuerza el bucle a comparación de límite de puntero (`add.l %d0,%d1; cmp.l %a0,%a1; jne .L9`) — denso pero sin `dbra`.
 - `[✓]` Un bucle **hacia delante** (`for (i=0;i<n;++i)`) NO se convierte a `dbra` ni a `-Os` (emite `addq.l #1,%d1; jra .L2`). Escribir los hot loops en countdown.
 - Preferir `*p++` (post-incremento, `move.w (%a0)+,%dN`) sobre `p[i]` con índice. Verificado que genera autoincremento nativo.
+- `[✓]` 15.2 **no cambia esta regla**: en las sondas de 2026-12-23 (`autoinc.cpp`) el mismo `strcmp` con punteros sigue emitiendo `addq.l #1,%a0/%a1` y el bucle countdown a `-O2` sigue sin `dbra`; para bucles calientes, escribir el patrón countdown con `-Os` o bajar a asm (ver §0.1).
 
 ---
 
@@ -246,6 +261,7 @@ do {
 | 2026-10-17 | **El binario del original como ORÁCULO de codegen (herramienta nueva + comparación del transform)** | [V] Se extrajo la imagen de memoria del `flatshade-convex.exe` original (HUNK, base 0, relocs aplicadas) con **`tools/analyze/hunk-image.mjs`** y se desensambló con el objdump del toolchain por rangos (direcciones del `.map`). Hallazgos: (1) **su `TransformVertices` es ~30 instrucciones/vértice con CERO pila**: matriz recorrida con puntero en registro (`movea.l a2,a0` + `(a0)+`), `x/y/z` residentes en d0-d7, `divs.w` para las dos divisiones y punteros en a4/a5/a6 — el compilador de Bebbo **respeta los pins `register … asm("aN")`**. (2) **Nuestro cuerpo por-vértice** (mismo algoritmo) lee la matriz por **dirección absoluta** (`add.w 18082(a5),…`) con `ext.l` por término y derrama el cache del proyector a **pila** (`e0/e1/zp` en `46/54/58(sp)`): esa es la grasa del 1,26× del bloque transform+visibilidad (89,6k vs 71k de la referencia). (3) El efecto original **entero** (transform+draw+fill+main) son **1528 bytes** de código; sus `DRAWLINE`/esperas de Blitter van como spin inline de 2 instrucciones (`btst #6,2(a6); bne $`). Candidatos siguientes de cirugía (engine, sin asm): **matriz lineal `s16[12]` caminada por puntero** en el proyector y **cache fuera de pila** (locales/registros) en `transform_vertex_one`. La apuesta de Grok (toolchain AmigaPorts/Bebbo con g++) queda como decisión de usuario (requiere instalación aparte). |
 | 2026-10-17 | **Codegen del camino 3D: PARIDAD medida tras el fix de `arith` — el hueco restante es ESTRUCTURAL, no codegen** | [V] `g_eng_prof` (×128) en release 21,67: **[0] espera+draw = 118k (espera ≈54k + draw 64k)**; **[1] transform+vis = 72,4k**, bajado de 89,6k con el fix de `arith` (mat 8,7→5,9k, caras 23,9→19,1k, aristas 12,8→11,8k, vértices 44,2→35,8k) → **≈ la referencia (71k)**; draw 64k vs 59k de la referencia. **Consecuencia: la cirugía #2 pendiente (matriz lineal caminada por puntero, cache fuera de pila) apuntaría a ~1,5k de trabajo YA OCULTO (el bloque entero corre en la fase de espera/solape) → descartada por predicción ≈0** (misma lección del fill-bbox: menos trabajo oculto ≠ menos frame). El hueco restante (0,30 campos ≈ 43k) es la cola de **fill+clear (196k de blitter) desbordando la ventana de vblank** (54k de espera medidos) + la cuantización 2/3 campos (sueño ≈127k), coherente con el cierre de DT-026. |
 | 2026-10-17 | **Esperar el fill explícitamente (`area_fill_wait=true`, como el original): REFUTADO** | [!] 17,24 fps / 2,90 campos vs 21,67 / 2,31. El fill (131k) expuesto dentro del update no se recupera en la cola de vblank; la estructura actual — fill **colgado** tras el draw (sin espera) y su cola absorbida en la espera del update siguiente — gana. Añadido a la tabla de intentos de DT-026. |
+| 2026-12-23 | **GCC 15.2 no trae las optimizaciones m68k de PeyloW ni mejora el asm de bucles/autoincremento** | [✓] `gcc/config/m68k` sin cambios entre 15.1 y 15.2; `gcc-barto.patch` idéntico; sondas `loops.cpp`/`autoinc.cpp` a `-O1/-O2/-O3/-Os` y `codegen-report` byte a byte iguales salvo `.ident` (solo 2 bucles de filas a `-O2` reordenan el caso vacío); `strcmp` sigue con `addq`, countdown sin `dbra` a `-O2` y clears sin fusionar. Detalle y alcance en §0.1. |
 
 
 ---
