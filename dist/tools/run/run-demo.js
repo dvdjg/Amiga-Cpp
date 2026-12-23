@@ -670,7 +670,9 @@ async function captureFrameSequenceByRunStatusTarget(protocol, sequenceDir, targ
             catch (err) {
                 frozen = { ok: false, error: err.message };
             }
-            const frame = await captureFramePreferred(protocol, sideChannel.port, framePath);
+            // CPU congelada: el canal lateral no puede servir el screenshot hasta reanudar;
+            // el monitor GDB sirve directamente este frame y evita 3 s de espera por captura.
+            const frame = await captureFramePreferred(protocol, sideChannel.port, framePath, 20000, false);
             try {
                 await protocol.continue();
             }
@@ -751,7 +753,8 @@ async function captureFrameSequenceStep(protocol, sequenceDir, frameCount, sideC
             }
             const framePath = path.join(sequenceDir, `frame_${String(frames.length).padStart(3, '0')}_f${String(frameNumber).padStart(4, '0')}.png`);
             const capturedAt = Date.now();
-            const frame = await captureFramePreferred(protocol, sideChannel.port, framePath);
+            // CPU detenida en el breakpoint del probe: usar el monitor GDB directamente.
+            const frame = await captureFramePreferred(protocol, sideChannel.port, framePath, 20000, false);
             frame.capturedAtMs = capturedAt;
             frame.runStatus = frozen;
             frame.frozenFrame = frameNumber;
@@ -1186,26 +1189,34 @@ async function captureScreenshotViaSideChannel(port, imagePath, timeoutMs = 2000
 /// con borrado previo del destino para detectar capturas que no escriben. El monitor GDB
 /// queda solo como último recurso: en este fork congela el vídeo tras la primera captura y
 /// sirve un frame rancio (secuencias con PNG idénticos).
-async function captureFramePreferred(protocol, sideChannelPort, imagePath, timeoutMs = 20000) {
+///
+/// Con la CPU **pausada** (captura por paso o por objetivo congelado), `allowSideChannel`
+/// debe ser `false`: la acción `screenshot` del canal lateral se ejecuta en el hilo de
+/// emulación y no se sirve hasta reanudar, así que intentarla sólo añade la espera completa
+/// (3 s por frame) y deja una petición `queued` huérfana; el monitor GDB sí sirve el frame
+/// congelado actual.
+async function captureFramePreferred(protocol, sideChannelPort, imagePath, timeoutMs = 20000, allowSideChannel = true) {
     fs.rmSync(imagePath, { force: true });
     let frame = { path: imagePath, ok: false, exists: false };
-    try {
-        frame = await captureScreenshotViaSideChannel(sideChannelPort, imagePath, timeoutMs);
+    if (allowSideChannel) {
+        try {
+            frame = await captureScreenshotViaSideChannel(sideChannelPort, imagePath, timeoutMs);
+        }
+        catch (err) {
+            frame = { path: imagePath, ok: false, error: err instanceof Error ? err.message : String(err), exists: false };
+        }
+        // La captura del canal lateral responde `queued`: se escribe en el hilo de emulación en
+        // el siguiente límite de frame, así que hay que esperar el PNG antes de decidir.
+        const waitDeadline = Date.now() + 3000;
+        while (!fs.existsSync(imagePath) && Date.now() < waitDeadline) {
+            await sleep(60);
+        }
+        frame.exists = fs.existsSync(imagePath);
+        if (frame.exists) {
+            frame.captureSource = 'side-channel';
+        }
     }
-    catch (err) {
-        frame = { path: imagePath, ok: false, error: err instanceof Error ? err.message : String(err), exists: false };
-    }
-    // La captura del canal lateral responde `queued`: se escribe en el hilo de emulación en
-    // el siguiente límite de frame, así que hay que esperar el PNG antes de decidir.
-    const waitDeadline = Date.now() + 3000;
-    while (!fs.existsSync(imagePath) && Date.now() < waitDeadline) {
-        await sleep(60);
-    }
-    frame.exists = fs.existsSync(imagePath);
-    if (frame.exists) {
-        frame.captureSource = 'side-channel';
-    }
-    else {
+    if (!frame.exists) {
         frame = await captureScreenshot(protocol, imagePath);
         frame.captureSource = 'monitor-fallback';
     }
@@ -1372,6 +1383,13 @@ const protectSpecs = parseProtectSpecs();
 const outputDir = configId
     ? path.join(root, 'out/run', demoId, configId)
     : path.join(root, 'out/run', demoId);
+// Una corrida sin captura de secuencia no debe dejar la carpeta `sequence/` de una corrida
+// anterior: los analizadores (p. ej. verify-080) la detectan y validan datos rancios.
+const willCaptureSequence = sequenceFrames > 0 || sequenceStepFrames > 0 ||
+    sequenceCameraX.length > 0 || sequenceFineX.length > 0;
+if (!willCaptureSequence) {
+    fs.rmSync(path.join(outputDir, 'sequence'), { recursive: true, force: true });
+}
 const stagedDir = path.join(outputDir, 'dh1');
 fs.mkdirSync(stagedDir, { recursive: true });
 fs.copyFileSync(builtExe, path.join(stagedDir, 'a.exe'));
