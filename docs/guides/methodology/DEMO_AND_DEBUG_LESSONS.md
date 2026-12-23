@@ -102,8 +102,8 @@ nunca depender del orden ni de la version de las extensiones. Igual con el toolc
 **El log de WinUAE no va al fichero del runner.** `write_log` sale por **paquete GDB `O`**
 (`barto_gdbserver::log_output`), no por `stderr` (WinUAE en Windows es app GUI sin consola). Para
 volcarlo a un fichero hay que hacer que `log_output` escriba al `log_file` del gdbserver
-(`%TEMP%\winuae-gdb.log`). Y ojo: el toolchain de **Windows** de la extension va por detras del README
-(anuncia gcc 15.2; el binario real es **15.1.0**, byte-identico entre 1.8.1 y 1.8.2).
+(`%TEMP%\winuae-gdb.log`). Y ojo: el toolchain de **Windows** de la extension iba por detras del README
+(anuncia gcc 15.2; el binario real era **15.1.0**, byte-identico entre 1.8.1 y 1.8.2; corregido en el fork local con el commit `c19ace2`, arbol oficial 15.2.0).
 
 **Un diagnostico puede ser un artefacto de la ventana temporal.** El informe de A5 ("la IRQ de audio
 dispara ~34x mas rapido") era falso: asumia 50 fps cuando la demo corria mucho mas lento. El log del

@@ -39,7 +39,7 @@ base verificable de toolchain, ejecucion automatizada y captura visual.
 
 ## Descubrimientos tecnicos
 
-- El compilador del plugin es GCC 15.1.0 para `m68k-amiga-elf`.
+- El compilador del plugin es GCC 15.2.0 para `m68k-amiga-elf` (árbol oficial de upstream `6e03ed2`, portado en el fork commit `c19ace2`).
 - Acepta `-std=c++23` y `-std=gnu++23`.
 - El entorno no tiene un `stdint.h` hosted completo en este modo; los tipos base del
   engine se definen manualmente en `amg/core/types.hpp`.

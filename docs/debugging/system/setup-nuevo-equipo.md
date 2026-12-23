@@ -208,7 +208,7 @@ CXX="C:/Users/dvdjg/Documents/programa/AI/Amiga/mingw64/bin/g++.exe" \
 ```
 
 Sin `CXX`, el script busca `g++` en el `PATH`. Requiere gcc ≥ 15 para C++23 (el
-toolchain m68k del proyecto es 15.1).
+toolchain m68k del proyecto es 15.2, fork `vscode-amiga-debug` commit `c19ace2`).
 
 ## Estado comprobado de la máquina de referencia
 

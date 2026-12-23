@@ -73,7 +73,7 @@ Si una demo necesita un nivel de optimizacion distinto para su **TU** sin cambia
 
 ### Perfil nativo A1200/68020
 
-Para la demo DK, `tools/build/build-demo-a1200.sh` es el preset aislado A1200: fija `TARGET_MACHINE=A1200` (`-m68020 -DK_AGA=1`) y conserva `ENGINE_OPT=-O0` como perfil seguro, mientras `DEMO_OPT=-O1` viene de `demos/nes/dk_port_xl/build.args`. El cuelgue con engine `-O1` había sido reportado antes, pero las re-pruebas limpias actuales con GCC 15.1 llegan a READY; `-O2` sí se cuelga. El parámetro o condición que explique la diferencia histórica no está aislado. Evidencia y matriz de re-verificación: [`../reference/toolchain/m68k-gcc.md`](../reference/toolchain/m68k-gcc.md#5-arranque-a120068020-sensible-a-la-optimizacion-o2-falla-el-cuelgue-historico-de-o1-no-se-reproduce).
+Para la demo DK, `tools/build/build-demo-a1200.sh` es el preset aislado A1200: fija `TARGET_MACHINE=A1200` (`-m68020 -DK_AGA=1`) y conserva `ENGINE_OPT=-O0` como perfil seguro, mientras `DEMO_OPT=-O1` viene de `demos/nes/dk_port_xl/build.args`. El cuelgue con engine `-O1` había sido reportado antes, pero las re-pruebas limpias de la matriz histórica con GCC 15.1 llegan a READY (pendiente repetirla con el 15.2 activo); `-O2` sí se cuelga. El parámetro o condición que explique la diferencia histórica no está aislado. Evidencia y matriz de re-verificación: [`../reference/toolchain/m68k-gcc.md`](../reference/toolchain/m68k-gcc.md#5-arranque-a120068020-sensible-a-la-optimizacion-o2-falla-el-cuelgue-historico-de-o1-no-se-reproduce).
 
 ```bash
 ./tools/build/build-demo-a1200.sh demos/nes/dk_port_xl --release --clean
