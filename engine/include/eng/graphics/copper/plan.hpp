@@ -194,6 +194,9 @@ public:
 		m_overflow = false;
 		m_slot_count = 0;
 		m_sched.retarget(m_copper->inactive_block()); // sin copiar la Timeline (512+ B)
+		// El bloque que el Copper ejecuta queda protegido: parchear un handle del frame
+		// anterior sobre él se rechaza (`DT-032`).
+		m_sched.protect_active_span(m_copper->active_span());
 	}
 
 	/// Emisor del frame (bloque trasero). El llamador emite aquí la parte estática.
@@ -380,6 +383,7 @@ public:
 			m_ok = m_ok && m_report.publishable();
 		}
 		m_copper->flip();
+		m_sched.protect_active_span(m_copper->active_span());
 		return m_ok && !m_overflow;
 	}
 
@@ -397,7 +401,10 @@ public:
 	/// Voltea el bloque activo/inactivo **sin re-emitir** la lista. Lo usa un modo que
 	/// preconstruye la estructura en ambos bloques y por frame solo parchea datos (copper
 	/// chunky): escribir en el inactivo → `flip()` → `commit(backend)`.
-	void flip() { m_copper->flip(); }
+	void flip() {
+		m_copper->flip();
+		m_sched.protect_active_span(m_copper->active_span());
+	}
 
 	/// Toma el control del display mostrando el buffer delantero (una vez).
 	/// \param backend  el backend (congela el SO y arranca la copperlist).

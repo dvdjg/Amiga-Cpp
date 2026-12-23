@@ -141,6 +141,28 @@ public:
 		m_report = {};
 	}
 
+	/// **Protege el bloque activo** (`DT-032`): mientras el `Plan` tiene un bloque publicado, sus
+	/// parches (`patch_data`/`patch_move_reg`/`patch_wait`/`patch_move32`) rechazan cualquier
+	/// escritura que caiga dentro de `active`. Un `PatchHandle::set()` fuera del ciclo
+	/// `begin_frame`/`end_frame` del `Plan` (cuando el handle apunta ya al bloque que el Copper
+	/// está ejecutando) ya no corrompe la lista activa: se ignora y cuenta el rechazo.
+	/// \param active  words del bloque activo (vacío desactiva la protección).
+	void protect_active_span(eng::Span<u16> active) noexcept {
+		m_active_base = active.data();
+		m_active_words = static_cast<eng::u32>(active.size());
+	}
+
+	/// `true` si el índice `word` del bloque emisor cae en el bloque activo protegido.
+	[[nodiscard]] bool writes_active_block(eng::u16 word) const noexcept {
+		if (m_active_base == nullptr || m_active_words == 0u) return false;
+		const eng::uintptr p = reinterpret_cast<eng::uintptr>(m_builder.data() + word);
+		const eng::uintptr b = reinterpret_cast<eng::uintptr>(m_active_base);
+		return p >= b && p < b + static_cast<eng::uintptr>(m_active_words) * 2u;
+	}
+
+	/// Número de escrituras de parche rechazadas por caer en el bloque activo (`DT-032`).
+	[[nodiscard]] eng::u32 active_patch_rejects() const noexcept { return m_active_rejects; }
+
 	/// Emite un MOVE generico a un registro del enum (destino validado por construccion).
 	///
 	/// Se mantiene publico porque algunos drivers tempranos necesitan registrar
@@ -214,17 +236,24 @@ public:
 
 	/// Sobrescribe el dato de un MOVE emitido con `move_at` (mismo handle).
 	/// `slot` = MOVE del que se parchea el dato; `value` = nueva palabra de dato.
-	void patch_data(MoveSlot slot, u16 value) { m_builder.patch_data(slot, value); }
+	/// Si `slot` cae en el bloque activo protegido (`protect_active_span`), no escribe y
+	/// cuenta el rechazo (`active_patch_rejects`, DT-032).
+	void patch_data(MoveSlot slot, u16 value) {
+		if (slot.valid() && rejects_active(slot.data_word())) return;
+		m_builder.patch_data(slot, value);
+	}
 
 	/// Sobrescribe el REGISTRO (destino) de un MOVE emitido con `move_at`.
 	/// `slot` = MOVE cuyo opcode se reescribe; `reg` = nuevo registro destino.
 	void patch_move_reg(MoveSlot slot, RegisterOffset reg) {
+		if (slot.valid() && rejects_active(slot.opcode_word())) return;
 		m_builder.patch_move_reg(slot, reg);
 	}
 
 	/// Sobrescribe la LINEA de un WAIT emitido antes. La posicion debe caer en 0..255:
 	/// por encima la lista necesita el par de overflow y el builder queda no valido.
 	void patch_wait(WaitSlot slot, u16 vpos, u8 hpos = 1) {
+		if (slot.valid() && rejects_active(slot.opcode_word())) return;
 		m_builder.patch_wait(slot, vpos, hpos);
 	}
 
@@ -236,6 +265,10 @@ public:
 	}
 	MoveSlot move32(Register reg, eng::Address<eng::MemoryKind::Chip> address) { return m_builder.move32(reg, address); }
 	void patch_move32(MoveSlot slot, eng::Address<eng::MemoryKind::Chip> address) {
+		if (slot.valid() && (rejects_active(slot.data_word()) ||
+				     rejects_active(slot.next_instruction().data_word()))) {
+			return;
+		}
 		m_builder.patch_move32(slot, address);
 	}
 	[[nodiscard]] constexpr eng::Address<eng::MemoryKind::Chip> instruction_address(MoveSlot slot) const {
@@ -783,11 +816,21 @@ private:
 		}
 	}
 
+	/// `true` si el word cae en el bloque activo protegido; cuenta el rechazo.
+	bool rejects_active(eng::u16 word) noexcept {
+		if (!writes_active_block(word)) return false;
+		++m_active_rejects;
+		return true;
+	}
+
 	ListBuilder m_builder {}; ///< emisor de MOVE/WAIT sobre el bloque de copperlist
 	Timeline m_timeline; // por valor; NO se limpia al construir (ver timeline.hpp)
 	ScheduleReport m_report {}; ///< contadores de presupuesto (solo si `Report`)
 	graphics::BlitterWindow m_blitter_window {}; ///< ventana segura para blits de Copper
 	bool m_has_blitter_window = false;
+	const u16* m_active_base = nullptr; ///< base del bloque activo protegido (DT-032; nullptr = sin protección)
+	u32 m_active_words = 0u;            ///< palabras del bloque activo protegido
+	u32 m_active_rejects = 0u;          ///< parches rechazados por apuntar al bloque activo
 };
 
 /// Instancia por defecto: con informe de presupuesto.
