@@ -2,12 +2,12 @@
 // bloques rompibles, enemigos con campo de flujo, HUD delta y SFX.
 //
 // La escena se escribe con la fachada de juego: `eng::amiga::run_demo` arranca el backend,
-// declara el display y conduce el bucle; `FlatScrollLayer` (registrada con
-// `app.add_scroll_layer`) posee el mundo bitmap con camara, la copperlist de doble buffer y
-// la franja HUD inferior; `SpriteDirectorPass` (registrada con `app.add_sprite_pass`) emite y
-// refresca los actores y publica sus placements HW. El juego no nombra el compositor, los
-// bloques de mapa, el `takeover` ni `FramePlan`; solo mueve camara/actores y actualiza el HUD
-// por diferencias (`HudTextRow`).
+// declara el display y conduce el bucle; `eng::BitmapStage` (planner §7: estrategia `Single`
+// desde un `ScenePlan`, registrada en `app`) posee el mundo bitmap con camara, la copperlist de
+// doble buffer y la franja HUD inferior; `SpriteDirectorPass` (registrada con
+// `app.add_sprite_pass`) emite y refresca los actores y publica sus placements HW. El juego no
+// nombra el compositor, `FlatScrollLayer`, los bloques de mapa, el `takeover` ni `FramePlan`;
+// solo mueve camara/actores y actualiza el HUD por diferencias (`HudTextRow`).
 //
 // Lanzar desde PowerShell con Git Bash:
 //   & 'C:\Program Files\Git\bin\bash.exe' ./tools/build/build-demo.sh demos/techniques/amiga/playfield/227_platform_nav_level --release
@@ -18,7 +18,6 @@
 #include <eng/core/util/text_line.hpp>
 #include <eng/debug/host_hud.hpp>
 #include <eng/debug/version.hpp>
-#include <eng/field/flat_scroll_layer.hpp>
 #include <eng/graphics/sprite_manager.hpp>
 #include <eng/graphics/sprite_writer.hpp>
 #include <eng/hud/strip.hpp>
@@ -46,23 +45,62 @@ constexpr eng::u32 kReadyDetail = 0x00022700u;
 constexpr eng::u32 kCoinSoundLen = 256u;
 constexpr eng::u32 kBreakSoundLen = 512u;
 
+// Sprites HW de 16x16 (filas con 16 digitos hex: 0 = transparente, 1..F = color de sprite).
+// Paleta de sprites: 1 blanco, 4 azul, 5 violeta, 6 magenta, 7 rosa, 8 naranja, 9 amarillo,
+// A gris, B plata, D rojo.
 const char* const kPlayerRows[16] = {
-	"00000001", "00000012", "00000012", "00000123",
-	"00000123", "00001234", "00001234", "00012345",
-	"10000123", "21000123", "32100123", "43210123",
-	"43210123", "32100123", "00000123", "00000012",
+	"0000011111100000",
+	"0000188888810000",
+	"0000188888881000",
+	"0000188999881000",
+	"0000188999881000",
+	"0000188888881000",
+	"0000018888810000",
+	"0000001111100000",
+	"0000188888441000",
+	"0000188888441000",
+	"0000018888810000",
+	"0000018888810000",
+	"0000118888110000",
+	"0000188008810000",
+	"0000188008810000",
+	"0000144004410000",
 };
 const char* const kEnemyRows[16] = {
-	"00000000", "10000000", "21000000", "32100000",
-	"43200000", "54300001", "65400012", "76500123",
-	"76500234", "65400123", "54300012", "43200001",
-	"32100000", "21000000", "10000000", "00000000",
+	"0000015555100000",
+	"0000155555510000",
+	"0001555555551000",
+	"0015555555555100",
+	"0015577557755100",
+	"0015599559955100",
+	"0015577557755100",
+	"0015555555555100",
+	"0001555555551000",
+	"0000155555510000",
+	"0000015555100000",
+	"0000016666100000",
+	"0000164664610000",
+	"0000164664610000",
+	"0000016444610000",
+	"0000001441000000",
 };
 const char* const kPlatformRows[16] = {
-	"00000000", "11111111", "22222222", "23232323",
-	"22222222", "11111111", "00000000", "00000000",
-	"00000000", "00000000", "00000000", "00000000",
-	"00000000", "00000000", "00000000", "00000000",
+	"0000000000000000",
+	"0011111111111100",
+	"0122222222222210",
+	"0133333333333310",
+	"0122222222222210",
+	"0122222222222210",
+	"0013333333333100",
+	"0000111111110000",
+	"0000122002210000",
+	"0000133003310000",
+	"0000013223100000",
+	"0000001110000000",
+	"0000000000000000",
+	"0000000000000000",
+	"0000000000000000",
+	"0000000000000000",
 };
 
 struct SolidFlags {
@@ -81,6 +119,15 @@ eng::u8 g_cells[kCols * kRows] {};
 eng::u16 g_flow_cost[2][512] {};
 eng::u8 g_flow_dir[2][512] {};
 eng::u8 g_nav_cells[2][320] {};
+/// Crestas de las dos sierras del fondo por columna (se calculan una vez en `build_bitmap`;
+/// así el pixel procedural no hace divisiones/modulos en el 68000).
+eng::u16 g_far_ridge[kWorldW] {};
+eng::u16 g_near_ridge[kWorldW] {};
+/// Estrellas del fondo (bitmap 1 bpp de 640x74) generadas con LFSR en `build_bitmap`; una
+/// función hash lineal por píxel producía rayas diagonales, no estrellas.
+constexpr eng::u16 kStarW = kWorldW;
+constexpr eng::u16 kStarH = 74u;
+eng::u8 g_star_bits[(kStarW / 8u) * kStarH] {};
 
 constexpr eng::u8 kCoinCells[8][2] = {
 	{6, 8}, {9, 5}, {13, 4}, {16, 8}, {26, 8}, {29, 5}, {33, 4}, {36, 8}};
@@ -90,15 +137,18 @@ struct EnemyAgent {
 	eng::s16 y = 0;
 	eng::s16 sx = 0;
 	eng::s16 sy = 0;
+	eng::s16 goal_x = 0; ///< siguiente celda objetivo del campo de flujo (px de mundo)
+	eng::s16 goal_y = 0;
 	eng::u16 wait = 0u;
 	eng::u8 screen = 0u;
+	bool has_goal = false; ///< hay objetivo cacheado del campo de flujo
 };
 
 struct PlatformNavDemo {
 	static constexpr eng::SineTable<64, 64> m_sin {};
 	using SolidQ = eng::playfield::TileBoxQuery<SolidFlags, 16u, 16u>;
 	using OneWayQ = eng::playfield::OneWayTileQuery<OneWayFlags, 16u, 16u>;
-	using Layer = eng::playfield::FlatScrollLayer<eng::amiga::AmigaBackend>;
+	using Layer = eng::BitmapStage<eng::amiga::AmigaBackend>;
 	using Director = scene::SpriteDirector<4u, 4u, 2u, 2u, 16u, 4u>;
 	using Pass = scene::SpriteDirectorPass<Director, Layer, eng::amiga::AmigaBackend>;
 
@@ -137,9 +187,9 @@ struct PlatformNavDemo {
 			return;
 		}
 		m_dir.set_cooked_pool(m_cooked_block.mem_view_chip());
-		// **Capa plana + HUD** (`FlatScrollLayer`): mundo 640x256 con ventana 320x208, 2 planos
-		// interleaved y franja HUD de 48 lineas con la misma geometria (comparte BPLMOD). El
-		// `App` la arranca (`begin` reserva y hace takeover) y la conduce tras cada `update`.
+		// **Escenario bitmap + HUD** (`eng::BitmapStage`): el planner recibe un `ScenePlan`
+		// de una capa (`Single`) y deriva viewport/planos/paleta del `ScrollPlan`; el mundo
+		// bitmap 640x256 y la franja HUD de 48 lineas comparten geometria (`BPLMOD`).
 		m_layer.config() = {
 			.world_w = kWorldW, .world_h = kWorldH, .view_w = kViewW, .view_h = kViewH,
 			.planes = kPlanes, .fetch_bytes = 42u,
@@ -147,7 +197,16 @@ struct PlatformNavDemo {
 		m_layer.hud_config() = {
 			.strip = eng::hud::HudStripConfig {kWorldW, kHudH, kPlanes, 0u},
 			.palette = eng::PaletteWords {m_hud_palette, 4u}, .enabled = true};
-		if (!app.add_scroll_layer(m_layer)) {
+		eng::playfield::ScrollPlan stage_plan {};
+		stage_plan.viewport_w = kViewW;
+		stage_plan.viewport_h = kViewH;
+		stage_plan.planes = kPlanes;
+		stage_plan.tile_w = kTile;
+		stage_plan.tile_h = kTile;
+		stage_plan.tilemap.palette = eng::PaletteWords {m_palette.color, 32u};
+		eng::ScenePlan<2u> scene_plan {};
+		(void)scene_plan.add(eng::LayerRole::Background, eng::LayerPlacement {}, stage_plan);
+		if (!m_layer.begin(app, scene_plan)) {
 			eng::amiga::mark_failed(eng::debug::BootFail::Display);
 			return;
 		}
@@ -225,7 +284,7 @@ struct PlatformNavDemo {
 		};
 		(void)scene::move_kinematic_axes(m_body, solid_x, solid_y);
 		break_head_tiles(app);
-		collect_coins(app);
+		if (m_coins < 8u) collect_coins(app);
 		const bool on_hazard = m_flags.has(static_cast<eng::s32>(m_body.x + m_body.w / 2) / 16,
 						   static_cast<eng::s32>(m_body.y + m_body.h - 1) / 16,
 						   eng::map::TileFlag::Hazard);
@@ -250,11 +309,13 @@ struct PlatformNavDemo {
 			step_enemy(m_enemies[i]);
 			move_actor(m_enemy_ids[i], to_screen(m_enemies[i].x), m_enemies[i].y);
 		}
-		m_dir.tick(1u);
 		if (m_hud_dirty) draw_hud_values();
 		++m_frame_counter;
 		m_host_hud.tick(m_frame_counter, eng::debug::prof_clock());
-		if ((t & 15u) == 0u) {
+		// El overlay de host se redibuja cada 256 frames (~5,1 s): `HostHud::draw` cruza a
+		// UaeLib y puede costar un VBlank; `tick` cada frame mantiene la ventana de fps (la
+		// misma regla que DT-052 en 500_caverna).
+		if ((t & 255u) == 0u) {
 			m_hud_stats.clear();
 			m_hud_stats << (manual ? "MAN " : "AUTO ") << "C" << m_coins << "/8 B"
 				    << m_broken << " SFX" << active_voices(app) << "/2 N"
@@ -402,15 +463,68 @@ private:
 		if (m_voice[slot] >= 0) ++m_sfx_played;
 	}
 
+	/// Escribe un píxel del mundo bitmap interleaved de 2 planos (`color` 0..3).
+	static void write_pixel(eng::u8* base, eng::u16 x, eng::u16 y, eng::u8 color) noexcept {
+		constexpr eng::u16 kRowStride = kRowBytes * kPlanes;
+		const eng::u8 mask = static_cast<eng::u8>(0x80u >> (x & 7u));
+		const eng::u16 byte_col = static_cast<eng::u16>(x >> 3u);
+		eng::u8* const row = base + y * kRowStride + byte_col;
+		row[0] = static_cast<eng::u8>((row[0] & ~mask) | ((color & 1u) != 0u ? mask : 0u));
+		row[kRowBytes] = static_cast<eng::u8>(
+			(row[kRowBytes] & ~mask) | ((color & 2u) != 0u ? mask : 0u));
+	}
+
+	/// Patrón de tramado ordenado 4x4 (Bayer) para el degradado del cielo.
+	static constexpr eng::u8 kDither4[16] = {0u, 8u, 2u, 10u, 12u, 4u, 14u, 6u,
+						 3u, 11u, 1u, 9u, 15u, 7u, 13u, 5u};
+
+	/// **Fondo procedural del mundo** (640x256, 4 colores): cielo de atardecer en tramado
+	/// ordenado, estrellas, sol con halo y dos sierras (lejana y cercana) tras el horizonte.
+	/// Función pura de la coordenada: regenerar una celda tras romper/recoger restaura el
+	/// paisaje exacto (sin huecos negros).
+	static eng::u8 backdrop_color(eng::u16 x, eng::u16 y) noexcept {
+		const eng::u8 t = kDither4[((y & 3u) << 2u) | (x & 3u)];
+		eng::u8 c = 0u;
+		if (y < 48u) {
+			c = static_cast<eng::u16>(t) * 3u < y ? 1u : 0u;
+		} else if (y < 120u) {
+			c = static_cast<eng::u16>(t) * 4u < (y - 48u) ? 2u : 1u;
+		} else if (y < 186u) {
+			c = static_cast<eng::u16>(t) * 3u < (y - 140u) ? 3u : 2u;
+		} else {
+			c = 3u;
+		}
+		if (y < kStarH) {
+			const eng::u16 row = static_cast<eng::u16>(y * (kStarW / 8u));
+			if ((g_star_bits[row + (x >> 3u)] & (0x80u >> (x & 7u))) != 0u) {
+				c = 3u;
+			}
+		}
+		// Sol romboidal (sin multiplicaciones 32-bit en el 68000) con halo tramado.
+		eng::s32 dx = static_cast<eng::s32>(x) - 160;
+		if (dx < 0) dx = -dx;
+		eng::s32 dy = static_cast<eng::s32>(y) - 58;
+		if (dy < 0) dy = -dy;
+		const eng::s32 d = dx + dy;
+		if (d <= 26) c = 3u;
+		else if (d <= 38 && ((x ^ y) & 1u) == 0u) c = 2u;
+		else if (d <= 50 && ((x + y) & 3u) == 0u) c = 1u;
+		const eng::u16 far_ridge = g_far_ridge[x];
+		if (y >= far_ridge && y < 192u) c = (y < far_ridge + 2u) ? 2u : 1u;
+		const eng::u16 near_ridge = g_near_ridge[x];
+		if (y >= near_ridge && y < 192u) c = (y < near_ridge + 2u) ? 2u : 0u;
+		return c;
+	}
+
+	/// Restaura el fondo procedural en la celda `(tx, ty)` (tras romper un bloque o
+	/// recoger una moneda): el paisaje no deja un bloque negro.
 	void clear_tile_bitmap(eng::u8 tx, eng::u8 ty) {
 		eng::u8* const base = m_layer.field().bitmap().bytes().data();
-		constexpr eng::u16 kRowStride = kRowBytes * kPlanes;
-		for (eng::u16 y = static_cast<eng::u16>(ty * kTile);
-		     y < static_cast<eng::u16>(ty * kTile + kTile); ++y) {
-			for (eng::u8 pl = 0u; pl < kPlanes; ++pl) {
-				eng::u8* const px = base + y * kRowStride + pl * kRowBytes + tx * 2u;
-				px[0] = 0u;
-				px[1] = 0u;
+		for (eng::u16 ly = 0u; ly < kTile; ++ly) {
+			for (eng::u16 lx = 0u; lx < kTile; ++lx) {
+				const eng::u16 x = static_cast<eng::u16>(tx * kTile + lx);
+				const eng::u16 y = static_cast<eng::u16>(ty * kTile + ly);
+				write_pixel(base, x, y, backdrop_color(x, y));
 			}
 		}
 	}
@@ -438,7 +552,7 @@ private:
 
 	template <class App>
 	void collect_coins(App& app) {
-		for (eng::u8 c = 0u; c < 4u; ++c) {
+		for (eng::u8 c = 0u; c < 8u; ++c) {
 			if (m_coin_taken[c]) continue;
 			const eng::s16 cx = static_cast<eng::s16>(kCoinCells[c][0] * kTile + 8);
 			const eng::s16 cy = static_cast<eng::s16>(kCoinCells[c][1] * kTile + 8);
@@ -462,37 +576,95 @@ private:
 			if (e.wait == 0u) {
 				e.x = e.sx;
 				e.y = e.sy;
+				e.has_goal = false;
 			}
 			return;
 		}
-		eng::u16 cell = 0u;
-		const eng::s16 local_x = static_cast<eng::s16>(e.x - static_cast<eng::s16>(e.screen * 320u));
-		if (!m_nav[e.screen].index_at_pixel(local_x, e.y, kTile, kTile, cell)) {
-			e.wait = 20u;
-			return;
+		// **Objetivo cacheado**: el campo de flujo se consulta al llegar a la celda o al
+		// arrancar, no cada frame; el enemigo avanza 2 px/frame hacia `goal_x/goal_y`.
+		if (!e.has_goal) {
+			eng::u16 cell = 0u;
+			const eng::s16 local_x =
+				static_cast<eng::s16>(e.x - static_cast<eng::s16>(e.screen * 320u));
+			if (!m_nav[e.screen].index_at_pixel(local_x, e.y, kTile, kTile, cell)) {
+				e.wait = 20u;
+				return;
+			}
+			eng::s16 tx = 0;
+			eng::s16 ty = 0;
+			if (!m_nav[e.screen].flow_target(
+					cell, eng::Span<const eng::u8> {g_flow_dir[e.screen], 512u},
+					kTile, kTile, tx, ty)) {
+				e.wait = 40u;
+				return;
+			}
+			e.goal_x = static_cast<eng::s16>(tx + static_cast<eng::s16>(e.screen * 320u));
+			e.goal_y = ty;
+			e.has_goal = true;
 		}
-		eng::s16 tx = 0;
-		eng::s16 ty = 0;
-		if (!m_nav[e.screen].flow_target(
-				cell, eng::Span<const eng::u8> {g_flow_dir[e.screen], 512u}, kTile,
-				kTile, tx, ty)) {
-			e.wait = 40u;
-			return;
-		}
-		tx = static_cast<eng::s16>(tx + static_cast<eng::s16>(e.screen * 320u));
+		eng::s16 tx = e.goal_x;
+		eng::s16 ty = e.goal_y;
 		if (e.x < tx) e.x = static_cast<eng::s16>(e.x + (tx - e.x > 2 ? 2 : (tx - e.x)));
 		else if (e.x > tx) e.x = static_cast<eng::s16>(e.x - (e.x - tx > 2 ? 2 : (e.x - tx)));
 		if (e.y < ty) e.y = static_cast<eng::s16>(e.y + (ty - e.y > 2 ? 2 : (ty - e.y)));
 		else if (e.y > ty) e.y = static_cast<eng::s16>(e.y - (e.y - ty > 2 ? 2 : (e.y - ty)));
+		if (e.x == tx && e.y == ty) e.has_goal = false;
 	}
 
-	/// Pinta el mundo de 640x256 (2 planos) desde los flags de tiles: fondo estrellado, tiles
-	/// y monedas. Es contenido del nivel, no plomeria de display (la camara y la copperlist
-	/// las conduce `FlatScrollLayer`).
+	/// Pinta el mundo de 640x256 (2 planos, 4 colores): fondo procedural (atardecer, sol,
+	/// sierras), tiles con textura (suelo de piedra, plataformas de madera con enredaderas,
+	/// escaleras, pinchos, bloques rompibles) y monedas de oro. Es contenido del nivel; la
+	/// cámara y la copperlist las conduce `eng::BitmapStage`.
 	void build_bitmap() {
 		eng::u8* const base = m_layer.field().bitmap().bytes().data();
 		constexpr eng::u16 kRowStride = kRowBytes * kPlanes;
-		for (eng::u16 i = 0u; i < kRowStride * kWorldH; ++i) base[i] = 0u;
+		// Estrellas del cielo: 96 posiciones pseudoaleatorias (LFSR) en la franja superior.
+		for (eng::u16 i = 0u; i < static_cast<eng::u16>(sizeof(g_star_bits)); ++i) {
+			g_star_bits[i] = 0u;
+		}
+		{
+			eng::u16 seed = 0xACE1u;
+			for (eng::u16 i = 0u; i < 96u; ++i) {
+				seed ^= static_cast<eng::u16>(seed << 7u);
+				seed ^= static_cast<eng::u16>(seed >> 9u);
+				seed ^= static_cast<eng::u16>(seed << 8u);
+				const eng::u16 sx = static_cast<eng::u16>(seed % kStarW);
+				seed ^= static_cast<eng::u16>(seed << 7u);
+				seed ^= static_cast<eng::u16>(seed >> 9u);
+				seed ^= static_cast<eng::u16>(seed << 8u);
+				const eng::u16 sy = static_cast<eng::u16>(seed % kStarH);
+				g_star_bits[sy * (kStarW / 8u) + (sx >> 3u)] = static_cast<eng::u8>(
+					g_star_bits[sy * (kStarW / 8u) + (sx >> 3u)] | (0x80u >> (sx & 7u)));
+			}
+		}
+		// Crestas de las sierras por columna (una vez; el bucle por píxel solo consulta).
+		for (eng::u16 x = 0u; x < kWorldW; ++x) {
+			const eng::u16 fx = static_cast<eng::u16>(x % 160u);
+			const eng::u16 fd = fx < 80u ? fx : static_cast<eng::u16>(160u - fx);
+			g_far_ridge[x] = static_cast<eng::u16>(178u - ((80u - fd) * 46u) / 80u);
+			const eng::u16 nx = static_cast<eng::u16>((x + 71u) % 224u);
+			const eng::u16 nd = nx < 112u ? nx : static_cast<eng::u16>(224u - nx);
+			g_near_ridge[x] = static_cast<eng::u16>(190u - ((112u - nd) * 30u) / 112u);
+		}
+		// 1) Fondo procedural empaquetado por celdas de 16 px (rápido y sin división aquí).
+		for (eng::u16 y = 0u; y < kWorldH; ++y) {
+			for (eng::u8 tx = 0u; tx < kCols; ++tx) {
+				eng::u16 p0 = 0u;
+				eng::u16 p1 = 0u;
+				for (eng::u16 lx = 0u; lx < kTile; ++lx) {
+					const eng::u8 c = backdrop_color(static_cast<eng::u16>(tx * kTile + lx),
+									 y);
+					if ((c & 1u) != 0u) p0 = static_cast<eng::u16>(p0 | (0x8000u >> lx));
+					if ((c & 2u) != 0u) p1 = static_cast<eng::u16>(p1 | (0x8000u >> lx));
+				}
+				base[y * kRowStride + tx * 2u] = static_cast<eng::u8>(p0 >> 8u);
+				base[y * kRowStride + tx * 2u + 1u] = static_cast<eng::u8>(p0 & 0xffu);
+				base[y * kRowStride + kRowBytes + tx * 2u] = static_cast<eng::u8>(p1 >> 8u);
+				base[y * kRowStride + kRowBytes + tx * 2u + 1u] =
+					static_cast<eng::u8>(p1 & 0xffu);
+			}
+		}
+		// 2) Tiles del nivel con textura (el fondo queda donde el tile no pinta).
 		const eng::u8 solid = static_cast<eng::u8>(eng::map::TileFlag::Solid);
 		for (eng::u8 ty = 0u; ty < kRows; ++ty) {
 			for (eng::u8 tx = 0u; tx < kCols; ++tx) {
@@ -501,69 +673,128 @@ private:
 				const bool solid_top = (fl & solid) != 0u &&
 					(ty == 0u || (m_flags.flags_at(tx, ty - 1u) & solid) == 0u);
 				const bool brk = m_flags.has(tx, ty, eng::map::TileFlag::Breakable);
+				const bool oneway = m_flags.has(tx, ty, eng::map::TileFlag::OneWay);
+				const bool ladder = m_flags.has(tx, ty, eng::map::TileFlag::Ladder);
+				const bool hazard = m_flags.has(tx, ty, eng::map::TileFlag::Hazard);
 				for (eng::u16 ly = 0u; ly < kTile; ++ly) {
 					eng::u16 p0 = 0u;
 					eng::u16 p1 = 0u;
+					eng::u16 drawn = 0u;
 					for (eng::u16 lx = 0u; lx < kTile; ++lx) {
-						eng::u8 color = 0u;
+						eng::u8 color = 0xffu; // 0xff = no pinta: conserva el fondo
 						if (brk) {
-							color = ((ly & 7u) == 0u || lx == 0u || lx == 15u) ? 3u : 2u;
+							const bool edge = lx == 0u || lx == 15u || ly == 0u || ly == 15u;
+							const bool mortar = (ly % 5u) == 2u ||
+								((lx + ((ly / 5u) & 1u) * 8u) & 15u) == 0u;
+							const bool bolt = (lx == 3u || lx == 12u) &&
+								(ly == 3u || ly == 12u);
+							color = bolt ? 0u : (edge ? 3u : (mortar ? 0u : 2u));
+							if (!edge && !mortar && !bolt && ly < 5u && lx > 3u && lx < 12u) {
+								color = 3u;
+							}
 						} else if ((fl & solid) != 0u) {
-							if (solid_top) color = 2u;
-							else if ((ly & 7u) == 0u || (lx & 15u) == 0u) color = 0u;
-							else color = 1u;
-						} else if (m_flags.has(tx, ty, eng::map::TileFlag::OneWay)) {
-							if (ly < 3u || (ly < 5u && (lx & 3u) == 0u)) color = 2u;
-						} else if (m_flags.has(tx, ty, eng::map::TileFlag::Ladder)) {
-							if (lx == 5u || lx == 10u || ly == 3u || ly == 10u) color = 3u;
-						} else if (m_flags.has(tx, ty, eng::map::TileFlag::Hazard)) {
-							if (ly >= 9u && ((lx + (ly - 9u) * 3u) & 3u) < 2u) color = 3u;
+							if (solid_top) {
+								if (ly < 2u) {
+									color = 3u;
+								} else if (ly < 5u) {
+									color = (((lx + ly) & 1u) != 0u) ? 2u : 3u;
+								} else {
+									const bool mortar = (ly % 5u) == 0u ||
+										((lx + ((ly / 5u) & 1u) * 8u) & 15u) == 0u;
+									color = mortar ? 0u :
+										((((lx >> 2u) + (ly >> 2u)) & 1u) != 0u ? 1u : 2u);
+								}
+							} else {
+								const bool mortar = (ly % 5u) == 0u ||
+									((lx + ((ly / 5u) & 1u) * 8u) & 15u) == 0u;
+								color = mortar ? 0u :
+									((((lx >> 2u) + (ly >> 2u)) & 1u) != 0u ? 0u : 1u);
+								if ((lx == 2u || lx == 13u) && (ly == 7u || ly == 13u)) {
+									color = 2u;
+								}
+							}
+						} else if (oneway) {
+							if (ly < 2u) {
+								color = 3u;
+							} else if (ly < 5u) {
+								color = (lx % 8u) == 0u ? 0u : 2u;
+							} else if (ly < 9u && (lx == 3u || lx == 6u || lx == 9u ||
+									       lx == 12u)) {
+								color = ((ly & 1u) != 0u) ? 1u : 2u;
+							}
+						} else if (ladder) {
+							if (lx == 3u || lx == 11u) {
+								color = 3u;
+							} else if (lx == 4u || lx == 12u) {
+								color = 2u;
+							} else if (ly % 5u == 2u && lx > 4u && lx < 11u) {
+								color = 2u;
+							}
+						} else if (hazard) {
+							if (ly >= 6u) {
+								const eng::u8 u = static_cast<eng::u8>(lx & 7u);
+								const eng::u16 h = u < 4u ? static_cast<eng::u16>(2u + u) :
+											   static_cast<eng::u16>(10u - u);
+								if (ly >= static_cast<eng::u16>(16u - h)) {
+									color = ly < static_cast<eng::u16>(18u - h) ? 3u : 2u;
+								}
+							}
 						}
-						if ((color & 1u) != 0u) p0 = static_cast<eng::u16>(p0 | (0x8000u >> lx));
-						if ((color & 2u) != 0u) p1 = static_cast<eng::u16>(p1 | (0x8000u >> lx));
+						if (color != 0xffu) {
+							drawn = static_cast<eng::u16>(drawn | (0x8000u >> lx));
+							if ((color & 1u) != 0u) {
+								p0 = static_cast<eng::u16>(p0 | (0x8000u >> lx));
+							}
+							if ((color & 2u) != 0u) {
+								p1 = static_cast<eng::u16>(p1 | (0x8000u >> lx));
+							}
+						}
 					}
 					const eng::u16 y = static_cast<eng::u16>(ty * kTile + ly);
-					base[y * kRowStride + tx * 2u] = static_cast<eng::u8>(p0 >> 8u);
-					base[y * kRowStride + tx * 2u + 1u] = static_cast<eng::u8>(p0 & 0xffu);
-					base[y * kRowStride + kRowBytes + tx * 2u] = static_cast<eng::u8>(p1 >> 8u);
-					base[y * kRowStride + kRowBytes + tx * 2u + 1u] = static_cast<eng::u8>(p1 & 0xffu);
+					const eng::u8 mh = static_cast<eng::u8>(drawn >> 8u);
+					const eng::u8 ml = static_cast<eng::u8>(drawn & 0xffu);
+					eng::u8* const r0 = base + y * kRowStride + tx * 2u;
+					r0[0] = static_cast<eng::u8>((r0[0] & ~mh) | static_cast<eng::u8>(p0 >> 8u));
+					r0[1] = static_cast<eng::u8>((r0[1] & ~ml) | static_cast<eng::u8>(p0 & 0xffu));
+					eng::u8* const r1 = base + y * kRowStride + kRowBytes + tx * 2u;
+					r1[0] = static_cast<eng::u8>((r1[0] & ~mh) | static_cast<eng::u8>(p1 >> 8u));
+					r1[1] = static_cast<eng::u8>((r1[1] & ~ml) | static_cast<eng::u8>(p1 & 0xffu));
 				}
 			}
 		}
-		// Estrellas dispersas (pocas) y monedas como rombos de 5 px.
-		for (eng::u16 i = 0u; i < 96u; ++i) {
-			const eng::u16 sx = static_cast<eng::u16>((i * 197u + 31u) % kWorldW);
-			const eng::u16 sy = static_cast<eng::u16>((i * 71u + 13u) % 190u);
-			const eng::u8 bit = static_cast<eng::u8>(0x80u >> (sx & 7u));
-			const eng::u8 pl = static_cast<eng::u8>(i & 1u);
-			base[sy * kRowStride + pl * kRowBytes + (sx >> 3u)] =
-				static_cast<eng::u8>(base[sy * kRowStride + pl * kRowBytes + (sx >> 3u)] | bit);
-		}
-		static constexpr eng::s16 kCoinDx[13] = {0, -1, 0, 1, -2, -1, 0, 1, 2, -1, 0, 1, 0};
-		static constexpr eng::s16 kCoinDy[13] = {-2, -1, -1, -1, 0, 0, 0, 0, 0, 1, 1, 1, 2};
+		// 3) Monedas de oro (8): anillo brillante de 9x9 con brillo interior.
 		for (eng::u8 c = 0u; c < 8u; ++c) {
 			const eng::s16 cx = static_cast<eng::s16>(kCoinCells[c][0] * kTile + 8);
 			const eng::s16 cy = static_cast<eng::s16>(kCoinCells[c][1] * kTile + 8);
-			for (eng::u8 k = 0u; k < 13u; ++k) {
-				const eng::s16 px = static_cast<eng::s16>(cx + kCoinDx[k]);
-				const eng::s16 py = static_cast<eng::s16>(cy + kCoinDy[k]);
-				const eng::u8 bit = static_cast<eng::u8>(0x80u >> (px & 7u));
-				base[py * kRowStride + (px >> 3u)] = static_cast<eng::u8>(
-					base[py * kRowStride + (px >> 3u)] | bit);
-				base[py * kRowStride + kRowBytes + (px >> 3u)] = static_cast<eng::u8>(
-					base[py * kRowStride + kRowBytes + (px >> 3u)] | bit);
+			for (eng::s16 dy = -4; dy <= 4; ++dy) {
+				for (eng::s16 dx = -4; dx <= 4; ++dx) {
+					const eng::s16 r2 = static_cast<eng::s16>(dx * dx + dy * dy);
+					if (r2 > 20) continue;
+					eng::u8 color = r2 >= 9 ? 3u : 2u;
+					if (dx <= -1 && dy <= -1 && r2 <= 8) color = 3u;
+					write_pixel(base, static_cast<eng::u16>(cx + dx),
+						    static_cast<eng::u16>(cy + dy), color);
+				}
 			}
 		}
 	}
 
+	/// Paleta alternativa para el segundo enemigo (misma silueta, colores distintos): cuerpo
+	/// verde, ojos rojos/grises, tentáculos teal.
+	static constexpr char alt_enemy_digit(char c) noexcept {
+		return c == '5' ? 'B' : c == '7' ? 'D' : c == '9' ? 'E' : c == '6' ? 'C' :
+		       c == '4' ? 'C' : c;
+	}
+
 	template <eng::u8 Planes>
-	static eng::graphics::Visual build_sprite(eng::u16* dst, const char* const* rows) {
+	static eng::graphics::Visual build_sprite(eng::u16* dst, const char* const* rows,
+						  bool alt_enemy = false) {
 		eng::graphics::HwSpriteWriter<Planes> writer(
 			eng::Span<eng::u16> {dst, static_cast<eng::usize>(kTile) * Planes}, kTile);
 		for (eng::u16 y = 0u; y < kTile; ++y) {
 			for (eng::u16 x = 0u; x < kTile; ++x) {
-				const eng::u16 src = (x < 8u) ? x : static_cast<eng::u16>(15u - x);
-				writer.set_pixel(x, y, hex_digit(rows[y][src]));
+				const char ch = alt_enemy ? alt_enemy_digit(rows[y][x]) : rows[y][x];
+				writer.set_pixel(x, y, hex_digit(ch));
 			}
 		}
 		return writer.visual();
@@ -574,8 +805,9 @@ private:
 		m_visuals[0] = build_sprite<4u>(words, kPlayerRows);
 		m_visuals[1] = build_sprite<4u>(words + 64u, kEnemyRows);
 		m_visuals[2] = build_sprite<2u>(words + 128u, kPlatformRows);
+		m_visuals[3] = build_sprite<4u>(words + 192u, kEnemyRows, true);
 		auto& assets = m_dir.assets();
-		for (eng::u8 v = 0u; v < 3u; ++v) m_visual_ids[v] = assets.add_visual(m_visuals[v]);
+		for (eng::u8 v = 0u; v < 4u; ++v) m_visual_ids[v] = assets.add_visual(m_visuals[v]);
 	}
 
 	bool build_navigation() {
@@ -617,10 +849,11 @@ private:
 		d.hint.channel = 0u;
 		d.content = scene::SpriteVisualRef::simple(m_visual_ids[0]);
 		m_player_id = m_dir.add(d);
-		d.content = scene::SpriteVisualRef::simple(m_visual_ids[1]);
 		for (eng::u8 i = 0u; i < 2u; ++i) {
 			d.hint.channel = static_cast<eng::u8>(2u + i * 2u);
 			d.x = m_enemies[i].x; d.y = m_enemies[i].y;
+			// Dos enemigos con la misma silueta y paletas diferenciadas (violeta / verde).
+			d.content = scene::SpriteVisualRef::simple(m_visual_ids[i == 0u ? 1u : 3u]);
 			m_enemy_ids[i] = m_dir.add(d);
 		}
 		d.hint.channel = 6u;
@@ -646,14 +879,14 @@ private:
 	eng::audio::SfxChannel m_voice[2] {};
 	eng::u8 m_voice_next = 0u;
 	eng::u16 m_sfx_played = 0u;
-	eng::Palette32 m_palette {{0x012, 0x134, 0x6cf, 0xff4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-				   0, 0xfff, 0x9ff, 0x5df, 0x45b, 0x64f, 0x83f, 0xd4f,
+	eng::Palette32 m_palette {{0x114, 0x735, 0xf84, 0xffd, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+				   0, 0xfff, 0xfb4, 0xff3, 0x45b, 0x64f, 0x83f, 0xd4f,
 				   0xfb4, 0xff3, 0xaf3, 0x5f4, 0x4f8, 0xf54, 0xaaa, 0xddd}};
-	eng::u16 m_hud_palette[4] {0x012u, 0x6cfu, 0xff4u, 0xfffu};
+	eng::u16 m_hud_palette[4] {0x114u, 0xf84u, 0x735u, 0xffdu};
 	Director m_dir {};
 	Pass m_pass {m_dir, m_layer};
-	eng::graphics::Visual m_visuals[3] {};
-	scene::VisualId m_visual_ids[3] {};
+	eng::graphics::Visual m_visuals[4] {};
+	scene::VisualId m_visual_ids[4] {};
 	scene::SpriteId m_player_id {}, m_enemy_ids[2] {}, m_platform_id {};
 	eng::map::TileFlagView m_flags {};
 	eng::map::TileCollisionView m_nav_collision[2] {};
@@ -668,7 +901,7 @@ private:
 	scene::MovingPlatform m_platform {.x = 120, .y = 132, .w = 16u, .h = 6u, .vx = 1,
 					  .min_x = 96, .max_x = 184, .min_y = 132, .max_y = 132};
 	EnemyAgent m_enemies[2] {};
-	bool m_coin_taken[4] {};
+	bool m_coin_taken[8] {};
 	eng::u8 m_coins = 0u;
 	eng::u8 m_broken = 0u;
 	eng::debug::HostHud m_host_hud {};

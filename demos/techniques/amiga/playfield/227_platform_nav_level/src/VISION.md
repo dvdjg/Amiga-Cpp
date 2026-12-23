@@ -2,7 +2,7 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-12-23T10:02:00.395Z
+- Fecha: 2026-12-23T12:53:21.119Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
 - Frames: frame_000.png, frame_001.png, frame_002.png, frame_003.png (4)
 - Secuencia: `out/run/227_platform_nav_level/A500_release/sequence`
@@ -17,35 +17,24 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 
 **Imagen 1:**
 
-*   **Escena general:** Un nivel de plataforma espacial con fondo negro y estrellas. El jugador controla una nave espacial azul y blanca que se mueve hacia la derecha.
-*   **Elementos fijos:**
-    *   **Plataformas:** Hay varias plataformas horizontales de color azul claro con bordes amarillos. Una está en la parte superior izquierda, otra en la parte superior derecha, y una más grande en la base.
-    *   **Escaleras:** Tres estructuras de escaleras amarillas verticales están distribuidas en la escena.
-    *   **Bloques:** Bloques de color azul claro y negro con patrones de rayas amarillas están en la base, a la izquierda y a la derecha.
-    *   **Objetos:** Pequeños objetos amarillos brillantes (posiblemente monedas o estrellas) flotan en el espacio.
-*   **Elementos móviles:**
-    *   **Nave del jugador:** Se encuentra en el centro superior de la imagen, volando hacia la derecha.
-    *   **Enemigos:** Dos enemigos, que parecen naves espaciales pequeñas con forma de "T" y colores azules y morados, se mueven hacia la izquierda. Uno está a la izquierda de la nave del jugador, y el otro está más a la derecha.
-*   **Información de juego (en la parte inferior):**
-    *   **SCORE:** 000200
-    *   **COINS:** 02
-    *   **BRK:** 0
-*   **Información de sistema (en la parte superior):** "227 PLATFORM NAV LEVEL v1.0.15500 | F129 49.9FPS | AUTO C2/8 B0 SFX0/2 N2 MX129"
+*   **Jugador:** Un personaje amarillo está en el suelo, a la derecha del centro. Está parado sobre una plataforma de ladrillos.
+*   **Enemigos:** Dos enemigos púrpuras, con forma de cabeza de pez, están en el aire. Uno está a la izquierda, cerca de una escalera; el otro está más a la derecha, también cerca de una escalera.
+*   **Objetos:** Hay dos monedas (círculos blancos) en el aire, a la derecha. Un objeto amarillo brillante, que parece una estrella o un ítem, está en la parte superior central.
+*   **Entorno:** El fondo muestra un cielo con un gradiente de púxel de púrpura a naranja, con estrellas. Hay montañas de color púrpura y naranja en el fondo. Hay varias escaleras y plataformas de ladrillos.
+*   **Interfaz:** En la parte inferior, se muestra: "SCORE 000200", "COINS 02", "BRK 0".
 
 **Imagen 2:**
 
-*   **Escena general:** La misma escena, pero con la nave del jugador y los enemigos en una posición diferente.
-*   **Cambio observable:**
-    *   **Nave del jugador:** Ha avanzado hacia la derecha, ahora está más cerca de la plataforma superior derecha.
-    *   **Enemigos:** Se han movido hacia la izquierda. El enemigo de la izquierda está ahora más a la izquierda, y el enemigo de la derecha está más a la derecha, cerca de la plataforma superior derecha.
-*   **Elementos fijos:** Todos los elementos del entorno (plataformas, escaleras, bloques, objetos) permanecen en la misma posición que en la imagen 1.
-*   **Información de juego (en la parte inferior):** Los valores de SCORE, COINS y BRK son los mismos que en la imagen 1.
-*   **Información de sistema (en la parte superior):** "227 PLATFORM NAV LEVEL v1.0.15500 | F193 46.7FPS | AUTO C2/8 B0 SFX0/2 N2 MX129"
+*   **Jugador:** El personaje amarillo ha saltado y ahora está en el aire, a la derecha del centro, sobre una plataforma de ladrillos.
+*   **Enemigos:** Los dos enemigos púrpuras están en el aire. Uno está a la izquierda, cerca de una escalera; el otro está más a la derecha, también cerca de una escalera.
+*   **Objetos:** Hay tres monedas (círculos blancos) en el aire, a la derecha. Un objeto amarillo brillante, que parece una estrella o un ítem, está en la parte superior central.
+*   **Entorno:** El fondo muestra un cielo con un gradiente de púxel de púrpura a naranja, con estrellas. Hay montañas de color púrpura y naranja en el fondo. Hay varias escaleras y plataformas de ladrillos.
+*   **Interfaz:** En la parte inferior, se muestra: "SCORE 000300", "COINS 03", "BRK 0".
 
-**Comparación y observaciones:**
+**Cambios entre imágenes:**
 
-*   **Cambio de posición:** La única diferencia entre las dos imágenes es la posición de la nave del jugador y los enemigos, lo que indica que el juego está en curso y se está moviendo.
-*   **Contorno de los objetos:** Los contornos de los objetos (nave, enemigos, plataformas) son limpios y no presentan halos, bandas o píxeles cortados. No hay artefactos visibles.
-*   **Fondo:** El fondo (cielo estrellado) permanece igual en ambos cuadros, sin cambios visibles.
-*   **Elementos superpuestos:** No hay elementos superpuestos ni recortes.
-*   **Coherencia:** La escena es coherente y no presenta elementos incoherentes o defectuosos. La nave y los enemigos se mueven de forma natural dentro del entorno.
+*   El jugador ha saltado de la plataforma.
+*   El número de monedas ha aumentado de 2 a 3.
+*   El puntaje ha aumentado de 200 a 300.
+*   La posición del jugador ha cambiado: en la primera imagen está en el suelo; en la segunda, está en el aire.
+*   La posición de los enemigos y el fondo permanece casi igual, pero el jugador ha cambiado de posición.

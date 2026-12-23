@@ -1,8 +1,8 @@
 # Demo 227: nivel G1.1 con colisión, interacción, navegación y HUD delta (fachada `App`)
 
-Nivel de plataformas para A500/OCS escrito sobre la **fachada de juego**: `eng::amiga::run_demo` + `App`, `playfield::FlatScrollLayer` (mundo bitmap 640×256 con cámara, compositor de doble buffer y **HUD overlay** de 48 líneas), `SpriteDirectorPass` (actores HW) y `eng::hud::HudTextRow` (HUD incremental). La lógica usa el API de niveles del engine: `TileFlagView`, `TileBoxQuery`, `OneWayTileQuery`, `MovingPlatform`, `KinematicBody`/`move_kinematic_axes` y `TileNavGrid` (`build_flow`, `flow_target`, `index_at_pixel`). El jugador, dos enemigos y la plataforma móvil son sprites HW; el fondo es un bitmap de 2 planos en Chip que se modifica al romper bloques y recoger monedas.
+Nivel de plataformas para A500/OCS escrito sobre la **fachada de juego**: `eng::amiga::run_demo` + `App`, `eng::BitmapStage` (planner §7: estrategia `Single`, mundo bitmap 640×256 con cámara, compositor de doble buffer y **HUD overlay** de 48 líneas), `SpriteDirectorPass` (actores HW) y `eng::hud::HudTextRow` (HUD incremental). La lógica usa el API de niveles del engine: `TileFlagView`, `TileBoxQuery`, `OneWayTileQuery`, `MovingPlatform`, `KinematicBody`/`move_kinematic_axes` y `TileNavGrid` (`build_flow`, `flow_target`, `index_at_pixel`). El jugador, dos enemigos con paletas distintas (violeta/verde) y la plataforma móvil son sprites HW; el fondo es un bitmap de 2 planos en Chip con paisaje procedural (cielo de atardecer, sol, sierras, estrellas), tiles texturizados y monedas que se restauran al fondo al romper/recoger.
 
-> **Estado de validación: NO VERIFICADA como demo de atractivo (AGENTS §3 / §6.1).** El arte es provisional (pocos colores, tiles geométricos, sin animación de arte ni parallax); el contrato técnico y el presupuesto sí están validados (ver `VALIDATION.md`). Pendiente rediseño visual antes de declararla VERIFICADA.
+> **Estado de validación: VERIFICADA (2026-12-23)** en contrato técnico, rendimiento y atractivo visual (VLM + inspección/zoom): rediseño de arte revisado y mediana **49,10 fps PASS** con audio y HUD. Ver `VALIDATION.md` y `src/VISION.md`.
 
 ## Ejecutar
 
@@ -20,7 +20,7 @@ node tools/debug/measure-fps.mjs 227_platform_nav_level A500_release --json
 
 ## HUD de juego (delta en el engine)
 
-La franja inferior (640×48, 2 planos, misma geometría que el mundo para compartir `BPLMOD`) se compone como `OverlayZone` del compositor a través de `FlatScrollLayer::hud()`. En `init` se pintan una vez la línea y las etiquetas (`SCORE/COINS/BRK`) con `HudStrip::apply`; los valores se actualizan con tres `eng::hud::HudTextRow<8>` (x alineada a 16: 16/128/240, y=24) que repintan **solo las celdas de 16 px cuyo par de glifos cambia** (`DiffText` sobre `draw_text_words`). No se limpia ni se repinta la franja por evento: medido en el hilo, un `HudStrip::clear()+apply()` completo costaba ~1,4 M ciclos (causa real de la caída 49,5→46,5 fps de la integración anterior); con `HudTextRow` + `clear` directo O(bytes) la mediana vuelve a **49,13 fps PASS**.
+La franja inferior (640×48, 2 planos, misma geometría que el mundo para compartir `BPLMOD`) se compone como `OverlayZone` del compositor a través de `BitmapStage::hud()`. En `init` se pintan una vez la línea y las etiquetas (`SCORE/COINS/BRK`) con `HudStrip::apply`; los valores se actualizan con tres `eng::hud::HudTextRow<8>` (x alineada a 16: 16/128/240, y=24) que repintan **solo las celdas de 16 px cuyo par de glifos cambia** (`DiffText` sobre `draw_text_words`). No se limpia ni se repinta la franja por evento: medido en el hilo, un `HudStrip::clear()+apply()` completo costaba ~1,4 M ciclos; con `HudTextRow` + `clear` directo O(bytes) la mediana se mantiene en **49,10 fps PASS**.
 
 ## SFX con presupuesto de voces
 
@@ -28,16 +28,16 @@ El mixer es el del backend (`app.audio()`, inicializado con `app.audio_init()` t
 
 ## API usada
 
-- **Arranque y capa**: `eng::amiga::run_demo` + `GameDisplay`; `layer.config()`/`layer.hud_config()` y `app.add_scroll_layer(layer)` (`FlatScrollLayer::begin` reserva bitmap+HUD, inicia el compositor y hace takeover; `frame` publica placements y compone/instala). El juego no nombra `XlimitedDisplayComposer`, `configure_memory`, `Block<PlaneTag>` ni `takeover`.
-- **Sprites**: `SpriteDirector` + `SpriteDirectorPass` registrado con `app.add_sprite_pass` (el `App` emite/refresca antes de la capa y publica placements en la capa); arte con `HwSpriteWriter<4>` (pares attached) y `<2>`; `m_dir.tick(1)` avanza animaciones si las hay.
-- **HUD**: `HudStrip::apply` (estático) + `HudTextRow` (valores por delta); `HUD de host` con `HostHud`.
+- **Arranque y capa**: `eng::amiga::run_demo` + `GameDisplay`; `eng::BitmapStage` con `config()`/`hud_config()` y `begin(app, ScenePlan)` (estrategia `Single`; `FlatScrollLayer` interna reserva bitmap+HUD, inicia el compositor y hace takeover; `frame` publica placements y compone/instala). El juego no nombra `XlimitedDisplayComposer`, `FlatScrollLayer`, `configure_memory`, `Block<PlaneTag>` ni `takeover`.
+- **Sprites**: `SpriteDirector` + `SpriteDirectorPass` registrado con `app.add_sprite_pass` (el `App` emite/refresca antes de la capa y publica placements en la capa); arte con `HwSpriteWriter<4>` (jugador y dos enemigos con paletas diferenciadas) y `<2>` (plataforma); `refresh_positions` del paso actualiza DATA sin `tick` de actores simples.
+- **HUD**: `HudStrip::apply` (estático) + `HudTextRow` (valores por delta); `HUD de host` con `HostHud` (`tick` cada frame, `draw` cada 256 frames por DT-052).
 - **Flags/colisión/navegación**: `TileFlagView`, `TileBoxQuery`, `OneWayTileQuery`, `move_kinematic_axes`, `MovingPlatform::step()` con arrastre, `TileNavGrid::build_flow` + `index_at_pixel`/`flow_target`; bloques `Breakable` y monedas limpiadas en flags y bitmap (contenido del nivel).
 - **Audio**: `app.audio_init()`, `app.audio().play_sfx(SfxSample, prioridad, Once)`, `stop_sfx`/`sfx_playing`, `sfx().reset_counter()`/`counter()`.
 
 ## Rendimiento medido
 
 ```text
-227_platform_nav_level/A500_release | emulado=49.33 fps | host=49.25 fps | 143812 ciclos/frame (1.014 campos/frame) | mediana=49.13 fps (PASS) | detail=0x22700
+227_platform_nav_level/A500_release | emulado=48.85 fps | host=48.79 fps | 145223 ciclos/frame (1.024 campos/frame) | mediana=49.10 fps (PASS) | detail=0x22700
 ```
 
 Ver `VALIDATION.md` y `src/VISION.md`.
