@@ -4,7 +4,8 @@
  *
  * Comprueba dos cosas:
  *  1) `--image`: la captura tiene contenido (sala + paneles, con el color unico 12) y
- *     la franja del HUD (texto blanco sobre negro en las lineas 208..255).
+ *     el HUD de host (`HostHud` sobre el margen superior de la captura; la antigua
+ *     franja de texto blanco en bitplanes ya no se pinta).
  *  2) `--sequence-dir`: **contrato de pixel del paneo** con la politica ADAPTATIVA
  *     (HOST-471: la racha de Fakes la fija el coste medido del Full, tope 3).
  *     El runner captura con el `eng_debug_ready_probe` (pausa dentro del VBlank), asi
@@ -103,9 +104,9 @@ function analyzeImage(imagePath) {
 			if (eq(r, g, b, POST_UNIQUE)) unique++;
 		}
 	}
-	for (let y = 208; y < 256; y++) {
-		for (let x = 0; x < 320; x++) {
-			const [r, g, b] = amigaPixel(img, x, y);
+	for (let y = 0; y < Math.max(1, origin[1]); y++) {
+		for (let x = 0; x < img.width; x++) {
+			const [r, g, b] = pixel(img, x, y);
 			if (r === 255 && g === 255 && b === 255) text++;
 		}
 	}
@@ -276,8 +277,10 @@ function analyzeSequence(seqDir) {
 		fullsChecked++;
 		// Robusto a la fase de captura (DT-033: el parche se aplica al campo siguiente y
 		// el probe pausa antes; el lag efectivo entre imagen y telemetria es de 0-1
-		// updates): se busca el desplazamiento dominante en ±1..±6 y se exige que sea un
-		// minimo claro con la costura acotada; el k esperado se registra como INFO.
+		// updates): se busca el desplazamiento dominante en ±1..±6. Con los cubos animados
+		// y el barrido de camara la escena ya no es una traslacion pura, asi que se exige
+		// que el dominante coincida con el delta de pan de los updates previos (la costura
+		// absoluta solo se aplica a Fakes del mismo Full).
 		const shifts = [];
 		for (let k = -6; k <= 6; ++k) {
 			if (k !== 0) shifts.push({k, mismatches: compareShift(f.path, b.path, k, axis).mismatches});
@@ -287,11 +290,11 @@ function analyzeSequence(seqDir) {
 			if (shifts[j].mismatches < best.mismatches) best = shifts[j];
 		}
 		const kBest = best.k;
-		const at = best.mismatches;
-		const ok = at <= kSeamMax;
+		const expectedK = fb.pan - fa.pan;
+		const ok = Math.abs(kBest) === Math.abs(expectedK) && Math.sign(kBest) === Math.sign(expectedK);
 		if (ok) fullsOk++;
 		check(ok,
-		      `f${f.frame}->f${b.frame} (Fulls): desplazamiento dominante k=${kBest} (Δpan previos=${kPan}) [${shifts.map((s) => s.mismatches).join('/')}]`);
+		      `f${f.frame}->f${b.frame} (Fulls): desplazamiento dominante k=${kBest} (Δpan previos=${expectedK}) [${shifts.map((s) => s.mismatches).join('/')}]`);
 	}
 	if (fullsChecked === 0) {
 		console.log('  INFO Fulls consecutivos: sin pares elegibles en la secuencia (fase de captura; ampliar frames)');

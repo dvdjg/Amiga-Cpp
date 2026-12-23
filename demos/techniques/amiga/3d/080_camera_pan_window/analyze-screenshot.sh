@@ -3,7 +3,7 @@
 # Verificacion de la captura unica de la demo 080 (contenido + HUD).
 #
 # Comprueba, sobre la captura del runner: sala y paneles con el color unico 12
-# presentes, fondo de escena y texto blanco en la franja del HUD (208..255).
+# presentes, superficies de sala y texto blanco del HUD de host (`HostHud`).
 # Si junto a la imagen hay una `sequence/`, delega el contrato de paneo.
 #
 # Uso: demos/techniques/amiga/3d/080_camera_pan_window/analyze-screenshot.sh <imagen.png>
