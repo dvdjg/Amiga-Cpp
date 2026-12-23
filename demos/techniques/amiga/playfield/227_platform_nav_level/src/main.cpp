@@ -1,50 +1,45 @@
-// Demo 227: nivel G1.1 con colision de tiles, one-way, plataforma movil y enemigo con A*.
-// Lanzar:
-//   bash ./tools/build/build-demo.sh demos/techniques/amiga/playfield/227_platform_nav_level --release && bash ./tools/run/run-demo.sh demos/techniques/amiga/playfield/227_platform_nav_level --release --keep-running
+// Demo 227: nivel G1.1 con colision de tiles, one-way, plataforma movil, monedas,
+// bloques rompibles, enemigos con campo de flujo, HUD delta y SFX.
+//
+// La escena se escribe con la fachada de juego: `eng::amiga::run_demo` arranca el backend,
+// declara el display y conduce el bucle; `FlatScrollLayer` (registrada con
+// `app.add_scroll_layer`) posee el mundo bitmap con camara, la copperlist de doble buffer y
+// la franja HUD inferior; `SpriteDirectorPass` (registrada con `app.add_sprite_pass`) emite y
+// refresca los actores y publica sus placements HW. El juego no nombra el compositor, los
+// bloques de mapa, el `takeover` ni `FramePlan`; solo mueve camara/actores y actualiza el HUD
+// por diferencias (`HudTextRow`).
+//
+// Lanzar desde PowerShell con Git Bash:
+//   & 'C:\Program Files\Git\bin\bash.exe' ./tools/build/build-demo.sh demos/techniques/amiga/playfield/227_platform_nav_level --release
+//   & 'C:\Program Files\Git\bin\bash.exe' ./tools/run/run-demo.sh demos/techniques/amiga/playfield/227_platform_nav_level --release
 
 #include <eng/api/api.hpp>
-#include <eng/audio/sfx_mixer.hpp>
+#include <eng/api/assets.hpp>
 #include <eng/core/util/text_line.hpp>
 #include <eng/debug/host_hud.hpp>
-#include <eng/debug/prof.hpp>
 #include <eng/debug/version.hpp>
-#include <eng/field/flat_playfield.hpp>
-#include <eng/field/xlimited.hpp>
+#include <eng/field/flat_scroll_layer.hpp>
 #include <eng/graphics/sprite_manager.hpp>
 #include <eng/graphics/sprite_writer.hpp>
+#include <eng/hud/strip.hpp>
 #include <eng/platform/amiga/backend.hpp>
+#include <eng/platform/amiga/entry.hpp>
 #include <eng/platform/amiga/input_poll.hpp>
-
-#include <proto/exec.h>
-#include <exec/execbase.h>
-
-#include "support/gcc8_c_support.h"
-
-struct ExecBase* SysBase = nullptr;
-
-extern "C" {
-__attribute__((used)) volatile eng::debug::RunStatus g_eng_run_status {
-	eng::debug::run_status_magic,
-	eng::debug::run_status_version,
-	static_cast<eng::u16>(eng::debug::RunState::Cold),
-	0,
-	0,
-};
-}
 
 namespace {
 
 namespace scene = eng::scene;
 
 constexpr eng::u16 kWorldW = 640u;
-constexpr eng::u16 kWorldH = 256u;
+constexpr eng::u16 kWorldH = 256u; // el bitmap del mundo incluye las filas de suelo bajo el HUD
 constexpr eng::u16 kViewW = 320u;
-constexpr eng::u16 kViewH = 256u;
+constexpr eng::u16 kViewH = 208u;  // 13 filas de tile visibles; debajo va la franja HUD
+constexpr eng::u16 kHudH = 48u;    // 208 + 48 = 256 lineas de display PAL
 constexpr eng::u16 kRowBytes = kWorldW / 8u;
 constexpr eng::u8 kPlanes = 2u;
 constexpr eng::u16 kTile = 16u;
 constexpr eng::u8 kCols = 40u;
-constexpr eng::u8 kRows = 16u;
+constexpr eng::u8 kRows = 16u;     // 16 filas de flags (solo 13 caen en la ventana de juego)
 constexpr eng::u16 kSpriteWords = 4096u;
 constexpr eng::u16 kCookedWords = 8192u;
 constexpr eng::u32 kReadyDetail = 0x00022700u;
@@ -103,75 +98,85 @@ struct PlatformNavDemo {
 	static constexpr eng::SineTable<64, 64> m_sin {};
 	using SolidQ = eng::playfield::TileBoxQuery<SolidFlags, 16u, 16u>;
 	using OneWayQ = eng::playfield::OneWayTileQuery<OneWayFlags, 16u, 16u>;
+	using Layer = eng::playfield::FlatScrollLayer<eng::amiga::AmigaBackend>;
+	using Director = scene::SpriteDirector<4u, 4u, 2u, 2u, 16u, 4u>;
+	using Pass = scene::SpriteDirectorPass<Director, Layer, eng::amiga::AmigaBackend>;
 
-	void init(eng::amiga::AmigaBackend& backend, eng::GameContext&) {
-		if (!backend.configure_memory({256u * 1024u, 8u * 1024u, 8u * 1024u})) {
-			eng::debug::mark_failed(g_eng_run_status, eng::debug::BootFail::Game);
+	/// Configura el nivel, la capa de scroll/HUD, los actores y el audio. Todo lo que reserva
+	/// memoria lo hace por los servicios del `App` (`game_assets().create` para bloques de
+	/// contenido Chip, `add_scroll_layer`/`add_sprite_pass` para motores y `audio_init` para
+	/// el mixer); el juego no configura bancos ni compone Copper.
+	void init(auto& app) {
+		build_level();
+		if (!build_navigation()) {
+			eng::amiga::mark_failed(eng::debug::BootFail::Game);
 			return;
 		}
-		if (!m_pf.begin(backend.memory_manager(), {.world_w = kWorldW, .world_h = kWorldH,
-							    .view_w = kViewW, .view_h = kViewH,
-							    .planes = kPlanes, .fetch_bytes = 42u})) {
-			eng::debug::mark_failed(g_eng_run_status, eng::debug::BootFail::Game);
-			return;
-		}
-		m_sprite_block = backend.memory_manager().chip().template reserve<eng::SpriteTag>(
-			static_cast<eng::u32>(kSpriteWords) * 2u, 16u);
-		m_cooked_block = backend.memory_manager().chip().template reserve<eng::SpriteTag>(
-			static_cast<eng::u32>(kCookedWords) * 2u, 16u);
-		m_coin_sound = backend.memory_manager().chip().template reserve<eng::AudioTag>(kCoinSoundLen, 4u);
-		m_break_sound = backend.memory_manager().chip().template reserve<eng::AudioTag>(kBreakSoundLen, 4u);
+		// Bloques Chip de contenido (hojas de sprites, pool cocinado y muestras SFX). Los
+		// `Block<Tag>` los posee el `Assets` del backend y se liberan con él.
+		auto& assets = app.game_assets();
+		m_sprite_block = assets.template create<eng::SpriteTag>(
+			static_cast<eng::u32>(kSpriteWords) * 2u);
+		m_cooked_block = assets.template create<eng::SpriteTag>(
+			static_cast<eng::u32>(kCookedWords) * 2u);
+		m_coin_sound = assets.template create<eng::AudioTag>(kCoinSoundLen);
+		m_break_sound = assets.template create<eng::AudioTag>(kBreakSoundLen);
 		if (!m_sprite_block.valid() || !m_cooked_block.valid() || !m_coin_sound.valid() ||
 		    !m_break_sound.valid()) {
-			eng::debug::mark_failed(g_eng_run_status, eng::debug::BootFail::Game);
+			eng::amiga::mark_failed(eng::debug::BootFail::Game);
 			return;
 		}
 		generate_square(m_coin_sound.view.data(), kCoinSoundLen, 4u);
 		generate_square(m_break_sound.view.data(), kBreakSoundLen, 16u);
 		for (eng::u8 i = 0u; i < 2u; ++i) m_voice[i] = -1;
-		build_level();
-		build_bitmap();
 		build_art();
 		m_solid = SolidQ {.solid_tile = SolidFlags {&m_flags}, .world_w = kWorldW, .world_h = 208};
 		m_oneway = OneWayQ {.one_way = OneWayFlags {&m_flags}, .world_w = kWorldW, .world_h = 208};
-		if (!build_navigation()) {
-			eng::debug::mark_failed(g_eng_run_status, eng::debug::BootFail::Game);
+		if (!build_entities()) {
+			eng::amiga::mark_failed(eng::debug::BootFail::Game);
 			return;
 		}
 		m_dir.set_cooked_pool(m_cooked_block.mem_view_chip());
-		m_dir.set_budget(scene::SpriteBudget::from_blit_limits(m_frame_plan.blit_budget_limits()));
-		m_ctx.display_top = eng::copper::kPalVisibleFirstLine;
-		if (!build_entities()) {
-			eng::debug::mark_failed(g_eng_run_status, eng::debug::BootFail::Game);
+		// **Capa plana + HUD** (`FlatScrollLayer`): mundo 640x256 con ventana 320x208, 2 planos
+		// interleaved y franja HUD de 48 lineas con la misma geometria (comparte BPLMOD). El
+		// `App` la arranca (`begin` reserva y hace takeover) y la conduce tras cada `update`.
+		m_layer.config() = {
+			.world_w = kWorldW, .world_h = kWorldH, .view_w = kViewW, .view_h = kViewH,
+			.planes = kPlanes, .fetch_bytes = 42u,
+			.palette = eng::PaletteWords {m_palette.color, 32u}, .copper_bytes = 4096u};
+		m_layer.hud_config() = {
+			.strip = eng::hud::HudStripConfig {kWorldW, kHudH, kPlanes, 0u},
+			.palette = eng::PaletteWords {m_hud_palette, 4u}, .enabled = true};
+		if (!app.add_scroll_layer(m_layer)) {
+			eng::amiga::mark_failed(eng::debug::BootFail::Display);
 			return;
 		}
-		m_frame_plan.clear();
-		m_report = m_dir.emit(m_frame_plan, m_ctx);
-		m_comp.set_sprite_placements(m_dir.placements());
-		eng::playfield::XlimitedDisplayComposer::Config cfg {};
-		cfg.palette = eng::PaletteWords {m_palette.color, 32u};
-		cfg.copper_bytes = 4096u;
-		cfg.planes = kPlanes;
-		cfg.ddfstrt = 0x0030u;
-		cfg.ddfstop = 0x00d0u;
-		if (!m_comp.init(backend.memory_manager(), cfg) ||
-		    !m_comp.compose(m_pf.hardware_view())) {
-			eng::debug::mark_failed(g_eng_run_status, eng::debug::BootFail::Display);
+		// Contenido del mundo (bitmap) y HUD estatico (etiquetas/linea) sobre los lienzos ya
+		// reservados por la capa; los valores del HUD se pintan por delta con `HudTextRow`.
+		build_bitmap();
+		build_hud_static();
+		draw_hud_values();
+		m_layer.set_camera(1);
+		// **Pasada de sprites** (`SpriteDirectorPass`): el `App` la ejecuta antes de la capa
+		// (emite/refresca actores y publica placements en `m_layer`); el juego no ve `FramePlan`.
+		if (!app.add_sprite_pass(m_pass)) {
+			eng::amiga::mark_failed(eng::debug::BootFail::Display);
 			return;
 		}
-		m_comp.takeover(backend);
-		if (!m_sfx.init(backend.memory_manager())) {
-			eng::debug::mark_failed(g_eng_run_status, eng::debug::BootFail::Game);
+		// **Audio del backend** (`AudioSystem`): el mixer se inicializa tras el takeover; los
+		// SFX se disparan por `app.audio()` con presupuesto de 2 voces de juego.
+		if (!app.audio_init()) {
+			eng::amiga::mark_failed(eng::debug::BootFail::Game);
 			return;
 		}
-		m_sfx.set_master_volume(48u);
-		m_sfx.reset_counter();
+		app.audio().set_master_volume(48u);
+		app.audio().sfx().reset_counter();
 		m_hud_stats << "NAV A* + ONEWAY + MPLAT";
-		eng::debug::mark_ready(g_eng_run_status, kReadyDetail);
+		eng::amiga::mark_ready(kReadyDetail);
 	}
 
-	void update(eng::amiga::AmigaBackend& backend, eng::GameContext& context) {
-		const eng::u16 t = static_cast<eng::u16>(context.frame.frame_index);
+	void update(auto& app) {
+		const eng::u16 t = static_cast<eng::u16>(app.frame());
 		// Plataforma movil: rebota y arrastra al jugador si esta apoyado encima.
 		const bool riding = m_platform.y == static_cast<eng::s16>(m_body.y + m_body.h) &&
 				    m_body.x + m_body.w > m_platform.x &&
@@ -219,18 +224,18 @@ struct PlatformNavDemo {
 			       scene::platform_solid_at(m_platform, x, y, w, h);
 		};
 		(void)scene::move_kinematic_axes(m_body, solid_x, solid_y);
-		break_head_tiles();
-		collect_coins();
+		break_head_tiles(app);
+		collect_coins(app);
 		const bool on_hazard = m_flags.has(static_cast<eng::s32>(m_body.x + m_body.w / 2) / 16,
 						   static_cast<eng::s32>(m_body.y + m_body.h - 1) / 16,
 						   eng::map::TileFlag::Hazard);
 
 		// Camara horizontal sigue al jugador; los sprites se colocan en pantalla y los
-		// que salen del encuadre se aparcan en -16/320 (fuera de visible, HSTART valido).
+		// que salen del encuadre se aparcan en -32/336 (fuera de visible, HSTART valido).
 		eng::s16 cam = static_cast<eng::s16>(m_body.x - 140);
 		if (cam < 1) cam = 1;
 		if (cam > static_cast<eng::s16>(kWorldW - kViewW)) cam = static_cast<eng::s16>(kWorldW - kViewW);
-		m_pf.cam_x().position = cam;
+		m_layer.set_camera(cam, 0);
 		const auto to_screen = [cam](eng::s16 wx) {
 			eng::s16 x = static_cast<eng::s16>(wx - cam);
 			if (x < -32) x = -32;
@@ -240,33 +245,26 @@ struct PlatformNavDemo {
 		move_actor(m_platform_id, to_screen(m_platform.x), m_platform.y);
 		move_actor(m_player_id, to_screen(static_cast<eng::s16>(m_body.x - 2)), m_body.y);
 
-		// Dos enemigos siguen el mismo campo de flujo hacia la celda (37,11).
+		// Dos enemigos siguen el mismo campo de flujo hacia la celda (17,11).
 		for (eng::u8 i = 0u; i < 2u; ++i) {
 			step_enemy(m_enemies[i]);
 			move_actor(m_enemy_ids[i], to_screen(m_enemies[i].x), m_enemies[i].y);
 		}
-
-		m_refreshed = m_dir.refresh_positions(m_ctx);
-		if (!m_refreshed) m_report = m_dir.emit(m_frame_plan, m_ctx);
-		m_comp.set_sprite_placements(m_dir.placements());
-		if (m_comp.compose(m_pf.hardware_view())) {
-			m_comp.install(backend);
-			++m_frame_counter;
-		}
+		m_dir.tick(1u);
+		if (m_hud_dirty) draw_hud_values();
+		++m_frame_counter;
 		m_host_hud.tick(m_frame_counter, eng::debug::prof_clock());
 		if ((t & 15u) == 0u) {
 			m_hud_stats.clear();
 			m_hud_stats << (manual ? "MAN " : "AUTO ") << "C" << m_coins << "/8 B"
-				    << m_broken << " SFX" << active_voices() << "/2 N"
-				    << m_sfx_played << " MX" << m_sfx.counter()
+				    << m_broken << " SFX" << active_voices(app) << "/2 N"
+				    << m_sfx_played << " MX" << app.audio().sfx().counter()
 				    << (on_hazard ? " HAZ" : "");
-			m_host_hud.draw(backend.debug(), "227 PLATFORM NAV LEVEL",
+			m_host_hud.draw(app.debug(), "227 PLATFORM NAV LEVEL",
 					eng::debug::Version {1u, 0u}, m_frame_counter,
 					eng::debug::prof_clock(), m_hud_stats.c_str());
 		}
 	}
-
-	void render(eng::amiga::AmigaBackend&, eng::GameContext& context) { eng::debug::probe_when_ready(g_eng_run_status, context.frame.frame_index); }
 
 private:
 	static constexpr eng::u8 hex_digit(char c) noexcept {
@@ -309,6 +307,55 @@ private:
 		m_flags.bind(eng::Span<const eng::u8> {g_cells, kCols * kRows}, kCols, kRows);
 	}
 
+	/// HUD estatico: linea superior y etiquetas; los valores (marcador/monedas/roturas) se
+	/// pintan despues por `HudTextRow` (delta) y se actualizan solo cuando cambian.
+	void build_hud_static() {
+		eng::hud::HudDrawOp ops[6] {};
+		eng::u8 n = 0u;
+		const auto add_text = [&](eng::s16 x, eng::s16 y, const char* s, eng::u8 color) {
+			eng::usize len = 0u;
+			while (s[len] != '\0' && len < eng::hud::kHudTextMax) ++len;
+			eng::hud::HudDrawOp& op = ops[n++];
+			op.kind = eng::hud::HudOpKind::Text;
+			op.color = color;
+			op.box = eng::Box {x, y, static_cast<eng::u16>(len * 8u), 8u};
+			(void)op.set_text(eng::Span<const char> {s, len});
+		};
+		eng::hud::HudDrawOp& line = ops[n++];
+		line.kind = eng::hud::HudOpKind::Fill;
+		line.color = 2u;
+		line.box = eng::Box {0, 0, kViewW, 2u};
+		add_text(16, 8, "SCORE", 1u);
+		add_text(128, 8, "COINS", 1u);
+		add_text(240, 8, "BRK", 1u);
+		(void)m_layer.hud().apply(eng::Span<const eng::hud::HudDrawOp> {ops, n});
+	}
+
+	/// Formatea `value` con `count` digitos (relleno de ceros) y NUL. Solo se llama al
+	/// cambiar un contador (no por frame): las divisiones u16 (`divu.w`) no entran en el bucle.
+	static void format_digits(char* out, eng::u8 count, eng::u16 value) noexcept {
+		for (eng::u8 i = 0u; i < count; ++i) {
+			out[count - 1u - i] = static_cast<char>('0' + static_cast<char>(value % 10u));
+			value = static_cast<eng::u16>(value / 10u);
+		}
+		out[count] = '\0';
+	}
+
+	/// Actualiza los valores del HUD por **diferencias**: cada `HudTextRow` repinta solo las
+	/// celdas de 16 px cuyo par de glifos cambio (`draw_text_words`), sin limpiar la franja.
+	void draw_hud_values() {
+		m_hud_dirty = false;
+		char score[7] {};
+		char coins[3] {};
+		char broken[2] {};
+		format_digits(score, 6u, static_cast<eng::u16>(m_coins * 100u + m_broken * 50u));
+		format_digits(coins, 2u, m_coins);
+		format_digits(broken, 1u, m_broken);
+		(void)m_hud_score.paint(m_layer.hud(), score);
+		(void)m_hud_coins.paint(m_layer.hud(), coins);
+		(void)m_hud_brk.paint(m_layer.hud(), broken);
+	}
+
 	static void generate_square(eng::u8* dst, eng::u32 len, eng::u32 half) {
 		for (eng::u32 i = 0u; i < len; ++i) {
 			dst[i] = ((i / half) & 1u) ? 24u : static_cast<eng::u8>(256u - 24u);
@@ -324,36 +371,39 @@ private:
 			m_coin_sound.view.as_const().data(), kCoinSoundLen}};
 	}
 
-	eng::u8 active_voices() const {
+	template <class App>
+	eng::u8 active_voices(App& app) const {
 		eng::u8 n = 0u;
 		for (eng::u8 i = 0u; i < 2u; ++i) {
-			if (m_voice[i] >= 0 && m_sfx.is_playing(m_voice[i])) ++n;
+			if (m_voice[i] >= 0 && app.audio().sfx_playing(m_voice[i])) ++n;
 		}
 		return n;
 	}
 
 	/// Presupuesto de voces de juego: hasta 2 SFX simultaneos; si ambas estan ocupadas
-	/// se roba por turnos la mas antigua (`m_voice_next`).
-	void trigger_sfx(bool low) {
-		if (!m_sfx.ready()) return;
+	/// se roba por turnos la mas antigua (`m_voice_next`). Usa el mixer del backend.
+	template <class App>
+	void trigger_sfx(bool low, App& app) {
+		auto& audio = app.audio();
 		eng::u8 slot = 2u;
 		for (eng::u8 i = 0u; i < 2u; ++i) {
-			if (m_voice[i] < 0 || !m_sfx.is_playing(m_voice[i])) {
+			if (m_voice[i] < 0 || !audio.sfx_playing(m_voice[i])) {
 				slot = i;
 				break;
 			}
 		}
 		if (slot == 2u) {
 			slot = m_voice_next;
-			m_sfx.stop(m_voice[slot]);
+			audio.stop_sfx(m_voice[slot]);
 		}
 		m_voice_next = static_cast<eng::u8>((slot + 1u) & 1u);
-		m_voice[slot] = m_sfx.play(sound_sample(low), low ? 2 : 3, eng::audio::LoopMode::Once);
+		m_voice[slot] = audio.play_sfx(sound_sample(low), low ? 2 : 3,
+					       eng::audio::LoopMode::Once);
 		if (m_voice[slot] >= 0) ++m_sfx_played;
 	}
 
 	void clear_tile_bitmap(eng::u8 tx, eng::u8 ty) {
-		eng::u8* const base = m_pf.bitmap().bytes().data();
+		eng::u8* const base = m_layer.field().bitmap().bytes().data();
 		constexpr eng::u16 kRowStride = kRowBytes * kPlanes;
 		for (eng::u16 y = static_cast<eng::u16>(ty * kTile);
 		     y < static_cast<eng::u16>(ty * kTile + kTile); ++y) {
@@ -365,7 +415,8 @@ private:
 		}
 	}
 
-	void break_head_tiles() {
+	template <class App>
+	void break_head_tiles(App& app) {
 		if (!scene::has_contact(m_body.contacts, scene::contact_up) || m_body.y <= 0) return;
 		const eng::s32 row = (static_cast<eng::s32>(m_body.y) - 1) / kTile;
 		if (row < 0 || row >= kRows) return;
@@ -380,11 +431,13 @@ private:
 			g_cells[idx] = static_cast<eng::u8>(g_cells[idx] & clear_mask);
 			clear_tile_bitmap(static_cast<eng::u8>(tx), static_cast<eng::u8>(row));
 			++m_broken;
-			trigger_sfx(true);
+			m_hud_dirty = true;
+			trigger_sfx(true, app);
 		}
 	}
 
-	void collect_coins() {
+	template <class App>
+	void collect_coins(App& app) {
 		for (eng::u8 c = 0u; c < 4u; ++c) {
 			if (m_coin_taken[c]) continue;
 			const eng::s16 cx = static_cast<eng::s16>(kCoinCells[c][0] * kTile + 8);
@@ -397,7 +450,8 @@ private:
 				m_coin_taken[c] = true;
 				clear_tile_bitmap(kCoinCells[c][0], kCoinCells[c][1]);
 				++m_coins;
-				trigger_sfx(false);
+				m_hud_dirty = true;
+				trigger_sfx(false, app);
 			}
 		}
 	}
@@ -432,8 +486,11 @@ private:
 		else if (e.y > ty) e.y = static_cast<eng::s16>(e.y - (e.y - ty > 2 ? 2 : (e.y - ty)));
 	}
 
+	/// Pinta el mundo de 640x256 (2 planos) desde los flags de tiles: fondo estrellado, tiles
+	/// y monedas. Es contenido del nivel, no plomeria de display (la camara y la copperlist
+	/// las conduce `FlatScrollLayer`).
 	void build_bitmap() {
-		eng::u8* const base = m_pf.bitmap().bytes().data();
+		eng::u8* const base = m_layer.field().bitmap().bytes().data();
 		constexpr eng::u16 kRowStride = kRowBytes * kPlanes;
 		for (eng::u16 i = 0u; i < kRowStride * kWorldH; ++i) base[i] = 0u;
 		const eng::u8 solid = static_cast<eng::u8>(eng::map::TileFlag::Solid);
@@ -581,25 +638,20 @@ private:
 		}
 	}
 
-	eng::playfield::FlatScrollPlayfield m_pf {};
-	eng::playfield::XlimitedDisplayComposer m_comp {};
-	eng::Block<eng::PlaneTag> m_bitplane_block {};
+	Layer m_layer {};
 	eng::Block<eng::SpriteTag> m_sprite_block {};
 	eng::Block<eng::SpriteTag> m_cooked_block {};
-	eng::Block<eng::CopperTag> m_copper_block {};
 	eng::Block<eng::AudioTag> m_coin_sound {};
 	eng::Block<eng::AudioTag> m_break_sound {};
-	eng::audio::SfxMixer m_sfx {};
 	eng::audio::SfxChannel m_voice[2] {};
 	eng::u8 m_voice_next = 0u;
 	eng::u16 m_sfx_played = 0u;
-	eng::ChipView<eng::CopperTag> m_copper_view {};
-	eng::graphics::BobTarget m_target {};
-	eng::graphics::FramePlan m_frame_plan {};
 	eng::Palette32 m_palette {{0x012, 0x134, 0x6cf, 0xff4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 				   0, 0xfff, 0x9ff, 0x5df, 0x45b, 0x64f, 0x83f, 0xd4f,
 				   0xfb4, 0xff3, 0xaf3, 0x5f4, 0x4f8, 0xf54, 0xaaa, 0xddd}};
-	scene::SpriteDirector<4u, 4u, 2u, 2u, 16u, 4u> m_dir {};
+	eng::u16 m_hud_palette[4] {0x012u, 0x6cfu, 0xff4u, 0xfffu};
+	Director m_dir {};
+	Pass m_pass {m_dir, m_layer};
 	eng::graphics::Visual m_visuals[3] {};
 	scene::VisualId m_visual_ids[3] {};
 	scene::SpriteId m_player_id {}, m_enemy_ids[2] {}, m_platform_id {};
@@ -619,28 +671,26 @@ private:
 	bool m_coin_taken[4] {};
 	eng::u8 m_coins = 0u;
 	eng::u8 m_broken = 0u;
-	scene::SpriteLoadReport m_report {};
-	scene::ActorEmitContext m_ctx {};
 	eng::debug::HostHud m_host_hud {};
 	eng::util::TextLine<96> m_hud_stats {};
+	eng::hud::HudTextRow<8u> m_hud_score {16, 24, 3u};
+	eng::hud::HudTextRow<8u> m_hud_coins {128, 24, 3u};
+	eng::hud::HudTextRow<8u> m_hud_brk {240, 24, 3u};
+	bool m_hud_dirty = true;
 	eng::u32 m_frame_counter = 0u;
-	bool m_refreshed = false;
 };
+
+/// Instancia unica en BSS (la capa, el director y sus buffers no caben en la pila de main).
+PlatformNavDemo g_game {};
 
 } // namespace
 
-inline void* operator new(eng::usize, void* ptr) noexcept { return ptr; }
-
-alignas(eng::amiga::AmigaBackend) static eng::u8 g_backend_storage[sizeof(eng::amiga::AmigaBackend)] {};
-alignas(PlatformNavDemo) static eng::u8 g_game_storage[sizeof(PlatformNavDemo)] {};
-
 int main() {
-	SysBase = *reinterpret_cast<struct ExecBase**>(4UL);
-	eng::debug::reset(g_eng_run_status);
-	eng::amiga::AmigaBackend& backend =
-		*::new (static_cast<void*>(g_backend_storage)) eng::amiga::AmigaBackend {};
-	PlatformNavDemo& game = *::new (static_cast<void*>(g_game_storage)) PlatformNavDemo {};
-	eng::Engine engine {backend, game};
-	engine.run_frames_polling(0xffff);
-	return 0;
+	// El display base de `App::start()` se declara chico (1 bit); la escena real la compone
+	// `FlatScrollLayer::begin` (2 planos + HUD) con su `takeover` al registrarse la capa.
+	eng::GameDisplay display {};
+	display.width = kViewW;
+	display.height = kWorldH;
+	display.color_depth = 1u;
+	return eng::amiga::run_demo(g_game, display, eng::amiga::VblankWait::Polling);
 }

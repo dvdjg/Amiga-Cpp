@@ -2,7 +2,7 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-12-22T13:52:01.734Z
+- Fecha: 2026-12-23T10:02:00.395Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
 - Frames: frame_000.png, frame_001.png, frame_002.png, frame_003.png (4)
 - Secuencia: `out/run/227_platform_nav_level/A500_release/sequence`
@@ -17,40 +17,35 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 
 **Imagen 1:**
 
-*   **Escena general:** Un nivel de plataforma espacial con fondo negro y estrellas. El jugador controla un pequeño cohete azul y blanco que se mueve hacia la derecha.
+*   **Escena general:** Un nivel de plataforma espacial con fondo negro y estrellas. El jugador controla una nave espacial azul y blanca que se mueve hacia la derecha.
 *   **Elementos fijos:**
-    *   **Plataformas:** Hay varias plataformas azules horizontales. Una está en la parte superior, otra en el centro y una tercera en la base. La plataforma superior tiene un bloque rojo en su centro.
-    *   **Escaleras:** Dos escaleras amarillas verticales, una a la izquierda y otra a la derecha del nivel.
-    *   **Bloques:** Dos bloques amarillos cuadrados, uno a la izquierda y otro a la derecha del centro. Un bloque negro de 3x3 píxeles está en el centro, sobre la plataforma inferior.
-    *   **Objetos:** Dos estrellas amarillas brillantes flotan en el fondo.
+    *   **Plataformas:** Hay varias plataformas horizontales de color azul claro con bordes amarillos. Una está en la parte superior izquierda, otra en la parte superior derecha, y una más grande en la base.
+    *   **Escaleras:** Tres estructuras de escaleras amarillas verticales están distribuidas en la escena.
+    *   **Bloques:** Bloques de color azul claro y negro con patrones de rayas amarillas están en la base, a la izquierda y a la derecha.
+    *   **Objetos:** Pequeños objetos amarillos brillantes (posiblemente monedas o estrellas) flotan en el espacio.
 *   **Elementos móviles:**
-    *   **Cohete:** El cohete está en el centro de la imagen, sobre la plataforma superior, y se mueve hacia la derecha.
-    *   **Enemigo:** Un enemigo de forma de "X" azul y blanco está debajo del cohete, también moviéndose hacia la derecha.
-*   **Interfaz de usuario (UI):**
-    *   **Score:** 000100
-    *   **Coins:** 01
+    *   **Nave del jugador:** Se encuentra en el centro superior de la imagen, volando hacia la derecha.
+    *   **Enemigos:** Dos enemigos, que parecen naves espaciales pequeñas con forma de "T" y colores azules y morados, se mueven hacia la izquierda. Uno está a la izquierda de la nave del jugador, y el otro está más a la derecha.
+*   **Información de juego (en la parte inferior):**
+    *   **SCORE:** 000200
+    *   **COINS:** 02
     *   **BRK:** 0
-*   **Información de estado en la parte superior:**
-    *   `227 PLATFORM NAV LEVEL v1.0.15455 | F05 30.2FPS | AUTO C1/B B0 SFX0/2 N1 MX98`
+*   **Información de sistema (en la parte superior):** "227 PLATFORM NAV LEVEL v1.0.15500 | F129 49.9FPS | AUTO C2/8 B0 SFX0/2 N2 MX129"
 
 **Imagen 2:**
 
-*   **Escena general:** La misma escena, pero con el cohete y el enemigo más a la derecha.
-*   **Cambios observables:**
-    *   **Cohete y enemigo:** Ambos se han desplazado hacia la derecha. El cohete está ahora sobre la plataforma superior, y el enemigo está justo debajo de él.
-    *   **Plataformas:** Se ha añadido una nueva plataforma azul horizontal en el centro, a la altura de la plataforma superior. Esta plataforma tiene un bloque rojo en su centro.
-    *   **Escaleras:** Se ha añadido una nueva escalera amarilla vertical en el centro, a la altura de la nueva plataforma.
-    *   **Bloques:** Se ha añadido un nuevo bloque azul cuadrado a la izquierda del nivel, debajo de la nueva plataforma.
-*   **Interfaz de usuario (UI):**
-    *   **Score:** 000200
-    *   **Coins:** 02
-    *   **BRK:** 0
-*   **Información de estado en la parte superior:**
-    *   `227 PLATFORM NAV LEVEL v1.0.15455 | F145 39.3FPS | AUTO C2/8 B0 SFX0/2 N2 MX165`
+*   **Escena general:** La misma escena, pero con la nave del jugador y los enemigos en una posición diferente.
+*   **Cambio observable:**
+    *   **Nave del jugador:** Ha avanzado hacia la derecha, ahora está más cerca de la plataforma superior derecha.
+    *   **Enemigos:** Se han movido hacia la izquierda. El enemigo de la izquierda está ahora más a la izquierda, y el enemigo de la derecha está más a la derecha, cerca de la plataforma superior derecha.
+*   **Elementos fijos:** Todos los elementos del entorno (plataformas, escaleras, bloques, objetos) permanecen en la misma posición que en la imagen 1.
+*   **Información de juego (en la parte inferior):** Los valores de SCORE, COINS y BRK son los mismos que en la imagen 1.
+*   **Información de sistema (en la parte superior):** "227 PLATFORM NAV LEVEL v1.0.15500 | F193 46.7FPS | AUTO C2/8 B0 SFX0/2 N2 MX129"
 
-**Observaciones:**
+**Comparación y observaciones:**
 
-*   **Contornos de los objetos:** Los contornos de los objetos (cohete, enemigo, plataformas, escaleras) son limpios y no presentan bandas, halos ni píxeles cortados.
-*   **Fondo:** El fondo negro con estrellas permanece igual en ambos cuadros. No hay artefactos visibles.
-*   **Elementos superpuestos:** No hay elementos superpuestos ni incompletos.
-*   **Posiciones raras:** La aparición de una nueva plataforma y escalera en la segunda imagen es inusual, pero es lo que se observa. La posición del cohete y el enemigo también cambia, lo cual es esperado en un juego de plataformas.
+*   **Cambio de posición:** La única diferencia entre las dos imágenes es la posición de la nave del jugador y los enemigos, lo que indica que el juego está en curso y se está moviendo.
+*   **Contorno de los objetos:** Los contornos de los objetos (nave, enemigos, plataformas) son limpios y no presentan halos, bandas o píxeles cortados. No hay artefactos visibles.
+*   **Fondo:** El fondo (cielo estrellado) permanece igual en ambos cuadros, sin cambios visibles.
+*   **Elementos superpuestos:** No hay elementos superpuestos ni recortes.
+*   **Coherencia:** La escena es coherente y no presenta elementos incoherentes o defectuosos. La nave y los enemigos se mueven de forma natural dentro del entorno.

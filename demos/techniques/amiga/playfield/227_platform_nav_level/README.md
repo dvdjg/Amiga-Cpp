@@ -1,6 +1,8 @@
-# Demo 227: nivel G1.1 con colisión, interacción y navegación por flujo
+# Demo 227: nivel G1.1 con colisión, interacción, navegación y HUD delta (fachada `App`)
 
-Nivel de plataformas para A500/OCS que usa el API de niveles del engine: `TileFlagView`, `TileBoxQuery`, `OneWayTileQuery`, `MovingPlatform`, `KinematicBody`/`move_kinematic_axes` y `TileNavGrid` (`build_flow`, `flow_target`, `index_at_pixel`). El jugador, dos enemigos y la plataforma móvil son sprites hardware; el fondo es un bitmap de 2 planos en Chip que se modifica al romper bloques y recoger monedas.
+Nivel de plataformas para A500/OCS escrito sobre la **fachada de juego**: `eng::amiga::run_demo` + `App`, `playfield::FlatScrollLayer` (mundo bitmap 640×256 con cámara, compositor de doble buffer y **HUD overlay** de 48 líneas), `SpriteDirectorPass` (actores HW) y `eng::hud::HudTextRow` (HUD incremental). La lógica usa el API de niveles del engine: `TileFlagView`, `TileBoxQuery`, `OneWayTileQuery`, `MovingPlatform`, `KinematicBody`/`move_kinematic_axes` y `TileNavGrid` (`build_flow`, `flow_target`, `index_at_pixel`). El jugador, dos enemigos y la plataforma móvil son sprites HW; el fondo es un bitmap de 2 planos en Chip que se modifica al romper bloques y recoger monedas.
+
+> **Estado de validación: NO VERIFICADA como demo de atractivo (AGENTS §3 / §6.1).** El arte es provisional (pocos colores, tiles geométricos, sin animación de arte ni parallax); el contrato técnico y el presupuesto sí están validados (ver `VALIDATION.md`). Pendiente rediseño visual antes de declararla VERIFICADA.
 
 ## Ejecutar
 
@@ -14,25 +16,28 @@ node tools/debug/measure-fps.mjs 227_platform_nav_level A500_release --json
 
 - **Automático:** el jugador corre, invierte al chocar y salta cada 28 frames; recoge monedas y puede romper bloques.
 - **Joystick (puerto 0):** izquierda/derecha mueven, fuego o arriba saltan; cualquier entrada manual toma el control 150 frames y luego vuelve al modo automático. Con left+right simultáneos (lectura idle del puerto) se ignora la dirección.
-- HUD de host compacto: `AUTO/MAN Cx/4 By SFX a/2 Nn MXc [HAZ]` (monedas, bloques, voces activas, SFX disparados y contador de interrupciones del mixer).
+- HUD de host compacto: `AUTO/MAN Cx/8 By SFX a/2 Nn MXc [HAZ]` (monedas, bloques, voces activas, SFX disparados y contador de interrupciones del mixer).
+
+## HUD de juego (delta en el engine)
+
+La franja inferior (640×48, 2 planos, misma geometría que el mundo para compartir `BPLMOD`) se compone como `OverlayZone` del compositor a través de `FlatScrollLayer::hud()`. En `init` se pintan una vez la línea y las etiquetas (`SCORE/COINS/BRK`) con `HudStrip::apply`; los valores se actualizan con tres `eng::hud::HudTextRow<8>` (x alineada a 16: 16/128/240, y=24) que repintan **solo las celdas de 16 px cuyo par de glifos cambia** (`DiffText` sobre `draw_text_words`). No se limpia ni se repinta la franja por evento: medido en el hilo, un `HudStrip::clear()+apply()` completo costaba ~1,4 M ciclos (causa real de la caída 49,5→46,5 fps de la integración anterior); con `HudTextRow` + `clear` directo O(bytes) la mediana vuelve a **49,13 fps PASS**.
 
 ## SFX con presupuesto de voces
 
-`eng::audio::SfxMixer` se inicializa tras el takeover del display con dos muestras cuadradas en Chip (moneda 256 B, rotura 512 B). `trigger_sfx()` mantiene como maximo **2 voces de juego** activas; si ambas estan ocupadas roba por turnos la mas antigua. La captura tardia a 9 s muestra `C2/4 B0 SFX0/2 N2`: dos monedas recogidas y dos SFX disparados.
+El mixer es el del backend (`app.audio()`, inicializado con `app.audio_init()` tras el takeover de la capa). Las dos muestras cuadradas viven en bloques Chip de `app.game_assets().create<eng::AudioTag>` (moneda 256 B, rotura 512 B). `trigger_sfx()` mantiene como máximo **2 voces de juego** activas (roba por turnos la más antigua si ambas están ocupadas) y publica `MX` con el contador de interrupciones del mixer. La captura tardía a 3 s muestra `AUTO C2/8 B0 SFX0/2 N2 MX162` con el HUD ya sobre delta.
 
 ## API usada
 
-- Flags: `TileFlag::Solid`, `OneWay`, `Ladder`, `Hazard`, `Breakable` en `TileFlagView`.
-- Colisión: `move_kinematic_axes` con `solid_x` (sólidos + plataforma) y `solid_y` (sólidos + `OneWayTileQuery` + plataforma); `MovingPlatform::step()` devuelve `dx/dy` y arrastra al jugador apoyado.
-- Interacción: bloques `Breakable` golpeados desde abajo se eliminan de flags, colisión y bitmap; monedas recogibles limpian su celda y suman marcador.
-- Navegación: campo de flujo compartido con `TileNavGrid::build_flow`; cada enemigo usa `index_at_pixel` + `flow_target` + `ai::flow_next`.
-- Scroll: `FlatScrollPlayfield` con mundo **640×256**, 2 planos **interleaved** y `XlimitedDisplayComposer` (`map_flat_scroll` + `set_sprite_placements` + `patch/install`); la cámara sigue al jugador entre x=1 y x=320 sin blits por frame.
-- Render: `SpriteDirector` + `refresh_positions` + `HwSpriteWriter<4>`/`<2>`; HUD de juego con `eng::hud::HudStrip` (2 planos, 640x48 para compartir layout/BPLMOD con el mundo) compuesto como `OverlayZone` de la franja inferior (208+48=256 líneas), con marcador (`SCORE`), `COINS` y `BRK` en glifos Font8; HUD de host `HostHud` con tick cada frame y dibujo cada 16.
+- **Arranque y capa**: `eng::amiga::run_demo` + `GameDisplay`; `layer.config()`/`layer.hud_config()` y `app.add_scroll_layer(layer)` (`FlatScrollLayer::begin` reserva bitmap+HUD, inicia el compositor y hace takeover; `frame` publica placements y compone/instala). El juego no nombra `XlimitedDisplayComposer`, `configure_memory`, `Block<PlaneTag>` ni `takeover`.
+- **Sprites**: `SpriteDirector` + `SpriteDirectorPass` registrado con `app.add_sprite_pass` (el `App` emite/refresca antes de la capa y publica placements en la capa); arte con `HwSpriteWriter<4>` (pares attached) y `<2>`; `m_dir.tick(1)` avanza animaciones si las hay.
+- **HUD**: `HudStrip::apply` (estático) + `HudTextRow` (valores por delta); `HUD de host` con `HostHud`.
+- **Flags/colisión/navegación**: `TileFlagView`, `TileBoxQuery`, `OneWayTileQuery`, `move_kinematic_axes`, `MovingPlatform::step()` con arrastre, `TileNavGrid::build_flow` + `index_at_pixel`/`flow_target`; bloques `Breakable` y monedas limpiadas en flags y bitmap (contenido del nivel).
+- **Audio**: `app.audio_init()`, `app.audio().play_sfx(SfxSample, prioridad, Once)`, `stop_sfx`/`sfx_playing`, `sfx().reset_counter()`/`counter()`.
 
 ## Rendimiento medido
 
 ```text
-227_platform_nav_level/A500_release | emulado=49.53 fps | host=49.48 fps | 143232 ciclos/frame (1.010 campos/frame) | escena estable 2e2716f5 (HUD eng::hud pendiente de reintegrar)
+227_platform_nav_level/A500_release | emulado=49.33 fps | host=49.25 fps | 143812 ciclos/frame (1.014 campos/frame) | mediana=49.13 fps (PASS) | detail=0x22700
 ```
 
 Ver `VALIDATION.md` y `src/VISION.md`.
