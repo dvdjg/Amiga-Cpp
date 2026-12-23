@@ -34,3 +34,9 @@ La respuesta cruda completa está en [`src/VISION.md`](src/VISION.md). Resumen: 
 ## Conclusión
 
 En el alcance probado, el bake Tiled v2 abierto por `eng::Level` se ve coherente, el scroll horizontal es continuo y el coste release es 49,95 fps con 1,001 campos/frame. Sin verificar: overlays/animación runtime, Y, oclusión de actores e isométrico. La selección EHB está justificada por la capa de sombras y el informe `proposal.md`; el usuario puede imponer otra paleta/profundidad con `cook-map --palette/--planes`.
+
+## Apertura `EPOL` v3 y HUD por DT-052 (2026-12-23)
+
+- **Causa**: el `MapBundle` v3 seleccionado trae `EGMP` con **408 polígonos `EPOL`**; `eng::Level::open` rechazaba con `PolygonCapacity` porque la demo no aportaba arenas de polígonos/vértices. Arenas del llamador: `g_polygons[512]` y `g_polygon_vertices[8192]` (cubre 408 polígonos y sus vértices con holgura); sin EOBJ no hacen falta arenas de objetos.
+- **HUD**: `HostHud::draw` cruzaba a UaeLib cada frame y dejaba la cadencia en 25 fps (2 campos/frame, `cuantizacion=2`). Ahora `tick` cada frame y `draw` cada 128 frames (DT-052).
+- **Medida** (`measure-fps`, `A500_release`): **49,52 fps PASS**, `143 378 ciclos/frame (1,011 campos/frame)`, ventanas 49,5/49,5/49,5/49,5/49,5/49,5/49,4/49,2; `detail=0x20600000`. Repetida tras la corrección: 49,52 fps PASS. `VISION.md` no se regeneró en este cierre (la ejecución `run-demo` con secuencia devolvió un fallo de apertura distinto al de la medida; pendiente de revisar el staging del runner).

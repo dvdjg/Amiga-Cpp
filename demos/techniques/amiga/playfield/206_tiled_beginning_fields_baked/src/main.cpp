@@ -78,6 +78,12 @@ enum class Fail : eng::u32 {
 };
 
 eng::u16 g_palette[32] {};
+// Arenas del bundle `EGMP` v3: `EPOL` trae 408 polígonos (sin EOBJ); el `Level` las
+// recibe como vistas no propietarias y deben sobrevivir al nivel/presenter.
+constexpr eng::u16 kPolygonCapacity = 512u;
+constexpr eng::u16 kPolygonVertexCapacity = 8192u;
+eng::map::CollisionPolygonView g_polygons[kPolygonCapacity] {};
+eng::s16 g_polygon_vertices[kPolygonVertexCapacity] {};
 
 void build_palette(const eng::Level& level) {
 	const eng::Level::AssetView& map = level.asset();
@@ -112,7 +118,10 @@ struct DemoGame {
 			eng::debug::mark_failed(g_eng_run_status, Fail::Memory);
 			return;
 		}
-		if (!presenter.open({kMapBundle, sizeof(kMapBundle)})) {
+		eng::LevelOpenOptions open_options {};
+		open_options.polygon_storage = {g_polygons, kPolygonCapacity};
+		open_options.polygon_vertices = {g_polygon_vertices, kPolygonVertexCapacity};
+		if (!presenter.open({kMapBundle, sizeof(kMapBundle)}, open_options)) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::MapAsset);
 			return;
 		}
@@ -149,10 +158,17 @@ struct DemoGame {
 		camera_x += static_cast<eng::s32>(direction) * 2;
 		presenter.frame(backend);
 		++frame_of_day;
-		eng::util::TextLine<64> stats;
-		stats << "X=" << presenter.scene().bg().mapposx() << " T=" << presenter.level().asset().tile_count() << " P=" << eng::u16(kPlanes);
-		host_hud.draw(backend.debug(), "206 TILED BAKED", kVersion, context.frame.frame_index,
-			      eng::debug::prof_clock(), stats.c_str());
+		// Overlay de host por DT-052: `tick` cada frame para la ventana de fps y
+		// `draw` cada 128 frames (cada draw cruza a UaeLib y puede costar un VBlank).
+		const eng::u32 frame = context.frame.frame_index;
+		host_hud.tick(frame, eng::debug::prof_clock());
+		if ((frame & 127u) == 0u) {
+			eng::util::TextLine<64> stats;
+			stats << "X=" << presenter.scene().bg().mapposx() << " T="
+			      << presenter.level().asset().tile_count() << " P=" << eng::u16(kPlanes);
+			host_hud.draw(backend.debug(), "206 TILED BAKED", kVersion, frame,
+				      eng::debug::prof_clock(), stats.c_str());
+		}
 	}
 
 	void render(eng::amiga::AmigaBackend& backend, eng::GameContext& context) {

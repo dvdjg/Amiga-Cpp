@@ -43,5 +43,5 @@ Se reutiliza la familia existente en vez de crear un renderer nuevo: `playfield:
 ## Alcance
 
 - **Verificado**: scroll horizontal continuo, 49,97 fps en A500_debug, imagen EHB coherente con el bake de Tiled.
-- **Incluido**: `MapBundle` v2 con catálogo estable por hash de contenido, `eng::Level` (apertura, capa base, cámara, stats, pila de capas, objetos, colisión y helpers de presentación) y la colisión por celda.
+- **Incluido**: `MapBundle` v3 con catálogo estable por hash de contenido, `eng::Level` (apertura, capa base, cámara, stats, pila de capas, objetos, colisión y helpers de presentación) y la colisión por celda. Las 408 formas `EPOL` se abren con dos arenas estáticas del llamador (`512` polígonos, `8192` vértices); el overlay de host usa `tick` cada frame y `draw` cada 128 (DT-052). Medida release actual: **49,52 fps PASS** (`143 378` ciclos/frame, 1,011 campos).
 - **No incluido aún**: capas `Overlay`/`Occluder` en runtime, animación de tiles por Blitter y objetos como actores. Esas fases son T5/T6 y se validan en las demos 207/208; el pipeline emite perfiles 8c/16c/32c/EHB.
