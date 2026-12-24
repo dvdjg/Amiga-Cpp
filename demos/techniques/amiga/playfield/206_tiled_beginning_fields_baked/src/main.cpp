@@ -154,7 +154,7 @@ int main() {
 	display.width = kViewportW;
 	display.height = kViewportH;
 	display.color_depth = 1u;
-	eng::MemoryConfig memory {112u * 1024u, 64u * 1024u, 8u * 1024u, 0u};
+	eng::MemoryConfig memory {112u * 1024u, 0u, 8u * 1024u, 0u};
 	DemoGame game {};
 	return eng::amiga::run_demo(game, display, memory, eng::amiga::VblankWait::Active);
 }
