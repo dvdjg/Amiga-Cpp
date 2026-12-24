@@ -173,17 +173,32 @@ int run_demo_impl(Demo& demo, const GameDisplay& display, eng::Ref<const MemoryC
 		if (system_takeover) backend.restore_system();
 	});
 	DemoHost<Demo> host {demo};
-	::eng::App app {backend, host, backend.memory_manager()};
-	if (!app.set_display(display) || !app.start()) {
-		::eng::debug::mark_failed(g_eng_run_status, ::eng::debug::BootFail::Display);
+	// Un juego con su `Presenter`/mundo (~100 KB) en la pila de `main` no deja sitio al `App`
+	// en los 128 KB del runner; en ese caso el `App` vive en BSS estático para no gastar pila.
+	// Los juegos ligeros (Caverna/227/template) mantienen el `App` local para no consumir BSS
+	// (en A500 el BSS extra reduce el mayor bloque Chip disponible para sus pools).
+	using AppT = decltype(::eng::App {backend, host, backend.memory_manager()});
+	auto run_app = [&](AppT& app) -> int {
+		auto app_destroy = eng::util::make_scope_guard([&] { app.~AppT(); });
+		(void)app_destroy;
+		if (!app.set_display(display) || !app.start()) {
+			::eng::debug::mark_failed(g_eng_run_status, ::eng::debug::BootFail::Display);
+			return 0;
+		}
+		if (wait == VblankWait::Polling) {
+			app.run_polling();
+		} else {
+			app.run();
+		}
 		return 0;
+	};
+	if constexpr (sizeof(Demo) > 64u * 1024u) {
+		alignas(16) static ::eng::u8 app_storage[sizeof(AppT)] {};
+		AppT& app = *::new (static_cast<void*>(app_storage)) AppT {backend, host, backend.memory_manager()};
+		return run_app(app);
 	}
-	if (wait == VblankWait::Polling) {
-		app.run_polling();
-	} else {
-		app.run();
-	}
-	return 0;
+	AppT app {backend, host, backend.memory_manager()};
+	return run_app(app);
 }
 
 } // namespace detail

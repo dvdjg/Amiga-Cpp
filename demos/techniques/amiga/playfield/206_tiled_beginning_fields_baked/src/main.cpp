@@ -20,26 +20,10 @@
 #include <eng/debug/version.hpp>
 #include <eng/field/xlimited_scene.hpp>
 #include <eng/platform/amiga/backend.hpp>
-
-#include <proto/exec.h>
-#include <exec/execbase.h>
-
-#include "support/gcc8_c_support.h"
+#include <eng/platform/amiga/entry.hpp>
 
 // MapBundle y banco cocinados (perfil seleccionado).
 #include "../../../../../../out/assets/tiled/beginning-fields/selected/map_bundle.h"
-
-struct ExecBase* SysBase = nullptr;
-
-extern "C" {
-__attribute__((used)) volatile eng::debug::RunStatus g_eng_run_status {
-	eng::debug::run_status_magic,
-	eng::debug::run_status_version,
-	static_cast<eng::u16>(eng::debug::RunState::Cold),
-	0,
-	0,
-};
-}
 
 // Banco de bloques interleaved ya cocido en host (sin copia en Chip).
 __asm__(".section tiles.MEMF_CHIP, \"aw\"\n"
@@ -93,31 +77,15 @@ void build_palette(const eng::Level& level) {
 	for (eng::u16 i = 0u; i < count; ++i) g_palette[i] = map.palette_word(i);
 }
 
-using DemoScene = playfield::LevelPresenter<kScrollConsts, eng::amiga::AmigaBackend>::Scene;
-
-/// 206 no tiene actores; el pase vacío valida el camino del presenter con
-/// `LevelFramePass` (scroll → actores → compose → install).
-struct DemoPass final : playfield::LevelFramePass<DemoScene> {
-	bool draw_actors(eng::graphics::FramePlan&, eng::Level&, DemoScene&) override {
-		return true;
-	}
-};
-
 struct DemoGame {
 	playfield::LevelPresenter<kScrollConsts, eng::amiga::AmigaBackend> presenter {};
-	DemoPass pass {};
 	eng::debug::HostHud host_hud {};
 	eng::s16 direction = 1;
 	eng::s32 camera_x = 0;
 	eng::u32 frame_of_day = 0u;
 	bool ready = false;
 
-	void init(eng::amiga::AmigaBackend& backend, eng::GameContext&) {
-		eng::debug::mark_init_started(g_eng_run_status);
-		if (!backend.configure_memory({176u * 1024u, 16u * 1024u, 8u * 1024u})) {
-			eng::debug::mark_failed(g_eng_run_status, Fail::Memory);
-			return;
-		}
+	void init(auto& app) {
 		eng::LevelOpenOptions open_options {};
 		open_options.polygon_storage = {g_polygons, kPolygonCapacity};
 		open_options.polygon_vertices = {g_polygon_vertices, kPolygonVertexCapacity};
@@ -140,9 +108,9 @@ struct DemoGame {
 		cfg.blocks_prebuilt = g_tiled_bank;
 		cfg.blocks_prebuilt_size = g_tiled_bank_size;
 		cfg.palette = g_palette;
-		presenter.set_frame_pass(pass);
+		// sin frame pass: el presenter conduce la escena directamente
 		presenter.track_camera(&camera_x);
-		if (!presenter.begin(backend.memory_manager(), backend)) {
+		if (!app.add_level(presenter)) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::SceneBegin);
 			return;
 		}
@@ -150,41 +118,37 @@ struct DemoGame {
 		eng::debug::mark_ready(g_eng_run_status, kReadyDetail);
 	}
 
-	void update(eng::amiga::AmigaBackend& backend, eng::GameContext& context) {
+	void update(auto& app) {
 		if (!ready) return;
-		// Cambia de sentido cada 400 frames para que la secuencia de visión vea
-		// ambos recorridos sin que la cámara salga del mundo toroidal.
-		if ((context.frame.frame_index % 400u) == 0u && context.frame.frame_index != 0u) direction = static_cast<eng::s16>(-direction);
+		const eng::u32 frame = app.frame();
+		if ((frame % 400u) == 0u && frame != 0u) direction = static_cast<eng::s16>(-direction);
 		camera_x += static_cast<eng::s32>(direction) * 2;
-		presenter.frame(backend);
 		++frame_of_day;
 		// Overlay de host por DT-052: `tick` cada frame para la ventana de fps y
 		// `draw` cada 128 frames (cada draw cruza a UaeLib y puede costar un VBlank).
-		const eng::u32 frame = context.frame.frame_index;
 		host_hud.tick(frame, eng::debug::prof_clock());
-		if ((frame & 127u) == 0u) {
+		if ((frame & 511u) == 0u) {
 			eng::util::TextLine<64> stats;
 			stats << "X=" << presenter.scene().bg().mapposx() << " T="
 			      << presenter.level().asset().tile_count() << " P=" << eng::u16(kPlanes);
-			host_hud.draw(backend.debug(), "206 TILED BAKED", kVersion, frame,
+			host_hud.draw(app.debug(), "206 TILED BAKED", kVersion, frame,
 				      eng::debug::prof_clock(), stats.c_str());
 		}
 	}
 
-	void render(eng::amiga::AmigaBackend& backend, eng::GameContext& context) {
-		// El presenter compone e instala en `frame`; render solo dibuja el HUD.
-		eng::debug::probe_when_ready(g_eng_run_status, context.frame.frame_index);
+	void render(auto& app) {
+		eng::debug::probe_when_ready(g_eng_run_status, app.frame());
 	}
 };
 
 } // namespace
 
 int main() {
-	SysBase = *reinterpret_cast<struct ExecBase**>(4UL);
-	eng::debug::reset(g_eng_run_status);
-	eng::amiga::AmigaBackend backend {};
+	eng::GameDisplay display {};
+	display.width = kViewportW;
+	display.height = kViewportH;
+	display.color_depth = 1u;
+	eng::MemoryConfig memory {112u * 1024u, 16u * 1024u, 8u * 1024u, 0u};
 	DemoGame game {};
-	eng::Engine engine {backend, game};
-	engine.run_frames_polling(0xffffu);
-	return 0;
+	return eng::amiga::run_demo(game, display, memory, eng::amiga::VblankWait::Active);
 }
