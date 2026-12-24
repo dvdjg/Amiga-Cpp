@@ -2,10 +2,10 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-10-25T20:39:52.760Z
+- Fecha: 2026-12-24T01:21:01.327Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
-- Frames: frame_000.png, frame_001.png, frame_003.png, frame_004.png, frame_006.png, frame_007.png (6)
-- Secuencia: `out/run/206_tiled_beginning_fields_baked/A500_debug/sequence`
+- Frames: frame_000.png, frame_001.png, frame_002.png, frame_003.png (4)
+- Secuencia: `out/run/206_tiled_beginning_fields_baked/A500_release/sequence`
 
 ## Prompt (canónico, tools/analyze/vision-prompt.txt)
 
@@ -15,36 +15,21 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 
 ## Respuesta (cruda)
 
-**Análisis de las imágenes en orden temporal:**
-
 **Imagen 1:**
-- **Escena:** Vista isométrica de un entorno pixelado, estilo RPG o simulador de vida rural.
-- **Elementos visibles:**
-  - **Edificio principal (derecha):** Una casa de dos pisos con techo de paja amarilla, paredes de piedra gris y madera, y ventanas con macetas de flores. Está situada en el lado derecho de la imagen.
-  - **Entorno:** Tierra marrón, césped verde, árboles verdes, arbustos, y un pequeño camino de tierra.
-  - **Objetos:** Un carro de madera con ruedas (posiblemente un carro de leña o herramientas) está en el suelo, a la izquierda de la casa. A la izquierda de la casa, hay un área con un barril, una pala y flores rojas.
-  - **Fondo:** En la parte superior, hay una pared de piedra y árboles. En la parte inferior izquierda, se ve parcialmente otra estructura con techo de paja.
-- **Estado del objeto móvil (carro):** El carro está completamente visible, con su contorno limpio y sin artefactos. El fondo inmediato (tierra y césped) está intacto y no muestra restos de su posición anterior.
-- **Información de la interfaz:** En la parte superior, se muestra "206 TILED BAKED v1.0.6632 | F33 0.0FPS | X=84 T=1183 P=6". La FPS es 0.0, lo que indica que el juego está en pausa o no se está renderizando.
+- **Elementos visibles:** Una escena de estilo pixel art, vista desde arriba. En el centro-derecha, hay una casa grande con techo amarillo, paredes de piedra y ventanas con flores. A la izquierda, hay un camino de piedra, arbustos verdes, un pequeño árbol, y un poste con una señal. En la parte inferior, hay dos bancos de madera y un camino de tierra. En la esquina inferior izquierda, se ve parcialmente otra estructura con techo amarillo. En la parte superior, hay un muro de piedra y árboles.
+- **Posiciones:** La casa está en el centro-derecha. El camino y los arbustos están a la izquierda. Los bancos están en la parte inferior central. La estructura parcial está en la esquina inferior izquierda.
+- **Estado:** Todos los elementos están completos y sin artefactos visibles. No hay objetos en movimiento.
 
 **Imagen 2:**
-- **Escena:** La misma escena, pero con una pequeña variación.
-- **Cambios observables:**
-  - **Objeto móvil (carro):** El carro ha sido desplazado ligeramente hacia la izquierda y hacia abajo. Su contorno sigue siendo limpio y no hay artefactos.
-  - **Fondo:** El fondo inmediato alrededor del carro está intacto, sin restos de su posición anterior.
-  - **Información de la interfaz:** La FPS ha aumentado a 49.9, lo que indica que el juego ha comenzado a renderizar.
-- **Estado del objeto móvil (carro):** El carro está completamente visible, con su contorno limpio y sin artefactos. El fondo inmediato (tierra y césped) está intacto y no muestra restos de su posición anterior.
+- **Elementos visibles:** La misma escena, pero con una modificación. A la derecha de la casa, aparece un nuevo elemento: un árbol grande y verde, con un tronco marrón y una copa densa. A la derecha del árbol, se ve parcialmente una estructura con techo amarillo, similar a la casa de la primera imagen.
+- **Cambios respecto a la imagen 1:**
+  - **Añadido:** El árbol grande y la estructura parcial a su derecha.
+  - **Posición del árbol:** Está situado a la derecha de la casa, en la parte central-derecha de la imagen.
+  - **Posición de la estructura:** Está a la derecha del árbol, en la esquina superior derecha.
+- **Estado:** El árbol y la estructura están completamente renderizados sin artefactos. No hay píxeles cortados ni bandas alrededor. El fondo inmediato alrededor de los nuevos elementos es el mismo que el resto de la escena (tierra, hierba, piedra).
 
-**Imagen 3:**
-- **Escena:** La misma escena, pero con una mayor variación.
-- **Cambios observables:**
-  - **Objeto móvil (carro):** El carro ha sido desplazado aún más hacia la izquierda y hacia abajo. Su contorno sigue siendo limpio y no hay artefactos.
-  - **Fondo:** El fondo inmediato alrededor del carro está intacto, sin restos de su posición anterior.
-  - **Información de la interfaz:** La FPS sigue siendo 49.9.
-- **Estado del objeto móvil (carro):** El carro está completamente visible, con su contorno limpio y sin artefactos. El fondo inmediato (tierra y césped) está intacto y no muestra restos de su posición anterior.
-
-**Conclusión:**
-- **Elementos que cambian:** El carro se mueve gradualmente hacia la izquierda y hacia abajo entre las imágenes.
-- **Elementos que permanecen constantes:** La casa, el entorno, los árboles, los arbustos, y los objetos fijos (como el barril y la pala) no cambian de posición.
-- **Estado del objeto móvil:** El carro siempre está completamente visible, con un contorno limpio y sin artefactos. El fondo inmediato alrededor del carro está intacto y no muestra restos de su posición anterior.
-- **Información de la interfaz:** La FPS cambia de 0.0 a 49.9, lo que indica que el juego ha comenzado a renderizar.
+**Observaciones:**
+- Ambas imágenes muestran la misma escena, pero la segunda tiene dos elementos nuevos añadidos a la derecha de la casa.
+- No hay parpadeos, recortes ni elementos superpuestos.
+- El contorno de los nuevos elementos es limpio y no presenta artefactos visibles.
+- El fondo no muestra cambios incoherentes; los nuevos elementos se integran visualmente con el entorno.
