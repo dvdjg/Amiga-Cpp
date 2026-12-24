@@ -64,7 +64,10 @@ public:
 	[[nodiscard]] bool begin(MemoryManager& memory, Backend& backend) noexcept override {
 		if (!m_scene.begin(memory, m_scene.config())) return false;
 		m_scene.bg().set_camera(0, 0); // posición inicial del scroll antes de pintar el anillo
-		if (!m_scene.fill(backend, m_plan)) return false;
+		// El plan de `fill` es de un solo uso (no se guarda en el objeto): así el presenter no
+		// carga ~50 KB de `FramePlan` permanente y puede vivir en RAM CPU del juego.
+		graphics::FramePlan plan {};
+		if (!m_scene.fill(backend, plan)) return false;
 		if (!m_compose_only) {
 			if (!m_scene.compose()) return false;
 			m_scene.takeover(backend);
@@ -97,7 +100,6 @@ public:
 
 private:
 	Scene& m_scene;
-	graphics::FramePlan m_plan {};
 	bool m_compose_only = false;
 };
 

@@ -91,7 +91,9 @@ public:
 		auto started = m_scene.begin_checked(memory, m_config);
 		if (!started) { m_begin_result = started.error(); m_begin_stage = 1u; return false; }
 		m_scene.bg().set_camera(0, 0);
-		if (!m_scene.fill(backend, m_plan)) { m_begin_stage = 2u; return false; }
+		// Plan de `fill` de un solo uso (no se guarda en el presenter: ~17 KB menos).
+		graphics::FramePlan plan {};
+		if (!m_scene.fill(backend, plan)) { m_begin_stage = 2u; return false; }
 		if (!m_scene.compose()) { m_begin_stage = 3u; return false; }
 		m_scene.takeover(backend);
 		m_begin_stage = 4u;
@@ -129,7 +131,6 @@ private:
 	XlimitedScrollLayer<Scene, Backend> m_driver;
 	Config m_config {};
 	eng::Ref<eng::map::TilePagePrefetcher> m_prefetcher {};
-	graphics::FramePlan m_plan {};
 	eng::u8 m_begin_stage = 0u;
 	eng::Result m_begin_result = eng::Result::Ok;
 	eng::u16 m_page_budget_words = 256u;
