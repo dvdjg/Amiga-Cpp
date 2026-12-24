@@ -34,6 +34,7 @@ Este es el **único orden de lectura de arranque**: cualquier otro documento que
 
 ## 0. Regla de oro (obligatoria)
 
+- **Toda demo del repo debe demostrar el poderío del Amiga (regla del usuario, 2026-12-25):** Copper, Blitter a tope y scroll hardware cuando sea posible, con gráficos y presentación de demo real. **Prohibido dejar prototipos de mecánicas con rectángulos planos, fondo negro, render por CPU a 25 Hz o `Screen::fill` como sustituto de sprites/tiles/blitter/Copper.** Si un experimento de mecánica no alcanza ese nivel, no se versiona como demo (se borra o se convierte en una demo de verdad antes de commitear).
 - **Usar SIEMPRE Ollama (modelo de visión local) para verificar que el resultado se corresponde
   con lo que se pretende.** No basta con que compile, pase tests host, dé los fps esperados o
   produzca una captura estática: hay que **mirar la salida con el modelo de visión** y comprobar que
