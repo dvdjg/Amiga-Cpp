@@ -63,7 +63,7 @@ enum class Fail : eng::u32 {
 
 eng::u16 g_palette[32] {};
 // Arenas del bundle `EGMP` v3: `EPOL` trae 408 polígonos (sin EOBJ); el `Level` las
-// recibe como vistas no propietarias y deben sobrevivir al nivel/presenter.
+// recibe como vistas no propietarias y deben sobrevivir al nivel/presenter
 constexpr eng::u16 kPolygonCapacity = 512u;
 constexpr eng::u16 kPolygonVertexCapacity = 8192u;
 eng::map::CollisionPolygonView g_polygons[kPolygonCapacity] {};
@@ -78,7 +78,8 @@ void build_palette(const eng::Level& level) {
 }
 
 struct DemoGame {
-	playfield::LevelPresenter<kScrollConsts, eng::amiga::AmigaBackend> presenter {};
+	using Presenter = playfield::LevelPresenter<kScrollConsts, eng::amiga::AmigaBackend>;
+	eng::Ref<Presenter> presenter {};
 	eng::debug::HostHud host_hud {};
 	eng::s16 direction = 1;
 	eng::s32 camera_x = 0;
@@ -86,20 +87,25 @@ struct DemoGame {
 	bool ready = false;
 
 	void init(auto& app) {
+		presenter = app.template own<Presenter>();
+		if (!presenter.valid()) {
+			eng::debug::mark_failed(g_eng_run_status, Fail::Memory);
+			return;
+		}
 		eng::LevelOpenOptions open_options {};
 		open_options.polygon_storage = {g_polygons, kPolygonCapacity};
 		open_options.polygon_vertices = {g_polygon_vertices, kPolygonVertexCapacity};
-		if (!presenter.open({kMapBundle, sizeof(kMapBundle)}, open_options)) {
+		if (!presenter->open({kMapBundle, sizeof(kMapBundle)}, open_options)) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::MapAsset);
 			return;
 		}
-		if (presenter.level().asset().planes() != kPlanes || !presenter.level().asset().palette_count()) {
+		if (presenter->level().asset().planes() != kPlanes || !presenter->level().asset().palette_count()) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::MapAsset);
 			return;
 		}
-		build_palette(presenter.level());
+		build_palette(presenter->level());
 
-		playfield::XlimitedSceneConfigT<eng::Level::LayerView>& cfg = presenter.config();
+		playfield::XlimitedSceneConfigT<eng::Level::LayerView>& cfg = presenter->config();
 		cfg.fetch_mode = 0u;
 		cfg.y_mode = playfield::AxisPolicy::Off;
 		cfg.direction = playfield::DirectionPolicy::Bidirectional;
@@ -109,8 +115,8 @@ struct DemoGame {
 		cfg.blocks_prebuilt_size = g_tiled_bank_size;
 		cfg.palette = g_palette;
 		// sin frame pass: el presenter conduce la escena directamente
-		presenter.track_camera(&camera_x);
-		if (!app.add_level(presenter)) {
+		presenter->track_camera(&camera_x);
+		if (!app.add_level(*presenter)) {
 			eng::debug::mark_failed(g_eng_run_status, Fail::SceneBegin);
 			return;
 		}
@@ -129,8 +135,8 @@ struct DemoGame {
 		host_hud.tick(frame, eng::debug::prof_clock());
 		if ((frame & 511u) == 0u) {
 			eng::util::TextLine<64> stats;
-			stats << "X=" << presenter.scene().bg().mapposx() << " T="
-			      << presenter.level().asset().tile_count() << " P=" << eng::u16(kPlanes);
+			stats << "X=" << presenter->scene().bg().mapposx() << " T="
+			      << presenter->level().asset().tile_count() << " P=" << eng::u16(kPlanes);
 			host_hud.draw(app.debug(), "206 TILED BAKED", kVersion, frame,
 				      eng::debug::prof_clock(), stats.c_str());
 		}
@@ -148,7 +154,7 @@ int main() {
 	display.width = kViewportW;
 	display.height = kViewportH;
 	display.color_depth = 1u;
-	eng::MemoryConfig memory {112u * 1024u, 16u * 1024u, 8u * 1024u, 0u};
+	eng::MemoryConfig memory {112u * 1024u, 64u * 1024u, 8u * 1024u, 0u};
 	DemoGame game {};
 	return eng::amiga::run_demo(game, display, memory, eng::amiga::VblankWait::Active);
 }

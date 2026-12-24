@@ -1134,16 +1134,18 @@ public:
     /// `SpriteDirector` es la fachada pública; la escena no expone `SpriteManager`.
     /// Los BOB degradados/forzados se añaden al plan interno y se ejecutan en
     /// `frame_from_source` (tras el scroll, antes de componer).
-    /// \tparam Director fachada de sprites (`SpriteDirector`); debe ofrecer
-    ///         `emit(FramePlan&, ActorEmitContext&)` y `placements()`.
-    template <class Director>
-    auto emit_sprite_director(Director& director) noexcept {
-        m_sprite_plan.clear();
-        auto report = director.emit(m_sprite_plan, sprite_context());
-        set_sprite_placements(director.placements());
-        attach_sprite_plan(m_sprite_plan);
-        return report;
-    }
+	/// \tparam Director fachada de sprites (`SpriteDirector`); debe ofrecer
+	///         `emit(FramePlan&, ActorEmitContext&)` y `placements()`.
+	/// \param plan plan del frame aportado por el llamador (debe sobrevivir hasta
+	///        `frame_from_source`); evita un `FramePlan` fijo (~17 KB) en la escena.
+	template <class Director>
+	auto emit_sprite_director(Director& director, graphics::FramePlan& plan) noexcept {
+		plan.clear();
+		auto report = director.emit(plan, sprite_context());
+		set_sprite_placements(director.placements());
+		attach_sprite_plan(plan);
+		return report;
+	}
 
     /// Actualiza posiciones (y DATA animada) de sprites simples sin reemitir la
     /// composición. Limpia el plan de BOB del frame anterior: si el refresh falla, el
@@ -1153,14 +1155,22 @@ public:
     /// \return `false` si la escena no admite actualización solo-posición; el
     ///         llamador debe usar `emit_sprite_director`.
     template <class Director>
-    [[nodiscard]] bool refresh_sprite_director(Director& director) noexcept {
-        m_sprite_plan.clear();
+    [[nodiscard]] bool refresh_sprite_director(Director& director,
+						   graphics::FramePlan& plan) noexcept {
+        plan.clear();
         if (!director.refresh_positions(sprite_context())) {
             return false;
         }
         set_sprite_placements(director.placements());
-        attach_sprite_plan(m_sprite_plan);
+        attach_sprite_plan(plan);
         return true;
+    }
+
+    /// Plan de trabajo reutilizable de la escena (scroll/parches; tambien lo usa el
+    /// LevelPresenter como plan de actores tras advance_layer). Un solo uso por frame.
+    [[nodiscard]] graphics::FramePlan& scratch_plan() noexcept { return m_layer_plan; }
+    [[nodiscard]] const graphics::FramePlan& scratch_plan() const noexcept {
+        return m_layer_plan;
     }
 
     /// **Placements de sprite HW del frame** (multiplexado vertical). Vacio = usa el
@@ -1242,7 +1252,6 @@ private:
     CanvasPlayfield m_fg_canvas {};  // FG lienzo plano (DPF heterogéneo)
     graphics::SpriteManager m_sprites {};
     eng::Span<const graphics::HwSpritePlacement> m_sprite_placements {};
-    eng::graphics::FramePlan m_sprite_plan {}; ///< plan interno de `emit_sprite_director`
     graphics::BobTarget m_actor_target {};      ///< destino BOB/CPU del anillo (PF1)
     eng::Ref<graphics::FramePlan> m_sprite_plan_ext {}; ///< plan de BOB de la capa de sprites (no propietario)
     XlimitedTileBank m_tiles[2] {};

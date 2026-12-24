@@ -115,14 +115,18 @@ public:
 	[[nodiscard]] Scene& scene() noexcept { return *m_scene; }
 	[[nodiscard]] const Scene& scene() const noexcept { return *m_scene; }
 
-	/// Configura el animador desde el chunk EANM del bundle y lo liga al nivel.
+	/// Configura el animador desde el chunk EANM del bundle y lo liga al nivel. El
+	/// `TileAnimator` (~15 KB) lo aporta y posee el juego (como en `eng::Level`), de modo
+	/// que un nivel sin tiles animados no paga esa tabla en el presenter.
+	/// \param animator animador del juego; debe sobrevivir al presenter.
 	/// \param sheet banco planar de frames en Chip.
 	/// \param masks banco de máscaras en Chip.
 	/// \return `false` si no hay tablas o el animador rechaza la geometría.
-	[[nodiscard]] bool configure_animator(eng::ChipView<eng::PatternTag> sheet,
+	[[nodiscard]] bool configure_animator(eng::playfield::TileAnimator& animator,
+					      eng::ChipView<eng::PatternTag> sheet,
 					      eng::ChipView<eng::MaskTag> masks) noexcept {
-		if (!m_level->configure_animator(m_animator, sheet, masks)) return false;
-		m_config.animator = m_animator;
+		if (!m_level->configure_animator(animator, sheet, masks)) return false;
+		m_config.animator = animator;
 		return true;
 	}
 
@@ -139,7 +143,9 @@ public:
 	[[nodiscard]] constexpr bool has_frame_pass() const noexcept { return m_pass.valid(); }
 	/// Plan del último pase de actores/post-actores (telemetría).
 	/// \return vista const del plan; válida hasta el siguiente `frame`.
-	[[nodiscard]] const graphics::FramePlan& actor_plan() const noexcept { return m_actor_plan; }
+	[[nodiscard]] const graphics::FramePlan& actor_plan() const noexcept {
+		return m_scene->scratch_plan();
+	}
 
 	/// Liga una máscara de sombra 1bpp y su recorte dentro del ring. El
 	/// presenter la aplica una vez en `begin`, después del fill y antes de
@@ -208,14 +214,15 @@ public:
 				m_frame_ok = true;
 				return;
 			}
-			m_actor_plan.clear();
-			if (!m_pass->draw_actors(m_actor_plan, *m_level, *m_scene)) return;
-			if (m_actor_plan.blit_job_count() != 0u &&
-			    !backend.execute_frame_plan(m_actor_plan)) return;
-			m_actor_plan.clear();
-			if (!m_pass->after_actors(m_actor_plan, *m_level, *m_scene, {})) return;
-			if (m_actor_plan.blit_job_count() != 0u &&
-			    !backend.execute_frame_plan(m_actor_plan)) return;
+			graphics::FramePlan& plan = m_scene->scratch_plan();
+			plan.clear();
+			if (!m_pass->draw_actors(plan, *m_level, *m_scene)) return;
+			if (plan.blit_job_count() != 0u &&
+			    !backend.execute_frame_plan(plan)) return;
+			plan.clear();
+			if (!m_pass->after_actors(plan, *m_level, *m_scene, {})) return;
+			if (plan.blit_job_count() != 0u &&
+			    !backend.execute_frame_plan(plan)) return;
 			if (m_compose_each_frame) {
 				if (!m_scene->compose()) return;
 				m_scene->install(backend);
@@ -229,12 +236,13 @@ public:
 			return;
 		}
 		if (!m_scene->advance_layer(backend)) return;
-		m_actor_plan.clear();
-		if (!m_pass->draw_actors(m_actor_plan, *m_level, *m_scene)) return;
-		if (m_actor_plan.blit_job_count() != 0u && !backend.execute_frame_plan(m_actor_plan)) return;
-		m_actor_plan.clear();
-		if (!m_pass->after_actors(m_actor_plan, *m_level, *m_scene, {})) return;
-		if (m_actor_plan.blit_job_count() != 0u && !backend.execute_frame_plan(m_actor_plan)) return;
+		graphics::FramePlan& plan = m_scene->scratch_plan();
+		plan.clear();
+		if (!m_pass->draw_actors(plan, *m_level, *m_scene)) return;
+		if (plan.blit_job_count() != 0u && !backend.execute_frame_plan(plan)) return;
+		plan.clear();
+		if (!m_pass->after_actors(plan, *m_level, *m_scene, {})) return;
+		if (plan.blit_job_count() != 0u && !backend.execute_frame_plan(plan)) return;
 		if (!m_scene->compose()) return;
 		m_scene->install(backend);
 		m_frame_ok = true;
@@ -274,11 +282,9 @@ private:
 	Scene m_owned_scene {};
 	eng::Level* m_level = &m_owned_level;
 	Scene* m_scene = &m_owned_scene;
-	eng::playfield::TileAnimator m_animator {};
 	XlimitedScrollLayer<Scene, Backend> m_driver;
 	Config m_config {};
 	eng::Ref<LevelFramePass<Scene>> m_pass {}; ///< pase opcional de actores.
-	graphics::FramePlan m_actor_plan {}; ///< plan de actores/post-actores.
 	eng::map::ShadowMaskView m_shadow {}; ///< sombra 1bpp opcional.
 	s16 m_shadow_x = 0;
 	s16 m_shadow_y = 0;

@@ -84,6 +84,8 @@ template <class T>
 struct OwnedWorldStorage {
 	alignas(16) inline static eng::u8 bytes[sizeof(T)] __attribute__((section(".data"))) = {};
 };
+/// Tag de banco para objetos grandes propiedad del `App` (`App::own<T>()`).
+struct OwnedCpuTag {};
 } // namespace detail
 
 /// **Informe de presupuesto del frame** visible al juego: Blitter (jobs/palabras y su estado) y
@@ -137,6 +139,7 @@ public:
 	~App() {
 		shutdown();
 		destroy_owned_world();
+		destroy_owned_cpu();
 		for (u8 i = 0u; i < m_bitmap_owner_count; ++i) {
 			if (m_memory.valid() && m_bitmap_owners[i].valid()) m_memory->chip().release(m_bitmap_owners[i]);
 		}
@@ -787,6 +790,45 @@ public:
 		m_owned_world_ptr = nullptr;
 	}
 
+	/// **Construye y posee un objeto grande de juego en RAM CPU** (`LevelPresenter`,
+	/// `PagedLevelPresenter`, mundo…) en los bancos Fast/Slow del `MemoryManager` (nunca
+	/// Chip ni pila): el `App` destruye y libera el bloque anterior/al salir. Devuelve un
+	/// `Ref<T>` inválido si no hay hueco o `T` no es construible por defecto.
+	/// \tparam T tipo concreto del objeto.
+	/// \return referencia observadora al objeto propiedad del `App` (`Ref`, anulable).
+	template <class T>
+	[[nodiscard]] eng::Ref<T> own() noexcept {
+		destroy_owned_cpu();
+		if (!m_memory.valid()) return {};
+		const auto block = eng::fast_or_slow<detail::OwnedCpuTag>(*m_memory, sizeof(T),
+									   alignof(T));
+		if (!block.valid()) return {};
+		void* const ptr = static_cast<void*>(block.view.data());
+		m_owned_cpu_ptr = ptr;
+		m_owned_cpu_kind = block.kind;
+		m_owned_cpu_destroy = [](void* p) noexcept { static_cast<T*>(p)->~T(); };
+		return eng::Ref<T> {*::new (ptr) T};
+	}
+
+	/// Destruye y libera el objeto de `own<T>()` si existe (idempotente).
+	void destroy_owned_cpu() noexcept {
+		if (m_owned_cpu_ptr != nullptr) {
+			if (m_owned_cpu_destroy != nullptr) m_owned_cpu_destroy(m_owned_cpu_ptr);
+			if (m_memory.valid()) {
+				if (m_owned_cpu_kind == MemoryKind::Fast) {
+					m_memory->fast().release(m_owned_cpu_ptr);
+				} else if (m_owned_cpu_kind == MemoryKind::Slow) {
+					m_memory->slow().release(m_owned_cpu_ptr);
+				} else {
+					m_memory->chip().release(m_owned_cpu_ptr);
+				}
+			}
+		}
+		m_owned_cpu_ptr = nullptr;
+		m_owned_cpu_destroy = nullptr;
+		m_owned_cpu_kind = MemoryKind::Any;
+	}
+
 	/// **Escenario bitmap plano propiedad del `App`** (§7.1): el juego configura
 	/// `app.bitmap_stage().config()/hud_config()` y llama `begin(app, plan)`; el `App`
 	/// posee el motor (`FlatScrollLayer`), lo arranca/registra y lo conduce por frame. El
@@ -1423,6 +1465,10 @@ private:
 	/// `detail::OwnedWorldStorage<WorldT>` en `.data`; el `App` gestiona su vida).
 	void* m_owned_world_ptr = nullptr;
 	void (*m_owned_world_destroy)(void*) noexcept = nullptr;
+	/// Objeto grande propiedad de `own<T>()` en banco CPU (Fast/Slow) y su liberación.
+	void* m_owned_cpu_ptr = nullptr;
+	void (*m_owned_cpu_destroy)(void*) noexcept = nullptr;
+	MemoryKind m_owned_cpu_kind = MemoryKind::Any;
 	/// Capas de scroll que conduce el `App` (**observadores no propietarios**: las posee el juego).
 	eng::Ref<eng::playfield::ScrollLayer<Backend>> m_scroll_layers[kMaxScrollLayers] {};
 	u8 m_scroll_count = 0u;
