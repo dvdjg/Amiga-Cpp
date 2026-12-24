@@ -31,10 +31,12 @@ void draw_template_hud(eng::Screen& s, eng::u32 frame, eng::u32& tick, bool& cle
 		(void)s.fill(eng::Box {0, static_cast<eng::s16>(kHeight - kHudH), kWidth, kHudH}, 1u);
 		cleared = true;
 	}
-	if (tick == frame / 50u) {
+	// El texto por CPU del rasterizador cuesta ~24 k ciclos/glifo; refrescarlo 1 vez cada
+	// 256 frames (~5 s) deja el bucle de juego en 50 Hz. El HUD de host (barato) iría aparte.
+	if (tick == frame / 256u) {
 		return;
 	}
-	tick = frame / 50u;
+	tick = frame / 256u;
 	(void)eng::debug::draw_hud(s, "TEMPLATE", kVersion, frame, 2u);
 }
 
@@ -47,6 +49,9 @@ struct PlayScene {
 	static constexpr eng::u8 kDurations[] = {6u, 6u, 6u, 6u};
 	eng::graphics::Anim m_anim {eng::Span<const eng::u8> {kFrames, 4u},
 				    eng::Span<const eng::u8> {kDurations, 4u}};
+	eng::s16 m_prev_x = 144;
+	eng::s16 m_prev_y = 112;
+	bool m_drawn = false;
 	eng::u32 m_hud_tick = ~0u; ///< fuerza el primer HUD en el frame inicial
 	bool m_hud_cleared = false;
 
@@ -63,11 +68,20 @@ struct PlayScene {
 
 	void render(auto& app) {
 		auto s = app.screen();
-		// Todo por el **plan del frame** (Blitter), en orden. `fill_box` es el relleno de color
-		// **diferido** (D = A con A constante; sin tocar el rasterizador inmediato). La franja
-		// del HUD queda fuera del fondo: la pinta (una vez) el helper del HUD.
-		s.fill_box(eng::Box {0, 0, kWidth, static_cast<eng::u16>(kHeight - kHudH)}, 1u); // fondo azul
-		s.fill_box(eng::Box {m_x, m_y, kBoxPx, kBoxPx}, 3u); // objeto rojo que se mueve con el pad
+		// Fondo azul uniforme: se limpia UNA vez al entrar en la escena; al moverse solo se
+		// borra la caja anterior (32x32) y se rellena la nueva. Un clear a pantalla completa
+		// por frame (4 planos) consume dos campos en A500; este camino deja el bucle a 50 Hz.
+		if (!m_drawn) {
+			s.clear_box(eng::Box {0, 0, kWidth, static_cast<eng::u16>(kHeight - kHudH)});
+			m_drawn = true;
+		} else if (m_x != m_prev_x || m_y != m_prev_y) {
+			s.clear_box(eng::Box {m_prev_x, m_prev_y, kBoxPx, kBoxPx});
+		}
+		if (m_x != m_prev_x || m_y != m_prev_y || m_hud_tick == ~0u) {
+			s.fill_box(eng::Box {m_x, m_y, kBoxPx, kBoxPx}, 3u); // objeto rojo con el pad
+			m_prev_x = m_x;
+			m_prev_y = m_y;
+		}
 		draw_template_hud(s, app.frame(), m_hud_tick, m_hud_cleared);
 		app.present();
 		eng::amiga::mark_ready();
@@ -100,10 +114,10 @@ struct TitleScene {
 		if (!m_drawn) {
 			m_drawn = true;
 			// La franja del HUD queda fuera del fondo (la pinta `draw_template_hud`).
-			s.fill_box(eng::Box {0, 0, kWidth, static_cast<eng::u16>(kHeight - kHudH)}, 1u); // fondo azul
+			s.clear_box(eng::Box {0, 0, kWidth, static_cast<eng::u16>(kHeight - kHudH)});
 			s.fill_box(eng::Box {48, 112, 224u, 32u}, 4u);    // "logo" verde (sin fuente en esta ruta)
 			draw_template_hud(s, app.frame(), m_hud_tick, m_hud_cleared);
-		} else if (m_hud_cleared && m_hud_tick != app.frame() / 50u) {
+		} else if (m_hud_cleared && m_hud_tick != app.frame() / 256u) {
 			// Solo el contador del HUD se refresca (~1 vez/segundo).
 			draw_template_hud(s, app.frame(), m_hud_tick, m_hud_cleared);
 		}
@@ -136,10 +150,12 @@ int main() {
 	display.width = kWidth;
 	display.height = kHeight;
 	display.color_depth = 4u;
-	display.palette.color[1] = 0x00fu; // azul
-	display.palette.color[2] = 0xfffu; // blanco
-	display.palette.color[3] = 0xf00u; // rojo
-	display.palette.color[4] = 0x0f0u; // verde
+	// `clear_box` borra a índice 0: el fondo azul es el color 0 de la paleta.
+	display.palette.color[0] = 0x00fu; // azul (fondo de `clear_box`)
+	display.palette.color[1] = 0x00fu; // azul (reserva)
+	display.palette.color[2] = 0xfffu; // blanco (HUD)
+	display.palette.color[3] = 0xf00u; // rojo (objeto)
+	display.palette.color[4] = 0x0f0u; // verde (logo)
 
 	TemplateGame game {};
 	// `run_demo` configura la memoria del perfil de juego, arranca el display y conduce el bucle.

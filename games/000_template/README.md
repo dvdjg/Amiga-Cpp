@@ -30,9 +30,8 @@ declara el `GameDisplay` (geometría + paleta + efectos) y arranca (`set_display
 
 ## Coste y límites
 
-- Bucle de **coste cero** con las primitivas del **plan del Blitter**: `fill_box` para el fondo y
-  el objeto (relleno de color diferido, `D = A` sin fetch de D). Medido: **~37,5 fps (1,34
-  campos/frame)** con fondo + objeto; un solo `clear_box` de fondo va a 50.
+- **Medida release (2026-12-23)**: `bash tools/run/run-demo.sh games/000_template --config A500_release ...` + `node tools/debug/measure-fps.mjs 000_template A500_release` dan **49,77 fps PASS** (142 676 ciclos/frame, 1,006 campos/frame, ventanas 49,5–50,1). El bucle usa **dibujo por diferencias**: el fondo azul (color 0) se limpia una sola vez al entrar en la escena y en cada movimiento solo se borra el cuadrado anterior (32×32) y se rellena el nuevo; el texto del HUD por CPU (~24 k ciclos/glifo) se refresca cada 256 frames. Un `clear_box`/`fill_box` a pantalla completa por frame costaba 24,7 fps (2 campos/frame); el HUD cada segundo dejaba 48,9 fps.
+- **Nota de CLI**: `run-demo` no tiene `--release`; usar `--config A500_release` para validar esa build (sin la opción, el runner elige la build de mayor prioridad disponible).
 - `fill_box` hace cookie-cut (`D = (A & B) | (~A & C)`, `$CA`): la máscara de borde va por A
   (`AFWM`/`ALWM`), el color por B y el destino se realimenta por C, así que en un rect **no
   alineado a 16 px** los píxeles fuera del rect se **preservan**. Alinear `b.x`/`b.w` sigue siendo
