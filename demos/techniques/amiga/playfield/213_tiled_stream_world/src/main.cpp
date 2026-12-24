@@ -76,12 +76,13 @@ struct DemoGame {
 		return presenter.level().pages().ready(page);
 	}
 
-	void init(eng::amiga::AmigaBackend& backend, eng::GameContext&) {
-			if (!backend.configure_memory({104u * 1024u, 16u * 1024u, 8u * 1024u})) {
-					return;
-		}
+	bool pre_ready = false;
+
+	void prestart() {
+		eng::debug::mark_init_started(eng::debug::g_eng_run_status);
 		if (!presenter.open({kMapBundle, sizeof(kMapBundle)}, {}, kSlotCount, 0u, kPageTiles)) {
-					return;
+			eng::amiga::mark_failed(eng::debug::BootFail::Game);
+			return;
 		}
 		build_palette();
 		auto& cfg = presenter.config();
@@ -100,27 +101,38 @@ struct DemoGame {
 		file_source.configure("dh1:pages.bin", static_cast<eng::u16>(kPageBytes),
 			eng::Span<eng::u8> {g_file_staging, sizeof(g_file_staging)});
 		eng::os::FileHandle probe = eng::os::file_open("dh1:pages.bin", eng::os::FileMode::Read);
-		if (probe == 0u) return;
+		if (probe == 0u) {
+			eng::amiga::mark_failed(eng::debug::BootFail::Game);
+			return;
+		}
 		eng::os::file_close(probe);
 		prefetcher.configure(presenter.level().pages(),
 			eng::as_chip(eng::Pattern {g_slot_bank, g_slot_bank_size}),
 			static_cast<eng::u16>(kPageBytes), {}, kPageBytes);
 		prefetcher.bind_source(file_source.source());
 		prefetcher.bind_slots(presenter.slots());
-		presenter.bind_page_prefetcher(prefetcher, kPrefetchWords);
-		if (!wait_for(0u)) return;
-		if (!wait_for(1u)) return;
-		if (!wait_for(2u)) return;
-		if (!wait_for(3u)) return;
-		if (!wait_for(4u)) return;
+		presenter.bind_page_prefetcher(prefetcher, 0u);
+		if (!wait_for(0u) || !wait_for(1u) || !wait_for(2u) || !wait_for(3u) || !wait_for(4u)) {
+			eng::amiga::mark_failed(eng::debug::BootFail::Game);
+			return;
+		}
 		requested_band = 0u;
+		pre_ready = true;
+	}
+
+	void init(auto& app) {
+		if (!pre_ready) return;
 		presenter.track_camera(&camera_x, &camera_y);
-		if (!presenter.begin(backend.memory_manager(), backend)) return;
+		if (!app.add_level(presenter)) {
+			eng::amiga::mark_failed(eng::debug::BootFail::Game);
+			return;
+		}
 		ready = true;
 		eng::debug::mark_ready(eng::debug::g_eng_run_status, kReadyDetail);
 	}
 
-	void update(eng::amiga::AmigaBackend& backend, eng::GameContext&) {
+	void update(auto& app) {
+		(void)app;
 		if (!ready) return;
 		camera_x += 2;
 		if (camera_x >= 320) camera_x = 0;
@@ -132,21 +144,19 @@ struct DemoGame {
 			}
 		}
 		eng::os::file_pump();
-		presenter.frame(backend);
 	}
 
-	void render(eng::amiga::AmigaBackend&, eng::GameContext&) {}
+	void render(auto& app) { eng::debug::probe_when_ready(eng::debug::g_eng_run_status, app.frame()); }
 };
 
 } // namespace
 
 int main() {
-	eng::amiga::ensure_boot();
-	eng::amiga::AmigaBackend backend {};
-	backend.set_vblank_sleep(false);
+	eng::GameDisplay display {};
+	display.width = kViewportW;
+	display.height = kViewportH;
+	display.color_depth = 1u;
+	eng::MemoryConfig memory {104u * 1024u, 16u * 1024u, 8u * 1024u, 0u};
 	DemoGame game {};
-	eng::Engine engine {backend, game};
-	(void)eng::os::init(engine, 0u);
-	engine.run_frames(0xffffu);
-	return 0;
+	return eng::amiga::run_demo(game, display, memory, eng::amiga::VblankWait::Active);
 }

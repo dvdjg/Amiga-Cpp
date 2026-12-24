@@ -16,4 +16,4 @@ bash tools/build/build-demo.sh demos/techniques/amiga/playfield/213_tiled_stream
 bash tools/run/run-demo.sh demos/techniques/amiga/playfield/213_tiled_stream_world --config A500_release
 ```
 
-El perfil es A500 con 512 KB Chip + 512 KB Slow; el banco fuente no se carga en Chip.
+El perfil es A500 con 512 KB Chip + 512 KB Slow; el banco fuente no se carga en Chip. La demo usa la fachada `App` (`run_demo` + `prestart` para la E/S con AmigaDOS vivo + `app.add_level(presenter)`); la medida release actual es **42,39 fps** (coste base del Tiled EHB de 6 planos, pendiente de optimizar) y el título/escenas/música por escena siguen pendientes de §9.

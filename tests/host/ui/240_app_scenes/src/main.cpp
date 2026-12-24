@@ -39,6 +39,8 @@ struct MockBackend {
 		++takeovers;
 		last_copper = list;
 	}
+	/// El `FlatScrollLayer`/`BitmapStage` instala su copperlist por esta vía.
+	void install_copper_list(eng::ChipView<eng::CopperTag>) {}
 	void boot() {}
 	void wait_vblank() {}
 	template <class F, class P>
