@@ -86,6 +86,12 @@ struct OwnedWorldStorage {
 };
 /// Tag de banco para objetos grandes propiedad del `App` (`App::own<T>()`).
 struct OwnedCpuTag {};
+/// Respaldo estático por tipo cuando la máquina no tiene Fast/Slow (A500 base): no exige
+/// el add-on de 512 KB; vive en BSS y se paga en Chip solo si no hay RAM CPU disponible.
+template <class T>
+struct OwnedCpuFallback {
+	alignas(16) inline static eng::u8 bytes[sizeof(T)] {};
+};
 } // namespace detail
 
 /// **Informe de presupuesto del frame** visible al juego: Blitter (jobs/palabras y su estado) y
@@ -790,22 +796,30 @@ public:
 		m_owned_world_ptr = nullptr;
 	}
 
-	/// **Construye y posee un objeto grande de juego en RAM CPU** (`LevelPresenter`,
-	/// `PagedLevelPresenter`, mundo…) en los bancos Fast/Slow del `MemoryManager` (nunca
-	/// Chip ni pila): el `App` destruye y libera el bloque anterior/al salir. Devuelve un
-	/// `Ref<T>` inválido si no hay hueco o `T` no es construible por defecto.
+	/// **Construye y posee un objeto grande de juego** (`LevelPresenter`,
+	/// `PagedLevelPresenter`, mundo…). Usa RAM CPU Fast/Slow si el `MemoryConfig` la aporta;
+	/// si no (A500 base sin add-on Slow), cae a almacén estático BSS por tipo (`Ref<T>` en el
+	/// juego). Nunca pila ni heap. El `App` destruye/libera el objeto anterior/al salir.
 	/// \tparam T tipo concreto del objeto.
-	/// \return referencia observadora al objeto propiedad del `App` (`Ref`, anulable).
+	/// \return referencia observadora (`Ref`, anulable si no cabe).
 	template <class T>
 	[[nodiscard]] eng::Ref<T> own() noexcept {
 		destroy_owned_cpu();
-		if (!m_memory.valid()) return {};
-		const auto block = eng::fast_or_slow<detail::OwnedCpuTag>(*m_memory, sizeof(T),
-									   alignof(T));
-		if (!block.valid()) return {};
-		void* const ptr = static_cast<void*>(block.view.data());
+		void* ptr = nullptr;
+		MemoryKind kind = MemoryKind::Any;
+		if (m_memory.valid()) {
+			const auto block = eng::fast_or_slow<detail::OwnedCpuTag>(*m_memory, sizeof(T),
+										   alignof(T));
+			if (block.valid()) {
+				ptr = static_cast<void*>(block.view.data());
+				kind = block.kind;
+			}
+		}
+		if (ptr == nullptr) {
+			ptr = static_cast<void*>(detail::OwnedCpuFallback<T>::bytes);
+		}
 		m_owned_cpu_ptr = ptr;
-		m_owned_cpu_kind = block.kind;
+		m_owned_cpu_kind = kind;
 		m_owned_cpu_destroy = [](void* p) noexcept { static_cast<T*>(p)->~T(); };
 		return eng::Ref<T> {*::new (ptr) T};
 	}
@@ -819,7 +833,7 @@ public:
 					m_memory->fast().release(m_owned_cpu_ptr);
 				} else if (m_owned_cpu_kind == MemoryKind::Slow) {
 					m_memory->slow().release(m_owned_cpu_ptr);
-				} else {
+				} else if (m_owned_cpu_kind == MemoryKind::Chip) {
 					m_memory->chip().release(m_owned_cpu_ptr);
 				}
 			}
