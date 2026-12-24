@@ -2,9 +2,9 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-11-01T19:54:45.098Z
+- Fecha: 2026-12-24T19:37:57.961Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
-- Frames: frame_000.png, frame_003.png, frame_006.png, frame_009.png, frame_012.png, frame_015.png (6)
+- Frames: frame_000.png, frame_001.png, frame_002.png, frame_003.png (4)
 - Secuencia: `out/run/213_tiled_stream_world/A500_release/sequence`
 
 ## Prompt (canónico, tools/analyze/vision-prompt.txt)
@@ -15,34 +15,25 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 
 ## Respuesta (cruda)
 
-**Análisis de las imágenes en orden temporal:**
+**Análisis de las imágenes:**
 
 **Imagen 1:**
-- **Escena:** Vista isométrica de un pueblo rural en estilo pixel art.
+- **Escena general:** Vista isométrica de un entorno rural en estilo pixel art. Se observa una casa de piedra con techo de paja en la parte superior derecha, y otra casa más pequeña con techo de paja en la parte inferior izquierda.
 - **Elementos visibles:**
-  - **Edificios:** Una casa principal de piedra con techo de paja, ventanas con flores, y una puerta de madera. A su izquierda, una estructura con un poste de madera y un cubo colgante. En la parte inferior, una casa más pequeña con techo de paja y una puerta.
-  - **Entorno:** Caminos de tierra marrón, césped verde, árboles (coníferas y arbustos), flores blancas y rojas, y un poste de madera con una flecha.
-  - **Detalles:** Un pequeño objeto rojo (posiblemente una fruta o un ítem) está en el suelo cerca de la casa principal. La imagen tiene un borde negro alrededor.
+  - **Casa superior derecha:** Tiene una puerta de madera, ventanas con marcos de madera, y macetas con flores blancas en el alféizar. A su izquierda hay un árbol de conífera y un pequeño jardín con flores rojas y verdes.
+  - **Casa inferior izquierda:** Solo se ve la parte superior, con techo de paja y una escalera de madera.
+  - **Entorno:** Tierra de color marrón claro, césped verde, árboles y arbustos verdes, y un muro de piedra en la parte superior.
+  - **Objetos móviles:** No hay objetos en movimiento. El contorno de todos los elementos es limpio, sin halos ni artefactos visibles. El fondo está completamente cubierto por los elementos gráficos, sin áreas de color uniforme expuestas.
 
 **Imagen 2:**
-- **Cambios respecto a la imagen 1:**
-  - La cámara se ha desplazado hacia la derecha y ligeramente hacia arriba.
-  - La casa principal de la imagen 1 ahora está parcialmente fuera del encuadre a la izquierda.
-  - Se ven nuevas estructuras: una casa más pequeña con techo de paja y una puerta de madera, y un poste de madera con una flecha en el suelo.
-  - El entorno muestra más árboles y arbustos, y el objeto rojo está ahora en el suelo cerca de la casa más pequeña.
-  - La imagen tiene un borde negro alrededor.
+- **Escena general:** La misma escena, pero con una modificación en la casa superior derecha.
+- **Cambio observable:**
+  - La puerta de la casa superior derecha está **abierta** en esta imagen, mientras que en la imagen 1 estaba cerrada.
+  - El contorno de la puerta y los elementos circundantes es limpio, sin artefactos ni halos.
+  - El fondo inmediato alrededor de la puerta está completamente tapado por la imagen de la puerta abierta, sin dejar áreas de color uniforme expuestas.
+- **Otros elementos:** Todos los demás elementos (casas, árboles, flores, muros, etc.) permanecen en la misma posición y apariencia que en la imagen 1.
 
-**Imagen 3:**
-- **Cambios respecto a la imagen 2:**
-  - La cámara se ha desplazado hacia la derecha y ligeramente hacia arriba.
-  - La casa principal de la imagen 2 ahora está parcialmente fuera del encuadre a la izquierda.
-  - Se ven nuevas estructuras: una casa más pequeña con techo de paja y una puerta de madera, y un poste de madera con una flecha en el suelo.
-  - El entorno muestra más árboles y arbustos, y el objeto rojo está ahora en el suelo cerca de la casa más pequeña.
-  - La imagen tiene un borde negro alrededor.
-
-**Observaciones:**
-- **Movimiento de la cámara:** Las imágenes muestran un desplazamiento continuo hacia la derecha y ligeramente hacia arriba, lo que sugiere un movimiento de exploración del entorno.
-- **Objetos fijos:** Los edificios, árboles y otros elementos del entorno permanecen en su lugar, pero cambian de posición relativa debido al movimiento de la cámara.
-- **Objetos móviles:** El objeto rojo se mueve de posición en cada imagen, lo que sugiere que es un elemento interactivo o un ítem que el jugador puede recoger.
-- **Contornos y fondo:** Los contornos de los objetos son limpios y no presentan bandas o halos rectangulares. El fondo inmediatamente alrededor de los objetos permanece igual, sin artefactos visibles.
-- **Elementos extraños o incoherentes:** No se observan elementos extraños, defectuosos o incoherentes en las imágenes. Todos los elementos gráficos están correctamente posicionados y no hay píxeles cortados o colgando en los bordes.
+**Conclusión:**
+- Las imágenes están en orden temporal, con la imagen 2 mostrando un estado posterior a la imagen 1.
+- El único cambio observable es que la puerta de la casa superior derecha pasa de estar cerrada a estar abierta.
+- No hay elementos extraños, defectuosos o incoherentes. Todos los contornos son limpios y los fondos están completamente cubiertos por los elementos gráficos.

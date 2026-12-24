@@ -51,7 +51,8 @@ eng::u16 g_palette[32] {};
 eng::u8 g_file_staging[kPageBytes] {};
 
 struct DemoGame {
-	playfield::PagedLevelPresenter<kScrollConsts, eng::amiga::AmigaBackend> presenter {};
+	using Presenter = playfield::PagedLevelPresenter<kScrollConsts, eng::amiga::AmigaBackend>;
+	eng::Ref<Presenter> presenter {};
 	eng::map::TilePagePrefetcher prefetcher {};
 	eng::map::FileTilePageSource file_source {};
 
@@ -61,31 +62,36 @@ struct DemoGame {
 	bool ready = false;
 
 	void build_palette() {
-		const auto& asset = presenter.level().asset();
+		const auto& asset = presenter->level().asset();
 		const eng::u16 count = asset.palette_count() < 32u ? asset.palette_count() : 32u;
 		for (eng::u16 i = 0u; i < count; ++i) g_palette[i] = asset.palette_word(i);
 	}
 
 	bool wait_for(eng::u16 page) {
-		if (presenter.level().pages().ready(page)) return true;
+		if (presenter->level().pages().ready(page)) return true;
 		if (!prefetcher.request(page)) return false;
-		for (eng::u16 i = 0u; i < 600u && !presenter.level().pages().ready(page); ++i) {
+		for (eng::u16 i = 0u; i < 600u && !presenter->level().pages().ready(page); ++i) {
 			eng::os::file_pump();
 			(void)prefetcher.step(kPrefetchWords);
 		}
-		return presenter.level().pages().ready(page);
+		return presenter->level().pages().ready(page);
 	}
 
 	bool pre_ready = false;
 
-	void prestart() {
+	void prestart(auto& app) {
+		presenter = app.template own<Presenter>();
+		if (!presenter) {
+			eng::amiga::mark_failed(eng::debug::BootFail::Game);
+			return;
+		}
 		eng::debug::mark_init_started(eng::debug::g_eng_run_status);
-		if (!presenter.open({kMapBundle, sizeof(kMapBundle)}, {}, kSlotCount, 0u, kPageTiles)) {
+		if (!presenter->open({kMapBundle, sizeof(kMapBundle)}, {}, kSlotCount, 0u, kPageTiles)) {
 			eng::amiga::mark_failed(eng::debug::BootFail::Game);
 			return;
 		}
 		build_palette();
-		auto& cfg = presenter.config();
+		auto& cfg = presenter->config();
 		cfg.fetch_mode = 0u;
 		cfg.y_mode = playfield::AxisPolicy::Off;
 		cfg.direction = playfield::DirectionPolicy::Bidirectional;
@@ -95,8 +101,8 @@ struct DemoGame {
 		cfg.blocks_prebuilt_size = g_slot_bank_size;
 		cfg.palette = g_palette;
 
-		for (eng::u16 p = 0u; p < presenter.level().pages().page_count(); ++p) {
-			(void)presenter.level().pages().evict(p);
+		for (eng::u16 p = 0u; p < presenter->level().pages().page_count(); ++p) {
+			(void)presenter->level().pages().evict(p);
 		}
 		file_source.configure("dh1:pages.bin", static_cast<eng::u16>(kPageBytes),
 			eng::Span<eng::u8> {g_file_staging, sizeof(g_file_staging)});
@@ -106,12 +112,12 @@ struct DemoGame {
 			return;
 		}
 		eng::os::file_close(probe);
-		prefetcher.configure(presenter.level().pages(),
+		prefetcher.configure(presenter->level().pages(),
 			eng::as_chip(eng::Pattern {g_slot_bank, g_slot_bank_size}),
 			static_cast<eng::u16>(kPageBytes), {}, kPageBytes);
 		prefetcher.bind_source(file_source.source());
-		prefetcher.bind_slots(presenter.slots());
-		presenter.bind_page_prefetcher(prefetcher, 0u);
+		prefetcher.bind_slots(presenter->slots());
+		presenter->bind_page_prefetcher(prefetcher, 0u);
 		if (!wait_for(0u) || !wait_for(1u) || !wait_for(2u) || !wait_for(3u) || !wait_for(4u)) {
 			eng::amiga::mark_failed(eng::debug::BootFail::Game);
 			return;
@@ -122,8 +128,8 @@ struct DemoGame {
 
 	void init(auto& app) {
 		if (!pre_ready) return;
-		presenter.track_camera(&camera_x, &camera_y);
-		if (!app.add_level(presenter)) {
+		presenter->track_camera(&camera_x, &camera_y);
+		if (!app.add_level(*presenter)) {
 			eng::amiga::mark_failed(eng::debug::BootFail::Game);
 			return;
 		}
@@ -134,12 +140,12 @@ struct DemoGame {
 	void update(auto& app) {
 		(void)app;
 		if (!ready) return;
-		camera_x += 2;
+		camera_x += 1;
 		if (camera_x >= 320) camera_x = 0;
 		const eng::u16 band = static_cast<eng::u16>(camera_x / kBandPixels);
 		if (band != requested_band) {
 			requested_band = band;
-			for (eng::u16 p = band; p < presenter.level().pages().page_count() && p <= band + 4u; ++p) {
+			for (eng::u16 p = band; p < presenter->level().pages().page_count() && p <= band + 4u; ++p) {
 				(void)prefetcher.request(p);
 			}
 		}
@@ -156,7 +162,7 @@ int main() {
 	display.width = kViewportW;
 	display.height = kViewportH;
 	display.color_depth = 1u;
-	eng::MemoryConfig memory {104u * 1024u, 16u * 1024u, 8u * 1024u, 0u};
+	eng::MemoryConfig memory {104u * 1024u, 0u * 1024u, 8u * 1024u, 0u};
 	DemoGame game {};
 	return eng::amiga::run_demo(game, display, memory, eng::amiga::VblankWait::Active);
 }
