@@ -93,4 +93,29 @@ using TileScroll = playfield::StripScrollLayer<
 				       static_cast<eng::u16>(ViewportH + YTravelPx), MapPeriodWords>,
 	playfield::TilemapView, Backend>;
 
+/// **Geometrías canónicas A500 de juego** (16×16, sin recorrido vertical): el juego elige una
+/// de estas en vez de construir un NTTP a mano. `Strip` 320×208×3 con HUD de 48 líneas debajo
+/// (13 filas visibles, el caso de 227/HUD) o playfield completo 320×208/256×3 planos.
+namespace game_geometry {
+inline constexpr eng::u16 kTile = 16u;
+inline constexpr eng::u16 kScreenW = 320u;
+inline constexpr eng::u16 kPlayH = 208u;
+inline constexpr eng::u16 kScreenH = 256u;
+
+/// Constantes de anillo para un `TilemapWorld`/`XlimitedScene` 320×208×3 (ring 240 px).
+inline constexpr playfield::ScrollConsts kScroll320x208x3 {
+	kTile, kTile, static_cast<eng::u16>(kPlayH + 2u * kTile),
+	static_cast<eng::u32>((kPlayH + 2u * kTile) * 3u), 3u};
+/// Constantes de anillo para un `TilemapWorld`/`XlimitedScene` 320×256×3 (ring 288 px).
+inline constexpr playfield::ScrollConsts kScroll320x256x3 {
+	kTile, kTile, static_cast<eng::u16>(kScreenH + 2u * kTile),
+	static_cast<eng::u32>((kScreenH + 2u * kTile) * 3u), 3u};
+/// Capa de tiras 320×208×3 con HUD de 48 líneas (13 tiles visibles; 208 + 48 = 256 líneas PAL).
+template <class Backend>
+using TileScroll320x208x3 = TileScroll<Backend, kScreenW, kPlayH, 3u, 0u, 0u>;
+/// Capa de tiras de pantalla completa 320×256×3.
+template <class Backend>
+using TileScroll320x256x3 = TileScroll<Backend, kScreenW, kScreenH, 3u, 0u, 0u>;
+} // namespace game_geometry
+
 } // namespace eng
