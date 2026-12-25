@@ -11,18 +11,17 @@
 #include <eng/core/types/types.hpp>
 #include <eng/graphics/sprite_asset.hpp>
 
-INCBIN(arkanoid_assets_level1_bank, "out/assets/700_arkanoid/bricks.bank.dat");
-INCBIN(arkanoid_assets_level1_tiles, "out/assets/700_arkanoid/bricks_l1.map.dat");
-INCBIN(arkanoid_assets_level2_bank, "out/assets/700_arkanoid/bricks.bank.dat");
-INCBIN(arkanoid_assets_level2_tiles, "out/assets/700_arkanoid/bricks_l2.map.dat");
-INCBIN(arkanoid_assets_level3_bank, "out/assets/700_arkanoid/bricks.bank.dat");
-INCBIN(arkanoid_assets_level3_tiles, "out/assets/700_arkanoid/bricks_l3.map.dat");
-INCBIN(arkanoid_assets_pal, "out/assets/700_arkanoid/arkanoid.pal");
-INCBIN(arkanoid_assets_title_logo, "out/assets/700_arkanoid/title_logo.bpl");
+INCBIN(arkanoid_assets_levels_bank, "out/assets/700_arkanoid/bricks.bank.dat");
+INCBIN(arkanoid_assets_levels_tiles, "out/assets/700_arkanoid/levels.map.dat");
+INCBIN(arkanoid_assets_bricks, "out/assets/700_arkanoid/bricks.bob");
 INCBIN(arkanoid_assets_paddle, "out/assets/700_arkanoid/paddle.bob");
 INCBIN(arkanoid_assets_paddle_wide, "out/assets/700_arkanoid/paddle_wide.bob");
 INCBIN(arkanoid_assets_ball, "out/assets/700_arkanoid/ball.bob");
 INCBIN(arkanoid_assets_powerup, "out/assets/700_arkanoid/powerup.bob");
+INCBIN(arkanoid_assets_logo, "out/assets/700_arkanoid/logo.bob");
+INCBIN(arkanoid_assets_digits, "out/assets/700_arkanoid/digits.bob");
+INCBIN(arkanoid_assets_hud_labels, "out/assets/700_arkanoid/hud_labels.bob");
+INCBIN(arkanoid_assets_texts, "out/assets/700_arkanoid/texts.bob");
 INCBIN(arkanoid_assets_theme, "assets/amiga/audio/testmod.p61");
 INCBIN(arkanoid_assets_bounce, "out/assets/700_arkanoid/bounce.raw");
 INCBIN(arkanoid_assets_brick, "out/assets/700_arkanoid/brick.raw");
@@ -36,36 +35,39 @@ namespace arkanoid_assets {
 	static_cast<eng::u32>(reinterpret_cast<const char*>(&incbin_##sym##_end) -             \
 			      incbin_##sym##_start)
 
-[[nodiscard]] inline const eng::u16* level1_bank_words() noexcept { return reinterpret_cast<const eng::u16*>(arkanoid_assets_level1_bank); }
-[[nodiscard]] inline eng::u32 level1_bank_size() noexcept { return ARKANOID_ASSETS_BLOB_SIZE(arkanoid_assets_level1_bank); }
-[[nodiscard]] inline const eng::u16* level1_tiles_words() noexcept { return reinterpret_cast<const eng::u16*>(arkanoid_assets_level1_tiles); }
+[[nodiscard]] inline const eng::u16* levels_bank_words() noexcept { return reinterpret_cast<const eng::u16*>(arkanoid_assets_levels_bank); }
+[[nodiscard]] inline eng::u32 levels_bank_size() noexcept { return ARKANOID_ASSETS_BLOB_SIZE(arkanoid_assets_levels_bank); }
+[[nodiscard]] inline const eng::u16* levels_tiles_words() noexcept { return reinterpret_cast<const eng::u16*>(arkanoid_assets_levels_tiles); }
 
-[[nodiscard]] inline const eng::u16* level2_bank_words() noexcept { return reinterpret_cast<const eng::u16*>(arkanoid_assets_level2_bank); }
-[[nodiscard]] inline eng::u32 level2_bank_size() noexcept { return ARKANOID_ASSETS_BLOB_SIZE(arkanoid_assets_level2_bank); }
-[[nodiscard]] inline const eng::u16* level2_tiles_words() noexcept { return reinterpret_cast<const eng::u16*>(arkanoid_assets_level2_tiles); }
-
-[[nodiscard]] inline const eng::u16* level3_bank_words() noexcept { return reinterpret_cast<const eng::u16*>(arkanoid_assets_level3_bank); }
-[[nodiscard]] inline eng::u32 level3_bank_size() noexcept { return ARKANOID_ASSETS_BLOB_SIZE(arkanoid_assets_level3_bank); }
-[[nodiscard]] inline const eng::u16* level3_tiles_words() noexcept { return reinterpret_cast<const eng::u16*>(arkanoid_assets_level3_tiles); }
-
-[[nodiscard]] inline const eng::u16* pal_words() noexcept { return reinterpret_cast<const eng::u16*>(arkanoid_assets_pal); }
-[[nodiscard]] inline eng::u32 pal_size() noexcept { return ARKANOID_ASSETS_BLOB_SIZE(arkanoid_assets_pal); }
-
-[[nodiscard]] inline const eng::u8* title_logo_data() noexcept { return reinterpret_cast<const eng::u8*>(arkanoid_assets_title_logo); }
-[[nodiscard]] inline eng::u32 title_logo_size() noexcept { return ARKANOID_ASSETS_BLOB_SIZE(arkanoid_assets_title_logo); }
+[[nodiscard]] inline const eng::u8* bricks_data() noexcept { return reinterpret_cast<const eng::u8*>(arkanoid_assets_bricks); }
+[[nodiscard]] inline eng::u32 bricks_size() noexcept { return ARKANOID_ASSETS_BLOB_SIZE(arkanoid_assets_bricks); }
+[[nodiscard]] inline eng::graphics::Bob bricks_desc() noexcept {
+	eng::graphics::Bob d {};
+	d.width = 32u;
+	d.height = 16u;
+	d.planes = 5u;
+	d.frame_count = 16u;
+	d.frame_stride = 640u;
+	d.layout = eng::graphics::BobLayout::Interleaved;
+	d.draw = eng::graphics::BobDraw::CookieCut;
+	d.mask_pack = eng::graphics::BobMaskPack::InterleavedPair;
+	d.pair_guarded = true;
+	return d;
+}
 
 [[nodiscard]] inline const eng::u8* paddle_data() noexcept { return reinterpret_cast<const eng::u8*>(arkanoid_assets_paddle); }
 [[nodiscard]] inline eng::u32 paddle_size() noexcept { return ARKANOID_ASSETS_BLOB_SIZE(arkanoid_assets_paddle); }
 [[nodiscard]] inline eng::graphics::Bob paddle_desc() noexcept {
 	eng::graphics::Bob d {};
-	d.width = 32u;
+	d.width = 64u;
 	d.height = 8u;
 	d.planes = 5u;
 	d.frame_count = 1u;
-	d.frame_stride = 320u;
+	d.frame_stride = 640u;
 	d.layout = eng::graphics::BobLayout::Interleaved;
 	d.draw = eng::graphics::BobDraw::CookieCut;
 	d.mask_pack = eng::graphics::BobMaskPack::InterleavedPair;
+	d.pair_guarded = true;
 	return d;
 }
 
@@ -73,14 +75,15 @@ namespace arkanoid_assets {
 [[nodiscard]] inline eng::u32 paddle_wide_size() noexcept { return ARKANOID_ASSETS_BLOB_SIZE(arkanoid_assets_paddle_wide); }
 [[nodiscard]] inline eng::graphics::Bob paddle_wide_desc() noexcept {
 	eng::graphics::Bob d {};
-	d.width = 48u;
+	d.width = 96u;
 	d.height = 8u;
 	d.planes = 5u;
 	d.frame_count = 1u;
-	d.frame_stride = 480u;
+	d.frame_stride = 960u;
 	d.layout = eng::graphics::BobLayout::Interleaved;
 	d.draw = eng::graphics::BobDraw::CookieCut;
 	d.mask_pack = eng::graphics::BobMaskPack::InterleavedPair;
+	d.pair_guarded = true;
 	return d;
 }
 
@@ -96,6 +99,7 @@ namespace arkanoid_assets {
 	d.layout = eng::graphics::BobLayout::Interleaved;
 	d.draw = eng::graphics::BobDraw::CookieCut;
 	d.mask_pack = eng::graphics::BobMaskPack::InterleavedPair;
+	d.pair_guarded = true;
 	return d;
 }
 
@@ -111,6 +115,71 @@ namespace arkanoid_assets {
 	d.layout = eng::graphics::BobLayout::Interleaved;
 	d.draw = eng::graphics::BobDraw::CookieCut;
 	d.mask_pack = eng::graphics::BobMaskPack::InterleavedPair;
+	d.pair_guarded = true;
+	return d;
+}
+
+[[nodiscard]] inline const eng::u8* logo_data() noexcept { return reinterpret_cast<const eng::u8*>(arkanoid_assets_logo); }
+[[nodiscard]] inline eng::u32 logo_size() noexcept { return ARKANOID_ASSETS_BLOB_SIZE(arkanoid_assets_logo); }
+[[nodiscard]] inline eng::graphics::Bob logo_desc() noexcept {
+	eng::graphics::Bob d {};
+	d.width = 384u;
+	d.height = 48u;
+	d.planes = 5u;
+	d.frame_count = 1u;
+	d.frame_stride = 23040u;
+	d.layout = eng::graphics::BobLayout::Interleaved;
+	d.draw = eng::graphics::BobDraw::CookieCut;
+	d.mask_pack = eng::graphics::BobMaskPack::InterleavedPair;
+	d.pair_guarded = true;
+	return d;
+}
+
+[[nodiscard]] inline const eng::u8* digits_data() noexcept { return reinterpret_cast<const eng::u8*>(arkanoid_assets_digits); }
+[[nodiscard]] inline eng::u32 digits_size() noexcept { return ARKANOID_ASSETS_BLOB_SIZE(arkanoid_assets_digits); }
+[[nodiscard]] inline eng::graphics::Bob digits_desc() noexcept {
+	eng::graphics::Bob d {};
+	d.width = 32u;
+	d.height = 8u;
+	d.planes = 5u;
+	d.frame_count = 10u;
+	d.frame_stride = 320u;
+	d.layout = eng::graphics::BobLayout::Interleaved;
+	d.draw = eng::graphics::BobDraw::CookieCut;
+	d.mask_pack = eng::graphics::BobMaskPack::InterleavedPair;
+	d.pair_guarded = true;
+	return d;
+}
+
+[[nodiscard]] inline const eng::u8* hud_labels_data() noexcept { return reinterpret_cast<const eng::u8*>(arkanoid_assets_hud_labels); }
+[[nodiscard]] inline eng::u32 hud_labels_size() noexcept { return ARKANOID_ASSETS_BLOB_SIZE(arkanoid_assets_hud_labels); }
+[[nodiscard]] inline eng::graphics::Bob hud_labels_desc() noexcept {
+	eng::graphics::Bob d {};
+	d.width = 640u;
+	d.height = 8u;
+	d.planes = 5u;
+	d.frame_count = 1u;
+	d.frame_stride = 6400u;
+	d.layout = eng::graphics::BobLayout::Interleaved;
+	d.draw = eng::graphics::BobDraw::CookieCut;
+	d.mask_pack = eng::graphics::BobMaskPack::InterleavedPair;
+	d.pair_guarded = true;
+	return d;
+}
+
+[[nodiscard]] inline const eng::u8* texts_data() noexcept { return reinterpret_cast<const eng::u8*>(arkanoid_assets_texts); }
+[[nodiscard]] inline eng::u32 texts_size() noexcept { return ARKANOID_ASSETS_BLOB_SIZE(arkanoid_assets_texts); }
+[[nodiscard]] inline eng::graphics::Bob texts_desc() noexcept {
+	eng::graphics::Bob d {};
+	d.width = 384u;
+	d.height = 8u;
+	d.planes = 5u;
+	d.frame_count = 11u;
+	d.frame_stride = 3840u;
+	d.layout = eng::graphics::BobLayout::Interleaved;
+	d.draw = eng::graphics::BobDraw::CookieCut;
+	d.mask_pack = eng::graphics::BobMaskPack::InterleavedPair;
+	d.pair_guarded = true;
 	return d;
 }
 
@@ -133,15 +202,16 @@ namespace arkanoid_assets {
 /// `Assets` es plantilla para no acoplar el header a `eng/api/assets.hpp` (lo incluye el juego).
 template <class Assets>
 [[nodiscard]] inline bool register_assets(Assets& a) noexcept {
-	if (!a.add_tilemap("level1", level1_bank_words(), level1_bank_size() / 2u, 80u, level1_tiles_words(), 18u, 10u)) return false;
-	if (!a.add_tilemap("level2", level2_bank_words(), level2_bank_size() / 2u, 80u, level2_tiles_words(), 18u, 10u)) return false;
-	if (!a.add_tilemap("level3", level3_bank_words(), level3_bank_size() / 2u, 80u, level3_tiles_words(), 18u, 10u)) return false;
-	if (!a.template add<eng::PaletteTag>("pal", reinterpret_cast<const eng::u8*>(pal_words()), pal_size())) return false;
-	if (!a.add_bitmap("title_logo", title_logo_data(), title_logo_size(), 320u, 64u, 5u, eng::graphics::PlaneLayout::Interleaved)) return false;
+	if (!a.add_tilemap("levels", levels_bank_words(), levels_bank_size() / 2u, 80u, levels_tiles_words(), 18u, 30u)) return false;
+	if (!a.add_sprite("bricks", bricks_data(), bricks_size(), bricks_desc())) return false;
 	if (!a.add_sprite("paddle", paddle_data(), paddle_size(), paddle_desc())) return false;
 	if (!a.add_sprite("paddle_wide", paddle_wide_data(), paddle_wide_size(), paddle_wide_desc())) return false;
 	if (!a.add_sprite("ball", ball_data(), ball_size(), ball_desc())) return false;
 	if (!a.add_sprite("powerup", powerup_data(), powerup_size(), powerup_desc())) return false;
+	if (!a.add_sprite("logo", logo_data(), logo_size(), logo_desc())) return false;
+	if (!a.add_sprite("digits", digits_data(), digits_size(), digits_desc())) return false;
+	if (!a.add_sprite("hud_labels", hud_labels_data(), hud_labels_size(), hud_labels_desc())) return false;
+	if (!a.add_sprite("texts", texts_data(), texts_size(), texts_desc())) return false;
 	if (!a.template add<eng::MusicTag>("theme", theme_data(), theme_size())) return false;
 	if (!a.add_sample("bounce", bounce_data(), bounce_size())) return false;
 	if (!a.add_sample("brick", brick_data(), brick_size())) return false;

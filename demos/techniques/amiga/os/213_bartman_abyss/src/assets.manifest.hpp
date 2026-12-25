@@ -38,6 +38,7 @@ namespace abyss {
 	d.layout = eng::graphics::BobLayout::Interleaved;
 	d.draw = eng::graphics::BobDraw::CookieCut;
 	d.mask_pack = eng::graphics::BobMaskPack::InterleavedPair;
+	d.pair_guarded = true;
 	return d;
 }
 

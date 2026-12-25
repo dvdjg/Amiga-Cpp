@@ -70,6 +70,19 @@ struct AudioConfig {
 	bool post_underrun_msg = false;  ///< postear `MsgType::AudioUnderrun` (A2)
 };
 
+/// **Configuración válida para un modo**: copia los valores por defecto y fija `mode` junto con
+/// las máscaras de `channel_quota(mode)`. Evita el fallo silencioso de `valid_audio_config()`
+/// cuando solo se cambia `mode` (p. ej. `MusicOnly` exige `mixer_hw_mask=0` y `music_hw_mask=0xF`
+/// y, si no coinciden, `AudioSystem::init` rechaza la configuración).
+[[nodiscard]] constexpr AudioConfig audio_config_for(AudioMode mode) noexcept {
+	AudioConfig cfg {};
+	const ChannelQuota q = channel_quota(mode);
+	cfg.mode = mode;
+	cfg.mixer_hw_mask = q.mixer_hw_mask;
+	cfg.music_hw_mask = q.music_hw_mask;
+	return cfg;
+}
+
 /// Valida que una configuración respeta máscaras, modo y separación mixer/música.
 [[nodiscard]] constexpr bool valid_audio_config(const AudioConfig& cfg) noexcept {
 	if (!paula::valid_channel_mask(cfg.mixer_hw_mask) ||

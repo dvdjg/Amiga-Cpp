@@ -1,151 +1,91 @@
 # 700 Arkanoid — juego de referencia de la API de juego 2D v1
 
-Juego clásico single-screen para Amiga 500/OCS (320×256 PAL, 50 Hz, 5 planos) que sirve como consumidor de referencia del contrato de nivel D (`eng/api/game_api.hpp`). Se ve como una demo de Amiga (gradiente y zonas de color por Copper, ladrillos y BOBs con Blitter, paleta de época, música y SFX) y ejercita el contrato completo: escenas título→juego→game over→título, input de ratón y pad, física con ángulo por punto de impacto, tiles destructibles, power-up, HUD, audio por nombre y assets por manifiesto.
+Arkanoid clásico single-screen para Amiga 500/OCS (320×256 PAL, 50 Hz, 5 planos) escrito **solo** con `#include <eng/api/game_api.hpp>` como consumidor de referencia del contrato de nivel D. Se ve como una demo de Amiga (fondo a bandas, logos y textos en sprites, ladrillos y BOBs cookie-cut con Blitter, paleta de época, música) y ejercita la superficie completa: escenas título → juego → game over → título, entrada de ratón/pad con modo demo automático, física con ángulo por punto de impacto, 3 niveles de ladrillos, power-up de paddle ancho, vidas, puntuación, HUD por sprites y audio por nombre.
 
 ## Estado
 
-- **R0 (completado en este hilo)**: `src/INTENT.md` (intención canónica), inventario de assets con procedencia/licencia y pipeline (`assets/README.md`), manifiesto borrador `src/assets.manifest.json` + cabecera generada `src/assets.manifest.hpp`, plan de niveles/reglas y casos de prueba (este README), fila en `games/README.md` y huecos de contrato anotados en `out/coordination/api_v1/GAPS.md`. No hay código de juego todavía: R1 arranca tras G0 (spec y `game_api.hpp` congelados por H0).
-- **R1 (pendiente, tras G0)**: vertical slice con solo `#include <eng/api/game_api.hpp>`: título→juego con paddle, bola, nivel 1, vidas, puntuación, HUD, audio por nombre y game over; build/run/analyze verdes; 60 s jugables con input automatizado; 49 fps PASS estable; `VISION.md` de secuencia; `api-contract` verde.
-- **R2 (pendiente)**: 3 niveles, power-up, música + SFX completos, efectos Copper/Blitter pulidos, título presentable, game over/restart, `VALIDATION.md` y carga real en AmigaDOS sin error 103.
+- **R0 (completado, commit `291ef2f7`)**: `src/INTENT.md`, inventario/licencia de assets, manifiesto borrador, plan de niveles y casos de prueba.
+- **R1 (completado en este hilo)**: vertical slice jugable en `src/main.cpp` (solo D): título → juego (paddle, bola, ladrillos, vidas, puntuación, HUD, power-up, game over) → título; arte final procedural (`assets/gen-assets.mjs`), manifiesto de 15 assets + bootstrap generado `assets.manifest.cpp` (`--boot-cpp`), `prebuild.sh`, `build.args` (`DEMO_OPT=-O1`, DT-057), audio `MusicOnly` por DEC-009, partida automática de 60 s, 49 fps PASS estable, secuencia + `VISION.md` y `VALIDATION.md`. Además del slice mínimo ya entran los 3 niveles y el power-up previstos para R2.
+- **R2 (pendiente)**: SFX audibles cuando el perfil de audio con mixer sea sostenible a 50 Hz (H4), efectos Copper/raster de paleta/fragmentos, pulido de títulos/transiciones, reducir `main.cpp` a 300–500 líneas (criterio de éxito final del roadmap), secuencia de visión de todos los estados y `VALIDATION.md` ampliado.
 
 ## Controles
 
-- **Ratón**: mueve el paddle en horizontal con posición absoluta acotada al campo (`input.mouse`); el botón izquierdo equivale a fuego (empezar partida, lanzar la bola, volver al título).
-- **Pad/joystick (puerto 2)**: izquierda/derecha mueven el paddle 4 px/frame; el botón de fuego lanza la bola, inicia la partida y confirma game over/título.
-- **Teclado**: sin controles de juego; el overlay de depuración del host no consume input del juego.
+- **Ratón**: mueve el paddle en horizontal según `input.mouse.dx` (acotado al campo); el botón izquierdo es fuego (empezar partida, lanzar la bola, volver al título).
+- **Pad/joystick (puertos 0/1)**: izquierda/derecha mueven el paddle 4 px/frame; el botón de fuego lanza la bola, inicia la partida y confirma game over/título.
+- **Modo demo automático**: tras 200 frames sin entrada (4 s) el juego activa `auto_mode`: el paddle se mueve solo mientras la bola baja hacia el punto de caída previsto y lanza la bola cada 20 ticks; sirve para los gates de fps/secuencia sin input externo. Cualquier entrada humana lo desactiva.
+- Título y game over avanzan solos a los 300 / 600 frames si no hay fuego.
 
 ## Estructura
 
 ```text
 games/700_arkanoid/
-├── README.md                     → este fichero: reglas, niveles, pruebas, búsqueda previa
+├── README.md                     -> este fichero
+├── VALIDATION.md                 -> evidencia reproducible de R1 (fps, visión, tamaño, checks)
+├── build.args                    -> DEMO_OPT=-O1 (workaround GCC 15 m68k -O2, DT-057)
+├── analyze-fps.* / analyze-sequence.sh / analyze-size.sh / analyze-lib.mjs  -> gates H2
 ├── assets/
-│   ├── README.md                 → inventario, procedencia/licencia, pipeline y cocina
-│   └── gen-draft-assets.mjs      → generador determinista de blobs BORRADOR en out/ (R0)
+│   ├── README.md                 -> inventario, procedencia/licencia y pipeline
+│   └── gen-assets.mjs            -> generador determinista del arte final y SFX (escribe en out/)
 └── src/
-    ├── INTENT.md                 → intención canónica (gate demo-docs)
-    ├── assets.manifest.json      → manifiesto borrador (draft=true) de 14 assets lógicos
-    └── assets.manifest.hpp       → GENERADO por tools/assets/gen-manifest.mjs (no editar)
+    ├── INTENT.md                 -> intención canónica del juego
+    ├── main.cpp                  -> lógica del juego (solo <eng/api/game_api.hpp>)
+    ├── prebuild.sh               -> regenera assets + manifiesto en cada build
+    ├── assets.manifest.json      -> manifiesto de 15 assets lógicos
+    ├── assets.manifest.hpp       -> GENERADO (INCBIN + geometría + register_assets)
+    ├── assets.manifest.cpp       -> GENERADO (--boot-cpp: gancho eng_game_register_assets)
+    └── VISION.md                 -> revisión de visión de la secuencia de R1
 ```
-
-A partir de R1 se añadirá `src/main.cpp` (juego, solo nivel D), más `src/VISION.md` y `VALIDATION.md` generados en la validación. Los scripts `analyze-fps.mjs`, `analyze-fps.sh`, `analyze-lib.mjs`, `analyze-sequence.sh` y `analyze-size.sh` son de H2 (calidad y gates) y H1 no los edita.
 
 ## Build, ejecución y análisis
 
 ```bash
-# Blobs borrador R0 (cuando se parte de un clon sin out/) y cabecera del manifiesto
-node games/700_arkanoid/assets/gen-draft-assets.mjs
-node tools/assets/gen-manifest.mjs games/700_arkanoid/src/assets.manifest.json
-
-# Compilar debug y release (perfil A500)
-bash tools/build/build-demo.sh games/700_arkanoid --debug --clean
+# El prebuild regenera blobs y manifiesto (node gen-assets.mjs + gen-manifest.mjs --boot-cpp)
 bash tools/build/build-demo.sh games/700_arkanoid --release
 
-# Ejecutar con captura/automatización (tras G0, cuando exista main.cpp)
-bash tools/run/run-demo.sh games/700_arkanoid --config A500_release --wait-ms 800
-bash tools/run/run-demo.sh games/700_arkanoid --config A500_release --sequence-frames 8 --sequence-interval-ms 100
-bash tools/analyze/analyze-demo.sh games/700_arkanoid
+# Ejecución con captura (por defecto tras READY; ENG_SETTLE_MS retrasa la captura/secuencia)
+bash tools/run/run-demo.sh games/700_arkanoid --config A500_release --settle-ms 15500 --screenshot out/tmp/700_play.png
+ENG_SETTLE_MS=12500 bash games/700_arkanoid/analyze-sequence.sh games/700_arkanoid --config A500_release --no-build --frames 6 --interval-ms 150
 
-# Medición estable de fps (mediana por ventanas, PASS ≥ 49) y gates
-node tools/debug/measure-fps.mjs 700_arkanoid A500_release --json
-bash tools/test-regression.sh --demo games/700_arkanoid
-node tools/check/asset-manifests.mjs
+# Gates de R1
+bash games/700_arkanoid/analyze-fps.sh games/700_arkanoid A500_release --no-build              # 20 s (defecto)
+bash games/700_arkanoid/analyze-fps.sh games/700_arkanoid A500_release --no-build --duration-ms 60000
+bash games/700_arkanoid/analyze-size.sh games/700_arkanoid A500_release --load-check
+node tools/check/api-contract.mjs
+node tests/contract/api_v1/run.mjs
 ```
 
-Los comandos de build/run/analyze son los canónicos de `tools/` documentados en `docs/build/BUILD_AND_RUN.md`; `measure-fps` acepta `--duration-ms` para ventanas de 20 s y `--joy`/`--mouse` para input automatizado. La medición de fps y la secuencia/visión definitivas se registran en `VALIDATION.md`/`VISION.md` en R1/R2.
+Puertos WinUAE de los scripts: `WINUAE_GDB_PORT` / `WINUAE_SIDE_CHANNEL_PORT` (por defecto 2395/2455 en la documentación de trabajo; los scripts H2 respetan el entorno).
 
-## Plan de niveles y reglas del juego
+## Assets y manifiesto
 
-### Pantalla y presentación
+- 15 assets lógicos en `src/assets.manifest.json`: `levels` (tilemap 18×30 = 3 niveles de 10 filas sobre un banco de 10 tiles + fondo), `bricks` (16 frames), `paddle`, `paddle_wide`, `ball` (2 frames), `powerup` (2 frames), `logo`, `digits` (10 frames), `hud_labels`, `texts` (11 frames), `theme` (música P61 de prueba del repo), `bounce`, `brick`, `powerup_sfx`, `gameover`.
+- Todo el arte y los SFX son procedimiento propio determinista (`assets/gen-assets.mjs`); el detalle de procedencia/licencia está en `assets/README.md`.
+- El juego consume solo por nombre (`app.assets().sprite("paddle")`, `.tileset("levels")`, `app.play_music("theme")`, `define_sfx`/`play_sfx`); no incluye el manifiesto ni `INCBIN` (el registro lo hace `assets.manifest.cpp` vía gancho débil, DEC-011).
+- `eng::Assets::kMaxBlocks = 16` está completo (el tilemap usa 2 bloques): no cabe un asset de bloque nuevo sin liberar otro; la paleta vive en `GameDisplay`, no como asset.
 
-```text
-320x256 PAL, 5 planos
-+------------------------------------------+ y=0
-| HUD: SCORE 000000   LV 1   LIVES 3       | 16 px (texto por delta)
-+------------------------------------------+ y=16
-| [zona Copper A: gradiente azul-violeta]  | 8 px margen
-|   +----------------------------------+   | y=40
-|   | rejilla de ladrillos 18 x 10     |   | 16x16 celdas (hasta y=199)
-|   | x=16..303, 288 px de ancho       |   |
-|   +----------------------------------+   |
-|                                          | campo: paredes x=8 / x=311
-|               (bola)                     | techo y=24
-|                                          |
-|            [=== paddle ===]              | y=224, 32/48 x 8 px
-+------------------------------------------+ y=248 fondo de pérdida
-| fila inferior limpia (sin HUD de bits)   | y=248..255 (overlay host aparte)
-+------------------------------------------+ y=256
-```
+## Reglas implementadas (R1)
 
-- **Display**: 320×256 PAL a 50 Hz, OCS/A500, 5 planos, 32 colores OCS de época (azul-violeta-magenta con acentos cian y ámbar); nada de fondo negro plano ni rectángulos como estética final.
-- **Copper**: gradiente vertical por zonas en el campo (5 bandas), marco/techo con línea cian, barras raster animadas tras el logo del título y flash de paleta en impactos/cambios de escena; el juego lo pide como intención de display, no escribe registros.
-- **Blitter**: ladrillos como celdas de tile (borrado/cambio de celda por Blitter), fragmentos de rotura, paddle/bola/power-up como BOBs cookie-cut con máscara (sin halos) y HUD incremental; el juego usa `Screen`/`SpriteLayer` de nivel D.
-- **Título**: logo `title_logo` (320×64, 5 planos) sobre gradiente Copper con barras raster, «PRESS FIRE» parpadeando cada 25 frames, música `theme` y HUD de host (nombre, número, versión, frames, fps).
-
-### Reglas de física y colisiones
-
-- **Unidades**: posición de bola y paddle en píxeles con subpíxel fijo 1/16 px (enteros de 16 bits, sin coma flotante); velocidades en 1/16 px/frame. Tabla de seno/coseno precalculada en `constexpr` con 61 entradas para ángulos de −60° a +60°.
-- **Paddle**: X sigue al ratón (absoluto, acotado a `8..311−ancho`) o al pad a 4 px/frame; Y fijo en 224; ancho 32 px normal y 48 px con power-up. El paddle no abandona los límites laterales del campo.
-- **Lanzamiento**: la bola reposa centrada sobre el paddle hasta fuego/clic; se lanza hacia arriba con ángulo inicial ±35° alternando signo cada lanzamiento; velocidad base por nivel (3,0 / 3,3 / 3,6 px/frame) que sube +0,08 px/frame cada 8 ladrillos destruidos hasta un máximo de 4,5 px/frame.
-- **Ángulo por punto de impacto**: al colisionar con la cara superior del paddle, `r = clamp((ball_cx − paddle_cx) / (paddle_w / 2), −1, 1)`; ángulo saliente `θ = r × 60°` respecto a la vertical (`vx = speed·sin θ`, `vy = −speed·cos θ`); se impone `|vx| ≥ 0,30·speed` y `|vy| ≥ 0,45·speed` para evitar trayectorias casi horizontales o verticales infinitas.
-- **Paredes y techo**: paredes laterales en x=8 y x=311 y techo en y=24; rebote especular invirtiendo `vx` o `vy` y recolocando la bola fuera de la pared para no quedar atrapada; suena `bounce` con cooldown.
-- **Ladrillos**: rejilla de 18 columnas por 10 filas, celda 16×16, origen x=16, y=40; colisión AABB contra las celdas solapadas por la bola en cada paso; se resuelve el eje de menor penetración (o el signo de la velocidad previa) para invertir `vx`/`vy`; un impacto puede romper como máximo una celda por eje y frame, encadenando si la bola atraviesa dos.
-- **Dureza de ladrillos**: ids 1..4 (color por fila) y 5 (especial con estrella) se rompen de un golpe; id 6 fuerte aguanta 2 golpes (pasa a id 7 agrietado al primer golpe); id 8 oro aguanta 3 golpes (pasa a id 9 y luego a id 10 agrietado); al romperse la celda se borra/cambia con Blitter, se suma puntuación, se dispara flash de fila, 2–3 fragmentos y SFX `brick`.
-- **Pérdida de vida**: si `ball_cy > 248`, la bola desaparece, flash de paleta, suena `gameover` (golpe grave), pausa de 50 frames, `lives−1`, la bola vuelve a reposar sobre el paddle; con `lives=0` se pasa a la escena de game over.
-- **Power-up**: al romper el ladrillo id 5 cae una cápsula `powerup` a 1,5 px/frame; si toca el paddle suma 100 puntos, activa paddle ancho 48 px durante 600 frames (12 s, parpadeo en los últimos 120) y suena `powerup_sfx`; si cae al vacío se pierde; recoger otro reinicia el contador; no se apila ni cambia a otros tipos en v1.
-- **Determinismo**: sin aleatoriedad en la física; la única variación (signo de lanzamiento y elección de fragmentos) usa una secuencia fija ligada a `frame()` para que la automatización sea reproducible.
-
-### Puntuación, vidas y transiciones
-
-- **Puntuación**: ladrillo normal/especial 10 puntos; fuerte 20 por golpe (50 al romperlo); oro 30 por golpe (100 al romperlo); power-up recogido +100; bonus de nivel completado `500 × nivel`; vidas restantes al ganar `200 × vidas`. La puntuación se muestra con 6 dígitos en el HUD y no se pierde al cambiar de nivel.
-- **Vidas**: 3 al empezar; se pierde una al caer la bola; se muestra `LIVES n` en el HUD con icono de texto o sprite.
-- **Nivel completado**: cuando no queda ninguna celda con tile ≠ 0 se suma el bonus, se muestra «LEVEL n CLEAR» durante 30 frames con flash de paleta y se carga el siguiente mapa; la bola se reinicia sobre el paddle y la velocidad base sube.
-- **Victoria**: tras completar el nivel 3 se muestra «YOU WIN» con puntuación final y vidas restantes + bonus; fuego/clic o 300 frames vuelven al título.
-- **Game over → título**: «GAME OVER» con puntuación final durante 300 frames o hasta fuego/clic; se detiene la partida, se reinicia el estado (vidas 3, score 0, nivel 1, power-up apagado) y se vuelve a la escena de título con música `theme` en bucle.
-- **Entrada al juego**: desde título, fuego/clic o 300 frames sin input (modo demo) pasan a juego con fundido de paleta de 8 frames.
-
-### Tabla de niveles
-
-| Nivel | Mapa (manifiesto) | Patrón de ladrillos (18×10) | Tipos presentes | Velocidad base | Notas |
-|---|---|---|---|---|---|
-| 1 — Muralla | `level1` | 5 filas completas (filas 0..4) en franjas de color; estrella en (8,2) | ids 1..4 + 5 | 3,0 px/frame | Introducción: todos los ladrillos de 1 golpe; power-up garantizado. |
-| 2 — Fortaleza | `level2` | Castillo de 7 filas: torres laterales en columnas 1 y 16, almenas en filas 0, hueco central en filas 2–3 (columnas 6..11), tablero 2/3 en el resto; estrella en (3,8) | ids 2, 3, 6 (fuerte) + 5 | 3,3 px/frame | Mezcla de fuertes de 2 golpes y hueco central para ángulos. |
-| 3 — Núcleo | `level3` | Rombo/diamante de 9 filas (semianchos 1,3,5,7,8,7,5,3,1) con núcleo de oro en fila 4 (columnas 6..11) y base de fuertes en filas 7–8; estrella en (2,8) | ids 1..4, 6, 8 (oro 3 golpes) + 5 | 3,6 px/frame | Núcleo de oro y fuertes en los bordes; mayor velocidad. |
-
-Los mapas son datos de los assets `level1`/`level2`/`level3` (18×10 ids de tile, banco compartido de 11 tiles); el juego no contiene los mapas en código. El layout exacto de los borradores R0 está en `assets/gen-draft-assets.mjs` y se fija como arte definitivo en R1/R2.
-
-## Casos de prueba
-
-Los casos se ejecutan en R1/R2 con el runner canónico y los gates de H2; cada uno deja evidencia reproducible en `VALIDATION.md`/`VISION.md`/`STATUS.md`.
-
-| ID | Caso | Comando / método | Criterio de PASS |
-|---|---|---|---|
-| TC-700-01 | Título → juego | `run-demo --config A500_release --joy 1:fire` o clic de ratón | READY con escena título visible (logo + PRESS FIRE + música); tras fuego/clic entra en juego con fundido y bola sobre el paddle; 300 frames sin input también entran. |
-| TC-700-02 | Movimiento del paddle por ratón/pad | `--mouse-from 120,120 --mouse-to 220,120` y `--joy 1:left`/`1:right` | El paddle sigue el X del ratón acotado a `8..311−w` sin salir del campo; el pad mueve 4 px/frame; visible cada frame (sin saltos de gate). |
-| TC-700-03 | Rebote y ángulo por punto de impacto | Modo gate determinista (`ARKANOID_GATE=1`) con impactos en centro y extremos; diff de trayectoria | Centro sale vertical; extremos salen a ±60° con `|vx| ≥ 0,30·speed`; paredes y techo invierten el eje correcto; ninguna bola queda atrapada. |
-| TC-700-04 | Rotura de ladrillo + puntuación | Secuencia por paso de frame sobre nivel 1; inspección de HUD y mapa | La celda cambia/desaparece por Blitter sin halo; `SCORE` sube +10 (normal), +20/+50 (fuerte), +30/+100 (oro); suena `brick`; flash de fila visible en el frame del impacto. |
-| TC-700-05 | Power-up paddle ancho | Golpear el ladrillo estrella (8,2) del nivel 1; dejar caer la cápsula y recogerla | La cápsula cae a 1,5 px/frame y se dibuja como BOB; al tocarla el paddle pasa a 48 px durante 600 frames (parpadeo últimos 120), suma 100 y suena `powerup_sfx`; al agotarse vuelve a 32 px. |
-| TC-700-06 | Pérdida de vida y game over → título | Modo gate: dejar caer la bola 3 veces; en game over pulsar fuego o esperar 300 frames | Cada caída resta 1 vida con flash/SFX y reposiciona la bola; con 0 vidas aparece GAME OVER + puntuación; luego vuelve al título con estado reiniciado (score 0, vidas 3, nivel 1). |
-| TC-700-07 | Música y SFX por nombre | `play_music("theme")` en título/juego; `define_sfx("bounce"/"brick"/"powerup_sfx"/"gameover")`; gate de audio | Suena música en bucle y cada SFX por nombre al evento correspondiente; todos los assets resuelven del manifiesto; `audio-gate` PASS con música y ≥2 SFX aceptados. |
-| TC-700-08 | HUD y overlay de host | Secuencia con cambios de score/vidas/nivel; captura de HUD | `SCORE`, `LV`, `LIVES` se actualizan por delta sin parpadeo ni basura; overlay de host muestra nombre + número 700 + versión + frame + fps; fila inferior limpia. |
-| TC-700-09 | Contrato de includes y símbolos | `grep` sobre `src/*.cpp` + `tools/check/api-contract.sh`/`.mjs` (H0/H2) | Único include de engine `<eng/api/game_api.hpp>`; sin `INCBIN`, `__asm__`, `Copper`, `Blitter`, `FramePlan`, `BPLCON`, `Xlimited`, `320`/`256`/`640` en tipos, ni includes de `eng/platform`, `eng/field`, `eng/graphics`, `support/`. |
-| TC-700-10 | 49 fps PASS estable | `node tools/debug/measure-fps.mjs 700_arkanoid A500_release --json --duration-ms 20000` con audio y partida activa | Mediana ≥ 49 fps PASS, ventanas dentro de umbral y dispersión estable, `stable=true`, sin frames de 2 campos ni picos repetidos; medir también transición de nivel y power-up. |
-| TC-700-11 | Secuencia + visión | `run-demo --sequence-step-frames N` con 6+ frames en título, juego, impacto, power-up y game over; `vision-final.mjs` | `VISION.md` generado con prompt canónico y revisado; la dinámica se describe correctamente; sin halos, recortes, glitches de borde ni de fila inferior; inventario visual coincide con `INTENT.md`. |
-| TC-700-12 | Tamaño y error 103 de AmigaDOS | Build release A500 y arranque real desde AmigaDOS/runner; `ls -l` del ejecutable y `MemoryConfig` | Carga sin error 103, sin fallos de memoria; tamaño del ejecutable dentro del presupuesto del perfil del repo (se registra la cifra); `asm-audit` 68000 sin 68020/FPU. |
-| TC-700-13 | Manifiesto y assets | `node games/700_arkanoid/assets/gen-draft-assets.mjs`; `node tools/assets/gen-manifest.mjs games/700_arkanoid/src/assets.manifest.json --check`; `node tools/check/asset-manifests.mjs` | `assets.manifest.hpp` sincronizado con 14 assets; `register_assets` devuelve true en init; la geometría de bitmap/paleta/sprites/tilemaps/samples valida. |
-| TC-700-14 | Tres niveles y transiciones | Modo gate/autoplay limpia nivel 1 → nivel 2 → nivel 3 → victoria; partida repetida | Cada mapa carga sus ladrillos y velocidad; bonus y mensajes de nivel; tras nivel 3 aparece victoria y vuelve al título; segunda partida arranca limpia y determinista. |
-| TC-700-15 | Efectos Copper/Blitter y estética demo | Capturas de título y juego; inspección visual y `check-elements`/band-diff | Gradiente/zonas Copper visibles (sin fondo negro plano), barras raster en título, ladrillos y BOBs con máscara limpia, flashes de impacto, fragmentos por Blitter; arte legible de un vistazo, no rectángulos placeholder. |
+- **Cámara**: 320×256 PAL, 5 planos, 32 colores (`kPalette` en `main.cpp`, idéntica al generador); campo con muros laterales x=0..11 y x=308..319, techo y=24, rejilla de ladrillos 18×10 celdas de 16×16 en (16,40), paddle en y=224.
+- **Paddle**: 32×8 px (48×8 con power-up), sigue ratón/pad; `paddle_x` acotado a [12, 308-ancho].
+- **Bola**: caja lógica 8×8 centrada en su sprite 16×16; posición en 1/16 px; velocidad base 3,0 px/frame + 5/16 por nivel + 1/16 cada 8 ladrillos destruidos (máx. 4,5); ángulo de salida al golpear el paddle según el punto de impacto (±60° con seno/coseno Q8 y mínimos de |vx|/|vy|).
+- **Ladrillos**: ids 1..4 (un golpe, colores por fila), 5 (especial con estrella que suelta el power-up, un golpe), 6..7 (fuerte, 2 golpes), 8..10 (oro, 3 golpes); al romperse se borra/redibuja la celda y se suma 10/20/30 puntos (más 100 al coger el power-up); los 3 mapas están en `levels.map.dat`.
+- **Vidas / estados**: 3 vidas; al caer la bola (y > 248) se pierde una y se reposiciona sobre el paddle (pausa de 40 frames); con 0 vidas pasa a `GAME OVER` con puntuación; al vaciar un nivel pasa al siguiente; tras el nivel 3 va a `YOU WIN`; game over/victoria vuelven al título (fuego o 600 frames).
+- **Power-up**: cápsula que cae a 1,5 px/frame al romper el ladrillo 5; al recogerla +100, paddle ancho 48 px durante 600 frames; si cae fuera se pierde.
+- **HUD**: `SCORE` de 6 dígitos, `LV` y `LIVES` dibujados con sprites `hud_labels`/`digits` (redibujado por delta, celdas de dígito opacas para no dejar estelas). `SCORE`/`LV`/`LIVES` se actualizan sin texto rasterizado por CPU.
+- **Audio v0.1 (DEC-009)**: `run_game` usa `AudioMode::MusicOnly` con máscaras válidas; `theme` suena en P61 en bucle en título y partida. `define_sfx` registra los 4 SFX y `play_sfx` los dispara en cada evento; con `MusicOnly` el mixer no está listo y `play_sfx` devuelve -1 de forma barata (sin coste de frame). Los SFX sonarán al activar el perfil con mixer en H4/R2 sin cambiar el juego.
+- **Rendimiento**: reparto de la carga inicial en fases (fondo, filas de ladrillos en 2 frames, sprites, HUD) para no superar el presupuesto de 50 Hz; bola restaura su núcleo 8×8 (o redibuja solo las celdas de ladrillo que solapa); paddle solo se restaura/redibuja cuando cambia; `FrameHooks` del engine sondean input y pintan el overlay de host (cada 128 frames desde el frame 60).
 
 ## Búsqueda previa
 
-Antes de diseñar el juego se revisó el engine y sus abstracciones para no repetir a bajo nivel lo que ya existe. En R0 no hay código de juego; en R1+ todo el dibujo de objetos, sprites y tiles irá por la fachada de nivel D (`Screen::sprite`, `Screen::bobs`, `Screen::fill_box`/`clear_box`, `SpriteLayer`/`Actor`, `Tilemap`/`Tilemap::set_cell`), no por las rutas de bajo nivel que vigila `tools/check/prior-art.mjs`.
+Antes de implementar R1 se revisó el engine y sus abstracciones para pedir intención al nivel D en lugar de repetir trabajo de bajo nivel que vigila `tools/check/prior-art.mjs`:
 
-- **Patrón de objetos/actores** (`planar_band.hpp`, `blob_batch.hpp`, `add_world_bitmap`, `add_world_window`): existen en el engine `ActorStore`, `bob_from_visual` y `build_sprite_intents`; el juego no los usa directamente y pide objetos/animation a través de `eng::Sprite`, `eng::Anim`, `eng::Actor`/`eng::SpriteLayer` y `eng::Screen` (ver `docs/engine/architecture/OBJECT_SYSTEM.md`).
-- **Patrón de sprites hardware** (`sprite_chain.hpp`, `emit_sprite_horizontal_rearm`, `arm_dma_chain`): existen en el engine `SpriteManager`, `SpriteAllocator` y `actor_to_sprite_intent`; el juego no emite cadenas ni rearmados y deja que el engine decida HW/BOB/CPU tras `Screen::sprite`/`SpriteLayer` (ver `docs/engine/architecture/OBJECT_SYSTEM.md`).
-- **Copper y Blitter**: el juego no nombra `Copper`, `Blitter`, `FramePlan` ni registros; pide intención de display (gradiente/zonas/efectos), tilemap y sprites a nivel D. Los huecos concretos de la superficie D que el juego necesita se registran en `out/coordination/api_v1/GAPS.md` (ver también `docs/engine/architecture/PUBLIC_GAME_API.md` y el borrador de spec de H0).
-- **Audio**: se reutiliza el camino existente de audio por nombre (`App::play_music`/`define_sfx`/`play_sfx`, `GameAudio`/`P61`) con las muestras del manifiesto; no se crea mezclador ni reproductor propio.
-- **Assets**: se usa el manifiesto existente (`tools/assets/gen-manifest.mjs`, `docs/tools/ASSET_MANIFEST.md`) y las herramientas de `tools/assets/` y `png2amiga` documentadas en `assets/README.md`; no se inventa un formato de carga paralelo ni `INCBIN` en el código.
+- **Escenas y ciclo de vida**: `eng::Scene` (`enter`/`update`/`render`) + `app.push_scene`/`set_scene`; el juego no ve `App` ni `Backend`.
+- **Dibujo**: `Screen::clear_box`, `fill_box` y `sprite` (BOB cookie-cut `InterleavedPair` de un job) y `present()`; sin `FramePlan`, `Blitter`, `Copper`, planos ni registros en el juego.
+- **Sprites/tiles**: `app.assets().sprite(nombre)` y `app.assets().tileset("levels")` por nombre; no hay `INCBIN` en la fuente del juego.
+- **Entrada**: `app.input()` (pads, ratón, teclado) rellenado por el bootstrap antes de `update`; el juego no sondea hardware.
+- **Audio**: `app.play_music`, `app.define_sfx`, `app.play_sfx`, `app.stop_music` por nombre (P61/`GameAudio`/`SampleBank` existentes); sin mezclador ni reproductor propio.
+- **Texto/HUD**: se usan sprites pre-renderizados (`digits`, `hud_labels`, `texts`, `logo`) en vez del rasterizador CPU de texto (medido ~60k ciclos/3 palabras en 700, rompía el presupuesto de 50 Hz).
 
 ## Antecedentes y plan
 
-Este juego es el entregable R0/R1/R2 de `docs/guides/roadmap/ROADMAP_API_JUGADOR_V1.md` (§4 y §5) y sustituye a los prototipos de fachada anteriores (`games/000_template`, `games/500_caverna`) como consumidor de referencia de nivel D. Los planes de API previos (`ROADMAP_GAME_API.md`, `ROADMAP_GENEROS_2D.md`) quedan subordinados a `ROADMAP_API_JUGADOR_V1.md`; el juego se escribe solo con `eng/api/game_api.hpp` cuando H0 cierre G0, y los huecos detectados pasan por `GAPS.md`/`DECISIONS.md` sin editar el contrato congelado.
+Entregable R1/R2 de `docs/guides/roadmap/ROADMAP_API_JUGADOR_V1.md` y consumidor de referencia del contrato D (`docs/engine/architecture/GAME_API_V1_SPEC.md`). Los huecos de contrato y decisiones están en `out/coordination/api_v1/{GAPS,DECISIONS,STATUS}.md`; la evidencia reproducible de R1 está en `VALIDATION.md` y la revisión visual en `src/VISION.md`.

@@ -25,6 +25,7 @@
 
 #include <eng/api/device.hpp>
 #include <eng/audio/audio_mode.hpp>
+#include <eng/audio/sfx_bank.hpp>
 #include <eng/audio/sfx_spec.hpp>
 #include <eng/api/display.hpp>
 #include <eng/ui/pointer.hpp>
@@ -327,6 +328,23 @@ public:
 	[[nodiscard]] u32 frame() const noexcept { return m_frame; }
 	[[nodiscard]] task::BackgroundQueue& tasks() noexcept { return *m_context.get()->background; }
 
+	/// **Ganchos de frame** opcionales (nivel S/P; los instala el arranque D `run_game` para
+	/// sondeo de entrada y overlays de host sin que el juego los nombre). `before_update` corre
+	/// al inicio de cada `update` (antes de la lógica de la escena/juego), `after_update` al
+	/// final del `update` (tras las pasadas de sprites/scroll) y `after_render` tras el render.
+	struct FrameHooks {
+		void* ctx = nullptr;                    ///< contexto opaco del llamador (no lo posee el App).
+		void (*before_update)(void*) = nullptr; ///< se llama antes de la lógica del frame.
+		void (*after_update)(void*) = nullptr;  ///< se llama tras la lógica y pasadas del frame.
+		void (*after_render)(void*) = nullptr;  ///< se llama tras el render del frame.
+	};
+	/// Instala los ganchos de frame (por defecto ninguno). El contexto lo posee el llamador y
+	/// debe sobrevivir al `App`.
+	/// \param hooks tabla de ganchos y contexto opaco.
+	void set_frame_hooks(const FrameHooks& hooks) noexcept { m_frame_hooks = hooks; }
+	/// \return ganchos de frame vigentes.
+	[[nodiscard]] const FrameHooks& frame_hooks() const noexcept { return m_frame_hooks; }
+
 	/// **Estado de entrada del frame** (joystick/pads, ratón, teclado). El juego lo lee
 	/// (`app.input().pad0.fire`, `app.input().mouse.dx`, `app.input().key(0x45)`) o lo
 	/// rellena con el sondeo de plataforma (`eng::platform::poll_input(app.input())`) hasta
@@ -500,7 +518,16 @@ public:
 				      b.game_audio().has(n);
 				      b.game_audio().play(n, eng::u32 {});
 			      }) {
-			if (m_backend.game_audio().has(name)) {
+			if constexpr (requires(B& b, eng::util::StringView n) {
+					      b.game_audio().bank().find_id(n);
+				      }) {
+				// Una sola búsqueda por nombre (el banco resuelve id y `play(id)` lo usa).
+				auto& ga = m_backend.game_audio();
+				const auto id = ga.bank().find_id(name);
+				if (id != eng::audio::kSfxInvalid) {
+					return static_cast<eng::s32>(ga.play(id, m_frame));
+				}
+			} else if (m_backend.game_audio().has(name)) {
 				return static_cast<eng::s32>(m_backend.game_audio().play(name, m_frame));
 			}
 		}
@@ -1381,6 +1408,10 @@ private:
 		void update(Backend&, GameContext& ctx) {
 			self->m_context = ctx;
 			self->m_frame = ctx.frame.frame_index;
+			// **Ganchos de frame** (S/P): antes de la lógica (p. ej. sondeo de entrada D).
+			if (self->m_frame_hooks.before_update != nullptr) {
+				self->m_frame_hooks.before_update(self->m_frame_hooks.ctx);
+			}
 			// **Audio de juego**: poda voces acabadas y aplica ducking de la música antes de la
 			// lógica (una llamada por frame; no-op si el mixer no está inicializado). La música
 			// frame-driven se avanza en el hook de VBlank (`on_vblank`).
@@ -1404,6 +1435,9 @@ private:
 			// (que ejecuta el plan de BOB y compone con los placements).
 			self->pump_sprite_passes();
 			self->pump_scroll_layers();
+			if (self->m_frame_hooks.after_update != nullptr) {
+				self->m_frame_hooks.after_update(self->m_frame_hooks.ctx);
+			}
 		}
 		void render(Backend&, GameContext& ctx) {
 			self->m_context = ctx;
@@ -1418,6 +1452,9 @@ private:
 				slot.render(slot.obj, *self);
 			} else {
 				self->m_game.render(*self);
+			}
+			if (self->m_frame_hooks.after_render != nullptr) {
+				self->m_frame_hooks.after_render(self->m_frame_hooks.ctx);
 			}
 		}
 	};
@@ -1527,6 +1564,7 @@ private:
 	Input m_input {};                                   ///< entrada del frame (tipo D `eng::Input`).
 	graphics::FramePlan m_plan {};
 	u32 m_frame = 0;
+	FrameHooks m_frame_hooks {}; ///< ganchos de frame opcionales instalados por el arranque D.
 	bool m_display_bound_from_scene = false;
 	u8 m_fine_scroll_request = 0u;  ///< fine-scroll pedido por el juego (aplica en VBlank)
 	bool m_fine_scroll_pending = false;

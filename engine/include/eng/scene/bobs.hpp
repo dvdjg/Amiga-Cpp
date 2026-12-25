@@ -190,23 +190,48 @@ private:
 	job.source_shift = 0u;
 	if (full_interleaved_rows) {
 		// Con toda la fila física cubierta, los planos intercalados son un bloque continuo:
-		// un único blit D-only recorre las filas de todos los planos.
-		job.height = static_cast<eng::u16>(h * t.plane_count);
-		job.destination_modulo_bytes = 0;
-		job.bitplane_count = 1u;
-		job.destination_plane_stride_bytes = 0u;
-		job.interleaved = true;
-		job.minterm = 0x00u; // D = 0
-		return plan.commit_blit_job();
+		// blits D-only recorren filas de todos los planos. La altura de `BLTSIZE` es de 10 bits
+		// (máx. 1023 filas): con `h * planos` mayor (p. ej. 256 × 5 = 1280) se parte en tramos
+		// de `1023 / planos` filas para no desbordar el campo de altura del Blitter.
+		const u16 max_rows = static_cast<u16>(1023u / t.plane_count);
+		u16 done = 0u;
+		while (done < h) {
+			const u16 left = static_cast<u16>(h - done);
+			const u16 chunk = left < max_rows ? left : max_rows;
+			eng::graphics::BlitJob& part =
+				plan.begin_blit_job(eng::graphics::BlitJobKind::ClearRect);
+			part.destination = eng::graphics::BlitPtr::from_storage(
+				reinterpret_cast<u16*>(t.data() + static_cast<u32>(y + done) * start_row +
+						       (static_cast<u32>(wx) >> 3u)));
+			part.words_per_row = words;
+			part.height = static_cast<u16>(chunk * t.plane_count);
+			part.source_words_per_row = 0u;
+			part.source_modulo_bytes = 0;
+			part.descending = false;
+			part.source_shift = 0u;
+			part.destination_modulo_bytes = 0;
+			part.bitplane_count = 1u;
+			part.destination_plane_stride_bytes = 0u;
+			part.interleaved = true;
+			part.minterm = 0x00u; // D = 0
+			if (!plan.commit_blit_job()) {
+				return false;
+			}
+			done = static_cast<u16>(done + chunk);
+		}
+		return true;
 	}
 	if (inter) {
-		// Una caja parcial requiere saltar las filas físicas de los otros planos.
-		job.height = h;
+		// Una caja parcial también cabe en **un solo blit** en layout interleaved: las filas
+		// físicas de los planos están a `row_bytes` (plano p → p+1 → … → plano 0 de la fila
+		// siguiente), así que `height = h * planos` y `DMOD = row_bytes - words*2` recorren
+		// todas las cajas de plano de la caja con una sola pasada (mismo truco que el BOB
+		// interleaved de un blit).
+		job.height = static_cast<eng::u16>(h * t.plane_count);
 		job.destination_modulo_bytes = static_cast<eng::s16>(
-			static_cast<eng::u32>(t.row_bytes) * t.plane_count -
-			static_cast<eng::u32>(words) * sizeof(eng::u16));
-		job.bitplane_count = t.plane_count;
-		job.destination_plane_stride_bytes = t.plane_pointer_step();
+			static_cast<eng::u32>(t.row_bytes) - static_cast<eng::u32>(words) * sizeof(eng::u16));
+		job.bitplane_count = 1u;
+		job.destination_plane_stride_bytes = 0u;
 		job.interleaved = true;
 		job.minterm = 0x00u; // D = 0
 		return plan.commit_blit_job();

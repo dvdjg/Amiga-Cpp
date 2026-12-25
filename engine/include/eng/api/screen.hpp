@@ -242,7 +242,14 @@ public:
 			return false;
 		}
 		const Box clip = m_target.box();
-		if (x < clip.x || y < clip.y || static_cast<s32>(x) + spr.width() >
+		// Hoja par interleaved: `spr.width()` es la ventana (2·W: arte + guarda); el arte
+		// visible ocupa W = width/2 y el blit ya no toca la guarda salvo 1 palabra con shift.
+		const graphics::Bob& bob = spr.bob();
+		const u16 art_w = (bob.mask_pack == graphics::BobMaskPack::InterleavedPair &&
+				   bob.layout == graphics::BobLayout::Interleaved)
+					  ? static_cast<u16>(spr.width() / 2u)
+					  : spr.width();
+		if (x < clip.x || y < clip.y || static_cast<s32>(x) + art_w >
 			static_cast<s32>(clip.x) + clip.w || static_cast<s32>(y) + spr.height() >
 			static_cast<s32>(clip.y) + clip.h) return false;
 		return spr.draw(*m_target.plan(), m_target.bob_target(), frame, x, y);

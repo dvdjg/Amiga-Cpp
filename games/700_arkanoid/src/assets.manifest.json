@@ -1,58 +1,37 @@
 {
-  "draft": true,
   "namespace": "arkanoid_assets",
   "assets": [
     {
-      "name": "level1",
+      "name": "levels",
       "kind": "tilemap",
       "bank": "out/assets/700_arkanoid/bricks.bank.dat",
-      "tiles": "out/assets/700_arkanoid/bricks_l1.map.dat",
+      "tiles": "out/assets/700_arkanoid/levels.map.dat",
       "bank_stride_words": 80,
       "cols": 18,
-      "rows": 10
+      "rows": 30
     },
     {
-      "name": "level2",
-      "kind": "tilemap",
-      "bank": "out/assets/700_arkanoid/bricks.bank.dat",
-      "tiles": "out/assets/700_arkanoid/bricks_l2.map.dat",
-      "bank_stride_words": 80,
-      "cols": 18,
-      "rows": 10
-    },
-    {
-      "name": "level3",
-      "kind": "tilemap",
-      "bank": "out/assets/700_arkanoid/bricks.bank.dat",
-      "tiles": "out/assets/700_arkanoid/bricks_l3.map.dat",
-      "bank_stride_words": 80,
-      "cols": 18,
-      "rows": 10
-    },
-    {
-      "name": "pal",
-      "kind": "palette",
-      "path": "out/assets/700_arkanoid/arkanoid.pal",
-      "colors": 32
-    },
-    {
-      "name": "title_logo",
-      "kind": "bitmap",
-      "path": "out/assets/700_arkanoid/title_logo.bpl",
-      "width": 320,
-      "height": 64,
+      "name": "bricks",
+      "kind": "sprite",
+      "path": "out/assets/700_arkanoid/bricks.bob",
+      "width": 32,
+      "height": 16,
       "planes": 5,
-      "layout": "interleaved"
+      "frames": 16,
+      "frame_stride": 640,
+      "layout": "interleaved",
+      "draw": "cookie_cut",
+      "mask_pack": "interleaved_pair"
     },
     {
       "name": "paddle",
       "kind": "sprite",
       "path": "out/assets/700_arkanoid/paddle.bob",
-      "width": 32,
+      "width": 64,
       "height": 8,
       "planes": 5,
       "frames": 1,
-      "frame_stride": 320,
+      "frame_stride": 640,
       "layout": "interleaved",
       "draw": "cookie_cut",
       "mask_pack": "interleaved_pair"
@@ -61,11 +40,11 @@
       "name": "paddle_wide",
       "kind": "sprite",
       "path": "out/assets/700_arkanoid/paddle_wide.bob",
-      "width": 48,
+      "width": 96,
       "height": 8,
       "planes": 5,
       "frames": 1,
-      "frame_stride": 480,
+      "frame_stride": 960,
       "layout": "interleaved",
       "draw": "cookie_cut",
       "mask_pack": "interleaved_pair"
@@ -92,6 +71,58 @@
       "planes": 5,
       "frames": 2,
       "frame_stride": 640,
+      "layout": "interleaved",
+      "draw": "cookie_cut",
+      "mask_pack": "interleaved_pair"
+    },
+    {
+      "name": "logo",
+      "kind": "sprite",
+      "path": "out/assets/700_arkanoid/logo.bob",
+      "width": 384,
+      "height": 48,
+      "planes": 5,
+      "frames": 1,
+      "frame_stride": 23040,
+      "layout": "interleaved",
+      "draw": "cookie_cut",
+      "mask_pack": "interleaved_pair"
+    },
+    {
+      "name": "digits",
+      "kind": "sprite",
+      "path": "out/assets/700_arkanoid/digits.bob",
+      "width": 32,
+      "height": 8,
+      "planes": 5,
+      "frames": 10,
+      "frame_stride": 320,
+      "layout": "interleaved",
+      "draw": "cookie_cut",
+      "mask_pack": "interleaved_pair"
+    },
+    {
+      "name": "hud_labels",
+      "kind": "sprite",
+      "path": "out/assets/700_arkanoid/hud_labels.bob",
+      "width": 640,
+      "height": 8,
+      "planes": 5,
+      "frames": 1,
+      "frame_stride": 6400,
+      "layout": "interleaved",
+      "draw": "cookie_cut",
+      "mask_pack": "interleaved_pair"
+    },
+    {
+      "name": "texts",
+      "kind": "sprite",
+      "path": "out/assets/700_arkanoid/texts.bob",
+      "width": 384,
+      "height": 8,
+      "planes": 5,
+      "frames": 11,
+      "frame_stride": 3840,
       "layout": "interleaved",
       "draw": "cookie_cut",
       "mask_pack": "interleaved_pair"

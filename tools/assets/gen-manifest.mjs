@@ -43,9 +43,10 @@ const ROOT = path.resolve(__dirname, '../..');
 const args = process.argv.slice(2);
 const jsonPath = args.find((a) => !a.startsWith('--'));
 const check = args.includes('--check');
+const bootCpp = args.includes('--boot-cpp');
 const outIdx = args.indexOf('--out');
 if (!jsonPath) {
-  console.error('Uso: node tools/assets/gen-manifest.mjs <assets.manifest.json> [--out <ruta.hpp>] [--check]');
+  console.error('Uso: node tools/assets/gen-manifest.mjs <assets.manifest.json> [--out <ruta.hpp>] [--boot-cpp] [--check]');
   process.exit(2);
 }
 
@@ -214,6 +215,10 @@ for (const a of manifest.assets) {
     L.push(`\td.layout = ${pick(BOB_LAYOUT, a.layout || 'interleaved', 'layout', a.name)};`);
     L.push(`\td.draw = ${pick(BOB_DRAW, a.draw || 'cookie_cut', 'draw', a.name)};`);
     L.push(`\td.mask_pack = ${pick(MASK_PACK, a.mask_pack || 'none', 'mask_pack', a.name)};`);
+    if ((a.mask_pack || 'none') === 'interleaved_pair') {
+      // Las hojas del manifiesto con par interleaved llevan bloque de guarda (`width = 2*W`).
+      L.push('\td.pair_guarded = true;');
+    }
     L.push('\treturn d;');
     L.push('}');
   }
@@ -248,6 +253,26 @@ L.push('');
 
 const text = L.join('\n');
 
+// Unidad de bootstrap opcional (`--boot-cpp`): fuera de la lógica D, define el gancho débil que
+// `eng::run_game` invoca antes de `init` para registrar el manifiesto en el `Assets` del backend
+// (GAP-021). Marca GENERADO para que el check de contrato la reconozca como no-lógica de juego.
+const bootPath = path.join(path.dirname(outPath), 'assets.manifest.cpp');
+const bootText = [
+  '// GENERADO por `tools/assets/gen-manifest.mjs` desde `' + path.basename(absJson) + '` (--boot-cpp).',
+  '// Unidad de bootstrap del manifiesto (fuera de la lógica D): registra los assets en el `Assets`',
+  '// del backend mediante el gancho débil que `eng::run_game` llama antes de `init` (GAP-021).',
+  '// NO EDITAR A MANO: cambia el JSON y regenera.',
+  '',
+  '#include <eng/api/assets.hpp>',
+  '',
+  '#include "assets.manifest.hpp"',
+  '',
+  'extern "C" bool eng_game_register_assets(void* assets) {',
+  `\treturn ${ns}::register_assets(*static_cast<eng::Assets*>(assets));`,
+  '}',
+  '',
+].join('\n');
+
 if (check) {
   const current = fs.existsSync(outPath) ? fs.readFileSync(outPath, 'utf8') : null;
   if (current !== text) {
@@ -255,8 +280,17 @@ if (check) {
     console.error('  Regenera: node tools/assets/gen-manifest.mjs ' + path.relative(ROOT, absJson));
     process.exit(1);
   }
+  if (bootCpp) {
+    const curBoot = fs.existsSync(bootPath) ? fs.readFileSync(bootPath, 'utf8') : null;
+    if (curBoot !== bootText) {
+      console.error(`[gen-manifest] DESINCRONIZADO: ${path.relative(ROOT, bootPath)} no coincide con ${path.basename(absJson)}.`);
+      console.error('  Regenera: node tools/assets/gen-manifest.mjs ' + path.relative(ROOT, absJson) + ' --boot-cpp');
+      process.exit(1);
+    }
+  }
   console.log(`[gen-manifest] OK: ${path.relative(ROOT, outPath)} sincronizado (${manifest.assets.length} assets).`);
 } else {
   fs.writeFileSync(outPath, text);
+  if (bootCpp) fs.writeFileSync(bootPath, bootText);
   console.log(`[gen-manifest] escrito ${path.relative(ROOT, outPath)} (${manifest.assets.length} assets).`);
 }

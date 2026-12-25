@@ -125,6 +125,13 @@ struct Bob {
 	BobDraw draw = BobDraw::Or;
 	BobErase erase = BobErase::None;
 	BobMaskPack mask_pack = BobMaskPack::SeparatePlane;
+	/// `InterleavedPair` con **bloque de guarda** entre arte y máscara (`[imagen k][guarda k][máscara k][guarda k]`,
+	/// `width = 2·W`, hoja de `pack_interleaved_pair`): el dibujo procesa solo las `k` palabras de
+	/// arte (+1 si `shift != 0`, que toma la guarda como palabra siguiente) y no la ventana
+	/// completa, para poder colocar el objeto en el borde derecho del destino. `false` = par
+	/// denso (`[imagen k][máscara k]`, p. ej. `make_interleaved_masked_bob`), que procesa la
+	/// ventana completa. Ambas formas comparten el mismo módulo de fila (`2·window_words`).
+	bool pair_guarded = false;
 };
 
 /// Geometría del bitmap destino (los planos del playfield): una **`BitmapView`** con el **banco
@@ -692,8 +699,12 @@ inline bool bob_draw_interleaved_pair(FramePlan& plan, const Bob& bob, u8 frame,
 	// guarda (cero) aporta esos bits y su máscara nula no altera el destino. `shift = 0`
 	// procesa también la guarda, que resulta un no-op (reescribe el destino con su valor).
 	// La máscara de cookie-cut vive en `src + words` (mitad derecha del par).
-	const u16 words = static_cast<u16>(bob.width / 16u);
-	if (words == 0u) {
+	// `bob.width` es la ventana (2·W: arte W + su bloque de guarda). Se procesan solo las
+	// palabras del arte (`width/32`) más una si hay desplazamiento fino (la guarda aporta los
+	// bits que entran por la derecha); procesar la guarda completa no cambia píxeles pero
+	// impedía colocar el sprite en los últimos 16·W px del destino.
+	const u16 window_words = static_cast<u16>(bob.width / 16u); // 2*k (guarda) o k (denso)
+	if (window_words == 0u || (bob.pair_guarded && window_words < 2u)) {
 		return false;
 	}
 	// Fuera por la izquierda: no se dibuja (mismo contrato que el camino normal; el recorte
@@ -702,10 +713,14 @@ inline bool bob_draw_interleaved_pair(FramePlan& plan, const Bob& bob, u8 frame,
 	if (wx < 0) {
 		return true;
 	}
+	const u8 shift = static_cast<u8>(x & 15);
+	const u16 art_words = bob.pair_guarded ? static_cast<u16>(window_words / 2u) : window_words;
+	// El par con guarda toma la palabra de guarda como extra con shift; el denso no (su
+	// ventana ya es el arte y recorta con las ventanas del barrel).
+	const u16 words = static_cast<u16>(art_words + ((bob.pair_guarded && shift != 0u) ? 1u : 0u));
 	if (!box_fits(t, x, y, rows, words)) {
 		return false; // no cabe en el destino: fuera de la reserva del bitmap
 	}
-	const u8 shift = static_cast<u8>(x & 15);
 	const s16 x_start = wx;
 	const u32 start_row = static_cast<u32>(t.row_bytes) * t.plane_count;
 	const u32 frame_offset = static_cast<u32>(frame) * bob.frame_stride;
@@ -720,12 +735,14 @@ inline bool bob_draw_interleaved_pair(FramePlan& plan, const Bob& bob, u8 frame,
 	// `BlitJob` local (que en -O0 es un `memset`) ni copia (otro `memcpy`). Ver `ZERO_COST_FRAME_PATH.md`.
 	BlitJob& job = plan.begin_blit_job(BlitJobKind::MaskedBobCookieCut);
 	job.source = BlitPtr::from_storage(src);               // primera mitad: imagen
-	job.mask = BlitPtr::from_storage(src + words);         // segunda mitad: máscara expandida
+	job.mask = BlitPtr::from_storage(src + window_words);  // segunda mitad: máscara expandida
 	job.destination = BlitPtr::from_storage(reinterpret_cast<u16*>(
 		t.data() + static_cast<u32>(y) * start_row + (static_cast<u32>(x_start) >> 3u)));
 	job.words_per_row = words;
 	job.height = static_cast<u16>(rows * bob.planes);
-	job.source_modulo_bytes = mod16u(words * 2u);
+	// Fila física de la hoja = [imagen k][guarda k][máscara k][guarda k] = 4·k palabras
+	// (2·window_words): tras leer `words`, el módulo salta el resto hasta la fila siguiente.
+	job.source_modulo_bytes = mod16u(static_cast<u32>(2u * window_words - words) * 2u);
 	job.destination_modulo_bytes = mod16(static_cast<s32>(t.row_bytes) - static_cast<s32>(words) * 2);
 	job.bitplane_count = 1u;
 	// La máscara expandida y la imagen comparten shift; el engine traduce el layout empaquetado.

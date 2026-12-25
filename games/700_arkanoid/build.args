@@ -1,0 +1,6 @@
+# Override de build de 700_arkanoid.
+# GCC 15 m68k a -O2 corrompe la tabla de `eng::Assets` al registrar el manifiesto generado
+# (entradas 1..5 con nombre/tamaño basura; el juego pierde paddle/ball/powerup/logo y V511->V449).
+# La unidad del manifiesto y `main.cpp` se compilan a -O1 (la pasada debug, también -O1, da
+# V511 y el título con logo); el engine conserva -O2. Ver VALIDATION.md y DT del bug de codegen.
+DEMO_OPT=-O1

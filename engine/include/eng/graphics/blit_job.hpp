@@ -291,20 +291,30 @@ struct BlitJob {
 	// producto se calcula sobre la magnitud —exacto para todo `s32` por la descomposición
 	// baja/alta— y el signo se restaura.
 	const eng::u32 step_abs = static_cast<eng::u32>(step < 0 ? -step : step);
-	const eng::s32 span = static_cast<eng::s32>(
-		eng::math::mulu32x16(static_cast<eng::u32>(rows), static_cast<eng::u16>(step_abs)) +
-		(eng::math::mulu32x16(static_cast<eng::u32>(rows), static_cast<eng::u16>(step_abs >> 16))
-		 << 16));
+	// Camino caliente: `rows <= 1023` y `|step|` cabe en 16 bits (siempre en los layouts
+	// reales) → un solo `mulu.w`; el camino de 32 bits queda de respaldo exacto.
+	eng::u32 span_u = 0u;
+	if (step_abs <= 0xffffu) {
+		span_u = eng::math::mulu16(static_cast<eng::u16>(rows), static_cast<eng::u16>(step_abs));
+	} else {
+		span_u = eng::math::mulu32x16(static_cast<eng::u32>(rows), static_cast<eng::u16>(step_abs)) +
+			 (eng::math::mulu32x16(static_cast<eng::u32>(rows),
+					       static_cast<eng::u16>(step_abs >> 16))
+			  << 16);
+	}
+	const eng::s32 span = static_cast<eng::s32>(span_u);
 	const eng::s32 row_delta = step < 0 ? -span : span;
+	// Recorrido incremental de planos (sin `mulu` por plano).
+	eng::s32 row0 = first;
+	const eng::s32 pstride = static_cast<eng::s32>(job.destination_plane_stride_bytes);
 	for (eng::u8 p = 0u; p < job.bitplane_count; ++p) {
-		const eng::s32 row0 = first + static_cast<eng::s32>(
-			eng::math::mulu32x16(job.destination_plane_stride_bytes, static_cast<eng::u16>(p)));
 		const eng::s32 row1 = row0 + row_delta;
 		const eng::s32 lo = row0 < row1 ? row0 : row1;
 		const eng::s32 hi = row0 < row1 ? row1 : row0;
 		if (!bounds.contains(lo, len) || !bounds.contains(hi, len)) {
 			return false;
 		}
+		row0 += pstride;
 	}
 	return true;
 }

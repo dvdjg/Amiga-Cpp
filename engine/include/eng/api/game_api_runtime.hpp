@@ -23,28 +23,74 @@
 #include <eng/api/game.hpp>
 #include <eng/api/game_api_types.hpp>
 #include <eng/api/display.hpp>
+#include <eng/debug/host_hud.hpp>
+#include <eng/debug/prof.hpp>
+#include <eng/debug/version.hpp>
 
 #if defined(ENG_AMIGA)
 #include <eng/platform/amiga/entry.hpp>
+#include <eng/platform/amiga/input_poll.hpp>
+#endif
+
+#if defined(ENG_AMIGA)
+/// **Gancho débil** que la unidad generada del manifiesto del juego puede definir para registrar
+/// sus assets en el `Assets` del backend antes de `init` (GAP-021): si existe, `run_game` lo llama
+/// con el registro del backend; si no, se omite. Se declara solo en Amiga (el host de contrato no
+/// enlaza manifiestos).
+extern "C" bool eng_game_register_assets(void* assets) __attribute__((weak));
 #endif
 
 namespace eng::detail {
 
-/// Adapta el juego D al contrato del `App`: inicializa el audio antes de `demo.init`, reenvía
-/// los ganchos opcionales y (en Amiga) marca el estado listo tras el `init` para que el runner
-/// pueda capturar sin que el juego conozca el `RunStatus`.
+/// Adapta el juego D al contrato del `App`: inicializa el audio antes de `demo.init`, registra
+/// el manifiesto generado si existe, instala los ganchos de frame (sondeo de entrada y overlay de
+/// depuración del host en Amiga) y marca el estado listo tras el `init` para que el runner pueda
+/// capturar sin que el juego conozca el `RunStatus`.
 /// \tparam Demo tipo del juego (con `init`/`update`/`render` opcionales que reciben `auto& app`).
 template <class Demo>
 class GameApiHost {
 public:
-	/// Guarda la referencia al juego (no lo posee; el llamador lo mantiene vivo).
+	/// Guarda la referencia al juego (no lo posee; el llamador lo mantiene vivo) y toma la
+	/// identidad del overlay de host del display declarado.
 	/// \param demo instancia del juego.
-	explicit GameApiHost(Demo& demo) noexcept : m_demo(demo) {}
+	/// \param display display declarado por el juego (inválido = sin identidad).
+	explicit GameApiHost(Demo& demo, eng::Ref<const GameDisplay> display = {}) noexcept
+		: m_demo(demo) {
+		if (display.valid()) {
+			const GameDisplay& d = *display;
+			m_version.major = d.version_major;
+			m_version.minor = d.version_minor;
+			const char* name = (d.name != nullptr && d.name[0] != '\0') ? d.name : "GAME";
+			m_label << name;
+			if (d.number != 0u) {
+				m_label << ' ' << d.number;
+			}
+		} else {
+			m_label << "GAME";
+		}
+	}
 
-	/// Inicializa el audio del motor (perfil de juego, idempotente) y llama al `init` del juego.
+	/// Inicializa el audio del motor (perfil de juego, idempotente), registra el manifiesto de
+	/// assets si la unidad generada lo aporta, instala los ganchos de frame y llama al `init`
+	/// del juego.
 	/// \param app fachada del `App`.
 	void init(auto& app) {
+#if defined(ENG_AMIGA)
+		using AppT = eng::util::remove_reference_t<decltype(app)>;
+		m_app = static_cast<void*>(&app);
+#endif
+#if defined(ENG_AMIGA)
+		// **Perfil de audio de v0.1 (DEC-009)**: música tracker en los 4 canales sin el mixer
+		// SW de SFX (`MusicOnly`). Con `AudioMode::Game` el mixer y su IRQ añaden coste por
+		// frame bajo `VblankWait::Active` (700: ventanas de 46-49 fps); con `MusicOnly` la
+		// música suena y `play_sfx` es un no-op barato (el mixer no está listo). Los SFX
+		// sonarán cuando el motor haga sostenible el perfil Game (H4/R2), sin cambiar el juego.
+		(void)app.audio_init(eng::audio::audio_config_for(eng::audio::AudioMode::MusicOnly));
+		register_manifest_assets(app);
+		install_hooks<AppT>(app);
+#else
 		(void)app.audio_init();
+#endif
 		if constexpr (requires { m_demo.init(app); }) {
 			m_demo.init(app);
 		}
@@ -68,7 +114,107 @@ public:
 	}
 
 private:
-	Demo& m_demo; ///< juego observado (no propietario).
+#if defined(ENG_AMIGA)
+	/// Cadencia del overlay de host: `draw` cruza a UaeLib del host y con audio activo a cada 8
+	/// frames tumbaba `500_caverna` a 44,4 fps; cada 128 da 49,65 (DT-052). El primer `draw` se
+	/// retrasa a `kHudFirstDraw` frames para que la ventana de fps ya tenga una medida real.
+	static constexpr u32 kHudFirstDraw = 60u;
+	static constexpr u32 kHudDrawInterval = 128u;
+
+	/// Registra los assets del manifiesto generado del juego en el `Assets` del backend.
+	/// \tparam AppT tipo concreto del `App`.
+	/// \param app fachada del `App` (se usa `game_assets()` si el backend lo expone).
+	template <class AppT>
+	void register_manifest_assets(AppT& app) noexcept {
+		if (eng_game_register_assets == nullptr) {
+			return;
+		}
+		if constexpr (requires { app.game_assets(); }) {
+			(void)eng_game_register_assets(static_cast<void*>(&app.game_assets()));
+		}
+	}
+	/// Instala los ganchos de frame del `App` (sondeo de entrada y overlay de host).
+	/// \tparam AppT tipo concreto del `App`.
+	/// \param app fachada del `App`.
+	template <class AppT>
+	void install_hooks(AppT& app) noexcept {
+		if constexpr (requires(AppT& a) { a.set_frame_hooks(typename AppT::FrameHooks {}); }) {
+			typename AppT::FrameHooks hooks {};
+			hooks.ctx = static_cast<void*>(this);
+			hooks.before_update = &GameApiHost::before_update_thunk<AppT>;
+			hooks.after_render = &GameApiHost::after_render_thunk<AppT>;
+			app.set_frame_hooks(hooks);
+		}
+	}
+	/// Thunk de `before_update`: sondea la entrada de plataforma del frame.
+	/// \tparam AppT tipo concreto del `App`.
+	/// \param ctx instancia de `GameApiHost` (contexto opaco).
+	template <class AppT>
+	static void before_update_thunk(void* ctx) {
+		auto& self = *static_cast<GameApiHost*>(ctx);
+		auto& app = *static_cast<AppT*>(self.m_app);
+		self.poll_input(app);
+	}
+	/// Thunk de `after_render`: actualiza/redibuja el overlay de depuración del host.
+	/// \tparam AppT tipo concreto del `App`.
+	/// \param ctx instancia de `GameApiHost` (contexto opaco).
+	template <class AppT>
+	static void after_render_thunk(void* ctx) {
+		auto& self = *static_cast<GameApiHost*>(ctx);
+		auto& app = *static_cast<AppT*>(self.m_app);
+		self.update_host_hud(app);
+	}
+	/// Rellena pad0/pad1, ratón y teclado del `Input` D directamente del hardware (sin que el
+	/// juego sondee).
+	/// \tparam AppT tipo concreto del `App`.
+	/// \param app fachada del `App`.
+	template <class AppT>
+	void poll_input(AppT& app) {
+		if constexpr (requires { app.input(); }) {
+			::eng::amiga::poll_input(app.input());
+			::eng::amiga::poll_mouse(app.input().mouse, m_mouse);
+			::eng::amiga::poll_keyboard(m_keyboard);
+			app.input().keys.pending = m_keyboard.pending;
+		}
+	}
+	/// Actualiza la ventana de fps cada frame y dibuja el overlay de host (identidad, frame y
+	/// fps) a baja cadencia en el overlay del backend.
+	/// \tparam AppT tipo concreto del `App`.
+	/// \param app fachada del `App`.
+	template <class AppT>
+	void update_host_hud(AppT& app) {
+		if constexpr (requires(AppT& a) { a.debug(); }) {
+			const u32 frame = app.frame();
+			const u32 now = eng::debug::prof_clock();
+			const bool draw_now = m_hud_ticks == kHudFirstDraw ||
+					      (m_hud_ticks > kHudFirstDraw &&
+					       ((m_hud_ticks - kHudFirstDraw) % kHudDrawInterval) == 0u);
+			if (draw_now) {
+				m_hud.draw(app.debug(), m_label.c_str(), m_version, frame, now);
+			} else {
+				m_hud.tick(frame, now);
+			}
+			++m_hud_ticks;
+		}
+	}
+#else
+	/// Registro de manifiesto: no-op en host (los ejemplos de contrato no enlazan manifiestos).
+	/// \tparam AppT tipo concreto del `App`.
+	/// \param app fachada del `App` (sin uso).
+	template <class AppT>
+	void register_manifest_assets(AppT&) noexcept {}
+#endif
+
+	Demo& m_demo;                       ///< juego observado (no propietario).
+	eng::debug::HostHud m_hud {};       ///< ventana de fps y línea del overlay de host.
+	eng::debug::Version m_version {};   ///< versión mostrada (major/minor del display + build).
+	eng::util::TextLine<40> m_label {}; ///< etiqueta "NOMBRE número" del overlay de host.
+#if defined(ENG_AMIGA)
+	void* m_app = nullptr;                  ///< `App` concreto del juego (contexto de los thunks).
+	u32 m_hud_ticks = 0u;                   ///< frames procesados para la cadencia del overlay.
+	eng::amiga::MousePollState m_mouse {};  ///< contador anterior para los deltas del ratón.
+	eng::amiga::KeyboardState m_keyboard {}; ///< estado del teclado sintético (scancode pendiente).
+#endif
 };
 
 #if !defined(ENG_AMIGA)
@@ -232,12 +378,16 @@ namespace eng {
 /// bootstrap de plataforma).
 template <class Demo>
 int run_game(Demo& game, const GameDisplay& display) {
+	detail::GameApiHost<Demo> host {game, &display};
 #if defined(ENG_AMIGA)
-	detail::GameApiHost<Demo> host {game};
-	return ::eng::amiga::run_demo(host, display, ::eng::amiga::VblankWait::Active);
+	// **Layout interleaved del display D** (decisión S/P): los sprites cookie-cut de la API D
+	// usan hoja par interleaved (`InterleavedPair`), que se blitea en un solo job sobre bitplanes
+	// intercalados; el juego declara geometría/paleta y no nombra el layout.
+	GameDisplay resolved = display;
+	resolved.layout = eng::graphics::PlaneLayout::Interleaved;
+	return ::eng::amiga::run_demo(host, resolved, ::eng::amiga::VblankWait::Active);
 #else
 	detail::HostBackend backend {};
-	detail::GameApiHost<Demo> host {game};
 	App<detail::HostBackend, detail::GameApiHost<Demo>> app {backend, host};
 	(void)app.set_display(display);
 	app.run(detail::kHostContractFrames);

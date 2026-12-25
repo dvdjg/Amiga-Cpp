@@ -1,67 +1,60 @@
 # Assets de 700 Arkanoid
 
-Inventario de assets fuente y blobs cocinados del juego de referencia `games/700_arkanoid`. En R0 (esta fase) los blobs cocinados son un **borrador determinista** generado por `gen-draft-assets.mjs` solo para validar el formato y la geometría del manifiesto con `tools/check/asset-manifests.mjs`; el arte final con procedencia y licencia documentadas se incorpora en R1/R2 y se cocina en `out/assets/700_arkanoid/` (nunca se versiona media generada).
+Inventario, procedencia y pipeline de los assets de `games/700_arkanoid` (estado R1). Todos los blobs cocinados se generan de forma **determinista** con `gen-assets.mjs` en `out/assets/700_arkanoid/` (nunca se versiona media generada); el manifiesto `../src/assets.manifest.json` los referencia y `tools/assets/gen-manifest.mjs` emite la cabecera `../src/assets.manifest.hpp` (INCBIN + geometría + `register_assets`) y la unidad de bootstrap `../src/assets.manifest.cpp` (`--boot-cpp`, gancho débil `eng_game_register_assets`, DEC-011).
 
 ## Inventario de assets
 
-| Nombre lógico (manifiesto) | Tipo (`kind`) | Fuente / procedencia | Formato | Dimensiones / geometría | Planos / paleta | Destino cocinado |
-|---|---|---|---|---|---|---|
-| `pal` | `palette` | Paleta propia de época (azul-violeta-magenta con acentos cian y ámbar), creada para el juego | Palabras COLOR OCS `0x0RGB` big-endian | 32 colores | 12 bits por color, sin negro plano como fondo | `out/assets/700_arkanoid/arkanoid.pal` |
-| `level1`, `level2`, `level3` | `tilemap` (comparten tileset) | Arte propio de ladrillos (tiles procedurales en host o `png2amiga`); mapas propios de los 3 niveles descritos en el README | Banco de tiles `[tile][line][plane]` + mapa de ids BE | Tiles 16×16; banco 11 tiles; mapa 18×10 celdas; `bank_stride_words=80` | 5 planos (32 colores) por tile; ids 0..10 | `out/assets/700_arkanoid/bricks.bank.dat` + `bricks_l1.map.dat`, `bricks_l2.map.dat`, `bricks_l3.map.dat` |
-| `title_logo` | `bitmap` | Logo propio «ARKANOID» (bitmap pre-renderizado con `png2amiga` o generador host); alternativa: logo por sprites/tiles si el contrato D no expone `bitmap` | Bitmap planar interleaved | 320×64 | 5 planos, 32 colores de `pal` | `out/assets/700_arkanoid/title_logo.bpl` |
-| `paddle` | `sprite` | Arte propio de paddle normal (32×8) con bisel cian/blanco | Hoja BOB planar interleaved pair (imagen+guarda+máscara+guarda) | 32×8, 1 frame, `frame_stride=320` | 5 planos + máscara 1 bit | `out/assets/700_arkanoid/paddle.bob` |
-| `paddle_wide` | `sprite` | Arte propio de paddle ancho (48×8) para el power-up | Hoja BOB planar interleaved pair | 48×8, 1 frame, `frame_stride=480` | 5 planos + máscara 1 bit | `out/assets/700_arkanoid/paddle_wide.bob` |
-| `ball` | `sprite` | Arte propio de bola 8×8 con brillo en ventana 32×16, 2 frames de animación | Hoja BOB planar interleaved pair | 32×16, 2 frames, `frame_stride=640` | 5 planos + máscara 1 bit | `out/assets/700_arkanoid/ball.bob` |
-| `powerup` | `sprite` | Arte propio de cápsula de paddle ancho (16×8 en ventana 32×16), 2 frames (parpadeo) | Hoja BOB planar interleaved pair | 32×16, 2 frames, `frame_stride=640` | 5 planos + máscara 1 bit | `out/assets/700_arkanoid/powerup.bob` |
-| `theme` | `music` | R0: módulo de ejemplo del repo `assets/amiga/audio/testmod.p61` («P61.testmod» de Skylord/Sector 7, uso interno de prueba, ya usado por demos y `500_caverna`); R2: módulo P61/MOD propio o libre con autor, origen y licencia documentados en este README | Módulo P61 (o MOD cocinado a P61 con el pipeline existente) | bucle completo de título y partida | 3 canales de música (AUD1..AUD3 con el perfil de juego) | se referencia la fuente `assets/amiga/audio/testmod.p61`; si se cocina, `out/assets/700_arkanoid/theme.p61` |
-| `bounce` | `sample` | SFX propio sintetizado por script (rebote en paddle/pared) | PCM 8 bits con signo, mono, big-endian por byte, múltiplo de 4 B | 800 B | pico ≤ 40 con `voices=2` (límite 63) | `out/assets/700_arkanoid/bounce.raw` |
-| `brick` | `sample` | SFX propio sintetizado por script (rotura de ladrillo) | PCM 8 bits con signo, mono, múltiplo de 4 B | 1000 B | pico ≤ 56 con `voices=2` | `out/assets/700_arkanoid/brick.raw` |
-| `powerup_sfx` | `sample` | SFX propio sintetizado por script (recoger power-up) | PCM 8 bits con signo, mono, múltiplo de 4 B | 1200 B | pico ≤ 48 con `voices=2` | `out/assets/700_arkanoid/powerup.raw` |
-| `gameover` | `sample` | SFX propio sintetizado por script (pérdida de vida y game over) | PCM 8 bits con signo, mono, múltiplo de 4 B | 1600 B | pico ≤ 60 con `voices=2` | `out/assets/700_arkanoid/gameover.raw` |
+| Nombre lógico | Tipo | Fuente / procedencia | Formato y geometría | Planos / paleta | Blob cocinado |
+|---|---|---|---|---|---|
+| `levels` | `tilemap` | Mapas propios de 3 niveles (18×10 celdas cada uno, apilados en 18×30) sobre un banco de 10 tiles + fondo; generados por `gen-assets.mjs` | Banco de tiles `[tile][line][plane]` (`bank_stride_words=80`) + mapa de ids BE; `cols=18`, `rows=30` | 5 planos, 32 colores (`kPalette`) | `bricks.bank.dat` (1 760 B) + `levels.map.dat` (1 080 B) |
+| `bricks` | `sprite` | Arte propio procedural: 10 frames de ladrillo (colores por fila, agrietados, fuerte, oro y especial con estrella) | BOB `InterleavedPair` cookie-cut: ventana 32×16 (arte 16×16 + guarda), 16 frames, `frame_stride=640` | 5 planos + máscara 1 bit | `bricks.bob` (10 240 B) |
+| `paddle` | `sprite` | Arte propio: paddle 32×8 con bisel cian, cuerpo crema y franja magenta | Ventana 64×8 (arte 32×8 + guarda), 1 frame, `frame_stride=640` | 5 planos + máscara | `paddle.bob` (640 B) |
+| `paddle_wide` | `sprite` | Arte propio: paddle ancho 48×8 para el power-up | Ventana 96×8 (arte 48×8 + guarda), 1 frame, `frame_stride=960` | 5 planos + máscara | `paddle_wide.bob` (960 B) |
+| `ball` | `sprite` | Arte propio: bola 8×8 (radio 4 px, brillo y sombra) centrada en ventana 16×16, 2 frames de animación | Ventana 32×16, 2 frames, `frame_stride=640` | 5 planos + máscara | `ball.bob` (1 280 B) |
+| `powerup` | `sprite` | Arte propio: cápsula 12×8 con rombo magenta y destello, 2 frames | Ventana 32×16, 2 frames, `frame_stride=640` | 5 planos + máscara | `powerup.bob` (1 280 B) |
+| `logo` | `sprite` | Arte propio: «ARKANOID» 192×48 con degradado oro/naranja, contorno violeta, sombra y destellos | Ventana 384×48 (arte 192×48 + guarda), 1 frame, `frame_stride=23040` | 5 planos + máscara | `logo.bob` (23 040 B) |
+| `digits` | `sprite` | Arte propio: dígitos 0..9 en fuente 5×7 sobre **celda 8×8 opaca de color 0** (redibujar borra el glifo anterior) | Ventana 32×8 (celda 8×8), 10 frames, `frame_stride=320` | 5 planos + máscara | `digits.bob` (3 200 B) |
+| `hud_labels` | `sprite` | Arte propio: «SCORE», «LV», «LIVES» en una tira 320×8 (fuente 5×7 con sombra) | Ventana 640×8 (arte 320×8 + guarda), 1 frame, `frame_stride=6400` | 5 planos + máscara | `hud_labels.bob` (6 400 B) |
+| `texts` | `sprite` | Arte propio: 11 frames de texto de 192×8 (título, PRESS FIRE on/off, GAME OVER, BALL LOST, RETURN on/off, YOU WIN, ALL CLEAR, SCORE) | Ventana 384×8 (arte 192×8 + guarda), 11 frames, `frame_stride=3840` | 5 planos + máscara | `texts.bob` (42 240 B) |
+| `theme` | `music` | `assets/amiga/audio/testmod.p61` (módulo de prueba del repo «P61.testmod» de Skylord/Sector 7, ya usado por demos y `500_caverna`); en R2 se sustituirá por una pieza propia o libre con licencia documentada | Módulo P61 empaquetado; el engine reserva el buffer de descompresión | 4 canales de música en `AudioMode::MusicOnly` (DEC-009) | se incrusta desde `assets/amiga/audio/testmod.p61` (5 240 B) |
+| `bounce` | `sample` | SFX propio sintetizado por `gen-assets.mjs` (rebote en paddle/pared) | PCM 8 bits con signo, mono, 800 B, `voices=2`, pico ≤ 40 (límite `floor(127/2)=63`) | — | `bounce.raw` (800 B) |
+| `brick` | `sample` | SFX propio (rotura de ladrillo) | PCM 8 bits con signo, 1 000 B, `voices=2`, pico ≤ 56 | — | `brick.raw` (1 000 B) |
+| `powerup_sfx` | `sample` | SFX propio (recoger power-up) | PCM 8 bits con signo, 1 200 B, `voices=2`, pico ≤ 48 | — | `powerup.raw` (1 200 B) |
+| `gameover` | `sample` | SFX propio (pérdida de vida / game over) | PCM 8 bits con signo, 1 600 B, `voices=2`, pico ≤ 60 | — | `gameover.raw` (1 600 B) |
 
-Notas de nomenclatura: el sprite del power-up se llama `powerup` y su muestra de sonido `powerup_sfx` porque el registro `AssetTable`/`Assets` de `eng` indexa todos los tipos por un nombre único; `sfx` es prefijo lógico de muestra, no de audio del engine.
+Notas de nomenclatura: el sprite del power-up se llama `powerup` y su muestra `powerup_sfx` porque `AssetTable`/`Assets` indexa todos los tipos por un nombre único; `sfx` es prefijo lógico de muestra. La paleta no es un asset de bloque: el juego declara los 32 colores en `GameDisplay.palette` (`kPalette` en `main.cpp`, idéntica a la del generador), porque `eng::Assets::kMaxBlocks = 16` y los 15 assets + el segundo bloque del tilemap ya agotan el presupuesto de bloques.
 
-## Fuente, formato y límites de hardware
+## Formato de las hojas de sprites (InterleavedPair)
 
-- **Display objetivo**: 320×256 PAL a 50 Hz en OCS/A500 con 5 planos (32 colores); el arte usa la misma paleta de 32 colores de `pal` y no depende de EHB ni de 6 planos, de modo que los ladrillos y sprites comparten índices de color con el fondo.
-- **Fuentes editables (R1/R2)**: las fuentes de arte viven en `assets/amiga/arkanoid/` (PNG/hoja de sprites/paleta fuente) o, si el pipeline lo exige, como datos de tile/sprites en `games/700_arkanoid/assets/`, con su procedencia y licencia anotadas en este README; nada de `out/` se versiona en git.
-- **Blobs cocinados**: los bancos de tiles, mapas, bitmaps, hojas de sprites, paleta y muestras cocinados se escriben en `out/assets/700_arkanoid/`; el manifiesto `../src/assets.manifest.json` los referencia por ruta relativa a la raíz del repo y `gen-manifest.mjs` emite `../src/assets.manifest.hpp` con la geometría y `register_assets`.
-- **Límites de BOB**: ancho múltiplo de 16 (hojas `interleaved_pair` con imagen + guarda + máscara + guarda), 5 planos, altura libre; `frame_stride` en bytes por frame; el cookie-cut lo ejecuta el Blitter con `Screen::sprite`/`SpriteLayer` (sin halos ni rectángulos porque la máscara viaja en la hoja).
-- **HUD y fuente**: el HUD de juego usa la fuente 8×8 del engine (`Screen::text`/`text_words`) y no requiere un asset de fuente nuevo; existe `assets/amiga/sprites/spr_layer/font8x8.raw` como referencia si en R2 se quiere una fuente estilizada propia. El HUD de host (nombre + versión + frames + fps) lo compone el overlay del host, no consume bitplanes.
-- **Música y SFX**: `theme` debe sonar en bucle en título y partida; los SFX se declaran con `app.define_sfx(nombre, SfxSpec)` usando los nombres lógicos del manifiesto (`bounce`, `brick`, `powerup_sfx`, `gameover`) y se disparan con `app.play_sfx(nombre)`. Las muestras cumplen el contrato del mixer: PCM 8 bits con signo, longitud múltiplo de 4 B y pico ≤ `floor(127 / voices)`.
-- **Memoria**: el tamaño total de blobs del borrador ronda 25 KB (paleta 64 B, banco 2,0 KB, 3 mapas 1,1 KB, logo 12,8 KB, sprites 3,2 KB, SFX 4,6 KB) y cabe en Chip RAM con holgura; el presupuesto de ejecutable release se mide en R1 con AmigaDOS real (error 103) y se anota en `VALIDATION.md`.
+- Cada frame se empaqueta en filas físicas `(y, plano)` con `[imagen k palabras][guarda k][máscara k][guarda k]`, `k = W_arte / 16`, y `width` del manifiesto = ventana = `2 * W_arte` (arte + guarda). Con `shift = x & 15 != 0` el blit lee `k+1` palabras usando la guarda; con `shift = 0` lee `k` palabras (la guarda solo ocupa espacio).
+- `layout: "interleaved"`, `draw: "cookie_cut"`, `mask_pack: "interleaved_pair"`: un solo `Screen::sprite` = un job = un blit de `height = alto * 5` filas sobre bitplanes intercalados (DEC-010). El generador de manifiesto marca estas hojas con guarda con `d.pair_guarded = true`, de modo que el dibujo procesa solo las palabras de arte (+1 con `shift`) y caben pegadas al borde derecho; el par denso (`width = W`, `[imagen k][máscara k]`) mantiene el camino de ventana completa.
+- La máscara es opaca en el arte (color 0 incluido si se pinta) y transparente fuera; `digits` usa celda 8×8 con máscara completa para borrar glifos antiguos; `texts` frames «off» usan la misma máscara que su par «on» con píxeles en color 0 (parpadeo sin borrar el fondo).
+- La bola concentra su arte en el núcleo 8×8 (x,y 4..11 de la ventana 16×16): la restauración del juego limpia exactamente esa caja y no quedan píxeles fuera.
+
+## Límites y memoria
+
+- **Display**: 320×256 PAL, 5 planos, 32 colores OCS; sin EHB/6 planos ni paleta extra.
+- **Bloques**: `eng::Assets::kMaxBlocks = 16` (tilemap = 2 bloques: banco + celdas; 9 sprites; música; 4 muestras = 16). `AssetTable::kMaxAssets = 16` (14 entradas en tabla: la tilemap no va a la tabla de nombres).
+- **Tamaño**: blobs propios ~ 80 KB (sprites 89 280 B incl. logo/texts; banco+mapa 2 840 B; SFX 4 600 B) + módulo de música 5 240 B; el `.exe` release A500 mide **338 584 B** (61,6 % del presupuesto de 550 000 B, ver `VALIDATION.md`).
+- **Chip RAM**: perfil de juego 384 KiB; los bloques DMA (sprites, banco, música, muestras) los copia `Assets` a Chip y caben con holgura.
 
 ## Procedencia y licencia
 
-- **Arte, paleta, mapas y SFX**: creación propia para este juego (original, sin material de terceros); los blobs de R0 son un borrador procedural determinista sin valor artístico final y se regeneran con `node games/700_arkanoid/assets/gen-draft-assets.mjs`.
-- **Música R0**: `assets/amiga/audio/testmod.p61` es el módulo de ejemplo del repo («P61.testmod» de Skylord/Sector 7), usado como banco de pruebas del reproductor P61; su trazabilidad está en `assets/README.md`. En R2 se sustituye por una pieza propia o por un módulo libre cuya URL, autor y licencia (p. ej. CC-BY / dominio público / permiso explícito) queden escritos aquí antes de considerarlo entrega final.
-- **Cualquier asset externo** que se incorpore en R1/R2 (gráfico o sonoro) debe añadir su fila con origen, autor, URL y licencia; no se admite arte placeholder como entrega final.
+- **Arte, mapas, paleta y SFX**: creación propia para este juego, generada proceduralmente por `games/700_arkanoid/assets/gen-assets.mjs` (original, sin material de terceros).
+- **Música**: `assets/amiga/audio/testmod.p61` es el módulo de ejemplo del repo («P61.testmod» de Skylord/Sector 7, trazabilidad en `assets/README.md`), usado como banco de pruebas del reproductor P61 en demos y `500_caverna`. En R2 se sustituirá por una pieza propia o por un módulo libre cuya URL, autor y licencia queden escritas aquí antes de considerarlo entrega final.
+- Cualquier asset externo que se añada debe incluir su fila con origen, autor, URL y licencia.
 
-## Cocina y manifiesto
+## Pipeline
 
 ```bash
-# R0: genera los blobs borrador en out/assets/700_arkanoid/ (determinista, sin dependencias)
-node games/700_arkanoid/assets/gen-draft-assets.mjs
+# 1) Genera los blobs en out/assets/700_arkanoid/ (determinista, sin dependencias)
+node games/700_arkanoid/assets/gen-assets.mjs
 
-# Genera/actualiza la cabecera C++ desde el manifiesto (no editar a mano)
-node tools/assets/gen-manifest.mjs games/700_arkanoid/src/assets.manifest.json
+# 2) Regenera la cabecera y la unidad de bootstrap generadas desde el manifiesto
+node tools/assets/gen-manifest.mjs games/700_arkanoid/src/assets.manifest.json --boot-cpp
 
-# Gate de sincronización (además de gen-manifest --check)
+# 3) Gate de sincronización del manifiesto
 node tools/check/asset-manifests.mjs
 ```
 
-El manifiesto `../src/assets.manifest.json` está marcado con `"draft": true` en R0 y apunta a los blobs de `out/assets/700_arkanoid/`; para R1/R2, cuando existan las fuentes definitivas, se cambian las rutas del JSON a su ubicación en `assets/amiga/arkanoid/` o `games/700_arkanoid/assets/` (previa cocina a `out/`) y se regenera la cabecera. El juego consumirá los assets solo por nombre lógico a través del manifiesto (`register_assets` y `app.load<T>`), nunca con `INCBIN` propio.
-
-## Herramientas del pipeline disponibles
-
-| Herramienta | Qué hace | Uso en 700 Arkanoid |
-|---|---|---|
-| [`tools/assets/gen-manifest.mjs`](../../../tools/assets/gen-manifest.mjs) | Genera `assets.manifest.hpp` (INCBIN + accesores + `register_assets`) desde `assets.manifest.json` y valida tamaños, geometría de bitmap/paleta/sprite/tilemap y contrato de samples (`voices`, pico). | Obligatoria: fuente única de la geometría de los 14 assets; gate `node tools/check/asset-manifests.mjs`. |
-| [`tools/assets/gen-sfx-samples.mjs`](../../../tools/assets/gen-sfx-samples.mjs) | Sintetiza SFX PCM8 deterministas (múltiplo de 4 B, pico ≤ `floor(127/voices)`) en un directorio de salida (por defecto `games/500_caverna/assets`). | Patrón para los SFX definitivos; el borrador de 700 replica el contrato en `gen-draft-assets.mjs` y en R1 se puede generalizar/parametrizar para 700. |
-| [`tools/assets/hud-atlas.mjs`](../../../tools/assets/hud-atlas.mjs) | Convierte una hoja PNG en atlas planar interleaved por filas (`.bin` Chip + `.hpp` + `.json` + preview) con cuantización y máscara opcional; `--check`/`--selftest`. | Útil si R2 añade iconos de HUD (corazones/vidas, logo por frames) o un tileset atlas; no necesario para el borrador R0. |
-| [`tools/assets/gen-caverna-assets.cpp`](../../../tools/assets/gen-caverna-assets.cpp) | Ejemplo del repo de generador C++ host que emite blobs big-endian (bancos de tiles, mapas, paleta) desde arte procedural; se compila con `g++ -std=gnu++23 -I engine/include`. | Patrón para el generador definitivo de ladrillos/mapas/paleta si no se usa `png2amiga`; en R0 el generador es `gen-draft-assets.mjs`. |
-| [`png2amiga`](../../../docs/tools/png2amiga-cli.md) (`../png2amiga/build-msvc/png2amiga.exe`) | Pipeline externo PNG/JPG/WebP → Amiga: cuantización OCS/AGA, paleta externa o compartida (`--palette`, `--quantize-from`, `--joint-input`), planar/interleaved, EHB/DPF/HAM, sliced/strips, dither y preview. | Vía prevista para el logo de título y las hojas de sprites definitivas (PNG fuente → `.bpl`/paleta/planar) con paleta `pal` compartida. |
-| [`tools/assets/uaf-pack.ts`](../../../tools/assets/uaf-pack.ts) y [`docs/tools/UAF_PACK.md`](../../../docs/tools/UAF_PACK.md) | Empaquetado UAF-R de assets cocinados para carga desde disco. | Opcional en R2 si se mueve la carga a disco; R0/R1 usan assets incrustados por manifiesto. |
-| `tools/assets/gen-215-atlas.mjs`, `gen-216-terrain.mjs`, `demo-terrain.mjs`, `sprite-pad.ts`, `png2amiga-viewer-to-asset.mjs` | Generadores/adaptadores existentes para atlas de tiles, terrenos, relleno de sprites y conversión de assets de visor. | Referencia de convenciones de salida y alineación; no se editan desde este hilo. |
-
-Herramienta que **falta** en el pipeline (se anota como propuesta para H6/pipeline, sin tocar `tools/` desde H1): un generador/cocinador genérico de juegos que, a partir de PNG fuente + paleta compartida, emita banco de tiles, mapas y hojas de BOB con la geometría declarada y ejecute `gen-manifest.mjs` en un paso; en R0 se suple con `gen-draft-assets.mjs` dentro de `games/700_arkanoid/`.
+`src/prebuild.sh` ejecuta los pasos 1 y 2 automáticamente en cada `tools/build/build-demo.sh games/700_arkanoid`. `assets.manifest.hpp` y `assets.manifest.cpp` están marcados como GENERADOS (no se editan a mano; el checker `api-contract` los omite por política, DEC-007). El generador está en `gen-assets.mjs` (sustituye al borrador R0 `gen-draft-assets.mjs`, retirado).

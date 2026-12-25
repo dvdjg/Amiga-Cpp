@@ -619,7 +619,7 @@ public:
 			m_ok = false;
 			return false;
 		}
-		return finish_blit_job();
+		return finish_blit_job(m_blit_jobs[m_blit_job_count]);
 	}
 
 	/// Reconstruye el informe de presupuesto si quedó sucio. Lo llama `App::present` al cerrar el
@@ -693,7 +693,7 @@ private:
 		BlitJob& job = m_blit_jobs[m_blit_job_count];
 		job = input;
 		job.kind = kind;
-		return finish_blit_job();
+		return finish_blit_job(job);
 	}
 
 	/// Valida la última ranura, la consume y suma el presupuesto. **No** reconstruye el informe
@@ -701,8 +701,7 @@ private:
 	/// incluye los **límites de `BLTSIZE`** (ancho 1..63 palabras —64 se codifica como 0 y el
 	/// encoder no lo maneja— y alto ≤ 1024, que se codifica como 0): un job fuera de rango deja el
 	/// plan no-ok en vez de programar un blit truncado.
-	__attribute__((always_inline)) inline bool finish_blit_job() noexcept {
-		BlitJob& job = m_blit_jobs[m_blit_job_count];
+	__attribute__((always_inline)) inline bool finish_blit_job(BlitJob& job) noexcept {
 		const BlitJobKind kind = job.kind;
 		const bool masked = kind == BlitJobKind::MaskedBobCookieCut ||
 				    kind == BlitJobKind::MaskedBlobNoSave;
