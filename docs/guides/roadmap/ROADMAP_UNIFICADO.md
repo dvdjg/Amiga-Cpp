@@ -6,6 +6,7 @@ Fecha: 2026-09. Este fichero **reúne** los roadmaps/disposiciones dispersos y f
 
 | Documento | Estado | Qué cubre |
 |---|---|---|
+| `docs/guides/roadmap/ROADMAP_API_JUGADOR_V1.md` | **ACTIVO — prioridad máxima** | API de juego 2D estable: contrato Developer API v1 cerrado, juego de referencia `games/700_arkanoid`, gates G0–G3, fases R0–R5 e hilos H0–H7 con ficheros y prompts. Manda sobre el resto para la API de juego 2D. |
 | `docs/guides/roadmap/XLIMITED_8WAY_EHB_201.md` | roadmap original 201→engine→202 | F1-F4 del corkscrew 8-way EHB de 201; **F5 = «Demo 202 DPF (+ features del 107)»** (DPF 3+3 + transparencia, corkscrew, variantes, telemetría) |
 | `docs/guides/roadmap/REGLAS_PIPELINE_TILES.md` | reglas vigentes | Pipeline tiles/EHB (reglas de oro, no romper el 100 %) |
 | `docs/demos/tile-pipeline/PIPELINE_TILES_EHB.md` | guía completa | Cuantizar → slice → emit → verificar (round-trip 100 %) |
