@@ -2,7 +2,7 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-12-24T19:37:57.961Z
+- Fecha: 2026-12-25T02:15:25.905Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
 - Frames: frame_000.png, frame_001.png, frame_002.png, frame_003.png (4)
 - Secuencia: `out/run/213_tiled_stream_world/A500_release/sequence`
@@ -17,23 +17,34 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 
 **Análisis de las imágenes:**
 
-**Imagen 1:**
-- **Escena general:** Vista isométrica de un entorno rural en estilo pixel art. Se observa una casa de piedra con techo de paja en la parte superior derecha, y otra casa más pequeña con techo de paja en la parte inferior izquierda.
-- **Elementos visibles:**
-  - **Casa superior derecha:** Tiene una puerta de madera, ventanas con marcos de madera, y macetas con flores blancas en el alféizar. A su izquierda hay un árbol de conífera y un pequeño jardín con flores rojas y verdes.
-  - **Casa inferior izquierda:** Solo se ve la parte superior, con techo de paja y una escalera de madera.
-  - **Entorno:** Tierra de color marrón claro, césped verde, árboles y arbustos verdes, y un muro de piedra en la parte superior.
-  - **Objetos móviles:** No hay objetos en movimiento. El contorno de todos los elementos es limpio, sin halos ni artefactos visibles. El fondo está completamente cubierto por los elementos gráficos, sin áreas de color uniforme expuestas.
+**Elementos gráficos observables:**
 
-**Imagen 2:**
-- **Escena general:** La misma escena, pero con una modificación en la casa superior derecha.
-- **Cambio observable:**
-  - La puerta de la casa superior derecha está **abierta** en esta imagen, mientras que en la imagen 1 estaba cerrada.
-  - El contorno de la puerta y los elementos circundantes es limpio, sin artefactos ni halos.
-  - El fondo inmediato alrededor de la puerta está completamente tapado por la imagen de la puerta abierta, sin dejar áreas de color uniforme expuestas.
-- **Otros elementos:** Todos los demás elementos (casas, árboles, flores, muros, etc.) permanecen en la misma posición y apariencia que en la imagen 1.
+*   **Ambiente:** Escena de estilo pixel art, vista cenital, que representa un entorno rural o de pueblo. El suelo está compuesto por zonas de césped verde y caminos de tierra marrón.
+*   **Edificios:**
+    *   En la parte superior derecha, una casa de piedra con techo de paja amarilla, puerta de madera y ventanas. Tiene un pequeño jardín con flores blancas en un banco de piedra frente a ella.
+    *   En la parte inferior izquierda, se ve parcialmente otra estructura con techo de paja y paredes de piedra, posiblemente una granja o taller.
+*   **Objetos y vegetación:**
+    *   Árboles y arbustos verdes en distintas partes de la escena.
+    *   Un pequeño huerto con plantas rojas (posiblemente tomates) y una planta con flores blancas en el centro.
+    *   Un carro de madera con ruedas, con una caja de madera y una manzana roja en la parte frontal, situado en el centro-derecha.
+    *   Un poste de madera con una caja de madera en la parte superior, cerca de la casa.
+    *   Un barril de madera y una pala cerca del huerto.
+    *   Pequeñas flores blancas dispersas por el suelo.
+*   **Efectos visuales:**
+    *   En la primera imagen, hay un efecto de "parpadeo" o "glitch" en la parte superior izquierda, donde se ven píxeles verdes y marrones desordenados, como si la imagen estuviera siendo recortada o corrompida.
+    *   En la segunda imagen, este efecto desaparece, y la escena se muestra completa y sin artefactos visibles.
+
+**Cambios entre imágenes:**
+
+*   La principal diferencia es la **presencia de un efecto de glitch en la primera imagen** que **no está presente en la segunda**. Este efecto afecta la parte superior izquierda de la imagen, mostrando píxeles desordenados y recortados.
+*   El resto de la escena, incluyendo la posición de los objetos, es idéntica en ambas imágenes.
+
+**Observaciones:**
+
+*   **Contorno de los objetos:** En la segunda imagen, todos los objetos tienen contornos limpios y definidos, sin bandas, halos ni píxeles cortados. En la primera imagen, el efecto de glitch afecta la integridad visual de los píxeles en la esquina superior izquierda.
+*   **Fondo:** En la segunda imagen, el fondo está completamente visible y sin artefactos. En la primera imagen, el fondo en la esquina superior izquierda está parcialmente tapado o recortado por el efecto de glitch.
+*   **Elementos extraños o incoherentes:** No hay elementos superpuestos, incompletos o incoherentes en la segunda imagen. La primera imagen tiene un artefacto visual que parece un error de renderizado o un recorte.
 
 **Conclusión:**
-- Las imágenes están en orden temporal, con la imagen 2 mostrando un estado posterior a la imagen 1.
-- El único cambio observable es que la puerta de la casa superior derecha pasa de estar cerrada a estar abierta.
-- No hay elementos extraños, defectuosos o incoherentes. Todos los contornos son limpios y los fondos están completamente cubiertos por los elementos gráficos.
+
+Las imágenes muestran la misma escena, pero la segunda imagen es una versión limpia y completa, mientras que la primera tiene un artefacto visual en la esquina superior izquierda que parece un error de renderizado o un recorte. No hay otros cambios en la posición o estado de los objetos.
