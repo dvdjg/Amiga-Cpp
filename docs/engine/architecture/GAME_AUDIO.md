@@ -254,10 +254,11 @@ Paula solo tiene **4 canales DMA**. El engine no deja que el juego reparta canal
 | `Game` | 1 → Mixer (SFX), 3 → P61 (música) | jugable |
 | `GameSfxOnly` | 1–4 → Mixer | sin música de tracker |
 | `TitleOctaMED` | 4 HW + mezcla SW de 8 voces (OctaMED) | pantallas / menú |
+| `MusicOnly` | 4 HW → música (P61/PT); **sin** SfxMixer ni IRQ de mixer | demos con música y sin SFX (ahorra ~5 fps de IRQ) |
 | `Silent` | DMA de audio off | pausa total |
 
 ```cpp
-enum class AudioMode : eng::u8 { Silent, Game, GameSfxOnly, TitleOctaMED };
+enum class AudioMode : eng::u8 { Silent, Game, GameSfxOnly, TitleOctaMED, MusicOnly };
 
 struct AudioConfig {
 	AudioMode mode = AudioMode::Game;

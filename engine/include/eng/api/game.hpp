@@ -24,6 +24,7 @@
 /// Es **evolutivo**: cubre lo que ya existe y se amplía cuando lleguen los demás módulos.
 
 #include <eng/api/device.hpp>
+#include <eng/audio/audio_mode.hpp>
 #include <eng/audio/sfx_spec.hpp>
 #include <eng/api/display.hpp>
 #include <eng/ui/pointer.hpp>
@@ -407,6 +408,19 @@ public:
 		} else if constexpr (requires(B& b) { b.audio().init(b.memory_manager()); }) {
 			return m_backend.audio().init(m_backend.memory_manager());
 		} else {
+			return false;
+		}
+	}
+
+	/// Como `audio_init()`, con perfil explícito (`AudioMode::MusicOnly` evita el mixer SW y su IRQ).
+	template <class B = Backend>
+	bool audio_init(const eng::audio::AudioConfig& cfg) {
+		if constexpr (requires(B& b) { b.audio_init(cfg); }) {
+			return m_backend.audio_init(cfg);
+		} else if constexpr (requires(B& b) { b.audio().init(b.memory_manager(), cfg); }) {
+			return m_backend.audio().init(m_backend.memory_manager(), cfg);
+		} else {
+			(void)cfg;
 			return false;
 		}
 	}

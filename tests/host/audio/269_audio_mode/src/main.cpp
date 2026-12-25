@@ -49,9 +49,14 @@ void test_quota() {
 	      "TitleOctaMED: 4 canales para OctaMED");
 	check(!med.sfx_enabled && med.music_enabled, "TitleOctaMED: solo música");
 
+	const ChannelQuota music = channel_quota(AudioMode::MusicOnly);
+	check(music.music_hw_mask == 0xFu && music.mixer_hw_mask == 0x0u,
+	      "MusicOnly: 4 canales para música y sin mixer SW");
+	check(!music.sfx_enabled && music.music_enabled, "MusicOnly: solo música");
+
 	// Garantia de A0: ningun modo solapa mixer y musica, y las mascaras son de 4 bits.
 	const AudioMode modes[] = {AudioMode::Silent, AudioMode::Game, AudioMode::GameSfxOnly,
-				   AudioMode::TitleOctaMED};
+				   AudioMode::TitleOctaMED, AudioMode::MusicOnly};
 	for (AudioMode m : modes) {
 		check(!channel_quota(m).overlaps(), "sin solape mixer/musica");
 		check(eng::audio::paula::valid_channel_mask(channel_quota(m).mixer_hw_mask),

@@ -57,6 +57,12 @@ public:
 		return m_audio->init(memory);
 	}
 
+	/// Inicia el audio con perfil explícito (p. ej. `AudioMode::MusicOnly`, sin mixer SW).
+	bool init(MemoryManager& memory, const AudioConfig& cfg) {
+		if (!m_audio.valid()) return false;
+		return m_audio->init(memory, cfg);
+	}
+
 	void shutdown() {
 		m_audio->shutdown();
 	}

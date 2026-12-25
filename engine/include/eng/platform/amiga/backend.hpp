@@ -852,6 +852,14 @@ public:
 		return true;
 	}
 
+	/// Como `audio_init()`, con perfil de audio explícito (modo/máscaras).
+	bool audio_init(const eng::audio::AudioConfig& cfg) {
+		if (m_composition_playing) return false;
+		m_game_audio.attach(m_audio);
+		if (!m_game_audio.init(m_memmanager, cfg)) return false;
+		return true;
+	}
+
 	/// Acceso al subsistema de audio (SFX + música). Úsalo desde el juego para
 	/// `play_sfx`/`play_music` sin instanciar un `AudioSystem` por demo.
 	eng::audio::AudioSystem& audio() { return m_audio; }

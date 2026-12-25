@@ -5,6 +5,7 @@
 // `PagedLayerView` resuelve VisualId -> página -> slot.
 
 #include <eng/api/api.hpp>
+#include <eng/audio/audio_system.hpp>
 #include <eng/debug/run_status.hpp>
 #include <eng/platform/amiga/entry.hpp>
 #include <eng/field/paged_level_presenter.hpp>
@@ -41,6 +42,8 @@ constexpr eng::u16 kSlotCount = 5u;
 constexpr eng::u32 kPageBytes = kPageTiles * (kTile / 8u) * kTile * kPlanes;
 constexpr eng::u32 kPrefetchWords = 4096u;
 constexpr eng::u32 kReadyDetail = 0x21300000u;
+constexpr eng::u32 kAudioAliveBit = 0x1u;
+constexpr eng::u32 kAudioFailBits = 0xf0u;
 constexpr eng::u32 kBandPixels = 128u;
 
 constexpr playfield::ScrollConsts kScrollConsts {
@@ -71,13 +74,14 @@ struct DemoGame {
 		if (presenter->level().pages().ready(page)) return true;
 		if (!prefetcher.request(page)) return false;
 		for (eng::u16 i = 0u; i < 600u && !presenter->level().pages().ready(page); ++i) {
-			eng::os::file_pump();
+		eng::os::file_pump();
 			(void)prefetcher.step(kPrefetchWords);
 		}
 		return presenter->level().pages().ready(page);
 	}
 
 	bool pre_ready = false;
+	eng::u32 m_theme_len = 0u;
 
 	void prestart(auto& app) {
 		presenter = app.template own<Presenter>();
@@ -122,6 +126,21 @@ struct DemoGame {
 			eng::amiga::mark_failed(eng::debug::BootFail::Game);
 			return;
 		}
+		eng::os::FileHandle music = eng::os::file_open("dh1:theme.p61", eng::os::FileMode::Read);
+		if (music == 0u) {
+			eng::amiga::mark_failed(eng::debug::BootFail::Game);
+			return;
+		}
+		const eng::u32 music_size = eng::os::file_size(music);
+		if (music_size == 0u || music_size > sizeof(g_file_staging) ||
+		    eng::os::file_read_sync(music, eng::Span<eng::u8> {g_file_staging, music_size}, 0u) !=
+			    static_cast<eng::s32>(music_size)) {
+			eng::os::file_close(music);
+			eng::amiga::mark_failed(eng::debug::BootFail::Game);
+			return;
+		}
+		eng::os::file_close(music);
+		m_theme_len = music_size;
 		requested_band = 0u;
 		pre_ready = true;
 	}
@@ -130,6 +149,21 @@ struct DemoGame {
 		if (!pre_ready) return;
 		presenter->track_camera(&camera_x, &camera_y);
 		if (!app.add_level(*presenter)) {
+			eng::amiga::mark_failed(eng::debug::BootFail::Game);
+			return;
+		}
+		eng::audio::AudioConfig audio_cfg {};
+		audio_cfg.mode = eng::audio::AudioMode::MusicOnly;
+		audio_cfg.mixer_hw_mask = 0u;
+		audio_cfg.music_hw_mask = 0x0fu;
+		if (!app.audio_init(audio_cfg)) {
+			eng::amiga::mark_failed(eng::debug::BootFail::Game);
+			return;
+		}
+		eng::audio::MusicModule module {
+			eng::Span<const eng::u8>(reinterpret_cast<const eng::u8*>(g_file_staging),
+						 static_cast<eng::usize>(m_theme_len))};
+		if (!app.audio().play_music(module, eng::audio::MusicFormat::P61)) {
 			eng::amiga::mark_failed(eng::debug::BootFail::Game);
 			return;
 		}
@@ -152,7 +186,16 @@ struct DemoGame {
 		eng::os::file_pump();
 	}
 
-	void render(auto& app) { eng::debug::probe_when_ready(eng::debug::g_eng_run_status, app.frame()); }
+	void render(auto& app) {
+		if (app.frame() == 150u) {
+			const bool audio_alive = app.audio().music_playing() &&
+						 app.audio().p61().is_playing() &&
+						 app.audio().p61().position() != 0u;
+			eng::debug::g_eng_run_status.detail =
+				kReadyDetail | (audio_alive ? kAudioAliveBit : kAudioFailBits);
+		}
+		eng::debug::probe_when_ready(eng::debug::g_eng_run_status, app.frame());
+	}
 };
 
 } // namespace

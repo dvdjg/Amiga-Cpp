@@ -24,6 +24,7 @@ enum class AudioMode : eng::u8 {
 	Game = 1,         ///< AUD0 → mixer (SFX), AUD1..AUD3 → música
 	GameSfxOnly = 2,  ///< los 4 canales → mixer (sin música de tracker)
 	TitleOctaMED = 3, ///< los 4 canales → OctaMED (8 voces SW)
+	MusicOnly = 4,    ///< los 4 canales → música tracker/P61; **sin** mixer SW ni IRQ de mixer
 };
 
 /// Reparto de los 4 canales resultante de un modo. Máscaras de 4 bits (bit 0 = AUD0).
@@ -50,6 +51,8 @@ struct ChannelQuota {
 			return {0xFu, 0x0u, true, false}; // 4 canales para SFX
 		case AudioMode::TitleOctaMED:
 			return {0x0u, 0xFu, false, true}; // 4 canales para OctaMED
+		case AudioMode::MusicOnly:
+			return {0x0u, 0xFu, false, true}; // 4 canales para música, mixer apagado
 	}
 	return {0x0u, 0x0u, false, false};
 }
@@ -80,6 +83,8 @@ struct AudioConfig {
 		case AudioMode::GameSfxOnly:
 			return cfg.mixer_hw_mask == 0x0fu && cfg.music_hw_mask == 0u;
 		case AudioMode::TitleOctaMED:
+			return cfg.mixer_hw_mask == 0u && cfg.music_hw_mask == 0x0fu;
+		case AudioMode::MusicOnly:
 			return cfg.mixer_hw_mask == 0u && cfg.music_hw_mask == 0x0fu;
 	}
 	return false;

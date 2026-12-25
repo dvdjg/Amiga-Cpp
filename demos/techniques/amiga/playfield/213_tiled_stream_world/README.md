@@ -16,4 +16,4 @@ bash tools/build/build-demo.sh demos/techniques/amiga/playfield/213_tiled_stream
 bash tools/run/run-demo.sh demos/techniques/amiga/playfield/213_tiled_stream_world --config A500_release
 ```
 
-El perfil es A500 con 512 KB Chip (+ Slow opcional); el banco fuente no se carga en Chip. La demo usa la fachada `App` (`run_demo` + `prestart(app)` para E/S con AmigaDOS vivo + `app.own<Presenter>()` en BSS estático + `app.add_level(*presenter)`); la medida release actual es **49,53 fps PASS** con cámara a **1 px/frame** (50 px/s). El título/escenas/música por escena siguen pendientes de §9.
+El perfil es A500 con 512 KB Chip (+ Slow opcional); el banco fuente no se carga en Chip. La demo usa la fachada `App` (`run_demo` + `prestart(app)` para E/S con AmigaDOS vivo + `app.own<Presenter>()` en BSS estático + `app.add_level(*presenter)`); el tema `theme.p61` se carga de `dh1:` y suena en modo `AudioMode::MusicOnly` (sin SfxMixer). Medida release actual: **49,13 fps PASS** con cámara a **1 px/frame** (50 px/s) y audio activo (`detail=0x21300001`). El título/escenas siguen pendientes de §9.

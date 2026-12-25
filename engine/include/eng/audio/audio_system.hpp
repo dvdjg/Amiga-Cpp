@@ -92,7 +92,21 @@ public:
 	/// Inicia con **modo y config** (A0): arranca el mixer, aplica el reparto de canales del modo.
 	/// Inicia con configuración; un modo rechazado deshace el mixer y cualquier reserva de setup.
 	bool init(MemoryManager& memory, const AudioConfig& cfg) {
-		if (!init(memory)) return false;
+		// En modos sin mixer (MusicOnly/TitleOctaMED) NO se arranca el SfxMixer ni su IRQ:
+		// su coste por VBlank (~15 k ciclos/frame) es apreciable en demos al borde de 50 Hz.
+		shutdown();
+		m_memory = memory;
+		m_cfg = {};
+		m_mode = AudioMode::Game;
+		m_edges = {};
+		m_underrun_now = false;
+		m_format = MusicFormat::None;
+		if (cfg.mixer_hw_mask != 0u) {
+			if (!eng::audio::init_mixer_transaction(m_sfx, memory)) {
+				m_memory.reset();
+				return false;
+			}
+		}
 		if (!eng::audio::apply_audio_config(cfg, [&](AudioMode mode) { return set_mode(mode); },
 						    [&]() { shutdown(); })) {
 			return false;
