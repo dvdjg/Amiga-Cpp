@@ -1,0 +1,14 @@
+{
+  "demo": "700_arkanoid",
+  "config": "A500_release",
+  "date": "2026-12-25",
+  "commit": null,
+  "emulatedFps": 0,
+  "stable": false,
+  "medianFps": 0,
+  "medianPass": false,
+  "quantizedFields": null,
+  "minFps": 0,
+  "maxFps": 0,
+  "samples": []
+}

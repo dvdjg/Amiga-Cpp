@@ -1,0 +1,7 @@
+# Baseline de frontera dominio <-> plataforma (ver tools/check/platform-boundaries.mjs).
+# Deuda historica aceptada: una ruta por linea, relativa a engine/include/eng.
+# api/game_api_runtime.hpp: puente de arranque del contrato D (`eng::run_game`); incluye
+# eng/platform/amiga/entry.hpp solo bajo ENG_AMIGA para instanciar el backend de plataforma sin
+# que el juego lo nombre (ROADMAP_API_JUGADOR_V1 §3.2). Se retira cuando el bootstrap de
+# plataforma exponga la entrada D directamente.
+api/game_api_runtime.hpp

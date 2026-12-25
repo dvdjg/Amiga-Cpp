@@ -46,17 +46,18 @@ dependen de hardware y no necesitan WinUAE.
 | `audio` | 36 | [audio/README.md](audio/README.md) |
 | `board` | 20 | [board/README.md](board/README.md) |
 | `cards` | 12 | [cards/README.md](cards/README.md) |
-| `core` | 83 | [core/README.md](core/README.md) |
+| `contract` | 1 | [contract/README.md](contract/README.md) |
+| `core` | 87 | [core/README.md](core/README.md) |
 | `debug` | 4 | [debug/README.md](debug/README.md) |
-| `field` | 40 | [field/README.md](field/README.md) |
-| `graphics` | 78 | [graphics/README.md](graphics/README.md) |
+| `field` | 54 | [field/README.md](field/README.md) |
+| `graphics` | 84 | [graphics/README.md](graphics/README.md) |
 | `os` | 25 | [os/README.md](os/README.md) |
 | `parallel` | 1 | [parallel/README.md](parallel/README.md) |
 | `platform/amiga` | 13 | [platform/amiga/README.md](platform/amiga/README.md) |
-| `res` | 24 | [res/README.md](res/README.md) |
+| `res` | 28 | [res/README.md](res/README.md) |
 | `rpg` | 10 | [rpg/README.md](rpg/README.md) |
-| `scene` | 27 | [scene/README.md](scene/README.md) |
-| `sim` | 34 | [sim/README.md](sim/README.md) |
-| `ui` | 31 | [ui/README.md](ui/README.md) |
+| `scene` | 40 | [scene/README.md](scene/README.md) |
+| `sim` | 36 | [sim/README.md](sim/README.md) |
+| `ui` | 33 | [ui/README.md](ui/README.md) |
 
-Total: 471 tests. Los IDs `HOST-NNN` son únicos en todo `tests/host/` (no por categoría).
+Total: 506 tests. Los IDs `HOST-NNN` son únicos en todo `tests/host/` (no por categoría).

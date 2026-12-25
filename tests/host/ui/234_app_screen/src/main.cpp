@@ -67,6 +67,7 @@ struct MockBackend {
 	void boot() {}
 	void wait_vblank() {}
 	void takeover_display(eng::ChipView<eng::CopperTag> words) { installed_copper = words; }
+	void install_copper_list(eng::ChipView<eng::CopperTag> words) { installed_copper = words; }
 	void install_raster(graphics::composition::Scene& scene) {
 		scene_buffer = scene.buffer(0u).data();
 		scene_plane_bytes = scene.plane_bytes();

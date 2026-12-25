@@ -59,3 +59,4 @@ Categoría `field` de la batería host (L1). El índice de categorías está en 
 | HOST-517 | [tile_visibility_index](517_tile_visibility_index/README.md) | `eng/field/tile_visibility_index.hpp`: índice de celdas por tile, actualización incremental, wrap y refresco sub-tile. |
 | HOST-518 | [animated_object_metadata](518_animated_object_metadata/README.md) | `eng/field/animated_object.hpp`: grupos fusionados de tamaño variable, modo opaco/enmascarado y truncado. |
 | HOST-521 | [xlimited_planar](521_xlimited_planar/README.md) | Conversor planar [tile][row][plane] a BlocksBitmap X-Limited: equivalencia bit a bit con el builder por callbacks. |
+| HOST-535 | [tile_nav](535_tile_nav/README.md) | `eng/field/tile_nav.hpp`: `TileNavGrid` sobre `TileCollisionView`, A* que rodea muros, margen de agente 2×2 y campo de flujo (`build_flow`/`flow_next`). |

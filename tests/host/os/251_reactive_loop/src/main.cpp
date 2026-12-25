@@ -46,7 +46,8 @@ struct MockBackend {
 	void wait_vblank() {}
 	template <class F, class P>
 	void wait_vblank(F, P) {}
-
+	template <class V> void takeover_display(V) {}
+	template <class V> void install_copper_list(V) {}
 	template <class C>
 	bool blitter_memcpy_async(Span<u8> dst, Span<const u8> src, void (*on_done)(C&, u16), C& user) {
 		if (on_done == nullptr) {

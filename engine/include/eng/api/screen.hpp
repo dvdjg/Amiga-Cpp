@@ -32,20 +32,46 @@ struct BlitStream {
 	[[nodiscard]] bool valid() const noexcept { return begin != nullptr; }
 };
 
+/// **Publicador del frame** inyectado por el `App` en el `Screen` de forma *type-erased*: el
+/// juego llama `screen.present()` y el contexto publica el frame con `App::present()` sin que
+/// `Screen` conozca el backend. Si el `Screen` no está ligado a escena, `present` no hace nada.
+struct Presenter {
+	void* ctx = nullptr;          ///< Contexto del publicador (el `App`); lo posee quien lo inyecta.
+	void (*fn)(void*) = nullptr;  ///< Thunk que publica el frame; `nullptr` = sin destino.
+	/// \return `true` si hay un publicador inyectado.
+	[[nodiscard]] bool valid() const noexcept { return fn != nullptr; }
+	/// Ejecuta la publicación del frame si hay publicador.
+	void run() const noexcept {
+		if (fn != nullptr) {
+			fn(ctx);
+		}
+	}
+};
+
+/// Declaración adelantada de la capa de actores D (`game_api_types.hpp`): `Screen::bobs`
+/// tiene una sobrecarga para ella además de la de `scene::BobLayer`.
+class SpriteLayer;
+
 /// **Contexto de dibujo de alto nivel** (análogo al `RastPort`): la app dibuja sin ver planos,
 /// `FramePlan` ni `Rasterizer`. Envuelve un `playfield::DrawTarget` (Surface + rasterizador + plan +
 /// clip) y ofrece primitivas del dominio.
 class Screen {
 public:
 	Screen() = default;
-	explicit constexpr Screen(playfield::DrawTarget target, BlitStream stream = {}) noexcept
-		: m_target(target), m_stream(stream) {}
+	explicit constexpr Screen(playfield::DrawTarget target, BlitStream stream = {},
+				  Presenter presenter = {}) noexcept
+		: m_target(target), m_stream(stream), m_presenter(presenter) {}
 
 
 	/// \return `true` si la fachada tiene un destino de dibujo válido.
 	[[nodiscard]] bool valid() const noexcept { return m_target.valid(); }
 	/// \return el rectángulo visible (clip) del contexto de dibujo.
 	[[nodiscard]] Box bounds() const noexcept { return m_target.box(); }
+	/// **Publica el frame actual** delegando en el publicador que inyectó el `App`
+	/// (`App::present()`): ejecuta el trabajo encolado y presenta. No hace nada si el `Screen`
+	/// no está ligado a una escena/publicador. Es el verbo de publicación del contrato D.
+	void present() const noexcept { m_presenter.run(); }
+
 	/// Borra todo el área de dibujo con `color`.
 	/// \param color  índice de paleta (0..2^planos−1).
 	void clear(u8 color) {
@@ -238,6 +264,15 @@ public:
 		}
 		return layer.emit(*m_target.plan(), m_target.bob_target(), fine_scroll);
 	}
+
+	/// **Dibuja una capa de actores de nivel D** (`SpriteLayer` de `game_api_types.hpp`):
+	/// recorre sus actores visibles y los pinta con `sprite`. Definida en `game_api_types.hpp`
+	/// para que `Screen` no dependa de los tipos D. `fine_scroll` se reserva para el ajuste fino
+	/// del campo (no se usa en v0.1). `false`/0 si el `Screen` no está ligado a una escena.
+	/// \param layer capa de actores.
+	/// \param fine_scroll ajuste fino reservado (px; 0 = sin desplazamiento).
+	/// \return número de actores dibujados.
+	[[nodiscard]] u16 bobs(const SpriteLayer& layer, u8 fine_scroll = 0u);
 
 	/// **Encola un aviso** (`ticket`) en el plan del frame: se publica como `MsgType::IntentDone`
 	/// (con el `ticket` en `payload.user.a`) cuando hayan terminado los trabajos encolados
@@ -498,6 +533,7 @@ public:
 private:
 	playfield::DrawTarget m_target;
 	BlitStream m_stream {};
+	Presenter m_presenter {}; ///< publicador del frame inyectado por el `App` (opcional).
 };
 
 } // namespace eng

@@ -1,0 +1,9 @@
+{
+  "pass_stable.json": { "pass": true },
+  "pass_near.json": { "pass": true },
+  "fail_low_median.json": { "pass": false, "reasonIncludes": ["mediana"] },
+  "fail_dispersion.json": { "pass": false, "reasonIncludes": ["dispersión"] },
+  "fail_windows.json": { "pass": false, "reasonIncludes": ["ventanas"] },
+  "fail_quantized.json": { "pass": false, "reasonIncludes": ["cuantización", "mediana"] },
+  "fail_invalid.json": { "pass": false, "reasonIncludes": ["muestras"] }
+}

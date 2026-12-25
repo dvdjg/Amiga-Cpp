@@ -1,0 +1,129 @@
+{
+  "draft": true,
+  "namespace": "arkanoid_assets",
+  "assets": [
+    {
+      "name": "level1",
+      "kind": "tilemap",
+      "bank": "out/assets/700_arkanoid/bricks.bank.dat",
+      "tiles": "out/assets/700_arkanoid/bricks_l1.map.dat",
+      "bank_stride_words": 80,
+      "cols": 18,
+      "rows": 10
+    },
+    {
+      "name": "level2",
+      "kind": "tilemap",
+      "bank": "out/assets/700_arkanoid/bricks.bank.dat",
+      "tiles": "out/assets/700_arkanoid/bricks_l2.map.dat",
+      "bank_stride_words": 80,
+      "cols": 18,
+      "rows": 10
+    },
+    {
+      "name": "level3",
+      "kind": "tilemap",
+      "bank": "out/assets/700_arkanoid/bricks.bank.dat",
+      "tiles": "out/assets/700_arkanoid/bricks_l3.map.dat",
+      "bank_stride_words": 80,
+      "cols": 18,
+      "rows": 10
+    },
+    {
+      "name": "pal",
+      "kind": "palette",
+      "path": "out/assets/700_arkanoid/arkanoid.pal",
+      "colors": 32
+    },
+    {
+      "name": "title_logo",
+      "kind": "bitmap",
+      "path": "out/assets/700_arkanoid/title_logo.bpl",
+      "width": 320,
+      "height": 64,
+      "planes": 5,
+      "layout": "interleaved"
+    },
+    {
+      "name": "paddle",
+      "kind": "sprite",
+      "path": "out/assets/700_arkanoid/paddle.bob",
+      "width": 32,
+      "height": 8,
+      "planes": 5,
+      "frames": 1,
+      "frame_stride": 320,
+      "layout": "interleaved",
+      "draw": "cookie_cut",
+      "mask_pack": "interleaved_pair"
+    },
+    {
+      "name": "paddle_wide",
+      "kind": "sprite",
+      "path": "out/assets/700_arkanoid/paddle_wide.bob",
+      "width": 48,
+      "height": 8,
+      "planes": 5,
+      "frames": 1,
+      "frame_stride": 480,
+      "layout": "interleaved",
+      "draw": "cookie_cut",
+      "mask_pack": "interleaved_pair"
+    },
+    {
+      "name": "ball",
+      "kind": "sprite",
+      "path": "out/assets/700_arkanoid/ball.bob",
+      "width": 32,
+      "height": 16,
+      "planes": 5,
+      "frames": 2,
+      "frame_stride": 640,
+      "layout": "interleaved",
+      "draw": "cookie_cut",
+      "mask_pack": "interleaved_pair"
+    },
+    {
+      "name": "powerup",
+      "kind": "sprite",
+      "path": "out/assets/700_arkanoid/powerup.bob",
+      "width": 32,
+      "height": 16,
+      "planes": 5,
+      "frames": 2,
+      "frame_stride": 640,
+      "layout": "interleaved",
+      "draw": "cookie_cut",
+      "mask_pack": "interleaved_pair"
+    },
+    {
+      "name": "theme",
+      "kind": "music",
+      "path": "assets/amiga/audio/testmod.p61"
+    },
+    {
+      "name": "bounce",
+      "kind": "sample",
+      "path": "out/assets/700_arkanoid/bounce.raw",
+      "voices": 2
+    },
+    {
+      "name": "brick",
+      "kind": "sample",
+      "path": "out/assets/700_arkanoid/brick.raw",
+      "voices": 2
+    },
+    {
+      "name": "powerup_sfx",
+      "kind": "sample",
+      "path": "out/assets/700_arkanoid/powerup.raw",
+      "voices": 2
+    },
+    {
+      "name": "gameover",
+      "kind": "sample",
+      "path": "out/assets/700_arkanoid/gameover.raw",
+      "voices": 2
+    }
+  ]
+}

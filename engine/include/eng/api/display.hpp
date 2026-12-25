@@ -62,6 +62,14 @@ struct GameDisplay {
 	/// la estructura DMA en Chip RAM, compone la etapa de Copper (`SPR0PT` + `SPREN`) y lo expone
 	/// con `App::cursor()`. Usa los colores 16/17 de la paleta (cuerpo/contorno del sprite 0).
 	bool hardware_cursor = false;
+	/// **Identidad D del juego** para el overlay de depuración del host (AGENTS §0): nombre,
+	/// número de juego y versión mayor/menor; el motor compone nombre + número + versión +
+	/// contador de frames + fps sin que el juego nombre la capa de depuración. Valores por
+	/// defecto vacíos (overlay sin identidad si no se declara).
+	const char* name = "";
+	u16 number = 0u;        ///< número de juego/demo (p. ej. 700); 0 = sin número.
+	u16 version_major = 1u; ///< versión mayor mostrada en el overlay.
+	u16 version_minor = 0u; ///< versión menor mostrada en el overlay.
 };
 
 /// Motivo por el que no pudo prepararse el display propio de `App`.

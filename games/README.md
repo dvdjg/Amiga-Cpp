@@ -16,6 +16,7 @@ La especificación completa está en `docs/STRUCTURE.md` (§9).
 | [`200_holdem`](200_holdem/README.md) | build → run → analyze OK; pulido visual pendiente | `eng::cards`: reglas Texas Hold'em No-Limit, side pots, showdown y bots (`decide_with_plan`, perfil N20) |
 | [`300_sim_world`](300_sim_world/README.md) | build → run → analyze OK; pulido pendiente | `eng::sim`: ecosistema vivo con **LOD real (cámara)** y **planificación GOAP integrada** (`plan_tick`, caché + sufijo); overlay con nombre + versión + frames y sincronización por señal de VBlank (`os::init` + `run_frames`) |
 | [`500_caverna`](500_caverna/README.md) | V0-V3 parcial: build/run OK; 49,67 fps con proyectiles | Slice 2D: `FixedTileLayerMap<256>`, cámara, jugador, DPF 3+3, `scene::DpfWorld` (BG+FG+actores) y proyectiles dinámicos; audio y colisión de balas pendientes |
+| [`700_arkanoid`](700_arkanoid/README.md) | R0: INTENT, inventario/assets borrador, plan de niveles y casos de prueba; R1 pendiente tras G0 | Juego de referencia de nivel D (`eng/api/game_api.hpp`): título→juego→game over, paddle/bola/ladrillos, power-up, HUD, música P61 + SFX, Copper/Blitter; 3 niveles y 49 fps PASS estable |
 
 ## Estructura
 

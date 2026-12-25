@@ -36,3 +36,4 @@ engine/include/eng/map/tile_page_prefetcher.hpp   # copia RAM -> Chip: palabras 
 engine/include/eng/map/file_tile_page_source.hpp   # E/S asincrona: staging de bytes y pagina solicitada
 engine/include/eng/map/tile_page_policy.hpp   # indices de chunk/pagina: aritmetica u16 acotada por page_count
 engine/include/eng/map/paged_layer_view.hpp   # tile logico -> pagina/slot fisico: aritmetica u16 acotada por page_tiles
+engine/include/eng/api/game_api_types.hpp   # adaptador D v0.1: contexto opaco void*->Backend* en thunks y conversiones de dominio

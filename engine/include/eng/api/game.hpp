@@ -29,6 +29,7 @@
 #include <eng/api/display.hpp>
 #include <eng/ui/pointer.hpp>
 #include <eng/api/screen.hpp>
+#include <eng/api/game_api_types.hpp>
 #include <eng/api/world_render.hpp>
 #include <eng/core/types/box.hpp>
 #include <eng/core/types/typed.hpp>
@@ -81,6 +82,7 @@ namespace detail {
 /// mundo de ~99 KB no ocupa la pila del `App`. Vive en `.data` (no `.bss`) para conservar
 /// la disposición de memoria del hunk cargado que usaba el `g_game` global: al pasar el
 /// mundo a `.bss`, `reserve` de los bloques de tiles en Chip fallaba en Caverna.
+/// \tparam T tipo del mundo almacenado (su tamaño define el array estático).
 template <class T>
 struct OwnedWorldStorage {
 	alignas(16) inline static eng::u8 bytes[sizeof(T)] __attribute__((section(".data"))) = {};
@@ -89,6 +91,7 @@ struct OwnedWorldStorage {
 struct OwnedCpuTag {};
 /// Respaldo estático por tipo cuando la máquina no tiene Fast/Slow (A500 base): no exige
 /// el add-on de 512 KB; vive en BSS y se paga en Chip solo si no hay RAM CPU disponible.
+/// \tparam T tipo del objeto grande que se construye en el respaldo estático.
 template <class T>
 struct OwnedCpuFallback {
 	alignas(16) inline static eng::u8 bytes[sizeof(T)] {};
@@ -138,10 +141,12 @@ public:
 	constexpr App(Backend& backend, Game& game) noexcept
 		: m_backend(backend), m_game(game), m_engine(backend, m_adapter) {
 		m_adapter.self = this;
+		m_assets_view = make_game_assets(m_backend);
 	}
 	constexpr App(Backend& backend, Game& game, MemoryManager& memory) noexcept
 		: m_backend(backend), m_game(game), m_engine(backend, m_adapter), m_memory(memory) {
 		m_adapter.self = this;
+		m_assets_view = make_game_assets(m_backend);
 	}
 	~App() {
 		shutdown();
@@ -323,9 +328,11 @@ public:
 	[[nodiscard]] task::BackgroundQueue& tasks() noexcept { return *m_context.get()->background; }
 
 	/// **Estado de entrada del frame** (joystick/pads, ratón, teclado). El juego lo lee
-	/// (`app.input().pad0.fire`) o lo rellena con el sondeo de plataforma
-	/// (`eng::platform::poll_input(app.input())`) hasta que el mini-SO de mensajes lo sustituya.
-	[[nodiscard]] input::InputAggregator& input() noexcept { return m_input; }
+	/// (`app.input().pad0.fire`, `app.input().mouse.dx`, `app.input().key(0x45)`) o lo
+	/// rellena con el sondeo de plataforma (`eng::platform::poll_input(app.input())`) hasta
+	/// que el mini-SO de mensajes lo sustituya. Devuelve el tipo D `eng::Input` (deriva del
+	/// agregado del engine para conservar la compatibilidad de los backends de entrada).
+	[[nodiscard]] Input& input() noexcept { return m_input; }
 
 	/// **Puerto de mensajes del sistema** (mini-SO `eng::os`): el hook de VBlank y la IRQ BLIT
 	/// publican aquí; el juego lo consume en `update` con `while (app.port().try_get(m)) { ... }`.
@@ -602,11 +609,12 @@ public:
 		return m_backend.memory_manager();
 	}
 
-	/// **Runtime de assets** del backend si lo expone: `app.assets().load(path, size, policy)`.
-	template <class B = Backend>
-	[[nodiscard]] decltype(auto) assets() {
-		return m_backend.assets();
-	}
+	/// **Assets tipados por nombre de nivel D** (`app.assets().sprite("hero")`,
+	/// `app.assets().tileset("level")`, `music`, `sample`, `palette`, `bitmap`): resuelve el
+	/// nombre del manifiesto contra el registro del backend sin exponer bloques, leases ni
+	/// reservas. El adaptador lo construye el `App` una vez y lo enlaza al backend.
+	[[nodiscard]] GameAssets& assets() noexcept { return m_assets_view; }
+	[[nodiscard]] const GameAssets& assets() const noexcept { return m_assets_view; }
 
 	/// **Carga un asset** por id (declara + lanza la E/S asíncrona): atajo de
 	/// `app.assets().load(path, size, policy)`. `0` si no cabe; la carga se completa al drenar
@@ -1149,7 +1157,8 @@ public:
 			stream.one = &App::stream_one;
 			stream.end = &App::stream_end;
 		}
-		return Screen {m_scene.get()->draw_target(&m_plan), stream};
+		return Screen {m_scene.get()->draw_target(&m_plan), stream,
+			       Presenter {this, &App::present_thunk}};
 	}
 
 	/// Indice del **buffer trasero** que `screen()` esta dibujando (0/1 con doble buffer).
@@ -1284,6 +1293,12 @@ public:
 	[[nodiscard]] bool shutdown_complete() const noexcept { return m_shutdown; }
 
 private:
+	/// Thunk del `Presenter` del `Screen`: publica el frame llamando a `App::present()`.
+	/// \param ctx el `App` que inyectó el publicador (contexto opaco del `Presenter`).
+	static void present_thunk(void* ctx) noexcept {
+		static_cast<App*>(ctx)->present();
+	}
+
 	/// Callback de aviso de cadena (**ISR**): publica `IntentDone` con el `ticket`. Solo hace un
 	/// `post` al puerto (IRQ-safe); el juego lo drena en su `update`.
 	static void on_chain_notify(void* ctx, eng::u32 ticket) noexcept {
@@ -1472,6 +1487,7 @@ private:
 	/// escena ni desplaza sus asignaciones.
 	alignas(16) inline static eng::u8 s_cursor_chip[ui::HardwareCursor::kBytes] {};
 	GameDisplay m_display {};
+	GameAssets m_assets_view {}; ///< adaptador D de assets ligado al backend (se construye en el ctor).
 	bool m_started = false;
 	bool m_shutdown = false;
 	bool m_async_present = false;   ///< modo async del `present()` (vía IRQ de blit)
@@ -1508,7 +1524,7 @@ private:
 	eng::scene::ScenePlan<kMaxScrollLayers> m_scene_plan {};
 	/// Copperlist del display por bandas (`present_scene`): la **posee** el `App` (bloque Chip).
 	eng::Block<eng::CopperTag> m_scene_copper {};
-	input::InputAggregator m_input {};                  ///< entrada del frame (la lee/rellena el juego)
+	Input m_input {};                                   ///< entrada del frame (tipo D `eng::Input`).
 	graphics::FramePlan m_plan {};
 	u32 m_frame = 0;
 	bool m_display_bound_from_scene = false;

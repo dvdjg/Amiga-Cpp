@@ -1,0 +1,30 @@
+{
+  "demo": "700_arkanoid",
+  "config": "A500_release",
+  "date": "2026-12-25",
+  "commit": null,
+  "emulatedFps": 49.5,
+  "hostFps": 49.9,
+  "cyclesPerFrame": 143370,
+  "fieldsPerFrame": 1.010,
+  "frames": 594,
+  "cycles": 85117500,
+  "measurementMs": 12000,
+  "detail": "0x70000001",
+  "stable": true,
+  "medianFps": 49.7,
+  "medianPass": true,
+  "quantizedFields": null,
+  "minFps": 48.4,
+  "maxFps": 49.9,
+  "samples": [
+    { "frames": 59, "fps": 49.5 },
+    { "frames": 59, "fps": 49.5 },
+    { "frames": 58, "fps": 48.4 },
+    { "frames": 58, "fps": 48.6 },
+    { "frames": 59, "fps": 49.7 },
+    { "frames": 59, "fps": 49.8 },
+    { "frames": 58, "fps": 48.5 },
+    { "frames": 60, "fps": 49.9 }
+  ]
+}
