@@ -14,6 +14,7 @@
 #include <eng/api/effects.hpp>
 #include <eng/graphics/effects/raster_gradient.hpp>
 #include <eng/graphics/copper/plan.hpp>
+#include <eng/graphics/palette.hpp>
 #include <eng/memory/memory_manager.hpp>
 
 namespace effects = eng::graphics::effects;
@@ -165,6 +166,40 @@ int main() {
 		check(w[plan.slot_word(0).data_word()] == 0x0f0u && w[plan.slot_word(1).data_word()] == 0xf00u &&
 			      w[plan.slot_word(2).data_word()] == 0x00fu,
 		      "slot: phase 1 rota los colores en su sitio");
+	}
+
+	// --- Resolución portable de efectos según capacidades del frontend ----------------
+	{
+		using eng::EffectCaps;
+		using eng::EffectKind;
+		using eng::EffectSupport;
+		// Amiga/OCS: todas las capacidades.
+		const EffectCaps amiga {true, true, true, true};
+		check(eng::resolve_effect_support(amiga, EffectKind::PaletteEffect) == EffectSupport::Exact,
+		      "caps Amiga: paleta por frame exacta");
+		check(eng::resolve_effect_support(amiga, EffectKind::PaletteScanline) == EffectSupport::Exact,
+		      "caps Amiga: paleta por línea exacta");
+		check(eng::resolve_effect_support(amiga, EffectKind::BackgroundScroll) == EffectSupport::Exact,
+		      "caps Amiga: scroll de fondo exacto");
+		// Atari ST base: framebuffer + paleta por CPU, sin scroll HW ni paleta por línea.
+		const EffectCaps st {true, false, false, true};
+		check(eng::resolve_effect_support(st, EffectKind::PaletteEffect) == EffectSupport::Exact,
+		      "caps ST: paleta por CPU exacta");
+		check(eng::resolve_effect_support(st, EffectKind::PaletteScanline) == EffectSupport::Approximate,
+		      "caps ST: gradiente aproximado por bandas/CPU");
+		check(eng::resolve_effect_support(st, EffectKind::BackgroundScroll) == EffectSupport::Approximate,
+		      "caps ST: scroll aproximado por CPU");
+		// Backend sin framebuffer ni paleta por línea (p. ej. solo tiles): paleta por frame
+		// puntual sí, gradiente y scroll no.
+		const EffectCaps tiles {false, false, false, false};
+		check(eng::resolve_effect_support(tiles, EffectKind::PaletteEffect) == EffectSupport::None,
+		      "caps sin paleta: pulso omitido");
+		check(eng::resolve_effect_support(tiles, EffectKind::BackgroundScroll) == EffectSupport::None,
+		      "caps sin scroll/fb: scroll omitido");
+		// Escalera de degradación de scroll: HW exacto > fb aproximado > omitido.
+		const EffectCaps md {false, false, false, true};
+		check(eng::resolve_effect_support(md, EffectKind::BackgroundScroll) == EffectSupport::Approximate,
+		      "caps sin scroll HW: scroll por fb aproximado");
 	}
 
 	if (g_fail != 0) {

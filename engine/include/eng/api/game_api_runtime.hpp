@@ -310,6 +310,9 @@ struct HostBackend {
 
 	/// Arranque del backend de host (no-op).
 	void boot() noexcept {}
+	/// Capacidades de efectos del host simulado: sin framebuffer ni paleta HW (solo valida
+	/// tipos/ciclo de vida del contrato).
+	[[nodiscard]] EffectCaps effect_caps() const noexcept { return EffectCaps {}; }
 	/// Espera de VBlank de host (no-op).
 	void wait_vblank() noexcept {}
 	/// Variante con bombeo de fondo: el host no tiene tareas de plataforma; ignora el callback.

@@ -66,6 +66,9 @@ static_assert(requires(MiniApp& app, MiniGame& game) {
 static_assert(requires(MiniApp& app) { app.play_sfx("boom"); });
 static_assert(requires(MiniApp& app) { app.load<eng::AudioSample>("boom"); });
 static_assert(requires(const MiniApp& app) { app.frame_budget().blit.jobs; });
+static_assert(requires(MiniApp& app) { app.pulse_palette(1u, 2u, 0x0fffu, 2u); });
+static_assert(requires(MiniApp& app) { app.set_frame_effects(eng::FrameEffects {}); });
+static_assert(requires(const MiniApp& app) { app.effect_caps().palette_patch; });
 
 } // namespace
 

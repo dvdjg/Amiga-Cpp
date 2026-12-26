@@ -6,7 +6,7 @@ Arkanoid clásico single-screen para Amiga 500/OCS (320×256 PAL, 50 Hz, 5 plano
 
 - **R0 (completado, commit `291ef2f7`)**: `src/INTENT.md`, inventario/licencia de assets, manifiesto borrador, plan de niveles y casos de prueba.
 - **R1 (completado en este hilo)**: vertical slice jugable en `src/main.cpp` (solo D): título → juego (paddle, bola, ladrillos, vidas, puntuación, HUD, power-up, game over) → título; arte final procedural (`assets/gen-assets.mjs`), manifiesto de 15 assets + bootstrap generado `assets.manifest.cpp` (`--boot-cpp`), `prebuild.sh`, build release a `-O2` (workaround `#pragma GCC optimize("no-tree-sra")` solo en la unidad generada del manifiesto, DT-057; sin `build.args`), audio `AudioMode::Game` desde R2 (música P61 + SFX por nombre con mixer; DEC-009 revisada), partida automática de 60 s, 49 fps PASS estable, secuencia + `VISION.md` y `VALIDATION.md`. Además del slice mínimo ya entran los 3 niveles y el power-up previstos para R2.
-- **R2 (en curso)**: perfil `AudioMode::Game` con SFX audibles (mixer en AUD0; 49,66 fps en 60 s, `play_sfx` devuelve canal válido), gate determinista de regiones (`tools/analyze/scene-regions.mjs` + `vision-regions.json`), reducción de `main.cpp` a 300–500 líneas (criterio de éxito final del roadmap), fondo a gradiente portable (`GameDisplay::gradients`, `eng::BackgroundGradient` con 32 paradas; el core elige la técnica de cada máquina), flash de paleta portable (`app.pulse_palette` al romper ladrillo), `main.cpp` en 303 líneas y secuencia de título; pendientes scroll fino/HW por frame, efectos dinámicos y secuencias de power-up, game over y transición de nivel.
+- **R2 (en curso)**: perfil `AudioMode::Game` con SFX audibles (mixer en AUD0; 49,66 fps en 60 s, `play_sfx` devuelve canal válido), gate determinista de regiones (`tools/analyze/scene-regions.mjs` + `vision-regions.json`), reducción de `main.cpp` a 300–500 líneas (criterio de éxito final del roadmap), fondo a gradiente portable (`GameDisplay::gradients`, `eng::BackgroundGradient` con 32 paradas; el core elige la técnica de cada máquina), flash de paleta portable (`app.pulse_palette` al romper ladrillo), `main.cpp` en 308 líneas y secuencia de título; pendientes scroll fino/HW por frame, efectos dinámicos y secuencias de power-up, game over y transición de nivel.
 
 ## Controles
 
@@ -28,7 +28,7 @@ games/700_arkanoid/
 │   └── gen-assets.mjs            -> generador determinista del arte final y SFX (escribe en out/)
 └── src/
     ├── INTENT.md                 -> intención canónica del juego
-    ├── main.cpp                  -> constantes, helpers, escenas de título/fin y composición (303 líneas, solo <eng/api/game_api.hpp>)
+    ├── main.cpp                  -> constantes, helpers, escenas de título/fin y composición (308 líneas, solo <eng/api/game_api.hpp>)
     play_scene.inc            -> PlayScene (lógica jugable + render), incluido por main.cpp dentro del namespace anónimo
     ├── prebuild.sh               -> regenera assets + manifiesto en cada build
     ├── assets.manifest.json      -> manifiesto de 15 assets lógicos

@@ -1213,9 +1213,40 @@ public:
 	/// \param fx  instantánea de efectos por frame (solo campos válidos).
 	/// \return `true` (la petición queda armada; se aplica en el próximo VBlank).
 	[[nodiscard]] bool set_frame_effects(const FrameEffects& fx) noexcept {
+		if (fx.bar_count > FrameEffects::kMaxBars) {
+			return false;
+		}
+		for (u8 i = 0u; i < fx.bar_count; ++i) {
+			const PaletteBar& b = fx.bars[i];
+			if (b.count != 0u && (b.count < 2u || b.first >= 32u ||
+					      static_cast<u16>(b.first) + b.count > 32u)) {
+				return false;
+			}
+		}
+		const PaletteTint& t = fx.tint;
+		if (t.count != 0u && (t.first >= 32u || static_cast<u16>(t.first) + t.count > 32u ||
+				      t.strength > 16u)) {
+			return false;
+		}
+		m_fx_request = fx;
 		m_bg_phase = fx.background_phase;
 		m_bg_phase_pending = true;
+		m_fx_pending = true;
 		return true;
+	}
+
+	/// **Capacidades de efectos del frontend** (portables): el juego puede consultarlas para
+	/// degradar calidad opcional; el core ya resuelve cada intención con su política.
+	[[nodiscard]] EffectCaps effect_caps() const noexcept {
+		if constexpr (requires(const Backend& b) { b.effect_caps(); }) {
+			return m_backend.effect_caps();
+		} else {
+			EffectCaps c {};
+			if constexpr (requires(Backend& b, u8 i, u16 v) { b.set_color(i, v); }) {
+				c.palette_patch = true;
+			}
+			return c;
+		}
 	}
 
 	/// **Contexto de dibujo del frame** (buffer activo + plan del frame + racha de blits en
@@ -1554,29 +1585,82 @@ private:
 				self.m_pulse_active = false;
 			}
 		}
-		// **Fase del degradado portable**: parchea solo las palabras de DATO de las paradas
-		// ya materializadas (sin reemitir la lista; ver `GradientBinding`).
-		if (self.m_bg_phase_pending && self.m_grad_binding.count != 0u && self.m_scene.valid()) {
-			u16* const words = self.m_scene.get()->plan().active_words();
-			const graphics::composition::GradientBinding& b = self.m_grad_binding;
-			for (u8 i = 0u; i < b.count; ++i) {
-				const u8 g = b.slot_group[i];
-				const u8 total = b.color_count[g];
-				if (total == 0u) {
+		// **Efectos portables por frame**: fase del degradado (parchea las palabras de DATO de
+		// las paradas ya materializadas), barras de paleta y tinte (COLORxx del backend). Todo
+		// se aplica en VBlank; sin `set_color`/slots se omite sin error.
+		if (self.m_fx_pending) {
+			const auto setc = [&](u8 idx, u16 color) {
+				if constexpr (requires(Backend& b, u8 i, u16 v) { b.set_color(i, v); }) {
+					self.m_backend.set_color(idx, color);
+				} else {
+					(void)idx;
+					(void)color;
+				}
+			};
+			// Restaurar los rangos tocados por la instantánea anterior.
+			for (u8 i = 0u; i < self.m_fx_applied.bar_count; ++i) {
+				const PaletteBar& b = self.m_fx_applied.bars[i];
+				for (u8 j = 0u; j < b.count; ++j) {
+					const u8 idx = static_cast<u8>(b.first + j);
+					setc(idx, self.m_display.palette.color[idx]);
+				}
+			}
+			const PaletteTint& prev_t = self.m_fx_applied.tint;
+			for (u8 j = 0u; j < prev_t.count; ++j) {
+				const u8 idx = static_cast<u8>(prev_t.first + j);
+				setc(idx, self.m_display.palette.color[idx]);
+			}
+			if (self.m_grad_binding.count != 0u && self.m_scene.valid()) {
+				u16* const words = self.m_scene.get()->plan().active_words();
+				const graphics::composition::GradientBinding& b = self.m_grad_binding;
+				for (u8 i = 0u; i < b.count; ++i) {
+					const u8 g = b.slot_group[i];
+					const u8 total = b.color_count[g];
+					if (total == 0u) {
+						continue;
+					}
+					u16 ph = self.m_bg_phase;
+					while (ph >= total) {
+						ph = static_cast<u16>(ph - total);
+					}
+					u16 s = static_cast<u16>(b.slot_stop[i]) + ph;
+					if (s >= total) {
+						s = static_cast<u16>(s - total);
+					}
+					words[b.slot[i].data_word()] =
+						b.colors[static_cast<u8>(b.color_offset[g] + s)];
+				}
+			}
+			const FrameEffects& fx = self.m_fx_request;
+			for (u8 i = 0u; i < fx.bar_count; ++i) {
+				const PaletteBar& b = fx.bars[i];
+				if (b.count < 2u) {
 					continue;
 				}
-				u16 ph = self.m_bg_phase;
-				while (ph >= total) {
-					ph = static_cast<u16>(ph - total);
+				u16 ph = b.phase;
+				while (ph >= b.count) {
+					ph = static_cast<u16>(ph - b.count);
 				}
-				u16 s = static_cast<u16>(b.slot_stop[i]) + ph;
-				if (s >= total) {
-					s = static_cast<u16>(s - total);
+				for (u8 j = 0u; j < b.count; ++j) {
+					u16 src = static_cast<u16>(j) + ph;
+					if (src >= b.count) {
+						src = static_cast<u16>(src - b.count);
+					}
+					setc(static_cast<u8>(b.first + j),
+					     self.m_display.palette.color[static_cast<u8>(b.first + src)]);
 				}
-				words[b.slot[i].data_word()] =
-					b.colors[static_cast<u8>(b.color_offset[g] + s)];
 			}
+			const PaletteTint& t = fx.tint;
+			if (t.count != 0u && t.strength != 0u) {
+				for (u8 j = 0u; j < t.count; ++j) {
+					const u8 idx = static_cast<u8>(t.first + j);
+					const u16 base = self.m_display.palette.color[idx];
+					setc(idx, App::mix444(base, t.color, t.strength));
+				}
+			}
+			self.m_fx_applied = fx;
 			self.m_bg_phase_pending = false;
+			self.m_fx_pending = false;
 		}
 		const u32 seq = self.m_vblank_count + 1u;
 		self.m_vblank_count = seq;
@@ -1672,6 +1756,9 @@ private:
 	bool m_pulse_active = false;    ///< hay pulso de paleta pendiente/aplicándose
 	u16 m_bg_phase = 0u;            ///< fase pedida para el degradado de fondo
 	bool m_bg_phase_pending = false; ///< hay fase de degradado pendiente de aplicar en VBlank
+	FrameEffects m_fx_request {};   ///< última instantánea pedida de efectos por frame
+	FrameEffects m_fx_applied {};   ///< instantánea aplicada (para restaurar barras/tinte)
+	bool m_fx_pending = false;      ///< hay efectos por frame pendientes de aplicar en VBlank
 	graphics::composition::GradientBinding m_grad_binding {}; ///< slots de las paradas del gradiente
 
 	/// Mezcla dos colores RGB444 con peso `num`/16 (0 = `a`, 16 = `b`).

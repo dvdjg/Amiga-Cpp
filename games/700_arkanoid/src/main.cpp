@@ -208,6 +208,11 @@ struct TitleScene : eng::Scene {
 		// ya materializada; el juego no conoce la técnica.
 		eng::FrameEffects fx {};
 		fx.background_phase = static_cast<eng::u16>((tick >> 5u) & 31u);
+		// Barra de paleta sobre los azules del panel (índices 1..5): rota despacio.
+		fx.bar_count = 1u;
+		fx.bars[0].first = 1u;
+		fx.bars[0].count = 5u;
+		fx.bars[0].phase = static_cast<eng::u16>((tick >> 6u) % 5u);
 		(void)app.set_frame_effects(fx);
 		const auto& in = app.input();
 		const bool fire = in.pad0.fire || in.pad1.fire || in.mouse.left_button;

@@ -26,6 +26,7 @@
 #include <eng/field/raster.hpp>
 #include <eng/graphics/blitter_state.hpp>
 #include <eng/graphics/frame_plan.hpp>
+#include <eng/graphics/palette.hpp>
 #include <eng/graphics/polygon_planes.hpp>
 #include <eng/graphics/sprite_collision.hpp>
 #include <eng/memory/arena.hpp>
@@ -307,6 +308,13 @@ public:
 
 	/// Escribe un registro COLORxx. `rgb444` usa el formato nativo OCS.
 	void set_color(u8 index, u16 rgb444);
+
+	/// **Capacidades de efectos** del backend Amiga para el resolvedor portable: paleta por
+	/// frame (COLORxx/slots), paleta por línea (Copper), scroll HW (DPF/fine scroll) y
+	/// framebuffer reescribible (bitplanes + Blitter/CPU).
+	[[nodiscard]] eng::EffectCaps effect_caps() const noexcept {
+		return eng::EffectCaps {true, true, true, true};
+	}
 
 	/// Toma el control completo del display y arranca la primera copperlist.
 	///

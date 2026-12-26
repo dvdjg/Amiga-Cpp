@@ -164,8 +164,74 @@ struct BackgroundGradient {
 /// lo aplica parcheando la lista ya materializada (Amiga: palabra de dato del MOVE de color en
 /// VBlank) o recalculando paleta en cada frame en backends sin parcheo; si no puede, lo omite
 /// sin error. Los campos nuevos (barras, tinte, scroll de banda) siguen el mismo contrato.
-struct FrameEffects {
-	u16 background_phase = 0u; ///< Desplazamiento en paradas (unidades enteras) del degradado.
+/// **Tinte de un rango de paleta** (flash/fade de un frame): `strength` 0..16 mezcla cada color
+/// base del rango hacia `color` (RGB444). El core lo aplica con su mecanismo (Amiga: COLORxx).
+struct PaletteTint {
+	u8 first = 0u;      ///< Primer índice (0..31).
+	u8 count = 0u;      ///< Nº de índices consecutivos (0 = sin tinte).
+	u16 color = 0u;     ///< Color RGB444 de pico (`0x0RGB`).
+	u8 strength = 0u;   ///< 0..16 (0 = color base, 16 = color de pico).
 };
+
+/// **Barra de paleta animada**: rota cíclicamente los colores base del rango `[first, first+count)`
+/// en `phase` pasos. El core decide cómo (Amiga: escribe COLORxx en VBlank o parchea slots).
+struct PaletteBar {
+	u8 first = 0u;      ///< Primer índice (0..31).
+	u8 count = 0u;      ///< Nº de índices (0..32-first; <2 = inactiva).
+	u16 phase = 0u;     ///< Desplazamiento en pasos (módulo count).
+};
+
+/// **Efectos portables por frame** que el juego pide al core sin conocer la técnica del
+/// backend. `background_phase` desplaza las paradas de los `GameDisplay::gradients` (color
+/// cycling por banda); `bars` rota rangos de paleta; `tint` tiñe un rango. El core los aplica
+/// parcheando la lista ya materializada (Amiga: MOVEs de color / COLORxx en VBlank) o
+/// recalculando paleta en cada frame en backends sin parcheo; si no puede, lo omite sin error.
+struct FrameEffects {
+	static constexpr u8 kMaxBars = 2u;
+	u16 background_phase = 0u; ///< Desplazamiento en paradas (unidades enteras) del degradado.
+	PaletteBar bars[kMaxBars] {}; ///< Barras de paleta activas (las primeras `bar_count`).
+	u8 bar_count = 0u;         ///< Nº de barras activas (0..kMaxBars).
+	PaletteTint tint {};       ///< Tinte de un rango (count 0 = sin tinte).
+};
+
+/// **Capacidades de efectos del frontend** (portables, sin nombrar chipset): el core las usa
+/// para resolver una intención como exacta, aproximada u omitida.
+struct EffectCaps {
+	bool palette_patch = false;    ///< Puede cambiar COLORxx por frame (registro/CRAM/CPU).
+	bool palette_scanline = false; ///< Puede cambiar paleta por línea/banda (raster/CRAM).
+	bool hardware_scroll = false;  ///< Tiene scroll de capa por hardware.
+	bool framebuffer = false;      ///< Tiene framebuffer reescribible por CPU.
+};
+
+/// **Tipo de efecto** para consultar/resolver capacidades.
+enum class EffectKind : u8 {
+	PaletteEffect,    ///< Pulso/tinte/barra de paleta (un cambio por frame).
+	PaletteScanline,  ///< Degradado/zonas de paleta por línea (BackgroundGradient).
+	BackgroundScroll, ///< Scroll de una capa de fondo.
+};
+
+/// **Soporte de resolución** de un frontend para un tipo de efecto.
+enum class EffectSupport : u8 { None = 0u, Approximate = 1u, Exact = 2u };
+
+/// **Resuelve** el soporte de una intención según las capacidades del frontend:
+/// - paleta por frame: exacta si `palette_patch`, aproximada si hay framebuffer, si no omitida;
+/// - paleta por línea: exacta si `palette_scanline`, aproximada si `palette_patch` (bandas/CPU);
+/// - scroll de fondo: exacto si `hardware_scroll`, aproximado si hay framebuffer (copia CPU).
+[[nodiscard]] constexpr EffectSupport resolve_effect_support(EffectCaps caps,
+							      EffectKind kind) noexcept {
+	switch (kind) {
+	case EffectKind::PaletteEffect:
+		return caps.palette_patch ? EffectSupport::Exact
+			: (caps.framebuffer ? EffectSupport::Approximate : EffectSupport::None);
+	case EffectKind::PaletteScanline:
+		return caps.palette_scanline ? EffectSupport::Exact
+			: (caps.palette_patch ? EffectSupport::Approximate
+			   : (caps.framebuffer ? EffectSupport::Approximate : EffectSupport::None));
+	case EffectKind::BackgroundScroll:
+		return caps.hardware_scroll ? EffectSupport::Exact
+			: (caps.framebuffer ? EffectSupport::Approximate : EffectSupport::None);
+	}
+	return EffectSupport::None;
+}
 
 } // namespace eng
