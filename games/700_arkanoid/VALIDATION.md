@@ -6,13 +6,13 @@ Evidencia reproducible de R1 (vertical slice jugable; incluye ya 3 niveles y pow
 
 | Gate | Comando | Resultado |
 |---|---|---|
-| Build release A500 | `bash tools/build/build-demo.sh games/700_arkanoid --release` | OK (`700_arkanoid.A500_release.exe`, sin warnings de `main.cpp`; el prebuild regenera glifos/manifiesto) |
+| Build release A500 | `bash tools/build/build-demo.sh games/700_arkanoid --release` | OK (`700_arkanoid.A500_release.exe`, GCC 15.2.0; `main.cpp` a `-O2` y `assets.manifest.cpp` generado con `#pragma GCC optimize("no-tree-sra")` (DT-057); sin `build.args`; sin warnings; el prebuild regenera glifos/manifiesto) |
 | Includes / contrato D | `node tools/check/api-contract.mjs` | OK: 1 fuente de juego (`src/main.cpp`), 2 manifiestos generados omitidos por política (DEC-007) |
 | Contrato host | `node tests/contract/api_v1/run.mjs` | 4 PASS, 0 FAIL |
-| fps 20 s | `bash games/700_arkanoid/analyze-fps.sh games/700_arkanoid A500_release --no-build` | **PASS** mediana 49,92–50,07 fps en pasadas repetidas; ventanas 6/6 >= 49; dispersión 0,50–1,19 (límite 4,99); `stable=true`; cuantización 1 campo; última pasada: mediana 50,07, ventanas 49,4/49,1/50,1/50,0/50,1/49,1/50,3/49,9 |
-| fps 60 s (gate G1) | `bash games/700_arkanoid/analyze-fps.sh games/700_arkanoid A500_release --no-build --duration-ms 60000` | **PASS** mediana 49,79 fps; ventanas 6/6 >= 49; dispersión 0,40 (límite 4,98); `stable=true`; ventanas: 49,7/49,8/49,7/49,9/49,6/49,8/49,9/49,5 |
+| fps 20 s | `bash games/700_arkanoid/analyze-fps.sh games/700_arkanoid A500_release --no-build` | **PASS** mediana 49,92 fps; ventanas 6/6 >= 49; dispersión 0,31 (límite 4,99); `stable=true`; cuantización 1 campo; ventanas: 49,9/49,9/49,9/49,6/49,8/49,9/49,9/49,9 |
+| fps 60 s (gate G1) | `bash games/700_arkanoid/analyze-fps.sh games/700_arkanoid A500_release --no-build --duration-ms 60000` | **PASS** mediana 49,92 fps; ventanas 6/6 >= 49; dispersión 0,26 (límite 4,99); `stable=true`; ventanas: 49,9/49,9/49,8/49,9/50,0/49,8/50,0/49,9 |
 | Secuencia + visión | `ENG_SETTLE_MS=12500 bash games/700_arkanoid/analyze-sequence.sh games/700_arkanoid --config A500_release --no-build --frames 6 --interval-ms 150` | PASS: 6 frames en juego activo (`out/run/700_arkanoid/A500_release/sequence`) + `src/VISION.md` (Ollama `qwen3-vl:8b-instruct-q8_0`, 5 frames); pelota con contorno limpio sin halo ni restos, score 000010→000020, paddle 32 px, HUD limpio |
-| Tamaño + carga | `bash games/700_arkanoid/analyze-size.sh games/700_arkanoid A500_release --load-check` | **PASS**: `.exe` 338 584 B (61,6 % de 550 000; margen 211 416 B); carga A500 hasta READY = PASS |
+| Tamaño + carga | `bash games/700_arkanoid/analyze-size.sh games/700_arkanoid A500_release --load-check` | **PASS**: `.exe` 344 696 B (62,7 % de 550 000; margen 205 304 B); carga A500 hasta READY = PASS |
 | Manifiesto/assets | `node tools/check/asset-manifests.mjs` | OK: 4 manifiestos sincronizados |
 | Checks estáticos | `encoding`, `md-wrap`, `links`, `doc-index`, `prior-art`, `raw-text-buffer`, `demo-raw-writes` | Ver sección «Checks» (todos verdes en los ficheros tocados; rojos preexistentes ajenos DT-054/055/056) |
 | Host tests afectados | `bash tools/run-host-tests.sh tests/host/scene/354_scene_facade tests/host/ui/234_app_screen tests/host/contract/540_api_v1_contract_gates` | PASS (clear_box interleaved/FBO y contrato) |
@@ -31,7 +31,7 @@ La partida no requiere input externo: tras 300 frames (6 s) de título el juego 
 ## Limitaciones conocidas en R1 (no bloquean G1)
 
 - **SFX sin sonido audible**: con `AudioMode::MusicOnly` el mixer SW no está arrancado; `define_sfx`/`play_sfx` funcionan en superficie y el banco tiene las 4 muestras, pero `play_sfx` devuelve -1. Los SFX sonarán al activar el perfil con mixer cuando sea sostenible a 50 Hz (H4/R2, DEC-009).
-- **GCC 15 m68k `-O2`** corrompe el registro de assets del manifiesto generado; `build.args` fija `DEMO_OPT=-O1` en la demo (DT-057). El engine sigue a `-O2`.
+- **GCC 15.2.0 m68k `-O2` + `-ftree-sra`**: el registro del manifiesto generado se miscompilaba (la tabla perdía sprites); aislado a `-ftree-sra` en funciones inline de `eng/core/types/typed.hpp` y resuelto con `#pragma GCC optimize("no-tree-sra")` en la unidad de bootstrap generada (`assets.manifest.cpp`, `--boot-cpp`), sin bajar la demo a `-O1` ni `build.args` (DT-057).
 - `src/main.cpp` mide 892 líneas (criterio de éxito final 300–500 líneas); la reducción queda para R2.
 - Visión validada sobre la secuencia de juego activo; faltan secuencias de título, impacto/power-up, game over y transición de nivel (R2).
 - Gates preexistentes rojos en HEAD, ajenos a R1: DT-054 (`casts`), DT-055 (`doc-coverage`), DT-056 (`215_scene_compose`, `391_sprite_scene`).

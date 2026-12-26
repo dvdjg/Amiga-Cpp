@@ -91,6 +91,14 @@ con un contador miembro que se incrementa en `on_msg` con `MsgType::Timer`).
 compilar su TU a `-O2`. Análisis completo:
 [`docs/debugging/investigaciones/pump-timer-o1-codegen.md`](../../debugging/investigaciones/pump-timer-o1-codegen.md).
 
+## 4. Wrong-code a `-O2` con `-ftree-sra` al registrar assets (GCC 15.2.0, 700)
+
+**Síntoma (2026-12-26)**: `games/700_arkanoid` a `-O2` arranca pero `app.assets().sprite(...)` devuelve inválidos `paddle`, `paddle_wide`, `ball`, `powerup` y `logo` (tabla de `eng::Assets` con nombre/geometría corruptos en entradas 1..5). Se reproduce con **GCC 15.2.0** igual que con 15.1: no es un fallo corregido en 15.2.
+
+**Aislamiento**: el código de `assets.manifest.cpp` y los tamaños/símbolos enlazados son correctos; `-fno-tree-sra` en el TU del demo (o `#pragma GCC optimize("no-tree-sra")` en la unidad de bootstrap) da registro correcto y **49,92 fps / 6 de 6** (20 s y 60 s) con `main.cpp` a `-O2`. Por cabeceras, con el pragma solo en `eng/core/types/typed.hpp` se evita; en `memory_kind.hpp`, `span.hpp`, `types.hpp`, `type_traits.hpp`, `block_pool.hpp`, `asset_table.hpp` o `assets.hpp` no. `-fno-tree-sra` en todo el TU demo (game+manifest) además degrada fps (~47, 3/6), así que no es un workaround global aceptable.
+
+**Workaround usado**: `tools/assets/gen-manifest.mjs <json> --boot-cpp` emite `#pragma GCC optimize("no-tree-sra")` al principio de `assets.manifest.cpp` (DT-057); `main.cpp`/engine siguen a `-O2`. Pendiente de repro mínimo para reportar el wrong-code de SRA a GCC.
+
 ## Re-verificación (al actualizar GCC)
 
 Script reproducible (adaptar rutas). Falla si **alguno** de los defectos ya no se reproduce (¡buena

@@ -35,7 +35,7 @@ Notas de nomenclatura: el sprite del power-up se llama `powerup` y su muestra `p
 
 - **Display**: 320×256 PAL, 5 planos, 32 colores OCS; sin EHB/6 planos ni paleta extra.
 - **Bloques**: `eng::Assets::kMaxBlocks = 16` (tilemap = 2 bloques: banco + celdas; 9 sprites; música; 4 muestras = 16). `AssetTable::kMaxAssets = 16` (14 entradas en tabla: la tilemap no va a la tabla de nombres).
-- **Tamaño**: blobs propios ~ 80 KB (sprites 89 280 B incl. logo/texts; banco+mapa 2 840 B; SFX 4 600 B) + módulo de música 5 240 B; el `.exe` release A500 mide **338 584 B** (61,6 % del presupuesto de 550 000 B, ver `VALIDATION.md`).
+- **Tamaño**: blobs propios ~ 80 KB (sprites 89 280 B incl. logo/texts; banco+mapa 2 840 B; SFX 4 600 B) + módulo de música 5 240 B; el `.exe` release A500 mide **344 696 B** (62,7 % del presupuesto de 550 000 B, ver `VALIDATION.md`).
 - **Chip RAM**: perfil de juego 384 KiB; los bloques DMA (sprites, banco, música, muestras) los copia `Assets` a Chip y caben con holgura.
 
 ## Procedencia y licencia
