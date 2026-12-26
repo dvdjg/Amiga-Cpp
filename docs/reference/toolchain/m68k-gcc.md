@@ -4,6 +4,8 @@ Defectos **reproducidos** del compilador del toolchain (`m68k-amiga-elf-g++`) qu
 el **caso mínimo** y cómo **re-verificar en cada actualización de versión**. Ver `AGENTS.md` §1.11
 (la implementación es la referencia de facto) aplicado al compilador.
 
+Contexto operativo completo (versiones activas, sustituciones hechas, candidatos más modernos/avanzados y enlaces a commits/archivos): [`../../debugging/investigaciones/toolchain-gcc-15-2-y-candidatos.md`](../../debugging/investigaciones/toolchain-gcc-15-2-y-candidatos.md).
+
 > **Versión auditada y activa**: GCC **15.2.0** (`vscode-amiga-debug/bin/win32/opt/bin/m68k-amiga-elf-g++`, ver `--version`), árbol oficial de upstream `BartmanAbyss/vscode-amiga-debug@6e03ed2` portado al fork local en el commit `c19ace2` (sustituye a 15.1.0; también copiado a la extensión VS Code instalada 1.8.2). **Al subir de versión, ejecutar la sección «Re-verificación»** y actualizar el resultado aquí (y los `#pragma`/workarounds que estos defectos obligan a mantener en el engine).
 
 ## 1. ICE de CFI con `constexpr`/lambdas a `-O0`

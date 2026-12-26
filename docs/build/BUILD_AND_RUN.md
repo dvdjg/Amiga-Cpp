@@ -27,7 +27,7 @@ con `sort -V`), no el primero que aparezca:
 El resolver compara las versiones GCC de todos los candidatos encontrados y elige la más nueva;
 `AMIGA_BIN_PATH` permite añadir explícitamente una ubicación, pero una copia con GCC más reciente
 puede ganar. El build imprime la ruta y versión elegidas (`[build] toolchain: ... (gcc X.Y.Z)`).
-El toolchain de **Windows** activo es **GCC 15.2.0**: `bin/win32/opt` del fork `vscode-amiga-debug` es el árbol oficial de upstream `BartmanAbyss/vscode-amiga-debug@6e03ed2` (portado en el commit `c19ace2`; también copiado a la extensión VS Code instalada 1.8.2). Extensiones antiguas instaladas pueden seguir en 15.1/14.2; el resolver elige la versión más nueva (`sort -V`). La caché de objetos del engine incluye la versión de GCC en la clave (`obj/engine/..._g15.2.0_v1`), así que el cambio de toolchain no mezcla objetos de 15.1 y 15.2.
+El toolchain de **Windows** activo es **GCC 15.2.0**: `bin/win32/opt` del fork `vscode-amiga-debug` es el árbol oficial de upstream `BartmanAbyss/vscode-amiga-debug@6e03ed2` (portado en el commit `c19ace2`; también copiado a la extensión VS Code instalada 1.8.2). Extensiones antiguas instaladas pueden seguir en 15.1/14.2; el resolver elige la versión más nueva (`sort -V`). La caché de objetos del engine incluye la versión de GCC en la clave (`obj/engine/..._g15.2.0_v1`), así que el cambio de toolchain no mezcla objetos de 15.1 y 15.2. Contexto completo y candidatos: [`../debugging/investigaciones/toolchain-gcc-15-2-y-candidatos.md`](../debugging/investigaciones/toolchain-gcc-15-2-y-candidatos.md).
 
 ## Compilar una demo
 

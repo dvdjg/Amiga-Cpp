@@ -66,6 +66,7 @@ Test-Path "$env:AMIGA_BIN_PATH/opt/bin/m68k-amiga-elf-g++.exe"   # debe dar True
 ```
 
 - Defectos conocidos del toolchain GCC 15.2 (heredados de 15.1: ICE de CFI a `-O0` con lambdas, libcalls `__mulsi3`/`__divsf3` en `-nostdlib`, etc.), con workarounds y re-verificación: `Amiga-Cpp/docs/reference/toolchain/m68k-gcc.md`.
+- Contexto completo del toolchain activo (15.2.0 oficial), sustituciones hechas, candidatos más modernos/avanzados y enlaces a commits/archivos: [`../debugging/investigaciones/toolchain-gcc-15-2-y-candidatos.md`](../debugging/investigaciones/toolchain-gcc-15-2-y-candidatos.md).
 - Requisitos del host: **Windows + Git Bash + Node.js**. **No usar WSL**.
 
 ---
