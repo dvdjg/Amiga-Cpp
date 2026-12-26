@@ -39,6 +39,7 @@ Cuando termine la lectura contextual, puede abrir solo los enlaces que necesite.
 | Entorno completo: toolchain, compilar/ejecutar/depurar (GDB + canal lateral), MCP, capturas/secuencias, perfilar y analizar con Ollama | [AMIGA_DEV_GUIDE.md](AMIGA_DEV_GUIDE.md) |
 | Estructura del repo (dónde va cada cosa) | [docs/STRUCTURE.md](../STRUCTURE.md) |
 | Capas de plataforma y contrato de backend (dominio ↔ chipset ↔ backend) | [PLATFORM_LAYERS.md](../engine/architecture/PLATFORM_LAYERS.md) |
+| Intenciones/efectos portables entre plataformas (Amiga/ST/Mega Drive/Neo Geo, sin framebuffer) | [PORTABLE_INTENTS.md](../engine/architecture/PORTABLE_INTENTS.md) |
 | Política de cabeceras (header-only vs `.cpp`) | [HEADER_POLICY.md](../engine/architecture/HEADER_POLICY.md) |
 | Compilación lenta / organizar cabeceras (caché del engine, fachada granular, código concreto a `.cpp`) | [ROADMAP_COMPILATION.md](../guides/roadmap/ROADMAP_COMPILATION.md) |
 | Taxonomía de tests (plataforma/nivel/categoría) | [testing/TAXONOMY.md](../testing/TAXONOMY.md) |

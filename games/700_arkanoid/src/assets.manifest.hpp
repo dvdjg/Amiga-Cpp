@@ -94,7 +94,7 @@ namespace arkanoid_assets {
 	d.width = 32u;
 	d.height = 16u;
 	d.planes = 5u;
-	d.frame_count = 2u;
+	d.frame_count = 3u;
 	d.frame_stride = 640u;
 	d.layout = eng::graphics::BobLayout::Interleaved;
 	d.draw = eng::graphics::BobDraw::CookieCut;

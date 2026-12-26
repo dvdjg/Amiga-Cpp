@@ -51,6 +51,23 @@ struct PlayScene : eng::Scene {
 	eng::u8 dirty_count = 0u;
 	eng::u8 dirty_col[8] {};
 	eng::u8 dirty_row[8] {};
+	// Fragmentos del ladrillo roto: 2 por impacto, 2x2 px, 8 frames; usan el frame 2 de `ball`
+	// (BOB cookie-cut de 1 job) y se borran con clear_box 2x2 dentro de la celda destruida.
+	struct Fragment {
+		eng::s32 x = 0; // centro en 1/16 px
+		eng::s32 y = 0;
+		eng::s32 vx = 0;
+		eng::s32 vy = 0;
+		eng::s16 px = 0;
+		eng::s16 py = 0;
+		eng::s16 cell_x = 0;
+		eng::s16 cell_y = 0;
+		eng::u8 life = 0u;
+		bool drawn = false;
+	};
+	static constexpr eng::u8 kMaxFragments = 8u;
+	Fragment frags[kMaxFragments] {};
+	eng::u8 frag_count = 0u;
 
 	bool hud_dirty = true;
 	eng::u32 hud_score = ~0u;
@@ -116,6 +133,7 @@ struct PlayScene : eng::Scene {
 		pause = 30;
 		sync_ball_to_paddle();
 		dirty_count = 0u;
+		frag_count = 0u;
 		hud_dirty = true;
 		hud_score = ~0u;
 		hud_lives = 255u;
@@ -205,10 +223,74 @@ struct PlayScene : eng::Scene {
 		const eng::u8 flash_first = id >= 1u && id <= 4u ? static_cast<eng::u8>(11u + (id - 1u) * 3u)
 					       : (id >= 5u && id <= 7u ? 23u : 26u);
 		(void)app.pulse_palette(flash_first, 3u, 0x0fffu, 2u);
+		if (next == 0u) {
+			spawn_fragments(c, r);
+		}
 		if (id == 5u && !powerup_active) {
 			powerup_active = true;
 			pu_x = static_cast<eng::s16>(kFieldX + static_cast<eng::s16>(c) * kCell + kCell / 2);
 			pu_y = static_cast<eng::s32>(kFieldY + static_cast<eng::s16>(r) * kCell + kCell / 2) * 16;
+		}
+	}
+
+	void spawn_fragments(eng::u8 c, eng::u8 r) {
+		static constexpr eng::s32 kFragVx[2] = {-40, 40};
+		static constexpr eng::s32 kFragVy[2] = {-48, -48};
+		const eng::s16 cell_x = static_cast<eng::s16>(kFieldX + static_cast<eng::s16>(c) * kCell);
+		const eng::s16 cell_y = static_cast<eng::s16>(kFieldY + static_cast<eng::s16>(r) * kCell);
+		for (eng::u8 i = 0u; i < 2u; ++i) {
+			Fragment* f = nullptr;
+			for (eng::u8 j = 0u; j < frag_count; ++j) {
+				if (frags[j].life == 0u && !frags[j].drawn) {
+					f = &frags[j];
+					break;
+				}
+			}
+			if (f == nullptr) {
+				if (frag_count >= kMaxFragments) {
+					break;
+				}
+				f = &frags[frag_count++];
+			}
+			f->x = (cell_x + 8) * 16;
+			f->y = (cell_y + 8) * 16;
+			f->vx = kFragVx[i];
+			f->vy = kFragVy[i];
+			f->cell_x = cell_x;
+			f->cell_y = cell_y;
+			f->life = 8u;
+			f->drawn = false;
+		}
+	}
+
+	void update_fragments() {
+		for (eng::u8 i = 0u; i < frag_count; ++i) {
+			Fragment& f = frags[i];
+			if (f.life == 0u) {
+				continue;
+			}
+			f.x += f.vx;
+			f.y += f.vy;
+			f.vy += 6;
+			const eng::s32 min_x = static_cast<eng::s32>(f.cell_x) * 16;
+			const eng::s32 max_x = static_cast<eng::s32>(f.cell_x + 14) * 16;
+			const eng::s32 min_y = static_cast<eng::s32>(f.cell_y) * 16;
+			const eng::s32 max_y = static_cast<eng::s32>(f.cell_y + 14) * 16;
+			if (f.x < min_x) {
+				f.x = min_x;
+				f.vx = -f.vx;
+			} else if (f.x > max_x) {
+				f.x = max_x;
+				f.vx = -f.vx;
+			}
+			if (f.y < min_y) {
+				f.y = min_y;
+				f.vy = -f.vy;
+			} else if (f.y > max_y) {
+				f.y = max_y;
+				f.vy = -f.vy;
+			}
+			--f.life;
 		}
 	}
 
@@ -422,6 +504,7 @@ struct PlayScene : eng::Scene {
 				return;
 			}
 		}
+		update_fragments();
 		++ticks;
 	}
 
@@ -578,6 +661,14 @@ struct PlayScene : eng::Scene {
 		}
 		dirty_count = 0u;
 
+		// Borrar los fragmentos del frame anterior (viven en una celda ya destruida: solo fondo).
+		for (eng::u8 i = 0u; i < frag_count; ++i) {
+			Fragment& f = frags[i];
+			if (f.drawn) {
+				(void)s.clear_box(eng::Box {f.px, f.py, 2u, 2u});
+				f.drawn = false;
+			}
+		}
 
 		// (2) estado nuevo de los objetos dinámicos y qué cambió.
 		const eng::s16 pw = paddle_width();
@@ -688,6 +779,17 @@ struct PlayScene : eng::Scene {
 			draw_paddle(s, pw);
 			prev_paddle_x = paddle_x;
 			prev_paddle_w = pw;
+		}
+		for (eng::u8 i = 0u; i < frag_count; ++i) {
+			Fragment& f = frags[i];
+			if (f.life == 0u || !ball_sprite.valid()) {
+				continue;
+			}
+			f.px = static_cast<eng::s16>(f.x >> 4);
+			f.py = static_cast<eng::s16>(f.y >> 4);
+			(void)s.sprite(ball_sprite, static_cast<eng::s16>(f.px - 7),
+				       static_cast<eng::s16>(f.py - 7), 2u);
+			f.drawn = true;
 		}
 
 		if (hud_dirty) {

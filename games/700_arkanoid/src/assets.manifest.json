@@ -56,7 +56,7 @@
       "width": 32,
       "height": 16,
       "planes": 5,
-      "frames": 2,
+      "frames": 3,
       "frame_stride": 640,
       "layout": "interleaved",
       "draw": "cookie_cut",

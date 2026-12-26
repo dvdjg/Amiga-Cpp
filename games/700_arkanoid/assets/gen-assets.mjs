@@ -246,7 +246,17 @@ function makeBall(variant) {
   }
   return c;
 }
-const ballSprite = writeSprite('ball.bob', 16, 16, [makeBall(0), makeBall(1)]);
+// Fragmento 2x2 en nucleo (7..8): comparte hoja con la bola (frame 2) para no pedir otro bloque
+// de manifiesto; el juego lo dibuja con un BOB cookie-cut de un job y borra 2x2 con clear_box.
+function makeFragment() {
+  const S = 16, c = newArt(S, S);
+  c[7 * S + 7] = 31;
+  c[7 * S + 8] = 27;
+  c[8 * S + 7] = 27;
+  c[8 * S + 8] = 15;
+  return c;
+}
+const ballSprite = writeSprite('ball.bob', 16, 16, [makeBall(0), makeBall(1), makeFragment()]);
 
 // Power-up: cápsula 12x8 con rombo magenta, 2 frames (brillo).
 function makePowerup(variant) {
