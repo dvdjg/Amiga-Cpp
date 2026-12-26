@@ -42,6 +42,26 @@ _PtEnd:
         movem.l (sp)+,d2-d7/a2-a6
         rts
 
+        xdef    _PtMasterVol
+        xdef    _PtChannelMask
+
+; `_mt_mastervol` / `_mt_channelmask` usan A6=$dff000 (registros de Paula). Los wrappers
+; fijan A6 y salvan los registros callee-saved como `_PtInit`; sin esto el llamador C pasaba
+; su propio A6 al playroutine y corrompia memoria/stack.
+_PtMasterVol:
+        movem.l d2-d7/a2-a6,-(sp)
+        lea     $dff000,a6
+        jsr     _mt_mastervol
+        movem.l (sp)+,d2-d7/a2-a6
+        rts
+
+_PtChannelMask:
+        movem.l d2-d7/a2-a6,-(sp)
+        lea     $dff000,a6
+        jsr     _mt_channelmask
+        movem.l (sp)+,d2-d7/a2-a6
+        rts
+
         section '.text.ptplayer',code
 
         include 'ptplayer.i'

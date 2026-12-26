@@ -160,7 +160,16 @@ public:
 			m_game.init(stage_app);
 		}
 #if defined(ENG_AMIGA)
-		if (!materialize(app)) {
+		// F3: si el juego aporta un motor de escenario DPF/Xlimited (`stage_begin_dpf`), el host
+		// lo conduce en vez de materializar la capa sobre `BitmapStage` (Single).
+		if constexpr (requires { m_game.stage_begin_dpf(app); }) {
+			if (!m_game.stage_begin_dpf(app)) {
+				::eng::amiga::mark_failed(::eng::debug::BootFail::Display);
+				return;
+			}
+			m_dpf = true;
+			m_ready = true;
+		} else if (!materialize(app)) {
 			::eng::amiga::mark_failed(::eng::debug::BootFail::Display);
 			return;
 		}
@@ -177,7 +186,7 @@ public:
 			m_game.update(stage_app);
 		}
 #if defined(ENG_AMIGA)
-		if (m_ready) {
+		if (m_ready && !m_dpf) {
 			const BackgroundLayer& main = main_layer();
 			app.bitmap_stage().set_camera(main.effective_scroll_x(), 0);
 		}
@@ -539,7 +548,8 @@ private:
 	amiga::MousePollState m_mouse {};        ///< contador anterior para deltas del ratón.
 	amiga::KeyboardState m_keyboard {};      ///< estado del teclado sintético.
 	debug::HostHud m_hud {};                 ///< ventana de fps y línea del overlay de host.
-	bool m_ready = false;                    ///< escenario materializado (`BitmapStage.begin`).
+	bool m_ready = false;                    ///< escenario materializado (`BitmapStage.begin` o DPF).
+	bool m_dpf = false;                      ///< el juego materializó un motor DPF (`stage_begin_dpf`).
 #else
 	u8 m_host_fb[kHostRowBytes * kHostHeight * kHostMaxPlanes] {}; ///< framebuffer simulado.
 	u8 m_host_fb_planes = 0u;                ///< planos escritos en el framebuffer simulado.

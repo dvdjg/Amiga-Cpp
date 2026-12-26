@@ -6,5 +6,6 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+node "$ROOT/games/700_arkanoid/assets/gen-music.mjs"
 node "$ROOT/games/700_arkanoid/assets/gen-assets.mjs"
 node "$ROOT/tools/assets/gen-manifest.mjs" "$ROOT/games/700_arkanoid/src/assets.manifest.json" --boot-cpp

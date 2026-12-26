@@ -77,7 +77,7 @@ public:
 	bool init(MemoryManager& memory) {
 		shutdown();
 		m_memory = memory; // el engine reserva aquí el buffer de descompresión de la música
-		m_cfg = {};
+		m_cfg = eng::audio::audio_config_for(AudioMode::Game);
 		m_mode = AudioMode::Game;
 		m_edges = {};
 		m_underrun_now = false;
@@ -242,7 +242,15 @@ public:
 				break;
 			}
 			case MusicFormat::Protracker:
-				if (m_pt.play(module)) { m_format = MusicFormat::Protracker; }
+				if (m_pt.play(module)) {
+					m_format = MusicFormat::Protracker;
+					// Aplica la máscara de canales de música del modo **después** de arrancar el
+					// reproductor: `set_mode` la llama antes de que PtPlayer exista y era un no-op;
+					// en `Game` (mixer en AUD0) la música debe quedar en AUD1..AUD3.
+					m_pt.set_channel_mask(m_cfg.music_hw_mask != 0u
+								      ? m_cfg.music_hw_mask
+								      : channel_quota(m_mode).music_hw_mask);
+				}
 				break;
 #if defined(ENG_AUDIO_OCTAMED)
 			case MusicFormat::OctaMED:

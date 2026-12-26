@@ -235,12 +235,12 @@ inline void end() {
 
 inline void master_volume(u8 volume) {
 	register volatile u8 v __asm("d0") = volume;
-	__asm__ volatile("jsr _mt_mastervol" : : "r"(v) : PT_CB_NO_D0, "cc", "memory");
+	__asm__ volatile("jsr _PtMasterVol" : : "r"(v) : PT_CB_NO_D0, "cc", "memory");
 }
 
 inline void channel_mask(u8 mask) {
 	register volatile u8 m __asm("d0") = mask;
-	__asm__ volatile("jsr _mt_channelmask" : : "r"(m) : PT_CB_NO_D0, "cc", "memory");
+	__asm__ volatile("jsr _PtChannelMask" : : "r"(m) : PT_CB_NO_D0, "cc", "memory");
 }
 
 /// Posición actual del reproductor: D0=fila, D1=patrón. Devuelve

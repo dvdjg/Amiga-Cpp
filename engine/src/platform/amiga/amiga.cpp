@@ -1007,3 +1007,12 @@ void AmigaBackend::set_warpmode(bool enabled) {
 }
 
 } // namespace eng::amiga
+
+/// **Gancho de manifiesto por defecto** (débil): `run_game`/`run_stage_game` llaman
+/// `eng_game_register_assets` si la unidad generada del manifiesto lo define; en juegos/demos sin
+/// manifiesto generado este stub débil evita un símbolo indefinido en el enlace (elf2hunk no
+/// admite `SHN_UNDEF`); la definición fuerte del manifiesto lo sustituye (DEC-011).
+extern "C" __attribute__((weak, used)) bool eng_game_register_assets(void* assets) {
+	(void)assets;
+	return true;
+}

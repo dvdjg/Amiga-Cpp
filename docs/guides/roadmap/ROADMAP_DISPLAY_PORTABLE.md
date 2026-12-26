@@ -66,13 +66,13 @@ Reglas de diseño:
 - `ScrollStageHost` con `TilemapWorld`/`DpfWorld`/`XlimitedScene` para `SplitPlayfield` (2 playfields con scroll/parallax) y `FineScroll`/`BPLCON1` para `HardwareFineScroll` 1:1.
 - Adaptar 202/227/212 como referencia de uso (sin romper sus demos); documentar límites de split/ring/Copper y el presupuesto de bus.
 - Gate: demo de parallax (F4) ejecutándose por el host D; host tests de selección de estrategia con mocks.
-- Estado: **parcial** — el host F1 cubre Single (`BitmapStage`); `HardwareFineScroll`/`SplitPlayfield` con `FineScroll`/`TilemapWorld`/`DpfWorld`/`XlimitedScene` en `ScrollStageHost` y la demo F4 siguen pendientes.
+- Estado: **parcial** — el host F1 cubre Single (`BitmapStage`); el DPF se conduce con el hook `stage_begin_dpf` que aporta el juego (`TilemapWorld` en la demo 228). `FineScroll`/`XlimitedScene` directo y la internalización de la config DPF en el host siguen pendientes.
 
 ### F4 — Demo mínima de parallax + assets propios (2–3 días, agente C, puede empezar con el contrato de F1)
 - Nueva demo de 2 capas (fondo lento + capa rápida/opaca o transparente) + degradado de fondo (`BackgroundGradient`), con assets propios (pipeline documentado en `prebuild.sh`, sin reutilizar assets de 700).
 - Validación con WinUAE+MCP: traza por frame de `BPLCON0/1/2`, `BPLxPT`, `BPL1MOD/BPL2MOD`, `DMACON`, `VPOSR/VHPOSR`; CRC/framebuffer por frame; `analyze-fps` (20/60 s), `scene-regions`/VLM. Sin tocar 700.
 - Gate: 49 fps PASS estable, sin tearing/artefactos, vision OK, informe en `VALIDATION.md` con registros/CRC.
-- Estado: **pendiente** (la demo de parallax de 2 capas con assets propios no está creada; depende de F3).
+- Estado: **hecho (con hook DPF del juego)** — demo `demos/techniques/amiga/playfield/228_parallax_stage`: DPF 3+3 con PF1 rápido (islas/cristales/aves/columnas) y PF2 a mitad de velocidad (`dpf.parallax_x`), assets propios generados por `assets/gen-art.mjs` en `src/prebuild.sh`, ejecutándose por `run_stage_game`; `measure-fps` 20 s mediana **49,92 fps PASS** (1,001 campos/frame), `analyze-sequence.sh` + VLM (`src/VISION.md`), `hw-trace` con `BPLCON0=0x6600`, `BPLCON1`/punteros por frame y CRC variable; `VALIDATION.md` en la demo. Queda pendiente internalizar la config DPF en el host (hoy el juego aporta `TilemapWorld` por `stage_begin_dpf`).
 
 ### F5 — Trazabilidad WinUAE+MCP (2–3 días, agente D, paralelo a F1–F4)
 - Runner/herramienta `tools/debug/hw-trace.mjs` (o extensión del MCP) que arranque con el runner, capture por frame registros custom/CRC/framebuffer, permita deshabilitar bitplanes/sprites/Copper por `DMACON`/`BPLCON0`/`BPLCON2` y watchpoints con origen (`cpu`/`copper`/`blitter`/`dma`).

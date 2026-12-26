@@ -130,7 +130,7 @@
     {
       "name": "theme",
       "kind": "music",
-      "path": "assets/amiga/audio/testmod.p61"
+      "path": "out/assets/700_arkanoid/theme.mod"
     },
     {
       "name": "bounce",

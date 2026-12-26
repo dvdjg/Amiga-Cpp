@@ -22,7 +22,7 @@ INCBIN(arkanoid_assets_logo, "out/assets/700_arkanoid/logo.bob");
 INCBIN(arkanoid_assets_digits, "out/assets/700_arkanoid/digits.bob");
 INCBIN(arkanoid_assets_hud_labels, "out/assets/700_arkanoid/hud_labels.bob");
 INCBIN(arkanoid_assets_texts, "out/assets/700_arkanoid/texts.bob");
-INCBIN(arkanoid_assets_theme, "assets/amiga/audio/testmod.p61");
+INCBIN(arkanoid_assets_theme, "out/assets/700_arkanoid/theme.mod");
 INCBIN(arkanoid_assets_bounce, "out/assets/700_arkanoid/bounce.raw");
 INCBIN(arkanoid_assets_brick, "out/assets/700_arkanoid/brick.raw");
 INCBIN(arkanoid_assets_powerup_sfx, "out/assets/700_arkanoid/powerup.raw");

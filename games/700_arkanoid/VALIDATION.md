@@ -41,6 +41,13 @@ Evidencia reproducible de R1 (vertical slice jugable; incluye ya 3 niveles y pow
 
 La partida no requiere input externo: tras 300 frames (6 s) de título el juego pasa a `PlayScene`; a los 200 frames sin entrada del jugador se activa `auto_mode` (el paddle predice la caída de la bola y solo corrige mientras baja, con paso de 8 px; la bola se lanza cada 20 ticks). El modo demo se desactiva al primer input de ratón/pad. El ciclo completo título → juego (3 niveles, power-up, vidas, score) → game over → título cabe dentro de los 60 s de la medida.
 
+## Corrección de audio (música P61 + mixer) y tema propio (F7, 2026-12-26)
+
+- **Síntoma reportado**: la música salía entrecortada con «petardeo» continuo, como buffer sin datos.
+- **Causa doble**: (1) 700 usaba `testmod.p61` (P61 de 4 canales, base AUD0) en `AudioMode::Game`, donde el mixer de SFX ocupa AUD0: P61 y el mixer se pisaban los registros/DMA de AUD0; (2) `AudioSystem::play_music(Protracker)` no aplicaba la máscara de canales del modo tras arrancar `PtPlayer` (en `Game` debe quedar `0x0E`: AUD1..AUD3 música, AUD0 mixer) y los wrappers C de `_mt_channelmask`/`_mt_mastervol` no fijaban `A6=$dff000` (corrompían la pila; hang observado al llamar a `set_channel_mask` sin el wrapper).
+- **Arreglo**: música propia `theme.mod` (Protracker M.K. generado por `assets/gen-music.mjs` en `src/prebuild.sh`, 2 patrones Am–F–C–G, 6 muestras sintetizadas, 6 288 B) en `assets.manifest.json`; `AudioSystem::play_music` aplica `m_cfg.music_hw_mask`/cuota del modo tras `m_pt.play`; `AudioSystem::init(memory)` inicializa `m_cfg` con `audio_config_for(Game)`; `support/music/pt.asm` añade `_PtMasterVol`/`_PtChannelMask` (fijan A6 y salvan registros callee-saved) usados por `music_player.hpp`. El juego no cambia sus llamadas (`app.play_music("theme")`, `app.define_sfx`/`play_sfx`).
+- **Comprobación**: `measure-fps` 12 s → mediana **49,42 fps PASS** (1,022 campos/frame, `stable=true`, sin colgarse; antes del arreglo se colgaba en `memcpy` con SP impar). `_mt_Enable=0x01` y el mezclador/sfx siguen activos; la audición humana de la música y SFX queda pendiente (comando en `README.md`).
+
 ## Notas de rendimiento (R1)
 
 - Causa raíz de la mejora: `FramePlan::blit_job_within`/`commit_blit_job` optimizados, `clear_box` interleaved parcial en **un** blit (`height = h * planos`, `DMOD = row_bytes - words*2`), audio `MusicOnly` con `audio_config_for(MusicOnly)` (modo + máscaras válidas, sin mixer ni IRQ), y `App::play_sfx` con una sola búsqueda `bank().find_id`. Ver DT-058 y DEC-009.

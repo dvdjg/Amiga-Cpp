@@ -1,0 +1,341 @@
+#!/usr/bin/env node
+// Captura dirigida de 700_arkanoid (F6 del ROADMAP_DISPLAY_PORTABLE): controla la pala por
+// raton emulado leyendo el framebuffer real (canal lateral) y guarda una secuencia + analisis.
+//
+// Uso:
+//   node games/700_arkanoid/src/directed_capture.mjs --goal powerup|level [--timeout-s 120]
+//        [--config A500_release] [--port 2455] [--gdb-port 2395]
+// Salidas en out/tmp/directed/<goal>/ (frames + analysis.json) y copia canonica en
+// out/tmp/vision700_<goal>/sequence/ para `vision-final.mjs`/`scene-regions.mjs`.
+import { WinUAEConnection } from '../../../../mcp-winuae-emu/dist/winuae-connection.js';
+import { sideChannelCommand } from '../../../../mcp-winuae-emu/dist/side-channel.js';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readPng } from '../../../dist/tools/lib/image.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const ARGV = process.argv.slice(2);
+const arg = (n, d) => { const i = ARGV.indexOf(n); return i >= 0 && i + 1 < ARGV.length ? ARGV[i + 1] : d; };
+const GOAL = arg('--goal', 'powerup');
+const CONFIG = arg('--config', 'A500_release');
+const SIDE_PORT = parseInt(arg('--port', process.env.WINUAE_SIDE_CHANNEL_PORT || '2455'), 10);
+const GDB_PORT = parseInt(arg('--gdb-port', process.env.WINUAE_GDB_PORT || '2395'), 10);
+const TIMEOUT_S = parseFloat(arg('--timeout-s', GOAL === 'level' ? '240' : '90'));
+const DEMO = '700_arkanoid';
+const OUT_DIR = path.join(ROOT, 'out/tmp/directed', GOAL);
+const VISION_DIR = path.join(ROOT, 'out/tmp', `vision700_${GOAL}`);
+const SHOT = path.join(OUT_DIR, 'shot.png');
+
+// Paleta del juego (misma que games/700_arkanoid/src/main.cpp kPalette) y bandas de fondo.
+const palette = [
+  0x012, 0x013, 0x024, 0x035, 0x126, 0x327, 0x567, 0xacf,
+  0x421, 0x953, 0xfb6, 0xb21, 0xf64, 0x710, 0xd82, 0xfc5,
+  0x940, 0x2a2, 0x6e4, 0x161, 0x068, 0x4cf, 0x034, 0x60d,
+  0xb4f, 0x406, 0xa84, 0xfda, 0x730, 0xdc3, 0xf4b, 0xdef,
+];
+const bgBands = [
+  0x112, 0x113, 0x114, 0x114, 0x124, 0x125, 0x125, 0x135,
+  0x135, 0x136, 0x236, 0x236, 0x246, 0x246, 0x247, 0x247,
+  0x347, 0x246, 0x246, 0x236, 0x235, 0x235, 0x225, 0x225,
+  0x224, 0x214, 0x214, 0x124, 0x123, 0x123, 0x113, 0x013,
+];
+const rgb444 = (v) => [((v >> 8) & 15) * 17, ((v >> 4) & 15) * 17, (v & 15) * 17];
+const RGB_CAPSULE = rgb444(palette[29]);
+const RGB_BALL = rgb444(palette[31]);
+const BG_PADDLE = rgb444(bgBands[28]);
+const OX = 76, OY = 36, SCALE = 2;
+const eq = (c, r, g, b) => c[0] === r && c[1] === g && c[2] === b;
+
+class Side {
+  constructor(port) { this.port = port; this.pending = ''; this.buf = []; this.waiters = []; }
+  async connect() {
+    const net = await import('node:net');
+    this.socket = net.createConnection({ host: '127.0.0.1', port: this.port });
+    this.socket.setEncoding('utf8');
+    this.socket.on('data', (ch) => this.onData(ch));
+    await new Promise((res, rej) => {
+      this.socket.once('connect', res);
+      this.socket.once('error', rej);
+      setTimeout(() => rej(new Error('timeout conectando canal lateral')), 4000);
+    });
+    await this.readLine(); // saludo
+  }
+  onData(ch) {
+    this.pending += ch;
+    for (;;) {
+      const i = this.pending.indexOf('\n');
+      if (i < 0) break;
+      const line = this.pending.slice(0, i).trim();
+      this.pending = this.pending.slice(i + 1);
+      const w = this.waiters.shift();
+      if (w) w(line); else this.buf.push(line);
+    }
+  }
+  readLine(timeoutMs = 4000) {
+    if (this.buf.length) return Promise.resolve(this.buf.shift());
+    return new Promise((res, rej) => {
+      const t = setTimeout(() => rej(new Error('timeout canal lateral')), timeoutMs);
+      this.waiters.push((l) => { clearTimeout(t); res(l); });
+    });
+  }
+  async cmd(command, timeoutMs = 4000) {
+    this.socket.write(`${command}\n`);
+    const line = await this.readLine(timeoutMs);
+    const rep = JSON.parse(line);
+    if (rep.ok === false) throw new Error(`'${command}': ${rep.error || line}`);
+    return rep;
+  }
+  async action(command) {
+    const q = await this.cmd(command);
+    if (!q.id) return q;
+    const deadline = Date.now() + 4000;
+    while (Date.now() < deadline) {
+      const st = await this.cmd(`action status ${q.id}`, 3000);
+      if (st.done && st.result) return st.result;
+      await new Promise((r) => setTimeout(r, 2));
+    }
+    throw new Error(`accion '${command}' sin terminar`);
+  }
+  close() { this.socket?.end(); }
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/// Analiza una captura: pala (fila 226), capsula (color 29) y bola (color 31, componente).
+function analyze(img) {
+  const px = (x, y) => {
+    const i = ((OY + y * SCALE) * img.width + (OX + x * SCALE)) * 3;
+    return [img.data[i], img.data[i + 1], img.data[i + 2]];
+  };
+  // Pala: columnas no-fondo en varias filas de la pala (y=225..230), racha contigua mayor.
+  const nonBg = new Uint8Array(320);
+  for (let x = 12; x < 308; x++) {
+    let count = 0;
+    for (let y = 225; y <= 230; y++) {
+      if (!eq(px(x, y), BG_PADDLE[0], BG_PADDLE[1], BG_PADDLE[2])) count++;
+    }
+    if (count >= 2) nonBg[x] = 1;
+  }
+  let paddle = null;
+  for (let x = 12; x < 308;) {
+    if (!nonBg[x]) { x++; continue; }
+    let e = x; while (e + 1 < 308 && nonBg[e + 1]) e++;
+    const len = e - x + 1;
+    if (len >= 20 && len <= 80 && (!paddle || len > paddle.width)) {
+      paddle = { x0: x, x1: e, width: len, center: (x + e) / 2 };
+    }
+    x = e + 1;
+  }
+  // Capsula: pixeles del color 29 en el campo (y 24..221).
+  let cminx = 999, cmaxx = -1, cminy = 999, cmaxy = -1, ccount = 0;
+  for (let y = 24; y < 222; y++) {
+    for (let x = 12; x < 308; x++) {
+      if (eq(px(x, y), RGB_CAPSULE[0], RGB_CAPSULE[1], RGB_CAPSULE[2])) {
+        ccount++;
+        if (x < cminx) cminx = x;
+        if (x > cmaxx) cmaxx = x;
+        if (y < cminy) cminy = y;
+        if (y > cmaxy) cmaxy = y;
+      }
+    }
+  }
+  let capsule = null;
+  if (ccount >= 6 && cmaxx - cminx <= 14 && cmaxy - cminy <= 12) {
+    capsule = { x: (cminx + cmaxx) / 2, y: (cminy + cmaxy) / 2, count: ccount };
+  }
+  // Bola: componente conexa de color 31 en el campo (fuera de la capsula), tamano 3..40.
+  const pts = [];
+  for (let y = 24; y < 223; y++) {
+    for (let x = 12; x < 308; x++) {
+      if (eq(px(x, y), RGB_BALL[0], RGB_BALL[1], RGB_BALL[2])) {
+        if (capsule && Math.abs(x - capsule.x) <= 9 && Math.abs(y - capsule.y) <= 7) continue;
+        pts.push([x, y]);
+      }
+    }
+  }
+  const set = new Set(pts.map(([x, y]) => `${x},${y}`));
+  const seen = new Set();
+  let ball = null;
+  for (const [sx, sy] of pts) {
+    const k0 = `${sx},${sy}`;
+    if (seen.has(k0)) continue;
+    const stack = [[sx, sy]];
+    seen.add(k0);
+    let n = 0, bx = 0, by = 0, minx = 999, maxx = -1, miny = 999, maxy = -1;
+    while (stack.length) {
+      const [x, y] = stack.pop();
+      n++; bx += x; by += y;
+      if (x < minx) minx = x; if (x > maxx) maxx = x;
+      if (y < miny) miny = y; if (y > maxy) maxy = y;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const k = `${x + dx},${y + dy}`;
+        if (set.has(k) && !seen.has(k)) { seen.add(k); stack.push([x + dx, y + dy]); }
+      }
+    }
+    if (n >= 3 && n <= 48 && maxx - minx <= 12 && maxy - miny <= 12) {
+      if (!ball || n > ball.n) ball = { x: bx / n, y: by / n, n };
+    }
+  }
+  return { paddle, capsule, ball };
+}
+
+/// Hash de la zona del digito de nivel en el HUD (x 182..194, y 2..14): cambia al subir de nivel.
+function hudLevelHash(img) {
+  let h = 2166136261;
+  for (let y = 2; y < 14; y++) {
+    for (let x = 182; x < 194; x++) {
+      const i = ((OY + y * SCALE) * img.width + (OX + x * SCALE)) * 3;
+      h ^= img.data[i] + (img.data[i + 1] << 4) + (img.data[i + 2] << 8);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+  }
+  return h;
+}
+
+async function main() {
+  fs.mkdirSync(OUT_DIR, { recursive: true });
+  fs.mkdirSync(path.join(VISION_DIR, 'sequence'), { recursive: true });
+  process.env.WINUAE_GDB_PORT = String(GDB_PORT);
+  process.env.WINUAE_SIDE_CHANNEL_PORT = String(SIDE_PORT);
+  const runDir = path.join(ROOT, `out/run/${DEMO}/${CONFIG}`);
+  const runnerUae = path.join(runDir, 'runner.uae');
+  const builtExe = path.join(ROOT, `out/demos/${DEMO}/${CONFIG}/${DEMO}.${CONFIG}.exe`);
+  fs.copyFileSync(builtExe, path.join(runDir, 'dh1', 'a.exe'));
+  const report = JSON.parse(fs.readFileSync(path.join(runDir, 'run-report.json'), 'utf8'));
+  const statusAddr = report.sideChannel?.runtimeAddress;
+  if (!statusAddr) throw new Error('run-report sin runtimeAddress de g_eng_run_status');
+  const conn = new WinUAEConnection({
+    winuaePath: path.resolve(ROOT, '../WinUAE-DBG/bin').replace(/\\/g, '/'),
+    configFile: runnerUae.replace(/\\/g, '/'),
+    gdbPort: GDB_PORT,
+  });
+  const side = new Side(SIDE_PORT);
+  let lockHeld = false;
+  let exitCode = 1;
+  try {
+    await conn.connect({ forceBreak: false, initializeStopped: true });
+    await conn.getProtocol().continue();
+    await sleep(12000); // arranque de 700 + READY
+    await side.connect();
+    const ready = await side.cmd(`runstatus 0x${statusAddr.toString(16)}`);
+    if (ready.magic !== '0x454e4752' || ready.state !== 3) {
+      throw new Error(`700 no esta READY (state=${ready.state} magic=${ready.magic})`);
+    }
+    await side.cmd(`lock acquire directed-${process.pid} assist`);
+    lockHeld = true;
+    // Arranca la partida desde el titulo (fire = boton izquierdo del raton).
+    await sleep(900);
+    await side.action('input mouse button 0 1');
+    await sleep(90);
+    await side.action('input mouse button 0 0');
+    const t0 = Date.now();
+    let frames = 0;
+    let capsuleSeen = 0;
+    let wideSeen = 0;
+    let maxPaddle = 0;
+    let baselineHash = null;
+    let levelChanged = 0;
+    const ring = [];
+    const RING = 30;
+    let steerPhase = 0;
+    let steerCounter = 0;
+    let lastLog = 0;
+    while ((Date.now() - t0) / 1000 < TIMEOUT_S) {
+      await side.action(`screenshot ${SHOT.replace(/\\/g, '/')}`);
+      const img = readPng(SHOT);
+      const st = analyze(img);
+      frames++;
+      const png = fs.readFileSync(SHOT);
+      ring.push({ png, st, n: frames });
+      if (ring.length > RING) ring.shift();
+      if (st.paddle) maxPaddle = Math.max(maxPaddle, st.paddle.width);
+      if (st.capsule) capsuleSeen++;
+      if (st.paddle && st.paddle.width >= 42) wideSeen++;
+      if (frames % 40 === 0) {
+        const s = st;
+        console.log(
+          `[directed ${GOAL}] n=${frames} paddle=${s.paddle ? s.paddle.width + '@' + s.paddle.center.toFixed(0) : '-'} ` +
+          `ball=${s.ball ? s.ball.x.toFixed(0) + ',' + s.ball.y.toFixed(0) : '-'} ` +
+          `capsule=${s.capsule ? s.capsule.x.toFixed(0) + ',' + s.capsule.y.toFixed(0) : '-'} ` +
+          `wide=${wideSeen} max=${maxPaddle}`,
+        );
+      }
+      if (GOAL === 'powerup') {
+        if (wideSeen >= 8) break; // pala ancha observada estable
+        if (!st.paddle && !st.ball) { // titulo/game over: pulsar fuego suave
+          await side.action('input mouse button 0 1');
+          await sleep(60);
+          await side.action('input mouse button 0 0');
+          await sleep(600);
+          continue;
+        }
+        let target = st.paddle ? st.paddle.center : 160;
+        if (st.capsule) target = st.capsule.x;
+        else if (st.ball && st.ball.y > 120) target = st.ball.x;
+        if (st.paddle) {
+          let dx = Math.round(target - st.paddle.center);
+          dx = Math.max(-110, Math.min(110, dx));
+          if (Math.abs(dx) >= 2) await side.action(`input mouse move ${dx} 0`);
+        }
+      } else {
+        const h = hudLevelHash(img);
+        if (baselineHash === null && st.paddle) baselineHash = h;
+        if (baselineHash !== null && st.paddle && h !== baselineHash) {
+          levelChanged++;
+          if (levelChanged >= 4) break;
+        }
+        if (st.paddle) {
+          let target = st.paddle.center;
+          if (st.ball) {
+            // Alterna el punto de impacto para cambiar el angulo y recorrer el campo.
+            if (++steerCounter > 18) { steerCounter = 0; steerPhase ^= 1; }
+            const off = steerPhase ? 7 : -7;
+            target = st.ball.x - off;
+          }
+          let dx = Math.round(target - st.paddle.center);
+          dx = Math.max(-110, Math.min(110, dx));
+          if (Math.abs(dx) >= 2) await side.action(`input mouse move ${dx} 0`);
+        } else if (!st.ball) {
+          await side.action('input mouse button 0 1');
+          await sleep(60);
+          await side.action('input mouse button 0 0');
+          await sleep(500);
+        }
+      }
+      if (st.paddle && st.paddle.width >= 42 && GOAL === 'powerup') {
+        // guardar unas muestras mas para que el ultimo frame sea pala ancha estable
+        await side.action(`screenshot ${SHOT.replace(/\\/g, '/')}`);
+      }
+    }
+    const ok = GOAL === 'powerup' ? wideSeen >= 8 : levelChanged >= 4;
+    console.log(`[directed ${GOAL}] fin: frames=${frames} capsuleSeen=${capsuleSeen} wideSeen=${wideSeen} maxPaddle=${maxPaddle} levelChanged=${levelChanged} ok=${ok}`);
+    // Selecciona hasta 8 frames del anillo: inicio del evento hasta el final.
+    const sel = [];
+    const target = GOAL === 'powerup' ? 8 : 8;
+    const n = Math.min(ring.length, target);
+    for (let i = 0; i < n; i++) {
+      const idx = Math.min(ring.length - 1, Math.floor((i * (ring.length - 1)) / Math.max(1, n - 1)));
+      sel.push(ring[idx]);
+    }
+    const meta = { goal: GOAL, frames, capsuleSeen, wideSeen, maxPaddle, levelChanged, ok, selected: sel.map((r) => ({ n: r.n, paddle: r.st.paddle, capsule: r.st.capsule, ball: r.st.ball })) };
+    fs.writeFileSync(path.join(OUT_DIR, 'analysis.json'), JSON.stringify(meta, null, 2), 'utf8');
+    sel.forEach((r, i) => {
+      const name = `frame_${String(i).padStart(3, '0')}.png`;
+      fs.writeFileSync(path.join(OUT_DIR, name), r.png);
+      fs.writeFileSync(path.join(VISION_DIR, 'sequence', name), r.png);
+    });
+    console.log(`[directed ${GOAL}] ${sel.length} frames -> ${path.join(OUT_DIR, 'frame_000.png')} y ${VISION_DIR}`);
+    exitCode = ok ? 0 : 1;
+  } finally {
+    if (lockHeld) await side.cmd(`lock release directed-${process.pid}`).catch(() => {});
+    side.close();
+    await conn.disconnect(true).catch(() => {});
+  }
+  process.exit(exitCode);
+}
+
+main().catch((e) => {
+  console.error(`[directed] ${e instanceof Error ? e.message : String(e)}`);
+  process.exit(1);
+});
