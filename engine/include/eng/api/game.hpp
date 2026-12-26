@@ -245,6 +245,9 @@ public:
 					&m_display.palette.color[0]);
 			}
 			sc.plan().materialize();
+			m_grad_binding = {};
+			(void)graphics::composition::bind_background_gradients(
+				sc.plan(), m_display.gradients, m_display.height, m_grad_binding);
 		};
 		const bool composed = graphics::composition::compose(
 			m_owned_scene, *m_memory.get(), resources, m_display.limits,
@@ -1202,6 +1205,19 @@ public:
 		return true;
 	}
 
+	/// **Efectos portables por frame**: el juego pide cambios que se aplican en el VBlank
+	/// siguiente (fase del degradado de fondo → color cycling por banda). El core los resuelve
+	/// parcheando la lista ya materializada (Amiga: palabra de dato del MOVE de color) o
+	/// recalculando paleta; si el backend no puede, se omite sin error. No consume heap ni
+	/// añade trabajo de blitter.
+	/// \param fx  instantánea de efectos por frame (solo campos válidos).
+	/// \return `true` (la petición queda armada; se aplica en el próximo VBlank).
+	[[nodiscard]] bool set_frame_effects(const FrameEffects& fx) noexcept {
+		m_bg_phase = fx.background_phase;
+		m_bg_phase_pending = true;
+		return true;
+	}
+
 	/// **Contexto de dibujo del frame** (buffer activo + plan del frame + racha de blits en
 	/// streaming, `Screen::stamp`/`clear_now`). Válido hasta `present`.
 	[[nodiscard]] Screen screen() noexcept {
@@ -1538,6 +1554,30 @@ private:
 				self.m_pulse_active = false;
 			}
 		}
+		// **Fase del degradado portable**: parchea solo las palabras de DATO de las paradas
+		// ya materializadas (sin reemitir la lista; ver `GradientBinding`).
+		if (self.m_bg_phase_pending && self.m_grad_binding.count != 0u && self.m_scene.valid()) {
+			u16* const words = self.m_scene.get()->plan().active_words();
+			const graphics::composition::GradientBinding& b = self.m_grad_binding;
+			for (u8 i = 0u; i < b.count; ++i) {
+				const u8 g = b.slot_group[i];
+				const u8 total = b.color_count[g];
+				if (total == 0u) {
+					continue;
+				}
+				u16 ph = self.m_bg_phase;
+				while (ph >= total) {
+					ph = static_cast<u16>(ph - total);
+				}
+				u16 s = static_cast<u16>(b.slot_stop[i]) + ph;
+				if (s >= total) {
+					s = static_cast<u16>(s - total);
+				}
+				words[b.slot[i].data_word()] =
+					b.colors[static_cast<u8>(b.color_offset[g] + s)];
+			}
+			self.m_bg_phase_pending = false;
+		}
 		const u32 seq = self.m_vblank_count + 1u;
 		self.m_vblank_count = seq;
 		// **Una sola fuente de verdad** de la secuencia (`m_vblank_count`). Según la política
@@ -1630,6 +1670,9 @@ private:
 	u8 m_pulse_total = 0u;          ///< duración total del pulso en frames
 	u8 m_pulse_frames = 0u;         ///< frames que quedan del pulso
 	bool m_pulse_active = false;    ///< hay pulso de paleta pendiente/aplicándose
+	u16 m_bg_phase = 0u;            ///< fase pedida para el degradado de fondo
+	bool m_bg_phase_pending = false; ///< hay fase de degradado pendiente de aplicar en VBlank
+	graphics::composition::GradientBinding m_grad_binding {}; ///< slots de las paradas del gradiente
 
 	/// Mezcla dos colores RGB444 con peso `num`/16 (0 = `a`, 16 = `b`).
 	[[nodiscard]] static constexpr u16 mix444(u16 a, u16 b, u8 num) noexcept {

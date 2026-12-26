@@ -158,4 +158,14 @@ struct BackgroundGradient {
 	PaletteWords colors {};   ///< Paradas RGB444 `0x0RGB` (>=1), repartidas en [top,bottom).
 };
 
+/// **Efectos portables por frame** que el juego pide al core sin conocer la técnica del
+/// backend. `background_phase` desplaza las paradas de los `GameDisplay::gradients` (color
+/// cycling por banda: 0 = estático, 1 = cada banda toma la parada siguiente, etc.). El core
+/// lo aplica parcheando la lista ya materializada (Amiga: palabra de dato del MOVE de color en
+/// VBlank) o recalculando paleta en cada frame en backends sin parcheo; si no puede, lo omite
+/// sin error. Los campos nuevos (barras, tinte, scroll de banda) siguen el mismo contrato.
+struct FrameEffects {
+	u16 background_phase = 0u; ///< Desplazamiento en paradas (unidades enteras) del degradado.
+};
+
 } // namespace eng

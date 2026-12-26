@@ -609,6 +609,15 @@ int main() {
 		const unsigned n = move_values(gp.active_words(), gp.words(), creg, vals, 8u);
 		if (!check(n == 4u && vals[0] == 0x100u && vals[1] == 0x200u && vals[2] == 0x300u && vals[3] == 0x400u, "4 PaletteLine con las paradas en orden")) return 1;
 
+		// Binding de paradas para animar por frame (palabra de DATO del MOVE, sin reemitir).
+		eng::graphics::composition::GradientBinding binding {};
+		if (!check(eng::graphics::composition::bind_background_gradients(gp, eng::Span<const eng::BackgroundGradient> {grads, 1u}, 42u, binding), "binding de 4 paradas")) return 1;
+		if (!check(binding.count == 4u && binding.groups == 1u && binding.color_count[0] == 4u &&
+				   binding.slot[0].valid() && binding.slot[3].valid(), "binding: 4 slots y colores copiados")) return 1;
+		gp.active_words()[binding.slot[0].data_word()] = 0x777u;
+		const unsigned n_patch = move_values(gp.active_words(), gp.words(), creg, vals, 8u);
+		if (!check(n_patch == 4u && vals[0] == 0x777u && vals[1] == 0x200u, "patch de una parada por MoveSlot")) return 1;
+
 		// Degradado parcial: restaura el color base al final.
 		eng::copper::Plan gp2;
 		eng::MemoryManager mg2 {};

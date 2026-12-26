@@ -2,7 +2,7 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-12-26T14:57:00.476Z
+- Fecha: 2026-12-26T15:25:18.803Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
 - Frames: frame_000.png, frame_001.png, frame_003.png, frame_004.png, frame_005.png (5)
 - Secuencia: `out/run/700_arkanoid/A500_release/sequence`
@@ -17,36 +17,39 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 
 **Análisis de las imágenes:**
 
-Las tres imágenes muestran una partida del juego *Arkanoid 700*, en el nivel 1, con 3 vidas y una puntuación de 10 puntos en la primera imagen, y 20 puntos en las siguientes dos.
+Las tres imágenes muestran una captura de pantalla del juego *Arkanoid 700*, en el nivel 1, con 3 vidas y una puntuación de 20 puntos. El estado del juego es idéntico en las tres imágenes, excepto por la posición del proyectil (la pelota) y el valor de la puntuación.
 
-**Elementos gráficos observables y su ubicación:**
+**Elementos gráficos observables:**
 
-*   **Barra de juego:** En la parte inferior, hay una barra horizontal de color morado y rosa, que sirve como palo para rebotar la pelota. Está centrada horizontalmente en la pantalla.
-*   **Pelota:** Una pelota blanca (o amarilla pálida) se mueve en el área de juego. En la primera imagen, está a la derecha, cerca de la pared vertical derecha. En la segunda imagen, ha avanzado hacia la izquierda y está más cerca de la barra. En la tercera imagen, ha avanzado aún más hacia la izquierda.
-*   **Bloques:** En la parte superior, hay varias filas de bloques de colores (rojos, naranjas, verdes, azules) dispuestos en una cuadrícula. Un bloque central en la fila verde es de color púrpura y contiene un símbolo de estrella amarilla. Los bloques están alineados en filas horizontales.
-*   **Paredes laterales:** Dos paredes verticales de color marrón oscuro flanquean el área de juego.
-*   **Interfaz de usuario (UI):**
-    *   En la parte superior izquierda: "ARKANOID 700 v1.0.16552 | F572 48.9FPS".
-    *   En la parte superior central: "SCORE 000010" (en la primera imagen), "LV 1", "LIVES 3".
-    *   En la parte superior derecha: "LIVES 3".
-*   **Fondo:** El fondo es un gradiente de azules oscuros con líneas horizontales.
+*   **Interfaz de usuario (UI) en la parte superior:**
+    *   En la esquina superior izquierda: texto que indica el nombre del juego, versión y rendimiento (`ARKANOID 700 v1.0.16554 | F572 48.6FPS`).
+    *   En la parte superior central: `SCORE 000020`, `LV 1`, `LIVES 3`.
+    *   Todos los elementos de la UI están contenidos dentro de un borde horizontal.
+
+*   **Campo de juego:**
+    *   **Tablero de bloques:** Un conjunto de bloques rectangulares de colores dispuestos en cuatro filas horizontales.
+        *   **Fila superior (roja):** Bloques rojos.
+        *   **Fila media (naranja):** Bloques naranjas.
+        *   **Fila inferior (verde):** Bloques verdes. En el centro de esta fila, hay un bloque púrpura con un símbolo amarillo en forma de diamante o estrella, que parece ser un bloque especial.
+        *   **Fila más baja (azul):** Bloques azules.
+    *   **Bloques inferiores:** Una fila de bloques rojos más pequeños, dispuestos en una línea horizontal, justo encima de la zona de juego vacía.
+    *   **Proyectil (pelota):** Un círculo amarillo que se mueve en el campo de juego. En la primera imagen, está a la derecha, cerca de la pared vertical derecha. En la segunda y tercera imagen, se ha desplazado ligeramente hacia la izquierda.
+    *   **Raqueta:** Una barra horizontal de color morado y rosa, ubicada en la parte inferior del campo de juego, justo encima de la zona de juego vacía. No se observa movimiento de la raqueta en las imágenes.
+
+*   **Fondo:**
+    *   El fondo del campo de juego es un gradiente de azules oscuros, con líneas horizontales de diferentes tonalidades.
 
 **Cambios entre imágenes:**
 
-*   **Posición de la pelota:** La pelota se mueve de derecha a izquierda entre las imágenes. En la primera imagen, está más a la derecha; en la segunda, ha avanzado hacia la izquierda; en la tercera, ha avanzado aún más.
-*   **Puntuación:** La puntuación cambia de 10 a 20 puntos entre la primera y la segunda imagen. La tercera imagen tiene la misma puntuación que la segunda, lo que sugiere que la pelota no ha golpeado ningún bloque entre la segunda y la tercera imagen, o que el cambio de puntuación se produjo en el momento de la captura de la segunda imagen.
-*   **Estado de los bloques:** Los bloques permanecen intactos en todas las imágenes. No hay cambios visibles en su disposición o estado.
-
-**Observaciones sobre los elementos móviles:**
-
-*   **Pelota:** El contorno de la pelota es limpio y no presenta halos, bandas ni píxeles cortados. El fondo inmediatamente alrededor de la pelota es el mismo que el fondo del juego, sin artefactos visibles.
-*   **Barra:** La barra permanece en la misma posición en todas las imágenes, lo que sugiere que no se ha movido durante el intervalo entre las capturas.
+*   **Posición de la pelota:** La pelota se desplaza ligeramente hacia la izquierda entre la primera y la segunda imagen. En la tercera imagen, su posición es idéntica a la de la segunda.
+*   **Puntuación:** La puntuación cambia de `000010` en la primera imagen a `000020` en las siguientes dos imágenes. Esto indica que el jugador ha anotado 10 puntos entre la primera y la segunda imagen.
 
 **Elementos extraños o incoherentes:**
 
-*   **No se observan artefactos, recortes, elementos superpuestos o incompletos.**
-*   **No hay elementos que parezcan defectuosos o incoherentes.**
+*   **No hay artefactos visibles.** Los contornos de los objetos (bloques, pelota, raqueta) son limpios y no presentan bandas, halos ni píxeles cortados.
+*   **No hay elementos superpuestos ni incompletos.** Todos los elementos están completamente visibles y dentro de sus límites.
+*   **No hay recortes ni parpadeos.** La imagen es consistente en cuanto a la representación de los elementos.
 
 **Conclusión:**
 
-Las imágenes muestran una secuencia de capturas de pantalla de un juego de *Arkanoid* en curso. La pelota se mueve de derecha a izquierda, y la puntuación aumenta de 10 a 20 puntos. Los bloques y la barra permanecen en la misma posición. No se observan artefactos visibles en los elementos móviles.
+Las tres imágenes muestran una secuencia de juego de *Arkanoid 700* en el nivel 1. La única diferencia observable es el desplazamiento de la pelota hacia la izquierda y el aumento de la puntuación de 10 a 20 puntos. El estado del tablero de bloques y la raqueta permanece inalterado. No se observan artefactos visibles ni elementos incoherentes.

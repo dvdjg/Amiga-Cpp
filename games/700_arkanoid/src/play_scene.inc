@@ -87,6 +87,8 @@ struct PlayScene : eng::Scene {
 	}
 
 	void enter(auto& app) {
+		eng::FrameEffects static_fx {};
+		(void)app.set_frame_effects(static_fx);
 		bricks_sprite = app.assets().sprite("bricks");
 		paddle_sprite = app.assets().sprite("paddle");
 		wide_sprite = app.assets().sprite("paddle_wide");

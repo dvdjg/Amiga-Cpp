@@ -204,6 +204,11 @@ struct TitleScene : eng::Scene {
 
 	void update(auto& app) {
 		++tick;
+		// Color cycling lento del fondo (efecto portable por frame): el core parchea la paleta
+		// ya materializada; el juego no conoce la técnica.
+		eng::FrameEffects fx {};
+		fx.background_phase = static_cast<eng::u16>((tick >> 5u) & 31u);
+		(void)app.set_frame_effects(fx);
 		const auto& in = app.input();
 		const bool fire = in.pad0.fire || in.pad1.fire || in.mouse.left_button;
 		if ((tick > 30u && fire) || tick >= 300u) {

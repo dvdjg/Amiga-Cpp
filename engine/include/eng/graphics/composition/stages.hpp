@@ -210,6 +210,96 @@ inline void add_background_gradients(copper::Plan& plan,
 	}
 }
 
+/// **Binding de los degradados portables ya materializados**: guarda el `MoveSlot` de cada
+/// parada (y sus colores copiados) para poder animarlos por frame sin reemitir la lista.
+/// `slot_stop[i]` indexa en `colors[color_offset[group] .. +color_count[group])`; el juego solo
+/// ve `FrameEffects::background_phase` y el core hace el resto.
+struct GradientBinding {
+	static constexpr u8 kMaxStops = 64u;
+	static constexpr u8 kMaxGroups = 4u;
+	copper::MoveSlot slot[kMaxStops] {};
+	u8 slot_group[kMaxStops] {};
+	u8 slot_stop[kMaxStops] {};
+	u8 count = 0u;
+	u16 colors[kMaxStops] {};
+	u8 color_offset[kMaxGroups] {};
+	u8 color_count[kMaxGroups] {};
+	u8 groups = 0u;
+};
+
+/// Casa las paradas de `BackgroundGradient` con los slots que `Plan::materialize()` registró
+/// (misma fórmula de líneas que `add_background_gradients`; se llama justo después de
+/// `materialize`). `false` si no se pudo casar ninguna parada. El llamador debe usar
+/// `Plan::active_words()`/`patch_data` (no `PatchHandle`: DT-032 rechaza el bloque activo).
+inline bool bind_background_gradients(const copper::Plan& plan,
+				      eng::Span<const BackgroundGradient> gradients, u16 height,
+				      GradientBinding& out) noexcept {
+	out = GradientBinding {};
+	const u16 slots = plan.slot_count();
+	for (const BackgroundGradient& g : gradients) {
+		if (out.groups >= GradientBinding::kMaxGroups || g.colors.empty() || height == 0u ||
+		    g.top >= height) {
+			continue;
+		}
+		const u16 bottom = g.bottom == 0u || g.bottom > height ? height : g.bottom;
+		if (bottom <= g.top) {
+			continue;
+		}
+		const u16 span = static_cast<u16>(bottom - g.top);
+		u16 n = static_cast<u16>(g.colors.size() > 0xffffu ? 0xffffu : g.colors.size());
+		if (n > span) {
+			n = span;
+		}
+		if (n == 0u) {
+			continue;
+		}
+		const u16 src_count = static_cast<u16>(g.colors.size() > 0xffffu ? 0xffffu : g.colors.size());
+		const u8 group = out.groups;
+		const u8 offset = out.count;
+		u8 copied = 0u;
+		for (u16 i = 0u; i < n; ++i) {
+			if (out.count >= GradientBinding::kMaxStops) {
+				break;
+			}
+			const u16 y = static_cast<u16>(g.top + static_cast<u16>((static_cast<u32>(i) * span) / n));
+			const u16 line = static_cast<u16>(copper::kPalVisibleFirstLine + y);
+			const u16 src = static_cast<u16>((static_cast<u32>(i) * src_count) / n);
+			copper::MoveSlot found {};
+			for (u16 j = 0u; j < slots; ++j) {
+				if (plan.slot_reg(j) != 0u || plan.slot_line(j) != line) {
+					continue;
+				}
+				bool used = false;
+				for (u8 k = 0u; k < out.count; ++k) {
+					if (out.slot[k].index == plan.slot_word(j).index) {
+						used = true;
+						break;
+					}
+				}
+				if (!used) {
+					found = plan.slot_word(j);
+					break;
+				}
+			}
+			if (!found.valid()) {
+				continue;
+			}
+			out.slot[out.count] = found;
+			out.slot_group[out.count] = group;
+			out.slot_stop[out.count] = copied;
+			out.colors[offset + copied] = g.colors[src];
+			++copied;
+			++out.count;
+		}
+		if (copied != 0u) {
+			out.color_offset[group] = offset;
+			out.color_count[group] = copied;
+			++out.groups;
+		}
+	}
+	return out.count != 0u;
+}
+
 /// Zona de paleta por raster (franja horizontal).
 struct PaletteZone {
 	u8 line = 0;                 ///< línea de raster donde entra la zona
