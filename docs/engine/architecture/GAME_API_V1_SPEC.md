@@ -90,13 +90,13 @@ struct eng::GameDisplay {
     eng::u16 number;        // número de juego/demo (0 = sin número)
     eng::u16 version_major; // versión mayor mostrada en el overlay (def. 1)
     eng::u16 version_minor; // versión menor mostrada en el overlay (def. 0)
-    eng::Span<const eng::RasterIntent> intents; // efectos de raster declarativos (opcional)
+    eng::Span<const eng::BackgroundGradient> gradients; // efectos de fondo portables (opcional)
 };
 ```
 
 - **Semántica:** `GameDisplay` es **datos** de geometría, paleta e identidad; no contiene plantillas por píxel ni nombres por resolución. El juego lo rellena de forma imperativa en `main` (como el ejemplo de §3.1) o en `init` con `app.set_display(...)` antes de dibujar. `name`/`number`/`version_major`/`version_minor` alimentan el overlay de depuración del host (nombre + número + versión + frames + fps) sin que el juego nombre tipos de depuración.
-- **Campos D:** `width`, `height`, `color_depth`, `palette`, `hardware_cursor`, `name`, `number`, `version_major`, `version_minor`, `intents`. `intents` declara efectos de raster **estáticos** que el engine materializa en la lista de display (en v1.0/R2: `RasterIntentKind::PaletteLine` para gradientes/zonas de `COLORxx` por línea; `PaletteSpan`, `ShiftLines`, `BitplaneSplit`, `Priority` y `BlitterJob` quedan disponibles en el mismo tipo para efectos avanzados). El juego usa los alias D `eng::RasterIntent` / `eng::RasterIntentKind` y no nombra registros ni la copperlist. El perfil de límites, la disposición de buffers y el presupuesto de bus siguen siendo escape de niveles S/P fuera de v1.0.
-- **Efectos dinámicos:** los `intents` de `GameDisplay` son fijos tras `start()`; los parches por frame (barras animadas, scroll fino variable) requieren una fachada D de parcheo todavía no expuesta (GAP R2.2).
+- **Campos D:** `width`, `height`, `color_depth`, `palette`, `hardware_cursor`, `name`, `number`, `version_major`, `version_minor`, `gradients`. `gradients` declara **efectos de fondo portables** (`eng::BackgroundGradient`: degradado vertical del color de fondo/índice 0 con paradas `colors` entre `top` y `bottom`; `bottom == 0` = alto del display). El juego no conoce chips, registros ni técnicas: el **core** decide cómo materializarlo en cada máquina (en Amiga, cambios de paleta por línea en la lista de display; en Atari ST/Mega Drive, la técnica que corresponda al backend). El perfil de límites, la disposición de buffers, `intents` (escape interno de demos de bajo nivel) y el presupuesto de bus siguen siendo escape de niveles S/P fuera de v1.0 y no los usa el juego D.
+- **Efectos dinámicos:** los `gradients` de `GameDisplay` son estáticos tras `start()`; los parches por frame (barras animadas, scroll fino variable/parallax) se declararán con intenciones portables de efecto por frame (GAP R2.2), nunca con tipos de chipset en D.
 - **Errores:** una geometría fuera de los límites del perfil o una paleta incoherente hacen fallar el arranque en el bootstrap (estado de error del runner); el juego no comprueba manualmente el display.
 
 ### 3.3 `eng::App`

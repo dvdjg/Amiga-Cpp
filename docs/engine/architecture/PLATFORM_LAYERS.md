@@ -53,6 +53,8 @@ Contratos vigentes:
 
 `eng/platform/backend.hpp` reúne el vocabulario del contrato para que «soportar Atari ST» sea *satisfacer el contrato*, no copiar el backend Amiga.
 
+**Efectos de alto nivel (D):** el juego declara efectos en vocabulario portable (`eng::BackgroundGradient` en `GameDisplay::gradients` para un degradado de fondo; las intenciones dinámicas por frame seguirán el mismo patrón) y nunca tipos como `CopperIntent` ni nombres de chipset. El core (`App::start()`/composición) traduce cada efecto a la técnica del backend: en Amiga, líneas de paleta en la lista de display; en Atari ST, actualizaciones de paleta por raster/CPU; en Mega Drive, CRAM por línea/banda o la técnica que corresponda. Añadir una plataforma no cambia la API del juego: solo satisface el contrato y traduce las mismas intenciones portables.
+
 ## 4. Cómo se acopla una plataforma nueva
 
 1. **Reutilizar el dominio tal cual**: `eng/core`, `eng/cpu/m68k`, `eng/retro`, `eng/field`, `eng/scene`, `eng/ai`, `eng/sim`, `eng/board`, `eng/cards`, `eng/ui`, `eng/os`, `eng/parallel`, `eng/res`, `eng/audio` (mixer/planos). El audio de juego habla de `AudioPlan`, no de Paula.

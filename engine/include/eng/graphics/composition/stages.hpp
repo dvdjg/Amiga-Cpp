@@ -162,6 +162,53 @@ namespace eng::graphics::composition {
 	};
 }
 
+/// **Traduce los efectos de fondo portables** (`BackgroundGradient`) a intenciones de paleta por
+/// línea del core: una `PaletteLine` sobre `COLOR00` por parada (o una por línea si `colors`
+/// cubre todo el tramo) y restauración del color base al final si el degradado no llega al borde
+/// inferior. No materializa: el llamador añade también sus intenciones internas y llama una sola
+/// vez a `plan.materialize()`. En un backend sin Copper (Atari ST, Mega Drive) esta misma
+/// intención portable se resolverá con la técnica de esa máquina (paleta por raster/CPU o CRAM).
+/// \param plan          plan de copperlist del frame en construcción.
+/// \param gradients     degradados declarados por el juego (`GameDisplay::gradients`).
+/// \param height        alto visible del display en líneas.
+/// \param base_color0   color base de `COLOR00` (`GameDisplay::palette.color[0]`) para restaurar.
+inline void add_background_gradients(copper::Plan& plan,
+				     eng::Span<const BackgroundGradient> gradients,
+				     u16 height, const u16* base_color0) noexcept {
+	for (const BackgroundGradient& g : gradients) {
+		if (g.colors.empty() || height == 0u || g.top >= height) continue;
+		const u16 bottom = g.bottom == 0u || g.bottom > height ? height : g.bottom;
+		if (bottom <= g.top) continue;
+		const u16 span = static_cast<u16>(bottom - g.top);
+		u16 n = static_cast<u16>(g.colors.size() > 0xffffu ? 0xffffu : g.colors.size());
+		if (n > span) n = span;
+		if (n == 0u) continue;
+		const u16 src_count = static_cast<u16>(g.colors.size() > 0xffffu ? 0xffffu : g.colors.size());
+		for (u16 i = 0u; i < n; ++i) {
+			const u16 y = static_cast<u16>(g.top + static_cast<u16>((static_cast<u32>(i) * span) / n));
+			const u16 src = static_cast<u16>((static_cast<u32>(i) * src_count) / n);
+			graphics::CopperIntent it {};
+			it.kind = graphics::CopperIntentKind::PaletteLine;
+			it.top = static_cast<u16>(copper::kPalVisibleFirstLine + y);
+			it.bottom = it.top;
+			it.first = 0u;
+			it.count = 1u;
+			it.colors = eng::PaletteWords {&g.colors[src], 1u};
+			plan.add(it);
+		}
+		if (bottom < height) {
+			graphics::CopperIntent restore {};
+			restore.kind = graphics::CopperIntentKind::PaletteLine;
+			restore.top = static_cast<u16>(copper::kPalVisibleFirstLine + bottom);
+			restore.bottom = restore.top;
+			restore.first = 0u;
+			restore.count = 1u;
+			restore.colors = eng::PaletteWords {base_color0, 1u};
+			plan.add(restore);
+		}
+	}
+}
+
 /// Zona de paleta por raster (franja horizontal).
 struct PaletteZone {
 	u8 line = 0;                 ///< línea de raster donde entra la zona

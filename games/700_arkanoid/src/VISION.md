@@ -2,7 +2,7 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-12-26T12:50:39.952Z
+- Fecha: 2026-12-26T13:10:27.692Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
 - Frames: frame_000.png, frame_001.png, frame_003.png, frame_004.png, frame_005.png (5)
 - Secuencia: `out/run/700_arkanoid/A500_release/sequence`
@@ -22,33 +22,34 @@ Las tres imágenes muestran una captura de pantalla del juego *Arkanoid 700*, en
 **Elementos gráficos observables:**
 
 *   **Interfaz de usuario (UI) en la parte superior:**
-    *   En la esquina superior izquierda: texto que indica el nombre del juego y la versión: `ARKANOID 700 v1.0.16541 | F572 49.6FPS`.
-    *   En la parte superior central: `SCORE 000020`, `LV 1`, `LIVES 3`.
+    *   En la esquina superior izquierda: texto que indica el nombre del juego (`ARKANOID 700`), la versión (`v1.0.16543`) y el rendimiento (`F572 49.6FPS`).
+    *   En la parte superior central: el texto `SCORE` seguido del valor `000020` (en la imagen 2 y 3) o `000010` (en la imagen 1). A la derecha, `LV 1` y `LIVES 3`.
     *   Una línea horizontal dorada separa la UI del área de juego.
 
 *   **Área de juego:**
-    *   **Tablero de bloques:** Un conjunto de bloques rectangulares de colores dispuestos en 4 filas.
+    *   **Tablero de bloques:** Un conjunto de bloques rectangulares de colores dispuestos en cuatro filas.
         *   **Fila superior (roja):** Bloques rojos.
         *   **Fila media (naranja):** Bloques naranjas.
-        *   **Fila inferior (verde):** Bloques verdes. En el centro de esta fila, hay un bloque especial de color púrpura con un símbolo amarillo en forma de diamante.
+        *   **Fila inferior (verde):** Bloques verdes, con un bloque central de color púrpura que contiene un símbolo de estrella amarilla.
         *   **Fila más baja (azul):** Bloques azules.
-    *   **Bloques restantes:** En la fila más baja, hay un bloque rojo aislado a la derecha, y una fila de bloques rojos en la parte inferior del tablero, justo encima de la pelota.
-    *   **Pelota (proyectil):** Un círculo amarillo brillante que se mueve en el área de juego.
-    *   **Raqueta:** Una barra horizontal de color morado y rosa, ubicada en la parte inferior del área de juego, justo encima de la línea de fondo.
-    *   **Fondo:** Un fondo degradado de azul oscuro a púrpura, con líneas horizontales de distintos tonos.
+        *   **Bloques rojos sueltos:** En la parte inferior, hay varios bloques rojos dispersos.
+    *   **Barra de juego (pala):** Una barra horizontal de color morado y rosa, situada en la parte inferior del área de juego.
+    *   **Proyectil (pelota):** Una pequeña esfera blanca que se mueve en el área de juego.
     *   **Postes laterales:** Dos postes verticales de color marrón oscuro, uno a cada lado del área de juego.
+
+*   **Fondo:** Un fondo con franjas horizontales de color azul oscuro y púrpura.
 
 **Cambios entre imágenes:**
 
 *   **Posición de la pelota:** La pelota se mueve ligeramente hacia la derecha en cada imagen, lo que indica el paso del tiempo y el movimiento del juego.
-*   **Puntuación:** En la primera imagen, la puntuación es `000010`. En las siguientes dos imágenes, la puntuación es `000020`. Esto sugiere que el jugador ha obtenido 10 puntos entre la primera y la segunda imagen, y que la puntuación se ha mantenido en 20 en la tercera imagen.
+*   **Puntuación:** La puntuación cambia de `000010` en la imagen 1 a `000020` en las imágenes 2 y 3. Esto sugiere que la pelota ha golpeado un bloque y ha generado puntos.
 
-**Elementos extraños o incoherentes:**
+**Observaciones sobre la calidad gráfica:**
 
-*   **No hay artefactos visibles:** No se observan bandas, halos, píxeles cortados, recortes ni elementos superpuestos.
-*   **Contorno de la pelota:** El contorno de la pelota es limpio y definido en cada imagen, sin restos de su posición anterior.
-*   **Fondo alrededor de la pelota:** El fondo inmediatamente alrededor de la pelota se ve igual que cuando no está encima, lo que indica que el objeto no tapa el fondo con un rectángulo de color uniforme.
+*   **Contorno de los objetos:** Los contornos de todos los elementos (bloques, pelota, barra, postes) son limpios y bien definidos, sin bandas, halos ni artefactos visibles.
+*   **Fondo alrededor de los objetos:** El fondo permanece intacto y uniforme en las áreas no ocupadas por los objetos. No hay restos de posiciones anteriores ni píxeles cortados.
+*   **Elementos superpuestos:** No hay elementos gráficos superpuestos o incompletos.
 
 **Conclusión:**
 
-Las tres imágenes muestran una secuencia temporal del juego *Arkanoid 700*, donde la pelota se mueve hacia la derecha y la puntuación aumenta de 10 a 20 puntos. No hay elementos defectuosos o incoherentes visibles en las capturas.
+Las imágenes muestran una secuencia lógica del juego *Arkanoid 700*, donde la pelota se mueve y la puntuación aumenta. Todo el contenido visual es coherente, sin artefactos visibles, y los objetos se mueven de forma natural dentro del entorno del juego.

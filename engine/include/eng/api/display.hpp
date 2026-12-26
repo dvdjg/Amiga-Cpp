@@ -49,9 +49,12 @@ struct GameDisplay {
 	/// A1200; el preflight de bus sigue siendo el modelo OCS/A500 (deuda declarada).
 	graphics::composition::DisplayLimits limits = default_display_limits();
 	Palette32 palette = kBlackPalette;
-	/// **Efectos de Copper por línea** (opcional): gradientes, zonas de paleta, etc. El juego los
-	/// declara como intenciones de dominio; `App::start()` los compone sin que el juego vea
-	/// registros ni la copperlist. Ver `composition::intents`.
+	/// **Efectos de fondo portables** (opcional): el juego pide el efecto en vocabulario de
+	/// dominio (`eng::BackgroundGradient`) y el core decide cómo materializarlo en la máquina
+	/// (paleta por línea/raster, bandas, CPU…). No nombra chipset ni registros.
+	eng::Span<const BackgroundGradient> gradients {};
+	/// **Intenciones de raster internas** (escape S/P para demos de bajo nivel): el juego D usa
+	/// `gradients`; `App::start()` materializa ambas fuentes en la lista de display.
 	eng::Span<const graphics::CopperIntent> intents {};
 	/// **Presupuesto de bus declarado** (opcional, `eng/hw/bus_budget.hpp`): si el juego declara
 	/// franjas/Blitter/Copper/CPU, `App::start()` lo comprueba y **falla rápido** si la escena no

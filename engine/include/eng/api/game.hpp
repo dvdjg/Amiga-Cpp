@@ -231,16 +231,24 @@ public:
 		const auto cursor_stage = [this](graphics::composition::Scene& sc) {
 			m_pointer.emit_into(sc.scheduler());
 		};
-		// El gradiente/efectos de copper por línea son opcionales: se añaden como etapa solo si
-		// el juego los declaró (`GameDisplay::intents`).
-		const bool composed = m_display.intents.empty()
-			? graphics::composition::compose(m_owned_scene, *m_memory.get(), resources,
-							 m_display.limits, display_stage,
-							 palette_stage, cursor_stage)
-			: graphics::composition::compose(m_owned_scene, *m_memory.get(), resources,
-							 m_display.limits, display_stage,
-							 palette_stage, cursor_stage,
-							 graphics::composition::intents(m_display.intents));
+		// Efectos declarativos: los gradientes portables (`BackgroundGradient`) y las
+		// intenciones internas de demos de bajo nivel se añaden al mismo plan y se materializan
+		// una sola vez, para que el orden por scanline sea global.
+		const auto effects_stage = [this](graphics::composition::Scene& sc) {
+			if (!m_display.intents.empty()) {
+				sc.plan().add(m_display.intents.data(),
+					      static_cast<u16>(m_display.intents.size()));
+			}
+			if (!m_display.gradients.empty()) {
+				graphics::composition::add_background_gradients(
+					sc.plan(), m_display.gradients, m_display.height,
+					&m_display.palette.color[0]);
+			}
+			sc.plan().materialize();
+		};
+		const bool composed = graphics::composition::compose(
+			m_owned_scene, *m_memory.get(), resources, m_display.limits,
+			display_stage, palette_stage, cursor_stage, effects_stage);
 		if (!composed) {
 			m_owned_scene.release();
 			return util::unexpected(StartError::CompositionFailed);

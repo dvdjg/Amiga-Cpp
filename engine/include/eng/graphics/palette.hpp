@@ -146,4 +146,16 @@ private:
 	Palette32 m_data {};
 };
 
+/// **Efecto de fondo portable**: degradado vertical del color de fondo (índice de paleta 0).
+/// El juego declara solo las paradas `colors` repartidas entre `top` (incluida) y `bottom`
+/// (exclusiva, en líneas de pantalla; `0` = alto del display); el core decide cómo materializarlo
+/// en cada máquina (cambios de paleta por raster/línea, bandas o CPU) sin que el juego conozca
+/// registros ni técnica. Si `bottom < height`, se restaura el color base de `palette.color[0]` a
+/// partir de `bottom`. Ver `GameDisplay::gradients` y `composition::add_background_gradients`.
+struct BackgroundGradient {
+	u16 top = 0u;             ///< Primera línea de pantalla del degradado (0..height-1).
+	u16 bottom = 0u;          ///< Línea final exclusiva (0 = alto del display).
+	PaletteWords colors {};   ///< Paradas RGB444 `0x0RGB` (>=1), repartidas en [top,bottom).
+};
+
 } // namespace eng
