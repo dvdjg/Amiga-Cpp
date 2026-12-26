@@ -296,6 +296,14 @@ Procedimiento obligatorio cuando haya solape con sombras/objetos:
 
 Regla de origen: las **sombras horneadas** cuentan para decidir si una celda queda mayormente tapada (se cuece para conservarlas), pero **no se reestampan** en la cobertura; la cobertura es solo para objetos opacos. Reestampar una sombra con su sprite la convierte en un bloque sólido.
 
+### 6.4.5 Invariantes de píxeles por regiones (`scene-regions.mjs`)
+
+El VLM puede describir como «contornos limpios» un frame con huecos de 16 px en un muro o con estelas de un sprite mal restaurado (caso real: 700_arkanoid, DT-059, dos pasadas consecutivas). Para reglas estáticas y de fondo se usa un gate determinista: `tools/analyze/scene-regions.mjs <dir_seq> --spec <vision-regions.json>`.
+
+- La demo/juego declara `vision-regions.json` en su carpeta (`content` = origen y escala del framebuffer Amiga dentro del PNG; `rules` = `allowed_colors` sobre un rect, p. ej. muros que solo admiten sus colores, o `sparse` con `background` y límites de píxeles/componentes/bbox/área para detectar estelas y fantasmas).
+- `games/700_arkanoid/analyze-sequence.sh` lo ejecuta antes de Ollama; `tools/analyze/analyze-frame-sequence.sh` lo autodetecta por `demo_id` (`out/run/<demo_id>/<config>/sequence` → `games|demos/**/<demo_id>/vision-regions.json`) o con `VISION_REGIONS_SPEC=<ruta>` (vacío lo desactiva).
+- Un fallo del gate (`bad>max_bad` o `sparse` fuera de límites) es bloqueante aunque el VLM diga que todo está bien. Las reglas se validan con un frame sintético con el defecto inyectado antes de confiar en ellas.
+
 ### 6.5 Artefactos de una pasada de visión: nombres y ubicación
 
 Toda pasada de visión deja **dos artefactos** con nombre canónico, **en la propia carpeta de la demo** (junto a su `src/`), ignorados por git (reglas `demos/**/vision/` y `demos/**/*_report.md` del `.gitignore`; **nunca** se copian a `docs/`):

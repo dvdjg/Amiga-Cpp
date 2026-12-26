@@ -1,0 +1,11 @@
+{
+  "content": { "x": 76, "y": 30, "scale": 2, "width": 320, "height": 208 },
+  "rules": [
+    {
+      "name": "banda_inferior_negra",
+      "type": "allowed_colors",
+      "rect": [0, 208, 320, 48],
+      "colors": ["#000000"]
+    }
+  ]
+}
