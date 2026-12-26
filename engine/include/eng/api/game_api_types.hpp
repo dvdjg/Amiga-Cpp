@@ -405,6 +405,46 @@ struct BackgroundLayer {
 	}
 };
 
+/// **Estrategia de resolución** elegida por el core para una `BackgroundLayer` (vocabulario
+/// portable; cada backend la materializa con sus motores: en Amiga `SplitPlayfield` → DPF/
+/// Xlimited, `HardwareFineScroll` → fine scroll/BitmapStage, `CpuBlit` → copia CPU/Blitter).
+enum class BackgroundStrategy : u8 {
+	None = 0u,          ///< No hay forma de dibujar la capa (se omite).
+	CpuBlit = 1u,       ///< Fallback aproximado: copia/ventana por CPU (o Blitter) cada frame.
+	HardwareFineScroll = 2u, ///< Scroll fino HW sobre un único playfield (BPLCON1/equivalente).
+	SplitPlayfield = 3u,     ///< Capa de fondo en playfield/plano propio con scroll HW (DPF).
+};
+
+/// **Plan de resolución** de una capa de fondo: estrategia elegida y si es una aproximación.
+struct BackgroundPlan {
+	BackgroundStrategy strategy = BackgroundStrategy::None;
+	bool approximated = false; ///< `true` si se degrada respecto a la intención ideal.
+};
+
+/// **Resolvedor portable de `BackgroundLayer`**: elige estrategia según capacidades del frontend
+/// y planos libres. Orden: capa en playfield propio (split/DPF) si hay scroll HW y ≥1 plano
+/// libre; si no, scroll fino HW si la capa es 1:1; si no, copia CPU si hay framebuffer; si no,
+/// omisión segura. No conoce Copper/Blitter/VDP: eso lo materializa cada backend.
+[[nodiscard]] constexpr BackgroundPlan resolve_background_layer(const BackgroundLayer& layer,
+								EffectCaps caps,
+								u8 free_planes) noexcept {
+	if (!layer.valid()) {
+		return BackgroundPlan {BackgroundStrategy::None, false};
+	}
+	if (caps.hardware_scroll) {
+		if (free_planes >= 1u) {
+			return BackgroundPlan {BackgroundStrategy::SplitPlayfield, false};
+		}
+		if (layer.parallax_shift == 0u) {
+			return BackgroundPlan {BackgroundStrategy::HardwareFineScroll, false};
+		}
+	}
+	if (caps.framebuffer) {
+		return BackgroundPlan {BackgroundStrategy::CpuBlit, true};
+	}
+	return BackgroundPlan {BackgroundStrategy::None, true};
+}
+
 /// **Paleta de juego** de 32 colores RGB444 (tipo de valor del engine): `set`/`get`/`fill`/
 /// `fade`/`mix` y vista de palabras. `app.assets().palette("nombre")` devuelve la paleta del
 /// manifiesto; una paleta ausente es negra.

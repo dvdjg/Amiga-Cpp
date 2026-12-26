@@ -124,6 +124,42 @@ int main() {
 		std::printf("FAIL: BackgroundLayer soporte exacto/aproximado/omitido\n");
 		return 1;
 	}
+	// Resolvedor: DPF/playfield propio si hay plano libre; fine scroll si no y es 1:1;
+	// fallback CPU si hay framebuffer; omisión si no hay nada.
+	alignas(2) static eng::u8 fake_bg[96] {};
+	const eng::ChipView<eng::PlaneTag> bg_view {
+		eng::Address<eng::MemoryKind::Chip>::from_storage(fake_bg), sizeof(fake_bg)};
+	layer.bitmap = eng::Bitmap {eng::graphics::planar_bitmap_view<eng::PlaneTag>(
+		bg_view, 48u, 16u, 1u)};
+	layer.view_w = 32u;
+	layer.view_h = 16u;
+	if (!layer.valid()) {
+		std::printf("FAIL: BackgroundLayer bitmap valido\n");
+		return 1;
+	}
+	const eng::EffectCaps amiga_caps {true, true, true, true};
+	const eng::EffectCaps fb_caps {false, false, false, true};
+	layer.parallax_shift = 0u;
+	if (eng::resolve_background_layer(layer, amiga_caps, 1u).strategy !=
+	    eng::BackgroundStrategy::SplitPlayfield) {
+		std::printf("FAIL: BackgroundLayer estrategia SplitPlayfield\n");
+		return 1;
+	}
+	if (eng::resolve_background_layer(layer, amiga_caps, 0u).strategy !=
+	    eng::BackgroundStrategy::HardwareFineScroll) {
+		std::printf("FAIL: BackgroundLayer estrategia HardwareFineScroll\n");
+		return 1;
+	}
+	const eng::BackgroundPlan cpu = eng::resolve_background_layer(layer, fb_caps, 0u);
+	if (cpu.strategy != eng::BackgroundStrategy::CpuBlit || !cpu.approximated) {
+		std::printf("FAIL: BackgroundLayer fallback CPU aproximado\n");
+		return 1;
+	}
+	if (eng::resolve_background_layer(layer, eng::EffectCaps {}, 0u).strategy !=
+	    eng::BackgroundStrategy::None) {
+		std::printf("FAIL: BackgroundLayer omisión segura\n");
+		return 1;
+	}
 	std::printf("OK: juego minimo (Screen + input + present) compila por la fachada.\n");
 	return 0;
 }
