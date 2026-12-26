@@ -51,6 +51,7 @@ struct PlayScene : eng::Scene {
 	eng::u8 dirty_count = 0u;
 	eng::u8 dirty_col[8] {};
 	eng::u8 dirty_row[8] {};
+
 	bool hud_dirty = true;
 	eng::u32 hud_score = ~0u;
 	eng::u8 hud_lives = 255u;
@@ -198,6 +199,12 @@ struct PlayScene : eng::Scene {
 		}
 		hud_dirty = true;
 		(void)app.play_sfx("brick");
+		// Flash de paleta portable sobre los índices de color del ladrillo roto (el core elige
+		// cómo aplicarlo; en Amiga escribe COLORxx en VBlank). Los fragmentos por Blitter no
+		// caben en el presupuesto de 50 Hz con el estado actual (medido: 47,5 fps con 2 activos).
+		const eng::u8 flash_first = id >= 1u && id <= 4u ? static_cast<eng::u8>(11u + (id - 1u) * 3u)
+					       : (id >= 5u && id <= 7u ? 23u : 26u);
+		(void)app.pulse_palette(flash_first, 3u, 0x0fffu, 2u);
 		if (id == 5u && !powerup_active) {
 			powerup_active = true;
 			pu_x = static_cast<eng::s16>(kFieldX + static_cast<eng::s16>(c) * kCell + kCell / 2);
@@ -570,6 +577,7 @@ struct PlayScene : eng::Scene {
 			}
 		}
 		dirty_count = 0u;
+
 
 		// (2) estado nuevo de los objetos dinámicos y qué cambió.
 		const eng::s16 pw = paddle_width();

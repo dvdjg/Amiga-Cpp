@@ -115,6 +115,7 @@ auto& audio();                                 // vista de audio del engine (con
 eng::GameAssets& assets() noexcept;            // assets tipados por nombre (§9)
 void present();                                // publica el frame actual
 eng::u32 frame() const noexcept;               // índice de frame (0 en el primer frame)
+[[nodiscard]] bool pulse_palette(eng::u8 first, eng::u8 count, eng::u16 peak_rgb444, eng::u8 frames); // efecto de paleta portable
 ```
 
 - **`set_scene(scene)`:** la pila queda con una sola escena (`scene`) y se invocan `exit` de las escenas anteriores y `enter` de la nueva. Se usa en las transiciones título→juego→game over→título. Devuelve `false` si la escena no cabe en la capacidad fija; en ese caso la pila no se modifica parcialmente de forma insegura.
@@ -125,6 +126,7 @@ eng::u32 frame() const noexcept;               // índice de frame (0 en el prim
 - **`assets()`:** devuelve el adaptador `eng::GameAssets` ligado al manifiesto registrado por el bootstrap; resuelve nombres lógicos sin exponer bloques, leases ni reservas.
 - **`present()`:** materializa el trabajo encolado del frame (incluidas las primitivas diferidas) y publica el frame completo; es el punto de commit antes del siguiente `update`. Llamar `present` dos veces en un frame es válido pero solo la última publicación es visible.
 - **`frame()`:** contador monótono de frames completados desde el arranque (empieza en 0); base de animaciones, temporizadores y de la transición automática de los ejemplos de contrato.
+- **`pulse_palette(first, count, peak_rgb444, frames)`:** efecto de paleta **portable** para flash/fade de un rango de índices; el core lo aplica con el mecanismo de cada máquina (en Amiga escribe `COLORxx` en VBlank; en otros backends su registro/CRAM/paleta). Fuerza decreciente desde `peak_rgb444` y restaura el color base de `GameDisplay::palette` al acabar; no consume heap ni añade trabajo de blitter. `false` si el rango o `frames` es inválido. El juego pide el efecto sin conocer chipset.
 
 ### 3.4 `eng::Scene`
 

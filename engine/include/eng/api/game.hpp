@@ -1177,6 +1177,31 @@ public:
 	}
 	[[nodiscard]] u8 fine_scroll() const noexcept { return m_fine_scroll_request; }
 
+	/// **Pulso de paleta portable**: durante `frames` frames, los índices `[first, first+count)`
+	/// se acercan a `peak_color` (RGB444 `0x0RGB`) con fuerza decreciente y luego vuelven a su
+	/// color base de `GameDisplay::palette`. El juego pide el efecto (p. ej. flash al romper un
+	/// ladrillo) y el core decide cómo aplicarlo en cada máquina: en Amiga escribe `COLORxx` en
+	/// el VBlank siguiente (sin tocar la copperlist ni el Blitter); otros backends usarán su
+	/// registro/CRAM/paleta por CPU. No usa memoria ni añade trabajo de blitter.
+	/// \param first       primer índice de paleta (0..31).
+	/// \param count       nº de índices consecutivos (1..32-first).
+	/// \param peak_color  color RGB444 `0x0RGB` del pico.
+	/// \param frames      duración en frames (1..255; el último frame restaura el color base).
+	/// \return `false` si el rango/duración es inválido.
+	[[nodiscard]] bool pulse_palette(u8 first, u8 count, u16 peak_color, u8 frames) noexcept {
+		if (count == 0u || frames == 0u ||
+		    static_cast<u16>(first) + static_cast<u16>(count) > 32u) {
+			return false;
+		}
+		m_pulse_first = first;
+		m_pulse_count = count;
+		m_pulse_color = static_cast<u16>(peak_color & 0x0fffu);
+		m_pulse_total = frames;
+		m_pulse_frames = frames;
+		m_pulse_active = true;
+		return true;
+	}
+
 	/// **Contexto de dibujo del frame** (buffer activo + plan del frame + racha de blits en
 	/// streaming, `Screen::stamp`/`clear_now`). Válido hasta `present`.
 	[[nodiscard]] Screen screen() noexcept {
@@ -1490,6 +1515,29 @@ private:
 			(void)self.m_scene.get()->set_fine_scroll(self.m_fine_scroll_request);
 			self.m_fine_scroll_pending = false;
 		}
+		// **Pulso de paleta**: se aplica en VBlank; el core escribe los colores con el mecanismo
+		// de la máquina (Amiga: registro COLORxx del backend; host/otros: `set_color` si existe).
+		if (self.m_pulse_active) {
+			const u8 strength = self.m_pulse_frames > 0u
+				? static_cast<u8>((static_cast<u16>(self.m_pulse_frames) * 16u) /
+						  self.m_pulse_total)
+				: 0u;
+			for (u8 i = 0u; i < self.m_pulse_count; ++i) {
+				const u8 idx = static_cast<u8>(self.m_pulse_first + i);
+				const u16 base = self.m_display.palette.color[idx];
+				const u16 c = strength == 0u
+					? base
+					: App::mix444(base, self.m_pulse_color, strength);
+				if constexpr (requires(Backend& b) { b.set_color(u8{}, u16{}); }) {
+					self.m_backend.set_color(idx, c);
+				}
+			}
+			if (self.m_pulse_frames > 0u) {
+				--self.m_pulse_frames;
+			} else {
+				self.m_pulse_active = false;
+			}
+		}
 		const u32 seq = self.m_vblank_count + 1u;
 		self.m_vblank_count = seq;
 		// **Una sola fuente de verdad** de la secuencia (`m_vblank_count`). Según la política
@@ -1576,6 +1624,24 @@ private:
 	bool m_display_bound_from_scene = false;
 	u8 m_fine_scroll_request = 0u;  ///< fine-scroll pedido por el juego (aplica en VBlank)
 	bool m_fine_scroll_pending = false;
+	u8 m_pulse_first = 0u;          ///< primer índice del pulso de paleta pendiente
+	u8 m_pulse_count = 0u;          ///< nº de índices del pulso
+	u16 m_pulse_color = 0u;         ///< color RGB444 de pico del pulso
+	u8 m_pulse_total = 0u;          ///< duración total del pulso en frames
+	u8 m_pulse_frames = 0u;         ///< frames que quedan del pulso
+	bool m_pulse_active = false;    ///< hay pulso de paleta pendiente/aplicándose
+
+	/// Mezcla dos colores RGB444 con peso `num`/16 (0 = `a`, 16 = `b`).
+	[[nodiscard]] static constexpr u16 mix444(u16 a, u16 b, u8 num) noexcept {
+		u16 out = 0u;
+		for (u8 sh = 0u; sh < 12u; sh = static_cast<u8>(sh + 4u)) {
+			const u16 ca = static_cast<u16>((a >> sh) & 0x0fu);
+			const u16 cb = static_cast<u16>((b >> sh) & 0x0fu);
+			const u16 c = static_cast<u16>((ca * (16u - num) + cb * num) >> 4u);
+			out = static_cast<u16>(out | static_cast<u16>(c << sh));
+		}
+		return out;
+	}
 
 	/// Ranura de la pila de escenas: puntero al objeto + thunks (sin vtable ni heap).
 	struct SceneSlot {

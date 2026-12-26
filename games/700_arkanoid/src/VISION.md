@@ -2,7 +2,7 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-12-26T13:10:27.692Z
+- Fecha: 2026-12-26T13:43:29.776Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
 - Frames: frame_000.png, frame_001.png, frame_003.png, frame_004.png, frame_005.png (5)
 - Secuencia: `out/run/700_arkanoid/A500_release/sequence`
@@ -17,39 +17,36 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 
 **Análisis de las imágenes:**
 
-Las tres imágenes muestran una captura de pantalla del juego *Arkanoid 700*, en el nivel 1, con 3 vidas y una puntuación de 20 puntos. El estado del juego es idéntico en las tres imágenes, excepto por la posición del proyectil (la pelota) y el valor de la puntuación.
+Las tres imágenes muestran una captura de pantalla del juego *Arkanoid 700*, en el nivel 1, con 3 vidas y una puntuación de 20 puntos. El estado del juego es idéntico en las tres imágenes, excepto por el movimiento del proyectil (la pelota) y el cambio en la puntuación.
 
 **Elementos gráficos observables:**
 
 *   **Interfaz de usuario (UI) en la parte superior:**
-    *   En la esquina superior izquierda: texto que indica el nombre del juego (`ARKANOID 700`), la versión (`v1.0.16543`) y el rendimiento (`F572 49.6FPS`).
-    *   En la parte superior central: el texto `SCORE` seguido del valor `000020` (en la imagen 2 y 3) o `000010` (en la imagen 1). A la derecha, `LV 1` y `LIVES 3`.
+    *   En la esquina superior izquierda: texto que indica el nombre del juego y la versión: `ARKANOID 700 v1.0.16551 | F572 48.6FPS`.
+    *   En la parte superior central: `SCORE 000020`, `LV 1`, `LIVES 3`.
     *   Una línea horizontal dorada separa la UI del área de juego.
 
 *   **Área de juego:**
-    *   **Tablero de bloques:** Un conjunto de bloques rectangulares de colores dispuestos en cuatro filas.
+    *   **Tablero de bloques:** Un conjunto de bloques rectangulares de colores dispuestos en 4 filas.
         *   **Fila superior (roja):** Bloques rojos.
         *   **Fila media (naranja):** Bloques naranjas.
-        *   **Fila inferior (verde):** Bloques verdes, con un bloque central de color púrpura que contiene un símbolo de estrella amarilla.
+        *   **Fila inferior (verde):** Bloques verdes. En el centro de esta fila, hay un bloque púrpura con un símbolo de estrella amarilla en su interior.
         *   **Fila más baja (azul):** Bloques azules.
-        *   **Bloques rojos sueltos:** En la parte inferior, hay varios bloques rojos dispersos.
-    *   **Barra de juego (pala):** Una barra horizontal de color morado y rosa, situada en la parte inferior del área de juego.
-    *   **Proyectil (pelota):** Una pequeña esfera blanca que se mueve en el área de juego.
+    *   **Barra de juego (pala):** Una barra horizontal de color morado y rosa, situada en la parte inferior del área de juego, justo encima del fondo.
+    *   **Proyectil (pelota):** Una pequeña esfera amarilla que se mueve en el área de juego.
+    *   **Fondo:** Un fondo degradado de azul oscuro a púrpura, con líneas horizontales de distintos tonos.
     *   **Postes laterales:** Dos postes verticales de color marrón oscuro, uno a cada lado del área de juego.
-
-*   **Fondo:** Un fondo con franjas horizontales de color azul oscuro y púrpura.
 
 **Cambios entre imágenes:**
 
-*   **Posición de la pelota:** La pelota se mueve ligeramente hacia la derecha en cada imagen, lo que indica el paso del tiempo y el movimiento del juego.
-*   **Puntuación:** La puntuación cambia de `000010` en la imagen 1 a `000020` en las imágenes 2 y 3. Esto sugiere que la pelota ha golpeado un bloque y ha generado puntos.
+*   **Posición de la pelota:** La pelota se mueve hacia la derecha en cada imagen. En la primera imagen, está más a la derecha que en la segunda, y en la tercera, está en la misma posición que en la segunda. Esto sugiere que la imagen 2 es una captura ligeramente posterior a la 1, y la 3 es una captura aún más posterior, pero con la pelota en la misma posición que en la 2, lo que podría indicar un error de captura o un fotograma repetido.
+*   **Puntuación:** La puntuación cambia de `000010` en la primera imagen a `000020` en las siguientes dos imágenes. Esto indica que se han obtenido 10 puntos entre la primera y la segunda imagen.
 
-**Observaciones sobre la calidad gráfica:**
+**Elementos extraños o incoherentes:**
 
-*   **Contorno de los objetos:** Los contornos de todos los elementos (bloques, pelota, barra, postes) son limpios y bien definidos, sin bandas, halos ni artefactos visibles.
-*   **Fondo alrededor de los objetos:** El fondo permanece intacto y uniforme en las áreas no ocupadas por los objetos. No hay restos de posiciones anteriores ni píxeles cortados.
-*   **Elementos superpuestos:** No hay elementos gráficos superpuestos o incompletos.
+*   **Posición de la pelota en la imagen 3:** La pelota está en la misma posición que en la imagen 2, lo que es incoherente con el movimiento continuo que se espera en un juego de este tipo. Esto sugiere que la imagen 3 podría ser una captura duplicada o un error de captura.
+*   **Fondo:** El fondo permanece uniforme y sin artefactos en todas las imágenes. No hay restos de la pelota en su posición anterior ni bandas o halos alrededor de los objetos.
 
 **Conclusión:**
 
-Las imágenes muestran una secuencia lógica del juego *Arkanoid 700*, donde la pelota se mueve y la puntuación aumenta. Todo el contenido visual es coherente, sin artefactos visibles, y los objetos se mueven de forma natural dentro del entorno del juego.
+Las imágenes muestran una secuencia de capturas de pantalla de un juego de *Arkanoid*. La pelota se mueve hacia la derecha, y la puntuación aumenta. La imagen 3 presenta una inconsistencia en la posición de la pelota, lo que sugiere un error de captura o un fotograma duplicado.
