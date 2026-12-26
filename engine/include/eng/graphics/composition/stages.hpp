@@ -7,6 +7,7 @@
 /// (`*_words`) para el presupuesto de Copper. La escena vive en `scene.hpp`.
 
 #include <eng/graphics/composition/scene.hpp>
+#include <eng/graphics/palette.hpp>
 
 namespace eng::graphics::composition {
 

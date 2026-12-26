@@ -22,6 +22,8 @@
 #include <eng/graphics/copper/copper.hpp>
 #include <eng/graphics/copper/plan.hpp>
 #include <eng/graphics/copper/static_plan.hpp>
+#include <eng/graphics/composition/stages.hpp>
+#include <eng/graphics/palette.hpp>
 #include <eng/graphics/raster_intent.hpp>
 #include <eng/memory/memory_manager.hpp>
 
@@ -572,6 +574,64 @@ int main() {
 			std::printf("[FAIL] patch de la lista compilada\n");
 			return 1;
 		}
+	}
+
+	// --- BackgroundGradient portable -> PaletteLine en el plan -------------------------
+	{
+		auto check = [](bool ok, const char* what) {
+			if (!ok) std::printf("[FAIL] gradiente portable: %s\n", what);
+			return ok;
+		};
+		static eng::u8 chip_grad[16 * 1024];
+		eng::MemoryManager mg {};
+		mg.configure(chip_grad, sizeof(chip_grad), nullptr, 0u, nullptr, 0u, 16u);
+		eng::copper::Plan gp;
+		if (!gp.begin(mg, {4096u, eng::copper::kPalVisibleFirstLine})) {
+			std::printf("[FAIL] gradiente: Plan::begin\n");
+			return 1;
+		}
+		const eng::u16 stops[4] = {0x100u, 0x200u, 0x300u, 0x400u};
+		const eng::u16 base0 = 0x012u;
+		eng::BackgroundGradient grad {};
+		grad.top = 10u;
+		grad.bottom = 0u; // = height (42)
+		grad.colors = eng::PaletteWords {stops, 4u};
+		const eng::BackgroundGradient grads[1] = {grad};
+		gp.begin_frame();
+		eng::graphics::composition::add_background_gradients(gp, eng::Span<const eng::BackgroundGradient> {grads, 1u}, 42u, &base0);
+		gp.materialize();
+		if (!gp.end_frame()) {
+			std::printf("[FAIL] gradiente: end_frame\n");
+			return 1;
+		}
+		eng::u16 vals[8] = {};
+		const u16 creg = static_cast<u16>(eng::copper::Register::COLOR00);
+		const unsigned n = move_values(gp.active_words(), gp.words(), creg, vals, 8u);
+		if (!check(n == 4u && vals[0] == 0x100u && vals[1] == 0x200u && vals[2] == 0x300u && vals[3] == 0x400u, "4 PaletteLine con las paradas en orden")) return 1;
+
+		// Degradado parcial: restaura el color base al final.
+		eng::copper::Plan gp2;
+		eng::MemoryManager mg2 {};
+		static eng::u8 chip_grad2[16 * 1024];
+		mg2.configure(chip_grad2, sizeof(chip_grad2), nullptr, 0u, nullptr, 0u, 16u);
+		if (!gp2.begin(mg2, {4096u, eng::copper::kPalVisibleFirstLine})) {
+			std::printf("[FAIL] gradiente parcial: Plan::begin\n");
+			return 1;
+		}
+		eng::BackgroundGradient part {};
+		part.top = 0u;
+		part.bottom = 16u;
+		part.colors = eng::PaletteWords {stops, 2u};
+		const eng::BackgroundGradient parts[1] = {part};
+		gp2.begin_frame();
+		eng::graphics::composition::add_background_gradients(gp2, eng::Span<const eng::BackgroundGradient> {parts, 1u}, 32u, &base0);
+		gp2.materialize();
+		if (!gp2.end_frame()) {
+			std::printf("[FAIL] gradiente parcial: end_frame\n");
+			return 1;
+		}
+		const unsigned n2 = move_values(gp2.active_words(), gp2.words(), creg, vals, 8u);
+		if (!check(n2 == 3u && vals[0] == 0x100u && vals[1] == 0x200u && vals[2] == base0, "parcial restaura color base a partir de bottom")) return 1;
 	}
 
 	std::printf("OK: copper::Plan (orden por scanline, prioridad, doble buffer, publicacion y overflow).\n");
