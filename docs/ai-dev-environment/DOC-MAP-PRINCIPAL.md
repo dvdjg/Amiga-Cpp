@@ -40,6 +40,7 @@ Cuando termine la lectura contextual, puede abrir solo los enlaces que necesite.
 | Estructura del repo (dónde va cada cosa) | [docs/STRUCTURE.md](../STRUCTURE.md) |
 | Capas de plataforma y contrato de backend (dominio ↔ chipset ↔ backend) | [PLATFORM_LAYERS.md](../engine/architecture/PLATFORM_LAYERS.md) |
 | Intenciones/efectos portables entre plataformas (Amiga/ST/Mega Drive/Neo Geo, sin framebuffer) | [PORTABLE_INTENTS.md](../engine/architecture/PORTABLE_INTENTS.md) |
+| Roadmap de display portable (fachada D + escenarios de scroll/DPF + demo parallax + MCP) | [ROADMAP_DISPLAY_PORTABLE.md](../guides/roadmap/ROADMAP_DISPLAY_PORTABLE.md) |
 | Política de cabeceras (header-only vs `.cpp`) | [HEADER_POLICY.md](../engine/architecture/HEADER_POLICY.md) |
 | Compilación lenta / organizar cabeceras (caché del engine, fachada granular, código concreto a `.cpp`) | [ROADMAP_COMPILATION.md](../guides/roadmap/ROADMAP_COMPILATION.md) |
 | Taxonomía de tests (plataforma/nivel/categoría) | [testing/TAXONOMY.md](../testing/TAXONOMY.md) |

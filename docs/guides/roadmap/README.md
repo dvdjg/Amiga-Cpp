@@ -8,6 +8,7 @@ Leyenda: **ACTIVO** = guía el trabajo actual (aunque tenga fases entregadas y p
 |---|---|---|
 | [ROADMAP_UNIFICADO.md](ROADMAP_UNIFICADO.md) | **ACTIVO** | Estado real del engine y las demos y próximas direcciones; inventario de roadmaps. Fuente única del rumbo. |
 | [ROADMAP_API_JUGADOR_V1.md](ROADMAP_API_JUGADOR_V1.md) | **ACTIVO (prioridad máxima)** | Plan para una API de juego 2D estable: contrato Developer API v1 cerrado, juego de referencia `games/700_arkanoid`, gates G0–G3, hilos H0–H7 y reglas de trabajo. Manda sobre el resto para API de juego 2D. |
+| [ROADMAP_DISPLAY_PORTABLE.md](ROADMAP_DISPLAY_PORTABLE.md) | **ACTIVO** | Costura D entre escena planar y escenarios de scroll/DPF: `ScrollStageHost`, `BackgroundLayer`/`BackgroundPlan`, demo de parallax con assets propios, trazas WinUAE+MCP y fases paralelizables por agentes. |
 | [ROADMAP_COMPILATION.md](ROADMAP_COMPILATION.md) | **ACTIVO** | Compilación y cabeceras: caché de objetos del engine, fachada granular, `.cpp` para código concreto/frío y gates de dependencias. |
 | [ROADMAP_VERTICAL_SLICE_2D.md](ROADMAP_VERTICAL_SLICE_2D.md) | **ACTIVO** | Primera slice de juego 2D («Caverna»): DPF 3+3, mapa fijo 256×20, jugador/enemigos, audio y HUD; presupuesto y fases V0-V5. |
 | [ROADMAP_DEUDA_TECNICA.md](ROADMAP_DEUDA_TECNICA.md) | **ACTIVO** | Registro transversal de deuda (DT-NNN) con síntoma, evidencia, impacto y plan; incluye demos NO VERIFICADAS. |
