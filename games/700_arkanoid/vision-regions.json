@@ -1,0 +1,27 @@
+{
+  "content": { "x": 76, "y": 36, "scale": 2, "width": 320, "height": 256 },
+  "rules": [
+    {
+      "name": "muro_izquierdo",
+      "type": "allowed_colors",
+      "rect": [0, 17, 12, 239],
+      "colors": ["#442211", "#995533"]
+    },
+    {
+      "name": "muro_derecho",
+      "type": "allowed_colors",
+      "rect": [308, 17, 12, 239],
+      "colors": ["#442211", "#995533"]
+    },
+    {
+      "name": "campo_vacio_sin_estelas",
+      "type": "sparse",
+      "rect": [12, 120, 296, 104],
+      "background": "#001122",
+      "max_pixels": 180,
+      "max_components": 2,
+      "max_bbox": 16,
+      "max_area": 160
+    }
+  ]
+}

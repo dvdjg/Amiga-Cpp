@@ -1,6 +1,6 @@
 # VALIDACIÓN — 700 Arkanoid (R1)
 
-Evidencia reproducible de R1 (vertical slice jugable; incluye ya 3 niveles y power-up). Fecha de las medidas: 2026-12-25. Configuración: `A500_release`, WinUAE-DBG, `WINUAE_GDB_PORT=2395`, `WINUAE_SIDE_CHANNEL_PORT=2455` (los scripts H2 respetan el entorno).
+Evidencia reproducible de R1 (vertical slice jugable; incluye ya 3 niveles y power-up). Medidas R1 iniciales: 2026-12-25; revisión tras corregir `clear_box` (DT-059): 2026-12-26. Configuración: `A500_release`, WinUAE-DBG, `WINUAE_GDB_PORT=2395`, `WINUAE_SIDE_CHANNEL_PORT=2455` (los scripts H2 respetan el entorno).
 
 ## Comandos y resultados
 
@@ -9,14 +9,22 @@ Evidencia reproducible de R1 (vertical slice jugable; incluye ya 3 niveles y pow
 | Build release A500 | `bash tools/build/build-demo.sh games/700_arkanoid --release` | OK (`700_arkanoid.A500_release.exe`, GCC 15.2.0; `main.cpp` a `-O2` y `assets.manifest.cpp` generado con `#pragma GCC optimize("no-tree-sra")` (DT-057); sin `build.args`; sin warnings; el prebuild regenera glifos/manifiesto) |
 | Includes / contrato D | `node tools/check/api-contract.mjs` | OK: 1 fuente de juego (`src/main.cpp`), 2 manifiestos generados omitidos por política (DEC-007) |
 | Contrato host | `node tests/contract/api_v1/run.mjs` | 4 PASS, 0 FAIL |
-| fps 20 s | `bash games/700_arkanoid/analyze-fps.sh games/700_arkanoid A500_release --no-build` | **PASS** mediana 49,92 fps; ventanas 6/6 >= 49; dispersión 0,31 (límite 4,99); `stable=true`; cuantización 1 campo; ventanas: 49,9/49,9/49,9/49,6/49,8/49,9/49,9/49,9 |
-| fps 60 s (gate G1) | `bash games/700_arkanoid/analyze-fps.sh games/700_arkanoid A500_release --no-build --duration-ms 60000` | **PASS** mediana 49,92 fps; ventanas 6/6 >= 49; dispersión 0,26 (límite 4,99); `stable=true`; ventanas: 49,9/49,9/49,8/49,9/50,0/49,8/50,0/49,9 |
-| Secuencia + visión | `ENG_SETTLE_MS=12500 bash games/700_arkanoid/analyze-sequence.sh games/700_arkanoid --config A500_release --no-build --frames 6 --interval-ms 150` | PASS: 6 frames en juego activo (`out/run/700_arkanoid/A500_release/sequence`) + `src/VISION.md` (Ollama `qwen3-vl:8b-instruct-q8_0`, 5 frames); pelota con contorno limpio sin halo ni restos, score 000010→000020, paddle 32 px, HUD limpio |
+| fps 20 s | `bash games/700_arkanoid/analyze-fps.sh games/700_arkanoid A500_release --no-build` | **PASS** (revisión DT-059, 2026-12-26) mediana 49,79 fps; ventanas 6/6 >= 49; dispersión 1,05 (límite 4,98); `stable=true`; cuantización 1 campo; ventanas: 50,3/49,9/49,5/49,8/49,4/50,1/49,3/49,8 |
+| fps 60 s (gate G1) | `bash games/700_arkanoid/analyze-fps.sh games/700_arkanoid A500_release --no-build --duration-ms 60000` | **PASS** (revisión DT-059, 2026-12-26) mediana 49,66 fps; ventanas 6/6 >= 49; dispersión 0,48 (límite 4,97); `stable=true`; ventanas: 49,8/49,8/49,7/49,3/49,6/49,8/49,7/49,6 |
+| Secuencia + visión | `ENG_SETTLE_MS=12500 bash games/700_arkanoid/analyze-sequence.sh games/700_arkanoid --config A500_release --no-build --frames 6 --interval-ms 150` | PASS: 6 frames en juego activo (`out/run/700_arkanoid/A500_release/sequence`) + gate determinista `scene-regions.mjs` (3 reglas, 6 frames: muros `bad=0`, campo vacío `no-fondo<=52 px²`, `comp=1`, `bbox=8 px`) + `src/VISION.md` (Ollama `qwen3-vl:8b-instruct-q8_0`, 5 frames); revisión visual manual: muros continuos, sin estelas de bola/paddle, ladrillos y HUD limpios |
 | Tamaño + carga | `bash games/700_arkanoid/analyze-size.sh games/700_arkanoid A500_release --load-check` | **PASS**: `.exe` 344 696 B (62,7 % de 550 000; margen 205 304 B); carga A500 hasta READY = PASS |
 | Manifiesto/assets | `node tools/check/asset-manifests.mjs` | OK: 4 manifiestos sincronizados |
 | Checks estáticos | `encoding`, `md-wrap`, `links`, `doc-index`, `prior-art`, `raw-text-buffer`, `demo-raw-writes` | Ver sección «Checks» (todos verdes en los ficheros tocados; rojos preexistentes ajenos DT-054/055/056) |
 | Host tests afectados | `bash tools/run-host-tests.sh tests/host/scene/354_scene_facade tests/host/ui/234_app_screen tests/host/contract/540_api_v1_contract_gates` | PASS (clear_box interleaved/FBO y contrato) |
 | Consumidores | build `games/500_caverna` release A500 y `games/000_template` debug | Compilan/enlazan con los cambios de engine de R1 |
+
+## Defecto visual corregido el 2026-12-26 (DT-059)
+
+- **Síntoma reportado por el usuario:** las columnas laterales se borraban a trozos cuando la bola chocaba contra ellas; al reparar el clear aparecieron estelas de bola/paddle y ladrillos borrados en una primera versión del arreglo (dos errores de base/módulo en el camino interleaved, corregidos antes de cerrar).
+- **Causa:** `scene::clear_box` (y `cpu_clear_box`) borraban palabras completas alineadas a 16 px también cuando `x` o `w` no eran múltiplos de 16: la caja de la bola junto al muro (`x=12..19`) ponía a cero el muro (`0..11`). El VLM canónico no lo detectó: en dos pasadas describió «muros y contornos limpios» aunque los huecos eran visibles en los frames.
+- **Arreglo:** cajas alineadas siguen con `ClearRect` D-only; las no alineadas usan `FillRect` con `AFWM`/`ALWM` (`D = ~A & C`, `B=0`) en un solo blit interleaved (`height = h*planos`, `DMOD = row_bytes - span*2`, `start_row = row_bytes*planos`) y un `FillRect` por plano en planar. Gate de regresión: `tests/host/scene/354_scene_facade` (campos del job y bordes preservados en CPU).
+- **Gate visual determinista nuevo:** `tools/analyze/scene-regions.mjs` + `games/700_arkanoid/vision-regions.json`, invocado automáticamente por `analyze-sequence.sh` antes de Ollama: valida que los muros solo contengan los colores del muro (`#442211`, `#995533`) y que el campo vacío no acumule píxeles no-fondo (≤180 px², ≤2 componentes, bbox ≤16 px, área ≤160 px²). Probado con un frame sintético con un agujero en el muro y tres manchas de estela: falla con `bad=4` y `no-fondo=244`/`comp=4`.
+- **Lección de proceso:** el VLM es complementario y no fiable para huecos de 16 px; toda demo/juego con regiones estáticas debe declarar reglas de píxeles en `vision-regions.json` y pasarlas en la secuencia (además de revisar el PNG completo/zoom).
 
 ## Cómo se jugó / automatizó la partida de 60 s
 
@@ -30,7 +38,7 @@ La partida no requiere input externo: tras 300 frames (6 s) de título el juego 
 
 ## Limitaciones conocidas en R1 (no bloquean G1)
 
-- **SFX sin sonido audible**: con `AudioMode::MusicOnly` el mixer SW no está arrancado; `define_sfx`/`play_sfx` funcionan en superficie y el banco tiene las 4 muestras, pero `play_sfx` devuelve -1. Los SFX sonarán al activar el perfil con mixer cuando sea sostenible a 50 Hz (H4/R2, DEC-009).
+- **SFX y perfil de audio (R2)**: `run_game` usa `AudioMode::Game` (música P61 en AUD1..AUD3 + mixer de SFX en AUD0). `define_sfx` registra las 4 muestras y `play_sfx` devuelve canal `>= 0` (comprobado en partida: los impactos de ladrillo no disparan el marcador de error del experimento y el marcador sube de 10 en 10; el mixer avanza y la música suena). El coste del mixer está absorbido: 20 s PASS 49,79 fps (6/6, dispersión 1,05) y 60 s PASS 49,66 fps (6/6, dispersión 0,48). La audición subjetiva de cada muestra (timbre/volumen) no está verificada con grabación de audio; queda como comprobación manual cuando el usuario lo indique.
 - **GCC 15.2.0 m68k `-O2` + `-ftree-sra`**: el registro del manifiesto generado se miscompilaba (la tabla perdía sprites); aislado a `-ftree-sra` en funciones inline de `eng/core/types/typed.hpp` y resuelto con `#pragma GCC optimize("no-tree-sra")` en la unidad de bootstrap generada (`assets.manifest.cpp`, `--boot-cpp`), sin bajar la demo a `-O1` ni `build.args` (DT-057).
 - `src/main.cpp` mide 892 líneas (criterio de éxito final 300–500 líneas); la reducción queda para R2.
 - Visión validada sobre la secuencia de juego activo; faltan secuencias de título, impacto/power-up, game over y transición de nivel (R2).

@@ -148,6 +148,15 @@ if [ -z "$DEMO_DIR" ]; then
 fi
 echo "[analyze-sequence] destino VISION.md: $DEMO_DIR/src/VISION.md"
 
+REGIONS_SPEC="$ROOT/$DEMO_DIR/vision-regions.json"
+if [ -f "$REGIONS_SPEC" ]; then
+	echo "[analyze-sequence] invariantes de píxeles: node tools/analyze/scene-regions.mjs $SEQ_DIR --spec $DEMO_DIR/vision-regions.json"
+	if ! node "$ROOT/tools/analyze/scene-regions.mjs" "$ROOT/$SEQ_DIR" --spec "$REGIONS_SPEC"; then
+		echo "[analyze-sequence] FALLO: invariantes visuales (muros/estelas) en $SEQ_DIR" >&2
+		exit 1
+	fi
+fi
+
 VISION_ARGS=("$DEMO_ID" "$SEQ_DIR" "--demo-dir" "$DEMO_DIR" "--frames" "$VISION_FRAMES")
 if [ -n "$MODEL" ]; then VISION_ARGS+=(--model "$MODEL"); fi
 echo "[analyze-sequence] comando: node tools/analyze/vision-final.mjs ${VISION_ARGS[*]}"

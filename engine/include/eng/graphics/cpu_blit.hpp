@@ -92,13 +92,21 @@ constexpr eng::u16 blend_masked(eng::u16 d, eng::u16 v, eng::u16 m) noexcept {
 	const eng::u32 plane_step = target.interleaved() ? target.row_bytes
 							 : target.plane_pointer_step();
 	const eng::u16 left = static_cast<eng::u16>(x >> 4);
+	const eng::u16 last = static_cast<eng::u16>((x + static_cast<eng::s32>(w) - 1) >> 4);
+	const eng::u16 afwm = static_cast<eng::u16>(0xffffu >> (x & 15));
+	const eng::u16 alwm = static_cast<eng::u16>(
+		0xffffu << (15 - ((x + static_cast<eng::s32>(w) - 1) & 15)));
 	for (eng::u8 p = 0u; p < target.plane_count; ++p) {
 		eng::u8* base = target.data() + static_cast<eng::u32>(p) * plane_step +
 				static_cast<eng::u32>(y) * row_step;
 		for (eng::u16 row = 0u; row < h; ++row) {
 			eng::u16* d = reinterpret_cast<eng::u16*>(base + static_cast<eng::u32>(row) * row_step);
 			for (eng::u16 i = 0u; i < words; ++i) {
-				d[left + i] = 0u;
+				const eng::u16 at = static_cast<eng::u16>(left + i);
+				eng::u16 mask = 0xffffu;
+				if (at == left) mask = static_cast<eng::u16>(mask & afwm);
+				if (at == last) mask = static_cast<eng::u16>(mask & alwm);
+				d[at] = static_cast<eng::u16>(d[at] & static_cast<eng::u16>(~mask));
 			}
 		}
 	}

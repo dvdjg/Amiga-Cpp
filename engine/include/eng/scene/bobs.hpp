@@ -157,6 +157,12 @@ private:
 /// solo blit intercalado. Es el complemento de `bob_erase_box` (mismo destino `BobTarget`)
 /// para limpiar bandas/zonas del playfield sin describir un `BlitJob`: el juego escribe
 /// `scene::clear_box(plan, scene.bob_target(), 0, 200, 320, 56)`.
+///
+/// La caja se respeta **al píxel**: cuando `x` o `w` no son múltiplos de 16, los bits de las
+/// palabras de borde fuera de `[x, x+w)` se preservan con cookie-cut (`A = máscara` recortada
+/// por `AFWM`/`ALWM`, `B = 0`, `C = D`, minterm `0xCA` → `D = ~A & C`); un clear D-only a
+/// palabras completas borraría también los píxeles vecinos (p. ej. los muros laterales junto a
+/// la bola). Las cajas alineadas a 16 px siguen usando el clear D-only de 2 ciclos/palabra.
 [[nodiscard]] inline bool clear_box(eng::graphics::FramePlan& plan,
 				    const eng::graphics::BobTarget& t, eng::s16 x, eng::s16 y,
 				    eng::u16 w, eng::u16 h) {
@@ -174,6 +180,60 @@ private:
 		static_cast<eng::u16>((w + 15u) / 16u + ((x & 15) != 0 ? 1u : 0u));
 	if (!eng::graphics::bob_detail::box_fits(t, x, y, h, words)) {
 		return true; // no cabe en el destino: el Blitter no recorta (no se emite)
+	}
+	const bool edge_masked = (x & 15) != 0 || (w & 15) != 0;
+	if (edge_masked) {
+		// Palabras estrictamente cubiertas por la caja (sin la palabra de guarda del clear
+		// D-only: las máscaras ya recortan ambos extremos).
+		const eng::u16 first_word = static_cast<eng::u16>(x >> 4);
+		const eng::u16 last_word = static_cast<eng::u16>((x + static_cast<eng::s32>(w) - 1) >> 4);
+		const eng::u16 span_words = static_cast<eng::u16>(last_word - first_word + 1u);
+		const eng::u16 afwm = static_cast<eng::u16>(0xffffu >> (x & 15));
+		const eng::u16 alwm = static_cast<eng::u16>(
+			0xffffu << (15 - ((x + static_cast<eng::s32>(w) - 1) & 15)));
+		const eng::u32 plane_stride = inter ? 0u : t.plane_pointer_step();
+		const eng::u32 row_stride = inter
+			? static_cast<eng::u32>(t.row_bytes) * t.plane_count
+			: static_cast<eng::u32>(t.row_bytes);
+		const eng::u32 start_row = row_stride;
+		const eng::u8 planes = inter ? 1u : t.plane_count;
+		const eng::u16 max_rows = inter ? static_cast<eng::u16>(1023u / t.plane_count) : 1023u;
+		eng::u16 done = 0u;
+		while (done < h) {
+			const eng::u16 left = static_cast<eng::u16>(h - done);
+			const eng::u16 chunk = left < max_rows ? left : max_rows;
+			for (eng::u8 p = 0u; p < planes; ++p) {
+				eng::graphics::BlitJob& job =
+					plan.begin_blit_job(eng::graphics::BlitJobKind::FillRect);
+				job.destination = eng::graphics::BlitPtr::from_storage(
+					reinterpret_cast<eng::u16*>(
+						t.data() + static_cast<eng::u32>(y + done) * start_row +
+						static_cast<eng::u32>(p) * plane_stride +
+						(static_cast<eng::u32>(wx) >> 3u)));
+				job.words_per_row = span_words;
+				job.height = static_cast<eng::u16>(chunk * (inter ? t.plane_count : 1u));
+				job.source_words_per_row = 0u;
+				job.source_modulo_bytes = 0;
+				job.descending = false;
+				job.source_shift = 0u;
+				job.destination_modulo_bytes = static_cast<eng::s16>(
+					static_cast<eng::u32>(t.row_bytes) -
+					static_cast<eng::u32>(span_words) * sizeof(eng::u16));
+				job.bitplane_count = 1u;
+				job.destination_plane_stride_bytes = 0u;
+				// El backend FillRect ignora el flag salvo para validar el stride; con
+				// `interleaved=true` recorre planos/filas con C=D y `DMOD`.
+				job.interleaved = true;
+				job.minterm = 0x00u; // B = 0, C = D: D = ~A & C (A=1 borra, A=0 preserva)
+				job.fill.afwm = afwm;
+				job.fill.alwm = alwm;
+				if (!plan.commit_blit_job()) {
+					return false;
+				}
+			}
+			done = static_cast<eng::u16>(done + chunk);
+		}
+		return true;
 	}
 	const eng::u32 start_row = inter ? static_cast<eng::u32>(t.row_bytes) * t.plane_count : t.row_bytes;
 	const bool full_interleaved_rows = inter && wx == 0 &&

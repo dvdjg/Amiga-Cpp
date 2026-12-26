@@ -80,12 +80,12 @@ public:
 		m_app = static_cast<void*>(&app);
 #endif
 #if defined(ENG_AMIGA)
-		// **Perfil de audio de v0.1 (DEC-009)**: música tracker en los 4 canales sin el mixer
-		// SW de SFX (`MusicOnly`). Con `AudioMode::Game` el mixer y su IRQ añaden coste por
-		// frame bajo `VblankWait::Active` (700: ventanas de 46-49 fps); con `MusicOnly` la
-		// música suena y `play_sfx` es un no-op barato (el mixer no está listo). Los SFX
-		// sonarán cuando el motor haga sostenible el perfil Game (H4/R2), sin cambiar el juego.
-		(void)app.audio_init(eng::audio::audio_config_for(eng::audio::AudioMode::MusicOnly));
+		// **Perfil de audio de juego (DEC-009, revisado en R2)**: música P61/Protracker en
+		// AUD1..AUD3 + mezclador SW de SFX en AUD0 (`AudioMode::Game`). Con las optimizaciones
+		// de R1 (DT-058) y `clear_box` con máscaras (DT-059), 700_arkanoid sostiene 50 Hz con
+		// mixer y SFX activos: 49,66 fps de mediana, 6/6 ventanas y dispersión 0,48 en 60 s;
+		// `define_sfx`/`play_sfx` devuelven canal >= 0. El juego no cambia sus llamadas.
+		(void)app.audio_init(eng::audio::audio_config_for(eng::audio::AudioMode::Game));
 		register_manifest_assets(app);
 		install_hooks<AppT>(app);
 #else

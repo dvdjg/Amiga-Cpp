@@ -12,6 +12,7 @@
 
 #include <eng/core/types/domains.hpp>
 #include <eng/graphics/copper/scheduler.hpp>
+#include <eng/graphics/cpu_blit.hpp>
 #include <eng/memory/mem_bank.hpp>
 #include <eng/scene/bobs.hpp>
 #include <eng/scene/display.hpp>
@@ -108,6 +109,28 @@ int main() {
 	check(plan.blit_job(0).kind == eng::graphics::BlitJobKind::ClearRect, "clear_box kind");
 	check(plan.blit_job(0).height == 4u * 2u, "clear_box altura = filas x planos");
 	check(plan.blit_job(0).words_per_row == 2u, "clear_box palabras/fila");
+
+	// Caja NO alineada a 16 px: debe preservar los bits de borde (muros/vecinos) con
+	// cookie-cut; un ClearRect D-only borraría las palabras completas y abriría huecos.
+	plan.clear();
+	check(eng::scene::clear_box(plan, t, 12, 8, 8u, 4u), "clear_box no alineado encola");
+	check(plan.blit_job_count() == 1u, "clear_box no alineado: un blit");
+	check(plan.blit_job(0).kind == eng::graphics::BlitJobKind::FillRect,
+	      "clear_box no alineado: FillRect con mascaras");
+	check(plan.blit_job(0).words_per_row == 2u, "clear_box no alineado: 2 palabras");
+	check(plan.blit_job(0).height == 4u * 2u, "clear_box no alineado: altura x planos");
+	check(plan.blit_job(0).fill.afwm == 0x000fu, "clear_box: AFWM conserva pixeles < x");
+	check(plan.blit_job(0).fill.alwm == 0xf000u, "clear_box: ALWM conserva pixeles >= x+w");
+	check(plan.blit_job(0).minterm == 0x00u, "clear_box: minterm borra donde A=1");
+	check(plan.blit_job(0).destination_modulo_bytes == 0,
+	      "clear_box: DMOD = row_bytes - palabras*2 (recorre planos, no filas lógicas)");
+	for (eng::u32 i = 0u; i < 16u; ++i) copper[i] = 0xa5a5u;
+	check(eng::graphics::cpu_clear_box(t, 12, 2, 8u, 2u), "cpu_clear_box no alineado");
+	check(copper[0] == 0xa5a5u && copper[4] == 0xa5a5u &&
+	      copper[8] == 0xa5a0u && copper[9] == 0x05a5u,
+	      "cpu_clear_box preserva bordes y borra solo [x, x+w)");
+	check(copper[10] == 0xa5a0u && copper[11] == 0x05a5u,
+	      "cpu_clear_box aplica el mismo recorte en el plano 1");
 
 	// `emit` ordenado por `z`: sin hoja valida no dibuja ni falla (la hoja es del asset).
 	plan.clear();
