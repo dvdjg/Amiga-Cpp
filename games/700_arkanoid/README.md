@@ -28,7 +28,8 @@ games/700_arkanoid/
 │   └── gen-assets.mjs            -> generador determinista del arte final y SFX (escribe en out/)
 └── src/
     ├── INTENT.md                 -> intención canónica del juego
-    ├── main.cpp                  -> lógica del juego (solo <eng/api/game_api.hpp>)
+    ├── main.cpp                  -> constantes, helpers, escenas de título/fin y composición (284 líneas, solo <eng/api/game_api.hpp>)
+    play_scene.inc            -> PlayScene (lógica jugable + render), incluido por main.cpp dentro del namespace anónimo
     ├── prebuild.sh               -> regenera assets + manifiesto en cada build
     ├── assets.manifest.json      -> manifiesto de 15 assets lógicos
     ├── assets.manifest.hpp       -> GENERADO (INCBIN + geometría + register_assets)

@@ -154,15 +154,16 @@ for (const f of files) {
 				}
 			}
 			const maxPixels = rule.max_pixels ?? 200;
+			const minPixels = rule.min_pixels ?? 0;
 			const maxComponents = rule.max_components ?? 2;
 			const maxBbox = rule.max_bbox ?? 16;
 			const maxArea = rule.max_area ?? 160;
 			const fieldPixels = pixels / (content.scale * content.scale);
 			const fieldArea = worstArea / (content.scale * content.scale);
-			const bad = fieldPixels > maxPixels || components > maxComponents || worstBox > maxBbox ||
-				fieldArea > maxArea;
+			const bad = fieldPixels > maxPixels || fieldPixels < minPixels || components > maxComponents ||
+				worstBox > maxBbox || fieldArea > maxArea;
 			if (bad) {
-				failures.push(`${f} ${rule.name}: no-fondo=${fieldPixels.toFixed(1)}px² (máx ${maxPixels}), componentes=${components} (máx ${maxComponents}), bbox=${worstBox.toFixed(1)}px (máx ${maxBbox}), área=${fieldArea.toFixed(1)}px² (máx ${maxArea})`);
+				failures.push(`${f} ${rule.name}: no-fondo=${fieldPixels.toFixed(1)}px² (rango ${minPixels}..${maxPixels}), componentes=${components} (máx ${maxComponents}), bbox=${worstBox.toFixed(1)}px (máx ${maxBbox}), área=${fieldArea.toFixed(1)}px² (máx ${maxArea})`);
 			}
 			report.push({ frame: f, rule: rule.name, type: rule.type, pixels: fieldPixels, components, worstBox, worstArea: fieldArea });
 			continue;

@@ -22,6 +22,17 @@
       "max_components": 2,
       "max_bbox": 16,
       "max_area": 160
+    },
+    {
+      "name": "paddle_completa",
+      "type": "sparse",
+      "rect": [12, 224, 296, 8],
+      "background": "#001122",
+      "min_pixels": 252,
+      "max_pixels": 420,
+      "max_components": 2,
+      "max_bbox": 64,
+      "max_area": 360
     }
   ]
 }
