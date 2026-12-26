@@ -46,7 +46,7 @@ dependen de hardware y no necesitan WinUAE.
 | `audio` | 36 | [audio/README.md](audio/README.md) |
 | `board` | 20 | [board/README.md](board/README.md) |
 | `cards` | 12 | [cards/README.md](cards/README.md) |
-| `contract` | 1 | [contract/README.md](contract/README.md) |
+| `contract` | 3 | [contract/README.md](contract/README.md) |
 | `core` | 87 | [core/README.md](core/README.md) |
 | `debug` | 4 | [debug/README.md](debug/README.md) |
 | `field` | 54 | [field/README.md](field/README.md) |
@@ -58,6 +58,6 @@ dependen de hardware y no necesitan WinUAE.
 | `rpg` | 10 | [rpg/README.md](rpg/README.md) |
 | `scene` | 40 | [scene/README.md](scene/README.md) |
 | `sim` | 36 | [sim/README.md](sim/README.md) |
-| `ui` | 33 | [ui/README.md](ui/README.md) |
+| `ui` | 34 | [ui/README.md](ui/README.md) |
 
-Total: 506 tests. Los IDs `HOST-NNN` son únicos en todo `tests/host/` (no por categoría).
+Total: 509 tests. Los IDs `HOST-NNN` son únicos en todo `tests/host/` (no por categoría).

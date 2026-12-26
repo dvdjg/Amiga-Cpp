@@ -5,3 +5,8 @@
 # que el juego lo nombre (ROADMAP_API_JUGADOR_V1 §3.2). Se retira cuando el bootstrap de
 # plataforma exponga la entrada D directamente.
 api/game_api_runtime.hpp
+# api/game_stage_runtime.hpp: puente de arranque del contrato D de escenario (`eng::run_stage_game`);
+# incluye eng/platform/amiga/entry.hpp e input_poll.hpp solo bajo ENG_AMIGA para conducir el
+# `ScrollStageHost` sin que el juego nombre el backend (ROADMAP_DISPLAY_PORTABLE F1). Misma deuda
+# que `game_api_runtime.hpp`.
+api/game_stage_runtime.hpp

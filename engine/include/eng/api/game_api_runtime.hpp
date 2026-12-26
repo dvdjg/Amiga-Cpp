@@ -401,4 +401,20 @@ int run_game(Demo& game, const GameDisplay& display) {
 #endif
 }
 
+/// **Arranque de un juego D con escenario de scroll** (`run_stage_game`): variante de
+/// `run_game` para juegos que declaran `StageSurface`/`BackgroundLayer` y se conducen por un
+/// host de escenario (`ScrollStageHost` sobre `BitmapStage`/`TilemapWorld`/`DpfWorld`/
+/// `XlimitedScene`), sin mezclar `Screen` planar con el bitmap del escenario. La firma queda
+/// fijada por F0 del `ROADMAP_DISPLAY_PORTABLE`; la implementación la aporta F1
+/// (`eng/api/game_stage_runtime.hpp`). En host/contrato ejecuta `detail::kHostContractFrames`
+/// frames y devuelve 0, igual que `run_game`.
+/// \tparam Game tipo del juego de escenario (`init`/`update`/`render` opcionales que reciben
+/// `auto& app`, el mismo *duck typing* que `run_game`).
+/// \param game instancia del juego (la posee el `main`; debe sobrevivir a la llamada).
+/// \param display descripción declarativa del display (geometría/paleta del contrato D).
+/// \return código de salida para `main` (0 en el camino normal de host; en Amiga lo fija el
+/// bootstrap de plataforma).
+template <class Game>
+int run_stage_game(Game& game, const GameDisplay& display);
+
 } // namespace eng

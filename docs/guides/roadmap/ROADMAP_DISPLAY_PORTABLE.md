@@ -48,12 +48,14 @@ Reglas de diseño:
 - Documentar las costuras reales de `App` (escena planar, `add_scroll_layer`, `own_world`, `own`, `add_sprite_pass`, `set_fine_scroll`) y qué ofrece cada motor (`BitmapStage`, `TilemapWorld`, `DpfWorld`, `XlimitedScene`, `FineScroll`).
 - Escribir el contrato D mínimo de `StageSurface`/`StageGame` y las reglas de convivencia con `run_game`; decidir si `StageSurface` reutiliza `Screen` (solo operaciones compatibles) o es un tipo nuevo.
 - Gate: documento de arquitectura revisado + tests host de compilación de las firmas (sin implementación).
+- Estado: **hecho** — contrato y costuras en `docs/engine/architecture/display-hosts.md`; `StageSurface` en `engine/include/eng/api/game_api_types.hpp` y declaración de `run_stage_game` en `game_api_runtime.hpp`; gate `tests/host/contract/541_stage_contract`.
 
 ### F1 — `ScrollStageHost` sobre `BitmapStage` (3–5 días, agente A)
 - Nuevo host D (`eng/api/game_stage_runtime.hpp` o similar) con `init/update/render`, pila de escenas, input y audio compartidos con `GameApiHost`.
 - Envoltura de `BitmapStage<Backend>`: configuración desde `BackgroundLayer`/`StagePlan`, `set_camera`/`scroll_x`, superficie de dibujo D (o primitivas mínimas), `present` que delega en el pump de scroll de `App`.
 - Reutilizar `App::add_scroll_layer`, `pump_scroll_layers` y `BitmapStage::begin` tal como hace 227; no duplicar Copper/buffers.
 - Gate: demo host/mock con 1 capa bitmap + scroll; `run_stage_game` compila en host; no cambia `run_game` ni 700.
+- Estado: **hecho en Single/BitmapStage** — `engine/include/eng/api/game_stage_runtime.hpp` (`StageApp`/`ScrollStageHost`, `run_stage_game` con `HostBackend` o `run_demo` Amiga + `BitmapStage`/`FlatScrollLayer`), `HOST-542` (vocabulario de `StageApp`, `CpuBlit` simulado, orden por `depth`, scroll) y sonda Amiga `out/tmp/stage_smoke` (build + READY). DPF/Xlimited/FineScroll quedan para F3.
 
 ### F2 — Fallback CPU y referencia portable (2–3 días, agente B, paralelo a F1)
 - Implementar `CpuBlit` real como referencia en host/backend sin scroll HW: ventana visible por copia de filas/columnas usando `Screen`/`Playfield` CPU o `Screen::bitmap` cuando haya backend gráfico; contrato de degradación (`EffectSupport`/`BackgroundPlan`).
@@ -64,28 +66,34 @@ Reglas de diseño:
 - `ScrollStageHost` con `TilemapWorld`/`DpfWorld`/`XlimitedScene` para `SplitPlayfield` (2 playfields con scroll/parallax) y `FineScroll`/`BPLCON1` para `HardwareFineScroll` 1:1.
 - Adaptar 202/227/212 como referencia de uso (sin romper sus demos); documentar límites de split/ring/Copper y el presupuesto de bus.
 - Gate: demo de parallax (F4) ejecutándose por el host D; host tests de selección de estrategia con mocks.
+- Estado: **parcial** — el host F1 cubre Single (`BitmapStage`); `HardwareFineScroll`/`SplitPlayfield` con `FineScroll`/`TilemapWorld`/`DpfWorld`/`XlimitedScene` en `ScrollStageHost` y la demo F4 siguen pendientes.
 
 ### F4 — Demo mínima de parallax + assets propios (2–3 días, agente C, puede empezar con el contrato de F1)
 - Nueva demo de 2 capas (fondo lento + capa rápida/opaca o transparente) + degradado de fondo (`BackgroundGradient`), con assets propios (pipeline documentado en `prebuild.sh`, sin reutilizar assets de 700).
 - Validación con WinUAE+MCP: traza por frame de `BPLCON0/1/2`, `BPLxPT`, `BPL1MOD/BPL2MOD`, `DMACON`, `VPOSR/VHPOSR`; CRC/framebuffer por frame; `analyze-fps` (20/60 s), `scene-regions`/VLM. Sin tocar 700.
 - Gate: 49 fps PASS estable, sin tearing/artefactos, vision OK, informe en `VALIDATION.md` con registros/CRC.
+- Estado: **pendiente** (la demo de parallax de 2 capas con assets propios no está creada; depende de F3).
 
 ### F5 — Trazabilidad WinUAE+MCP (2–3 días, agente D, paralelo a F1–F4)
 - Runner/herramienta `tools/debug/hw-trace.mjs` (o extensión del MCP) que arranque con el runner, capture por frame registros custom/CRC/framebuffer, permita deshabilitar bitplanes/sprites/Copper por `DMACON`/`BPLCON0`/`BPLCON2` y watchpoints con origen (`cpu`/`copper`/`blitter`/`dma`).
 - Salida NDJSON/JSON + comparador entre commits; documentar en `docs/tools/` y `docs/debugging/`.
 - Gate: traza reproducible de una demo existente (p. ej. 202/227) con CRC estable y detección de un cambio de registro provocado.
+- Estado: **hecho** — `tools/debug/hw-trace.mjs`, `docs/tools/hw-trace.md` y `docs/debugging/hw-trace.md` (evidencia en 227 y 700: CRC/registros por frame vía `mem` vivo, `render bpl off` reflejado en `DMACON` `0x3c3→0x2c3→0x3c3`, poke `BPL6PTH` `0x1234` detectado y restaurado exacto, watchpoint `INTREQ` con `src=cpu`). Además se corrigió el fork WinUAE-DBG (`../WinUAE-DBG/od-win32/barto_gdbserver.cpp:875-926,1673-1692`, binario recompilado): lecturas custom refrescadas por `m`/`mem` y escritura por `wput` de palabras.
 
 ### F6 — Secuencias dirigidas de 700 (2–3 días, agente E, independiente de F1–F5)
 - Input dirigido (ratón/joy/automatización del runner) para capturar: power-up (ancho), game over y transición de nivel; secuencias separadas.
 - Añadir reglas `scene-regions.json` para cada estado si aplica; pasar `scene-regions` + VLM y registrar en `VALIDATION.md`.
 - Gate: 3 secuencias verificadas con evidencia de frames/visión.
+- Estado: **parcial** — game over dirigido y reproducible (`fire` mantenido tras 30 s: frames 29..32 en game over; `vision-regions-over.json` PASS 3 reglas/4 frames; VLM canónico en `out/tmp/vision700_over/src/VISION.md`; registrado en `VALIDATION.md`). Power-up con pala ancha y transición de nivel: SIN VERIFICAR (el modo auto no recoge la cápsula; la transición no se alcanzó).
 
 ### F7 — Validación auditiva de SFX (0,5–1 día, agente E o humano)
 - Reproducir `out/tmp/sfx_wav/*.wav` o capturar audio del emulador (si se instrumenta); confirmar timbre/volumen y documentar en `VALIDATION.md`. Hasta entonces queda **SIN VERIFICAR**.
+- Estado: **parcial** — análisis objetivo de los 4 WAV (11 015 Hz, 8 bit, mono; duración, pico/RMS dBFS y pico espectral) registrado en `VALIDATION.md`; audición subjetiva humana pendiente.
 
 ### F8 — Otros backends (paralelizable por máquina tras F2/F0)
 - Atari ST (Shifter + paleta/raster CPU, sin blitter base), Mega Drive (VDP planos/sprites/CRAM), Neo Geo (fix layer/sprites/paletas por línea, sin framebuffer): cada uno implementa `EffectCaps`, el resolver CPU/scanline y un `ScrollStageHost`/backend propio; no cambian el juego D.
 - Gate por backend: mock host + demo mínima con la misma intención `BackgroundLayer`/`BackgroundGradient`.
+- Estado: **parcial (perfiles + selección)** — `eng/platform/atari_st|megadrive|neogeo/effect_caps.hpp` con `EffectCaps` y `resolve()` sobre el resolvedor común; `HOST-543` valida selección/degradación (ST fine+CPU, MD/Neo Geo sin framebuffer → `None`). Backends reales y demos mínimas por máquina pendientes.
 
 ### F9 — Migración opcional de 700 / DPF (solo si F4/F3 están cerrados)
 - 700 puede quedarse planar (su presupuesto es muy justo y su arte es de 5 planos); si se migra, hacerlo después con recocido de arte y revalidación completa. No es requisito para cerrar el diseño portable.

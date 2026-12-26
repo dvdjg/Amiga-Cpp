@@ -445,6 +445,27 @@ struct BackgroundPlan {
 	return BackgroundPlan {BackgroundStrategy::None, true};
 }
 
+/// **Superficie de escenario de scroll** (`StageSurface`): ventana visible y cámara actual de
+/// un escenario de scroll/DPF (`BitmapStage`, `TilemapWorld`, `DpfWorld`, `XlimitedScene`),
+/// expuesta al juego D de escenario. Es un tipo de valor y **no** reutiliza `Screen` (planar):
+/// un juego elige `run_game` (escena planar con `Screen`) o `run_stage_game` (escenario con
+/// `StageSurface` + `BackgroundLayer`) y nunca mezcla ambos sustratos en la misma escena.
+/// La intención de capa se declara con `BackgroundLayer`; el host de escenario (`F1
+/// ScrollStageHost`) materializa la ventana y la estrategia resuelta.
+struct StageSurface {
+	u16 width = 0u;   ///< ancho visible en píxeles (múltiplo de 16; 0 = sin ventana).
+	u16 height = 0u;  ///< alto visible en píxeles del campo de juego (sin franja HUD).
+	s32 camera_x = 0; ///< borde izquierdo de la ventana en píxeles de mundo (>= 0).
+	s32 camera_y = 0; ///< borde superior de la ventana en píxeles de mundo (>= 0).
+	u8 planes = 0u;   ///< planos de bitplane del campo visible (0 = superficie inválida).
+
+	/// `true` si la ventana es representable por un motor de escenario: ancho múltiplo de 16,
+	/// alto positivo y al menos un plano.
+	[[nodiscard]] constexpr bool valid() const noexcept {
+		return width >= 16u && (width & 15u) == 0u && height > 0u && planes > 0u;
+	}
+};
+
 /// **Paleta de juego** de 32 colores RGB444 (tipo de valor del engine): `set`/`get`/`fill`/
 /// `fade`/`mix` y vista de palabras. `app.assets().palette("nombre")` devuelve la paleta del
 /// manifiesto; una paleta ausente es negra.

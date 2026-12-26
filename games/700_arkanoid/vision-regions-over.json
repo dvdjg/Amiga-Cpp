@@ -1,0 +1,23 @@
+{
+  "content": { "x": 76, "y": 36, "scale": 2, "width": 320, "height": 256 },
+  "rules": [
+    {
+      "name": "gameover_linea_superior",
+      "type": "allowed_colors",
+      "rect": [0, 88, 320, 2],
+      "colors": ["#995533"]
+    },
+    {
+      "name": "gameover_linea_central",
+      "type": "allowed_colors",
+      "rect": [0, 136, 320, 2],
+      "colors": ["#ffbb66"]
+    },
+    {
+      "name": "gameover_linea_inferior",
+      "type": "allowed_colors",
+      "rect": [0, 168, 320, 2],
+      "colors": ["#995533"]
+    }
+  ]
+}

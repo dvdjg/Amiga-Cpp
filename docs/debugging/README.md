@@ -4,6 +4,7 @@ Esta carpeta reúne la documentación de depuración, en dos subcarpetas:
 
 - **`system/`** — el **sistema de depuración** WinUAE-DBG (gdbserver, canal lateral, relocalización, entorno): cómo está montado y cómo operarlo. Procede del repo hermano `Cursor-Amiga-C` y es bitácora. Índice: [`system/README.md`](system/README.md).
 - **`investigaciones/`** — **hallazgos** concretos: bloqueos abiertos, post-mortems/lecciones, consultas a IA externa y laboratorios de escenarios. Índice: [`investigaciones/README.md`](investigaciones/README.md).
+- **`hw-trace.md`** — hallazgo de la cache de `save_custom()` en el stub WinUAE-DBG y evidencia de la traza de hardware por frame (registros custom, CRC, watchpoints con origen): [`hw-trace.md`](hw-trace.md); herramienta y CLI en [`docs/tools/hw-trace.md`](../tools/hw-trace.md).
 
 > Todos los documentos están indexados en el README de su subcarpeta (lo verifica `tools/check/doc-index.mjs`). El estado vigente del engine está en `docs/engine/`; las rarezas del emulador, en `docs/reference/emulators/`.
 

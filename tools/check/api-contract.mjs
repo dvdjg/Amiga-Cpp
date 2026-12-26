@@ -286,6 +286,15 @@ function scanSurfaceText(text, file = GAME_API) {
 	return problems;
 }
 
+/// Cabeceras nuevas fuera de `engine/include/eng/api/` aprobadas explícitamente (R0/roadmap).
+/// F8 del `ROADMAP_DISPLAY_PORTABLE`: perfiles portables de capacidades por máquina; no los incluye
+/// la fachada de juego (`game_api.hpp`), solo los backends/plataforma y sus tests.
+const APPROVED_NEW_PUBLIC_HEADERS = new Set([
+	'engine/include/eng/platform/atari_st/effect_caps.hpp',
+	'engine/include/eng/platform/megadrive/effect_caps.hpp',
+	'engine/include/eng/platform/neogeo/effect_caps.hpp',
+]);
+
 /** Detecta cabeceras públicas nuevas fuera de `engine/include/eng/api/` sin aprobación. */
 function scanNewPublicHeaders() {
 	const problems = [];
@@ -307,6 +316,7 @@ function scanNewPublicHeaders() {
 	for (const f of candidates) {
 		if (!/\.(hpp|hh|hxx|h|inl)$/i.test(f)) continue;
 		if (f.startsWith('engine/include/eng/api/')) continue;
+		if (APPROVED_NEW_PUBLIC_HEADERS.has(f.replace(/\\/g, '/'))) continue;
 		problems.push({
 			file: f,
 			line: 0,

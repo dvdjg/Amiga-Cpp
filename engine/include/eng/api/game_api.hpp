@@ -50,3 +50,4 @@
 #include <eng/api/screen.hpp>
 #include <eng/api/game.hpp>
 #include <eng/api/game_api_runtime.hpp>
+#include <eng/api/game_stage_runtime.hpp>
