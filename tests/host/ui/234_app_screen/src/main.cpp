@@ -64,6 +64,10 @@ struct MockBackend {
 	u32 bitmap_first_diff = 0xffffffffu;
 	u8 bitmap_actual = 0u;
 	u8 bitmap_expected = 0u;
+	u8 copy_count = 0u;
+	const void* copy_dest[8] {};
+	u8 copy_shift[8] {};
+	u16 copy_words[8] {};
 	void boot() {}
 	void wait_vblank() {}
 	void takeover_display(eng::ChipView<eng::CopperTag> words) { installed_copper = words; }
@@ -75,6 +79,14 @@ struct MockBackend {
 	bool execute_frame_plan(const graphics::FramePlan& plan) {
 		for (u8 i = 0u; i < plan.blit_job_count(); ++i) {
 			const auto& job = plan.blit_job(i);
+			if (job.kind == graphics::BlitJobKind::CopyRect && job.words_per_row == 2u &&
+			    job.height == 16u && job.bitplane_count == 2u && job.interleaved &&
+			    copy_count < 8u) {
+				copy_dest[copy_count] = job.destination.words();
+				copy_shift[copy_count] = job.source_shift;
+				copy_words[copy_count] = job.words_per_row;
+				++copy_count;
+			}
 			if (job.kind == graphics::BlitJobKind::CopyRect && job.words_per_row == 20u && job.interleaved &&
 			    job.source_plane_stride_bytes != 0u && job.bitplane_count == 5u) {
 				const bool valid = job.bitplane_count == 5u && job.height == 256u &&
@@ -133,6 +145,9 @@ struct MockBackend {
 				       !pixel_bit(scene_buffer, scene_plane_bytes, 8u, 0u, 8u, 8u);
 		}
 		return true;
+	}
+	eng::EffectCaps effect_caps() const noexcept {
+		return eng::EffectCaps {false, false, false, true}; // framebuffer: fuerza CpuBlit
 	}
 	eng::Assets& assets() { return g_test_assets; }
 	void stop_display() {
@@ -213,6 +228,36 @@ struct InterleavedBitmapGame {
 	void update(auto&) {}
 	void render(auto& app) {
 		clear_queued = app.screen().clear_box(Box {0, 200, 320u, 56u});
+		app.present();
+	}
+};
+
+struct BackgroundLayerGame {
+	alignas(2) u8 buf0[384] {};
+	alignas(2) u8 buf1[384] {};
+	BackgroundLayer layer0 {};
+	BackgroundLayer layer1 {};
+	bool added = false;
+
+	void init(auto& app) {
+		const ChipView<PlaneTag> v0 {Address<MemoryKind::Chip>::from_storage(buf0), sizeof(buf0)};
+		const ChipView<PlaneTag> v1 {Address<MemoryKind::Chip>::from_storage(buf1), sizeof(buf1)};
+		layer0.bitmap = Bitmap {graphics::planar_bitmap_view<PlaneTag>(v0, 96u, 16u, 2u)};
+		layer0.view_w = 32u;
+		layer0.view_h = 16u;
+		layer0.scroll_x = 35; // source_x=32, shift=3
+		layer0.y = 0;
+		layer1.bitmap = Bitmap {graphics::planar_bitmap_view<PlaneTag>(v1, 96u, 16u, 2u)};
+		layer1.view_w = 32u;
+		layer1.view_h = 16u;
+		layer1.scroll_x = 10; // parallax 1/2 => 5, shift=5
+		layer1.parallax_shift = 1u;
+		layer1.y = 16;
+		added = app.add_background_layer(layer0) && app.add_background_layer(layer1);
+	}
+	void update(auto&) {}
+	void render(auto& app) {
+		(void)app.draw_background_layers();
 		app.present();
 	}
 };
@@ -329,6 +374,35 @@ int main() {
 		      "ejecutar el plan copia todos los bytes del bitmap al framebuffer interleaved");
 		check(bitmap_game.clear_queued && bitmap_backend.clear_plan_valid && bitmap_backend.clear_matches,
 		      "clear_box interleaved borra cada fila lógica en los cinco planos");
+	}
+
+	{
+		// Ejecutor de BackgroundLayer: dos capas, un blit por capa, en orden de registro y con
+		// el source_shift de su scroll (capa 0 = 3 px; capa 1 con parallax 1/2 = 5 px).
+		MemoryManager bg_mem = make_memory();
+		MockBackend bg_backend {};
+		bg_backend.memory = &bg_mem;
+		BackgroundLayerGame bg_game {};
+		App bg_app {bg_backend, bg_game, bg_mem};
+		GameDisplay display {};
+		display.width = 64u;
+		display.height = 64u;
+		display.color_depth = 2u;
+		display.buffers = 1u;
+		display.layout = graphics::PlaneLayout::Interleaved;
+		(void)bg_app.set_display(display);
+		check(bg_app.start().has_value(), "App inicia escena para BackgroundLayer");
+		bg_app.run(1u);
+		check(bg_game.added, "BackgroundLayer: dos capas registradas");
+		check(bg_backend.copy_count == 2u, "BackgroundLayer: un blit CopyRect por capa");
+		check(bg_backend.copy_count == 2u && bg_backend.copy_shift[0] == 3u &&
+			      bg_backend.copy_shift[1] == 5u,
+		      "BackgroundLayer: source_shift por capa y parallax");
+		const u8* base = bg_backend.scene_buffer;
+		check(bg_backend.copy_count == 2u && base != nullptr &&
+			      static_cast<const u8*>(bg_backend.copy_dest[0]) - base == 0 &&
+			      static_cast<const u8*>(bg_backend.copy_dest[1]) - base == 256,
+		      "BackgroundLayer: orden de blits y destino y=0 / y=16");
 	}
 
 	{
