@@ -69,6 +69,10 @@ static_assert(requires(const MiniApp& app) { app.frame_budget().blit.jobs; });
 static_assert(requires(MiniApp& app) { app.pulse_palette(1u, 2u, 0x0fffu, 2u); });
 static_assert(requires(MiniApp& app) { app.set_frame_effects(eng::FrameEffects {}); });
 static_assert(requires(const MiniApp& app) { app.effect_caps().palette_patch; });
+static_assert(requires(MiniApp& app, eng::BackgroundLayer& layer) {
+	app.add_background_layer(layer);
+	app.draw_background_layers();
+});
 
 } // namespace
 

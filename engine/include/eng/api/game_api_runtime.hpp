@@ -108,6 +108,9 @@ public:
 	/// Reenvía el `render` del juego si lo implementa.
 	/// \param app fachada del `App`.
 	void render(auto& app) {
+		if constexpr (requires { app.draw_background_layers(); }) {
+			(void)app.draw_background_layers();
+		}
 		if constexpr (requires { m_demo.render(app); }) {
 			m_demo.render(app);
 		}

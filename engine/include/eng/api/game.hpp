@@ -1249,6 +1249,47 @@ public:
 		}
 	}
 
+	/// **Registra una capa de fondo portable** (`BackgroundLayer`): el juego conserva el objeto
+	/// (miembro estático, sin heap) y avanza su `scroll_x`; el core la dibuja antes de la escena
+	/// con la estrategia resuelta (hoy: copia de ventana por Blitter/CPU para `CpuBlit` y
+	/// `HardwareFineScroll`; `SplitPlayfield` DPF queda pendiente de takeover de display).
+	/// Capacidad fija de 4 capas; `false` si está llena o la capa no es válida.
+	[[nodiscard]] bool add_background_layer(BackgroundLayer& layer) noexcept {
+		if (m_bg_layer_count >= kMaxBackgroundLayers || !layer.valid()) {
+			return false;
+		}
+		m_bg_layers[m_bg_layer_count++] = Ref<BackgroundLayer> {layer};
+		return true;
+	}
+
+	/// **Ejecuta las capas de fondo registradas** en el plan del frame actual; devuelve cuántas
+	/// se dibujaron. Debe llamarse antes de las primitivas de primer plano y de `present()`.
+	[[nodiscard]] u8 draw_background_layers() noexcept {
+		if (!m_scene.valid() || m_bg_layer_count == 0u) {
+			return 0u;
+		}
+		Screen s = screen();
+		u8 drawn = 0u;
+		for (u8 i = 0u; i < m_bg_layer_count; ++i) {
+			const BackgroundLayer& layer = *m_bg_layers[i];
+			if (!layer.valid()) {
+				continue;
+			}
+			const BackgroundPlan plan = resolve_background_layer(layer, effect_caps(), 0u);
+			if (plan.strategy == BackgroundStrategy::SplitPlayfield) {
+				continue; // DPF necesita takeover de display propio (pendiente)
+			}
+			if (plan.strategy == BackgroundStrategy::None) {
+				continue;
+			}
+			const Box dst {0, layer.y, layer.view_w, layer.view_h};
+			if (s.bitmap(layer.bitmap.view(), dst, layer.source_x(), layer.source_shift())) {
+				++drawn;
+			}
+		}
+		return drawn;
+	}
+
 	/// **Contexto de dibujo del frame** (buffer activo + plan del frame + racha de blits en
 	/// streaming, `Screen::stamp`/`clear_now`). Válido hasta `present`.
 	[[nodiscard]] Screen screen() noexcept {
@@ -1756,6 +1797,9 @@ private:
 	bool m_pulse_active = false;    ///< hay pulso de paleta pendiente/aplicándose
 	u16 m_bg_phase = 0u;            ///< fase pedida para el degradado de fondo
 	bool m_bg_phase_pending = false; ///< hay fase de degradado pendiente de aplicar en VBlank
+	static constexpr u8 kMaxBackgroundLayers = 4u; ///< Capacidad fija de capas de fondo D.
+	Ref<BackgroundLayer> m_bg_layers[kMaxBackgroundLayers] {}; ///< Capas registradas (no propietario).
+	u8 m_bg_layer_count = 0u;       ///< Nº de capas de fondo registradas.
 	FrameEffects m_fx_request {};   ///< última instantánea pedida de efectos por frame
 	FrameEffects m_fx_applied {};   ///< instantánea aplicada (para restaurar barras/tinte)
 	bool m_fx_pending = false;      ///< hay efectos por frame pendientes de aplicar en VBlank
