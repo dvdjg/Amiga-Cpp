@@ -31,12 +31,22 @@
 #include <eng/graphics/anim.hpp>
 #include <eng/graphics/bitmap_view.hpp>
 #include <eng/graphics/palette.hpp>
+#include <eng/graphics/raster_intent.hpp>
 #include <eng/graphics/sprite_asset.hpp>
 #include <eng/input/input.hpp>
 #include <eng/scene/virtual_scene.hpp>
 #include <eng/api/screen.hpp>
 
 namespace eng {
+
+/// **Efecto de raster declarativo** para `GameDisplay::intents`: el engine lo materializa en la
+/// lista de display sin que el juego nombre registros ni la copperlist (gradientes/zona de
+/// paleta por línea, `PaletteSpan` para barras, `ShiftLines` para scroll fino por línea...).
+using RasterIntent = eng::graphics::CopperIntent;
+
+/// **Tipo de efecto de raster** de `RasterIntent` (gradiente/zona de paleta, barra, scroll fino,
+/// split de bitplanes, prioridad...). Se usa con `RasterIntent::kind`.
+using RasterIntentKind = eng::graphics::CopperIntentKind;
 
 /// **Protocolo de escena de juego**: cuatro ganchos opcionales que el `App` invoca por
 /// *duck typing* (sin tabla virtual ni heap). Una escena puede heredar de `Scene` para obtener

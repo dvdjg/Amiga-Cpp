@@ -54,6 +54,10 @@ if (!(content.scale > 0)) {
 const rules = (spec.rules || []).map((r) => {
 	const out = { ...r, colors: r.colors ? r.colors.map(parseColor) : undefined };
 	if (r.background) out.bg = parseColor(r.background);
+	if (Array.isArray(r.background_bands)) {
+		out.bgBands = r.background_bands.map(parseColor);
+		out.bgBandHeight = r.band_height ?? 8;
+	}
 	return out;
 });
 
@@ -112,9 +116,17 @@ for (const f of files) {
 			const { x0: rx0, y0: ry0, x1: rx1, y1: ry1 } = { x0, y0, x1, y1 };
 			const w = rx1 - rx0;
 			const h = ry1 - ry0;
+			const bgAt = (y) => {
+				if (!rule.bgBands || rule.bgBands.length === 0) return rule.bg;
+				const fy = Math.floor((y - content.y) / content.scale);
+				const idx = Math.min(rule.bgBands.length - 1,
+					Math.max(0, Math.floor(fy / rule.bgBandHeight)));
+				return rule.bgBands[idx];
+			};
 			const isFg = (x, y) => {
 				const i = (y * png.width + x) * 4;
-				return png.data[i] !== rule.bg.r || png.data[i + 1] !== rule.bg.g || png.data[i + 2] !== rule.bg.b;
+				const bg = bgAt(y);
+				return png.data[i] !== bg.r || png.data[i + 1] !== bg.g || png.data[i + 2] !== bg.b;
 			};
 			let pixels = 0;
 			for (let y = ry0; y < ry1; ++y) for (let x = rx0; x < rx1; ++x) if (isFg(x, y)) ++pixels;

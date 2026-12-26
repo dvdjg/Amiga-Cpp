@@ -48,6 +48,36 @@ constexpr eng::u16 kPalette[32] = {
 constexpr eng::s32 kSinQ8[13] = {-222, -196, -165, -128, -88, -44, 0, 44, 88, 128, 165, 196, 222};
 constexpr eng::s32 kCosQ8[13] = {128, 165, 196, 222, 241, 252, 256, 252, 241, 222, 196, 165, 128};
 
+// Fondo a gradiente por raster de hardware: 32 bandas de 8 líneas sobre COLOR00, que el engine
+// materializa en la lista de display a partir de `GameDisplay::intents` (cero coste de CPU y de
+// Blitter por frame). Los sprites/ladrillos usan índices de paleta distintos de 0, así que el
+// campo y el título quedan con fondo de Copper sin tocar el arte.
+constexpr eng::u32 kBgBandCount = 32u;
+constexpr eng::u16 kBgBands[kBgBandCount] = {
+	0x112u, 0x113u, 0x114u, 0x114u, 0x124u, 0x125u, 0x125u, 0x135u,
+	0x135u, 0x136u, 0x236u, 0x236u, 0x246u, 0x246u, 0x247u, 0x247u,
+	0x347u, 0x246u, 0x246u, 0x236u, 0x235u, 0x235u, 0x225u, 0x225u,
+	0x224u, 0x214u, 0x214u, 0x124u, 0x123u, 0x123u, 0x113u, 0x013u,
+};
+
+struct BackgroundIntents {
+	eng::RasterIntent v[kBgBandCount] {};
+	constexpr BackgroundIntents() {
+		for (eng::u32 i = 0u; i < kBgBandCount; ++i) {
+			eng::RasterIntent it {};
+			it.kind = eng::RasterIntentKind::PaletteLine;
+			// La primera línea visible del display PAL es VPOS 0x2c; cada banda cubre 8 líneas.
+			it.top = static_cast<eng::u16>(0x2cu + i * 8u);
+			it.bottom = it.top;
+			it.first = 0u; // COLOR00 = fondo
+			it.count = 1u;
+			it.colors = eng::PaletteWords {&kBgBands[i], 1u};
+			v[i] = it;
+		}
+	}
+};
+constexpr BackgroundIntents kBackgroundIntents {};
+
 // Frames de la hoja `texts` (ver gen-assets.mjs): título, press-fire on/off, game over, victoria.
 constexpr eng::u8 kTxtTitle1 = 0u;
 constexpr eng::u8 kTxtTitle2 = 1u;
@@ -203,18 +233,16 @@ struct TitleScene : eng::Scene {
 		if (phase < 4u) {
 			// Fondo repartido en 4 frames de ≤ ~35 jobs (sin picos de 2 campos al entrar).
 			if (phase == 0u) {
-				(void)s.fill_box(eng::Box {0, 0, kWidth, 48u}, 0u);
-				(void)s.fill_box(eng::Box {0, 48, kWidth, 40u}, 1u);
-				(void)s.fill_box(eng::Box {0, 88, kWidth, 40u}, 2u);
-				(void)s.fill_box(eng::Box {0, 128, kWidth, 40u}, 3u);
-				(void)s.fill_box(eng::Box {0, 168, kWidth, 40u}, 4u);
-				(void)s.fill_box(eng::Box {0, 208, kWidth, 48u}, 5u);
+				// El fondo es el gradiente de hardware (COLOR00 por línea): solo se limpia a
+				// índice 0 para que el Copper pinte las bandas; antes eran 6 fills de Blitter.
+				(void)s.clear_box(eng::Box {0, 0, kWidth, kHeight});
 			} else if (phase == 1u) {
 				(void)s.fill_box(eng::Box {0, 0, 10u, kHeight}, 8u);
 				(void)s.fill_box(eng::Box {310, 0, 10u, kHeight}, 8u);
 				(void)s.fill_box(eng::Box {10, 0, 1u, kHeight}, 10u);
 				(void)s.fill_box(eng::Box {309, 0, 1u, kHeight}, 10u);
-				(void)s.fill_box(eng::Box {24, 112, 272u, 108u}, 0u);
+				// Panel sólido oscuro para que los textos del título contrasten sobre el gradiente.
+				(void)s.fill_box(eng::Box {24, 112, 272u, 108u}, 1u);
 			} else if (phase == 2u) {
 				(void)s.fill_box(eng::Box {24, 112, 272u, 1u}, 10u);
 				(void)s.fill_box(eng::Box {24, 219, 272u, 1u}, 10u);
@@ -278,6 +306,8 @@ int main() {
 	for (eng::u8 i = 0u; i < 32u; ++i) {
 		display.palette.color[i] = kPalette[i];
 	}
+	// Efecto de raster de hardware declarativo: el engine lo materializa en la copperlist.
+	display.intents = eng::Span<const eng::RasterIntent> {kBackgroundIntents.v, kBgBandCount};
 	ArkanoidGame game {};
 	return eng::run_game(game, display);
 }
