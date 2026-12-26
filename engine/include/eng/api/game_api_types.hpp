@@ -361,6 +361,50 @@ private:
 	graphics::ChipBitmapView<PlaneTag> m_view {}; ///< vista no propietaria de la memoria del bitmap.
 };
 
+/// **Capa de fondo portable**: un bitmap de mundo (`bitmap`) con `scroll_x` y parallax opcional
+/// (`parallax_shift`: 0 = 1:1, 1 = mitad de velocidad...). El juego solo declara la capa y
+/// avanza `scroll_x`; el core decide cómo desplazarla (en Amiga, plano con scroll HW o copia
+/// por Blitter/CPU; en otros backends su técnica) y degrada a copia CPU si no hay scroll HW.
+/// `view_w`/`view_h` son el tamaño de la ventana visible y `bitmap.width()` debe incluir al
+/// menos una palabra de guarda (`view_w + 16`) para el desplazamiento fino.
+struct BackgroundLayer {
+	Bitmap bitmap {};      ///< Bitmap de mundo que aporta el asset de fondo.
+	s32 scroll_x = 0;      ///< Desplazamiento horizontal en píxeles de mundo (>= 0).
+	s16 y = 0;             ///< Línea de pantalla donde se ancla la capa.
+	u8 depth = 0u;         ///< Orden entre capas (mayor = delante).
+	u8 parallax_shift = 0u;///< Divisor de parallax por desplazamiento (0 = 1:1).
+	u16 view_w = 0u;       ///< Ancho visible en píxeles (múltiplo de 16 para copia alineada).
+	u16 view_h = 0u;       ///< Alto visible en píxeles.
+
+	/// `true` si el bitmap y la ventana son válidos para desplazar.
+	[[nodiscard]] constexpr bool valid() const noexcept {
+		return bitmap.valid() && view_w >= 16u && (view_w & 15u) == 0u && view_h > 0u &&
+		       view_h <= bitmap.height() && bitmap.width() >= static_cast<u32>(view_w) + 16u;
+	}
+	/// Desplazamiento efectivo tras aplicar el divisor de parallax.
+	[[nodiscard]] constexpr s32 effective_scroll_x() const noexcept {
+		if (parallax_shift == 0u) {
+			return scroll_x;
+		}
+		return scroll_x >= 0 ? (scroll_x >> parallax_shift)
+				     : -((-scroll_x) >> parallax_shift);
+	}
+	/// Palabra de origen (múltiplo de 16 px) para copiar la ventana visible.
+	[[nodiscard]] constexpr u16 source_x() const noexcept {
+		const s32 s = effective_scroll_x();
+		return static_cast<u16>((s > 0 ? s : 0) & ~15);
+	}
+	/// Desplazamiento fino (0..15) dentro de la palabra de origen.
+	[[nodiscard]] constexpr u8 source_shift() const noexcept {
+		const s32 s = effective_scroll_x();
+		return static_cast<u8>((s > 0 ? s : 0) & 15);
+	}
+	/// Soporte del frontend para esta intención (exacto con scroll HW; aproximado con CPU).
+	[[nodiscard]] constexpr EffectSupport support(EffectCaps caps) const noexcept {
+		return resolve_effect_support(caps, EffectKind::BackgroundScroll);
+	}
+};
+
 /// **Paleta de juego** de 32 colores RGB444 (tipo de valor del engine): `set`/`get`/`fill`/
 /// `fade`/`mix` y vista de palabras. `app.assets().palette("nombre")` devuelve la paleta del
 /// manifiesto; una paleta ausente es negra.

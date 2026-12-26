@@ -101,6 +101,29 @@ int main() {
 		std::printf("FAIL: estado saneado deberia volver a caber\n");
 		return 1;
 	}
+	// BackgroundLayer portable: ventana alineada/parallax y degradación por capacidades.
+	eng::BackgroundLayer layer {};
+	layer.view_w = 16u;
+	layer.view_h = 16u;
+	layer.scroll_x = 33;
+	layer.parallax_shift = 1u;
+	if (layer.effective_scroll_x() != 16 || layer.source_x() != 16u ||
+	    layer.source_shift() != 0u) {
+		std::printf("FAIL: BackgroundLayer parallax/ventana alineada\n");
+		return 1;
+	}
+	layer.parallax_shift = 0u;
+	layer.scroll_x = 35;
+	if (layer.source_x() != 32u || layer.source_shift() != 3u) {
+		std::printf("FAIL: BackgroundLayer source_x/source_shift\n");
+		return 1;
+	}
+	if (layer.support(eng::EffectCaps {true, true, true, true}) != eng::EffectSupport::Exact ||
+	    layer.support(eng::EffectCaps {false, false, false, true}) != eng::EffectSupport::Approximate ||
+	    layer.support(eng::EffectCaps {}) != eng::EffectSupport::None) {
+		std::printf("FAIL: BackgroundLayer soporte exacto/aproximado/omitido\n");
+		return 1;
+	}
 	std::printf("OK: juego minimo (Screen + input + present) compila por la fachada.\n");
 	return 0;
 }
