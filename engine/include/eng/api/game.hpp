@@ -464,8 +464,9 @@ public:
 	/// **Música por nombre de asset**: une `assets().music(name)` + `audio().play_music(...)`, de
 	/// modo que el juego no nombra `MusicModule` ni elige formato; el engine detecta formato y
 	/// buffer de descompresión (§2). Es la llamada de la música **de una escena**: en el `enter` de
-	/// la escena. La siguiente `play_music` detiene la anterior, y `stop_music()` la para (una
-	/// escena sin música la silencia en su `enter`). Templates para no exigir `assets()`/`audio()`.
+	/// la escena. La siguiente `play_music` con otro módulo detiene la anterior, repetir el mismo
+	/// módulo no la reinicia, y `stop_music()` la para (una escena sin música la silencia en su
+	/// `enter`). Templates para no exigir `assets()`/`audio()`.
 	template <class B = Backend>
 	bool play_music(eng::util::StringView name) {
 		if constexpr (requires(B& b, eng::util::StringView n) {

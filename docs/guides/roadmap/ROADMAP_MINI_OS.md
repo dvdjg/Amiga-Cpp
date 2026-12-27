@@ -250,7 +250,7 @@ UI (`eng::ui`).
   `context.frame.frames_elapsed`. `TimerService` resuelve TIME-005..008: fase preservada
   (`deadline += period`), catch-up `Coalesce`/`SkipToNext`/`CatchUpAll`, comparación wrap-safe
   (`s32(now-deadline) >= 0`) y handles `{slot, generation}`. El backend lee un reloj libre de
-  **CIA-B Timer B** (`ciab_ticks_now`) y lo pasa a `poll_and_post`. Tests HOST-222 (ampliado) y
+  **CIA-A Timer B** (`cia_ticks_now`) y lo pasa a `poll_and_post`. Tests HOST-222 (ampliado) y
   HOST-415. Para la resolución **sub-frame** de los µs, el backend expone `os::service_timers()`
   (pump de alta frecuencia) y `TimerService` da `next_micro_deadline()`/`has_micro_timers()` para
   armar un one-shot de CIA-B; el arranque de esa IRQ de nivel 6 es el paso final de **TIME-004**.

@@ -128,9 +128,9 @@ inline volatile unsigned char* ciaa_reg(unsigned short index) {
 	     + static_cast<unsigned long>(index) * 0x100u;
 }
 
-// CIA-B: registros a 0xBFD000 + reg*0x100. El reloj libre de µs conviene aquí con Timer A
-// (reloj E) para no colisionar con P61 (CIA-B Timer B), el timer de fondo (CIA-A Timer A) ni
-// el teclado (SP de CIA-A).
+// CIA-B: registros a 0xBFD000 + reg*0x100. CIA-B Timer A (tempo de PtPlayer) y Timer B
+// (DMA diferido de PtPlayer/P61) quedan para la música; el reloj libre de µs del mini-SO usa
+// CIA-A Timer B (ver `start_ciaa_clock` en amiga_os.cpp).
 inline volatile unsigned char* ciab_reg(unsigned short index) {
 	return reinterpret_cast<volatile unsigned char*>(0xbfd000)
 	     + static_cast<unsigned long>(index) * 0x100u;

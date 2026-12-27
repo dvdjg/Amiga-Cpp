@@ -26,58 +26,56 @@ TimerService g_timers {};        ///< timers de usuario (`add_timer`)
 void (*g_frame_task)(void*, eng::u16) = nullptr; ///< tarea de frame del mini-SO (`set_frame_task`)
 void* g_frame_task_user = nullptr;
 
-/// **Estado del reloj de µs (CIA-B Timer A continuo)**. El Timer A decrementa en cada tick del
-/// E clock; se lee su latch de 16 bits y se extiende a 32 bits contando las vueltas por el salto
-/// entre lecturas. Es un reloj monotónico estable (TIME-003), con precisión de µs; el sondeo sigue
-/// siendo por VBlank, así que un timer µs vence con latencia de hasta un frame (TIME-004 se
-/// resuelve con un pump más fino, fuera del alcance de esta pasada). El **Timer A** de CIA-B
-/// queda libre: P61 usa su Timer B (`$bfd600/$bfd700` para `P61_dmason`, `P6112-Play.i:1747`) y
-/// el teclado/fondo usan CIA-A; leer Timer B aquí colisionaba con la música P61. Ver
-/// `MINI_OS_TIME.md`.
-eng::u16 g_ciab_last = 0u;      ///< última lectura del contador de 16 bits de CIA-B (Timer A)
-eng::u32 g_ciab_high = 0u;      ///< vueltas acumuladas (bits altos del reloj de 32 bits)
-bool g_ciab_ready = false;
+/// **Estado del reloj de µs (CIA-A Timer B continuo)**. El Timer B decrementa en cada tick del E
+/// clock; se lee su latch de 16 bits y se extiende a 32 bits contando las vueltas por el salto entre
+/// lecturas. Es un reloj monotónico estable (TIME-003), con precisión de µs; el sondeo sigue siendo
+/// por VBlank, así que un timer µs vence con latencia de hasta un frame (TIME-004 se resuelve con un
+/// pump más fino, fuera del alcance de esta pasada). Se usa **CIA-A Timer B** porque CIA-B Timer A
+/// es el tempo de `PtPlayer` (`ptplayer.i:447-452`) y CIA-B Timer B lo usan el DMA diferido de
+/// `PtPlayer`/P61; CIA-A Timer A y el SP quedan para el fondo y el teclado. Leer Timer A de CIA-B
+/// aquí pisaba el tempo de la música (el reproductor avanzaba a ~10,8 Hz en vez de 50 Hz). Ver
+/// `MINI_OS_TIME.md` y `../WinUAE-DBG/cia.cpp:585-602` (Timer B por reloj E sin INMODE).
+eng::u16 g_cia_last = 0u;      ///< última lectura del contador de 16 bits de CIA-A Timer B
+eng::u32 g_cia_high = 0u;      ///< vueltas acumuladas (bits altos del reloj de 32 bits)
+bool g_cia_ready = false;
 
-/// Lee el contador de CIA-B Timer A y lo extiende a 32 bits. En cada lectura, si el valor de 16
+/// Lee el contador de CIA-A Timer B y lo extiende a 32 bits. En cada lectura, si el valor de 16
 /// bits **bajó** respecto a la anterior, el contador dio una vuelta (decrementa): sube `high`.
-eng::u32 ciab_ticks_now() {
-	using eng::amiga::detail::ciab_reg;
-	// Los dos bytes de TALO/TAHI forman el contador descendente de 16 bits (hardware -> u16).
-	// Lectura coherente: el byte alto se lee antes y después del bajo; si cambió (el contador
-	// cruzó un límite de 256 o el emulador no latchea el alto al leer el bajo, WinUAE
-	// `cia.cpp:1487` devuelve `tval` vivo), se reintenta. Sin esto una lectura a caballo de un
-	// decremento parecía una vuelta de 65536 y los deltas de tiempo se inflaban ~20%.
-	eng::u16 hi = *ciab_reg(5u);
+eng::u32 cia_ticks_now() {
+	using eng::amiga::detail::ciaa_reg;
+	// Los dos bytes de TBLO/TBHI forman el contador descendente de 16 bits (hardware -> u16).
+	// Lectura coherente: el byte alto se lee antes y después del bajo; si cambió, se reintenta.
+	eng::u16 hi = *ciaa_reg(7u); // TBHI
 	eng::u16 lo = 0u;
 	for (eng::u8 tries = 0u; tries < 4u; ++tries) {
-		lo = *ciab_reg(4u);
-		const eng::u16 hi2 = *ciab_reg(5u);
+		lo = *ciaa_reg(6u); // TBLO
+		const eng::u16 hi2 = *ciaa_reg(7u);
 		if (hi2 == hi) break;
 		hi = hi2;
 	}
 	const eng::u16 value = static_cast<eng::u16>(lo | static_cast<eng::u16>(hi << 8u));
-	if (g_ciab_ready && value > g_ciab_last) {
-		g_ciab_high += 0x10000u; // envolvió
+	if (g_cia_ready && value > g_cia_last) {
+		g_cia_high += 0x10000u; // envolvió
 	}
-	g_ciab_last = value;
-	g_ciab_ready = true;
-	return g_ciab_high + (0xffffu - value); // contador descendente -> ascendente
+	g_cia_last = value;
+	g_cia_ready = true;
+	return g_cia_high + (0xffffu - value); // contador descendente -> ascendente
 }
 
-/// Arranca el **Timer A de CIA-B (modo continuo, reloj E)** como reloj libre de µs. Se usa CIA-B
-/// Timer A para no colisionar con P61 (CIA-B Timer B), con el timer de fondo (CIA-A Timer A) ni
-/// con el teclado (SP de CIA-A).
-void start_ciab_clock() {
-	using eng::amiga::detail::ciab_reg;
-	volatile eng::u8* const cra = ciab_reg(0x0eu); // CRA
-	volatile eng::u8* const tahi = ciab_reg(5u);
-	volatile eng::u8* const talo = ciab_reg(4u);
-	*cra = 0x00u;                                  // parar; INMODE=0 (reloj E)
-	*tahi = 0xffu;
-	*talo = 0xffu;
-	*cra = 0x10u;                                  // LOAD (continuo: RUNMODE=0)
-	*cra = 0x11u;                                  // LOAD|START
-	(void)*talo;
+/// Arranca el **Timer B de CIA-A (modo continuo, reloj E)** como reloj libre de µs. Orden: parar
+/// (START=0, RUNMODE=0), cargar latches alto/bajo, LOAD y LOAD|START. Mismo patrón que el Timer A
+/// continuo (`amiga.cpp:774-800`) y que P61 con Timer B (`P6112-Play.i:1747-1749`).
+void start_ciaa_clock() {
+	using eng::amiga::detail::ciaa_reg;
+	volatile eng::u8* const crb = ciaa_reg(0x0fu); // CRB
+	volatile eng::u8* const tbhi = ciaa_reg(7u);
+	volatile eng::u8* const tblo = ciaa_reg(6u);
+	*crb = 0x00u;                                  // parar; INMODE=0 (reloj E)
+	*tbhi = 0xffu;
+	*tblo = 0xffu;
+	*crb = 0x10u;                                  // LOAD (continuo: RUNMODE=0)
+	*crb = 0x11u;                                  // LOAD|START
+	(void)*tblo;
 }
 
 /// Lee el registro de desplazamiento del **pad CD32** del puerto 2. Devuelve 9 bits: `bit i` = nivel
@@ -147,10 +145,10 @@ MsgPort<32>& system_port() { return g_port; }
 eng::u32 frame_count() { return g_frame; }
 
 eng::u32 ticks_now() {
-	if (!g_ciab_ready) {
-		start_ciab_clock();
+	if (!g_cia_ready) {
+		start_ciaa_clock();
 	}
-	return ciab_ticks_now();
+	return cia_ticks_now();
 }
 
 void post_user(eng::u32 code, eng::u32 a, eng::u32 b) {
@@ -194,11 +192,11 @@ void tick_body() {
 	using eng::amiga::detail::ciaa_reg;
 	using eng::amiga::detail::custom_base;
 
-	// Arranca el reloj de µs (CIA-B Timer B) la primera vez: así los timers µs ven una base de
+	// Arranca el reloj de µs (CIA-A Timer B) la primera vez: así los timers µs ven una base de
 	// tiempo monotónica real, no `ticks_now == 0` (TIME-003).
-	if (!g_ciab_ready) {
-		start_ciab_clock();
-		(void)ciab_ticks_now(); // primera lectura de referencia
+	if (!g_cia_ready) {
+		start_ciaa_clock();
+		(void)cia_ticks_now(); // primera lectura de referencia
 	}
 
 	g_frame = g_frame + 1u;
@@ -246,7 +244,7 @@ void tick_body() {
 		}
 	}
 
-	(void)g_timers.poll_and_post(g_port, g_frame, ciab_ticks_now());
+	(void)g_timers.poll_and_post(g_port, g_frame, cia_ticks_now());
 
 	// Tarea de frame (p. ej. música): en el mismo contexto que el tick (IRQ si va por IRQ).
 	if (g_frame_task != nullptr) {
@@ -264,7 +262,7 @@ void tick() { tick_body(); }
 /// con `g_timers.next_micro_deadline()`. En el tick normal ya se llama una vez por VBlank; esta
 /// entrada permite una segunda llamada sub-frame para los timers µs. Devuelve cuántos posteó.
 eng::u16 service_timers() {
-	return g_timers.poll_and_post(g_port, g_frame, ciab_ticks_now());
+	return g_timers.poll_and_post(g_port, g_frame, cia_ticks_now());
 }
 
 /// Tarea de frame opcional (ver `os.hpp`): se ejecuta en cada tick, tras entrada/timers.
@@ -296,7 +294,7 @@ void add_timer(eng::u16 id, eng::u16 frames) {
 		return;
 	}
 	(void)g_timers.stop_by_id(id); // reemplaza (TIME-007: identidad explícita)
-	(void)g_timers.start(id, frames, TimerUnit::Frames, true, g_frame, ciab_ticks_now());
+	(void)g_timers.start(id, frames, TimerUnit::Frames, true, g_frame, cia_ticks_now());
 }
 
 /// Hook de VBlank del mini-SO (lo registra `os::init` en el `Engine`): ejecuta el latido.

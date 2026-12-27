@@ -221,6 +221,13 @@ public:
 	/// Como `play_music`, pero con un **buffer de descompresión** para el formato P61 cuando
 	/// el módulo trae los samples empaquetados (ver `P61Player::play`).
 	bool play_music(const MusicModule& module, MusicFormat format, eng::Span<eng::u8> buffer) {
+		// Repetir `play_music` con el mismo módulo ya sonando no lo reinicia: las escenas llaman
+		// a `play_music` en su `enter` y un reinicio en cada transición corta la música a mitad
+		// de patrón (chirrido/glitch audible al pasar de título a juego).
+		if (format != MusicFormat::None && m_format == format && !module.data.empty() &&
+		    m_music_data.data() == module.data.data() && m_music_data.size() == module.data.size()) {
+			return true;
+		}
 		stop_music();
 		switch (format) {
 			case MusicFormat::P61: {
@@ -261,7 +268,10 @@ public:
 				break;
 		}
 		if (m_format == MusicFormat::None) {
+			m_music_data = {};
 			release_music_buffer();
+		} else {
+			m_music_data = module.data;
 		}
 		return m_format != MusicFormat::None;
 	}
@@ -283,6 +293,7 @@ public:
 		m_med.stop();
 #endif
 		m_format = MusicFormat::None;
+		m_music_data = {};
 		release_music_buffer();
 		for (eng::res::AssetDmaLease& lease : m_music_asset_leases) lease.reset();
 	}
@@ -395,6 +406,7 @@ private:
 	OctaMedPlayer m_med {}; ///< opt-in: solo si se define `ENG_AUDIO_OCTAMED` (bloat del módulo)
 #endif
 	MusicFormat m_format = MusicFormat::None;
+	eng::Span<const eng::u8> m_music_data {}; ///< módulo sonando, para no reiniciar el mismo
 	AudioMode m_mode = AudioMode::Game;
 	AudioConfig m_cfg {};
 	AudioMsgEdges m_edges {};

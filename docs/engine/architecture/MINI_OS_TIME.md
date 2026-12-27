@@ -94,7 +94,7 @@ productor que llama `poll_and_post`: se llama una vez por VBlank, así que **amb
 observan con resolución de frame. Para deadlines sub-frame debe usarse `TickClock`/CIA one-shot y
 publicar el vencimiento desde el pump seguro, no declarar precisión que el polling no ofrece.
 
-El **reloj de µs** lo aporta un contador libre de **CIA-B Timer A** (modo continuo, reloj E): el backend lo lee en cada `tick` (`ciab_ticks_now()`) y lo entrega a `poll_and_post` como `ticks_now`. Se usa Timer A de CIA-B porque P61 usa su Timer B (`P61_dmason`, `P6112-Play.i:1747`) y CIA-A Timer A/SP quedan para el fondo y el teclado. Así los timers µs comparan contra una base monotónica real, no contra cero. El sondeo sigue siendo por VBlank, de modo que un timer µs vence con latencia de hasta un frame; resolver la resolución sub-frame con un pump más fino o un one-shot de CIA es una mejora posterior.
+El **reloj de µs** lo aporta un contador libre de **CIA-A Timer B** (modo continuo, reloj E): el backend lo lee en cada `tick` (`cia_ticks_now()`) y lo entrega a `poll_and_post` como `ticks_now`. CIA-B queda entera para la música: Timer A es el tempo de `PtPlayer` (`ptplayer.i:447-452`) y Timer B lo usan el DMA diferido de `PtPlayer` y P61 (`P6112-Play.i:1747-1749`); CIA-A Timer A y el SP siguen siendo del fondo y del teclado, y CIA-A Timer B está libre. Leer Timer A de CIA-B aquí pisaba el tempo de `PtPlayer` y hacía avanzar la música a ~10,8 Hz en lugar de 50 Hz. Así los timers µs comparan contra una base monotónica real, no contra cero. El sondeo sigue siendo por VBlank, de modo que un timer µs vence con latencia de hasta un frame; resolver la resolución sub-frame con un pump más fino o un one-shot de CIA es una mejora posterior.
 
 El contrato de `TimerService` resuelve las inconsistencias TIME-005..008:
 
@@ -169,7 +169,7 @@ contador de reboses o se usa un timer de frames.
 
 - **Frames**: el `VBlank` latched (§10 del núcleo) ya da el ritmo; `TimerService` (unidad frames)
   es una capa fina encima y no añade productores.
-- **µs**: el backend lee `ciab_ticks_now()` (CIA-B Timer A continuo) en cada `tick` y lo pasa a
+- **µs**: el backend lee `cia_ticks_now()` (CIA-A Timer B continuo) en cada `tick` y lo pasa a
   `TimerService`; para la resolución **sub-frame** el backend expone `os::service_timers()`, que
   postea los timers vencidos contra el reloj de µs sin esperar al VBlank (llamable desde un bucle
   de espera activa, p. ej. un plazo corto de E/S). `TimerService::next_micro_deadline()`/

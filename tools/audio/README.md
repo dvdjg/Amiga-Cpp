@@ -13,6 +13,8 @@ real o sintético en los `.raw` de **8 bits con signo** que el mixer del engine 
 | `sample-converter.ts` | convierte un `.raw` entre layouts de voces |
 | `raw-to-header.ts` | `.raw` → cabecera C++ con el array de bytes |
 | `wave.ts` | utilidades de WAV compartidas |
+| `capture-winuae-loopback.py` | captura por loopback WASAPI el audio que reproduce WinUAE (PCM 16 bits, 48 kHz) mientras corre un comando; requiere `pip install soundcard` |
+| `analyze-waveform.py` | analiza un WAV: nivel, saturación, silencios/huecos, FFT, tonalidad/encaje diatónico, afinación, tempo y —con `--score`— acierto de las notas esperadas y ataques en rejilla (ver `docs/tools/waveform-analysis.md`) |
 
 ## Comandos
 

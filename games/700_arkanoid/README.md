@@ -53,13 +53,19 @@ bash games/700_arkanoid/analyze-fps.sh games/700_arkanoid A500_release --no-buil
 bash games/700_arkanoid/analyze-size.sh games/700_arkanoid A500_release --load-check
 node tools/check/api-contract.mjs
 node tests/contract/api_v1/run.mjs
+
+# Verificación automática de la música real (captura loopback de WinUAE + contraste con la partitura)
+python tools/audio/capture-winuae-loopback.py --out out/tmp/700_audio.wav --seconds 24 -- \
+  node tools/debug/measure-fps.mjs 700_arkanoid A500_release --duration-ms 12000
+python tools/audio/analyze-waveform.py out/tmp/700_audio.wav \
+  --score out/assets/700_arkanoid/theme.score.json --json out/tmp/700_audio_report.json
 ```
 
 Puertos WinUAE de los scripts: `WINUAE_GDB_PORT` / `WINUAE_SIDE_CHANNEL_PORT` (por defecto 2395/2455 en la documentación de trabajo; los scripts H2 respetan el entorno).
 
 ## Assets y manifiesto
 
-- 15 assets lógicos en `src/assets.manifest.json`: `levels` (tilemap 18×30 = 3 niveles de 10 filas sobre un banco de 10 tiles + fondo), `bricks` (16 frames), `paddle`, `paddle_wide`, `ball` (2 frames), `powerup` (2 frames), `logo`, `digits` (10 frames), `hud_labels`, `texts` (11 frames), `theme` (música P61 de prueba del repo), `bounce`, `brick`, `powerup_sfx`, `gameover`.
+- 15 assets lógicos en `src/assets.manifest.json`: `levels` (tilemap 18×30 = 3 niveles de 10 filas sobre un banco de 10 tiles + fondo), `bricks` (16 frames), `paddle`, `paddle_wide`, `ball` (2 frames), `powerup` (2 frames), `logo`, `digits` (10 frames), `hud_labels`, `texts` (11 frames), `theme` (módulo Protracker `.mod` propio generado por `assets/gen-music.mjs`; su partitura esperada se exporta a `out/assets/700_arkanoid/theme.score.json` para el análisis de onda), `bounce`, `brick`, `powerup_sfx`, `gameover`.
 - Todo el arte y los SFX son procedimiento propio determinista (`assets/gen-assets.mjs`); el detalle de procedencia/licencia está en `assets/README.md`.
 - El juego consume solo por nombre (`app.assets().sprite("paddle")`, `.tileset("levels")`, `app.play_music("theme")`, `define_sfx`/`play_sfx`); no incluye el manifiesto ni `INCBIN` (el registro lo hace `assets.manifest.cpp` vía gancho débil, DEC-011).
 - `eng::Assets::kMaxBlocks = 16` está completo (el tilemap usa 2 bloques): no cabe un asset de bloque nuevo sin liberar otro; la paleta vive en `GameDisplay`, no como asset.
@@ -73,7 +79,7 @@ Puertos WinUAE de los scripts: `WINUAE_GDB_PORT` / `WINUAE_SIDE_CHANNEL_PORT` (p
 - **Vidas / estados**: 3 vidas; al caer la bola (y > 248) se pierde una y se reposiciona sobre el paddle (pausa de 40 frames); con 0 vidas pasa a `GAME OVER` con puntuación; al vaciar un nivel pasa al siguiente; tras el nivel 3 va a `YOU WIN`; game over/victoria vuelven al título (fuego o 600 frames).
 - **Power-up**: cápsula que cae a 1,5 px/frame al romper el ladrillo 5; al recogerla +100, paddle ancho 48 px durante 600 frames; si cae fuera se pierde.
 - **HUD**: `SCORE` de 6 dígitos, `LV` y `LIVES` dibujados con sprites `hud_labels`/`digits` (redibujado por delta, celdas de dígito opacas para no dejar estelas). `SCORE`/`LV`/`LIVES` se actualizan sin texto rasterizado por CPU.
-- **Audio v0.1 (DEC-009)**: `run_game` usa `AudioMode::MusicOnly` con máscaras válidas; `theme` suena en P61 en bucle en título y partida. `define_sfx` registra los 4 SFX y `play_sfx` los dispara en cada evento; con `MusicOnly` el mixer no está listo y `play_sfx` devuelve -1 de forma barata (sin coste de frame). Los SFX sonarán al activar el perfil con mixer en H4/R2 sin cambiar el juego.
+- **Audio (R2)**: `run_game` usa `AudioMode::Game`: música Protracker propia (`theme.mod`, AUD1..AUD3 con máscara `0x0E`) y mixer de SFX en AUD0; `app.play_music("theme")`, `define_sfx` y `play_sfx` por nombre. `PtPlayer` usa CIA-B Timer A (tempo) y Timer B (DMA diferido); el reloj de µs del mini-SO vive en CIA-A Timer B para no pisarlo (ver `VALIDATION.md`).
 - **Rendimiento**: reparto de la carga inicial en fases (fondo, filas de ladrillos en 2 frames, sprites, HUD) para no superar el presupuesto de 50 Hz; bola restaura su núcleo 8×8 (o redibuja solo las celdas de ladrillo que solapa); paddle solo se restaura/redibuja cuando cambia; `FrameHooks` del engine sondean input y pintan el overlay de host (cada 128 frames desde el frame 60).
 
 ## Búsqueda previa
