@@ -490,6 +490,55 @@ public:
 		}
 	}
 
+	/// `true` si hay música sonando según el backend (el contrato de host simula el estado).
+	/// Útil para HUD/ajustes o para no relanzar un tema que ya suena.
+	template <class B = Backend>
+	[[nodiscard]] bool music_playing() {
+		if constexpr (requires(B& b) { b.audio().music_playing(); }) {
+			return m_backend.audio().music_playing();
+		} else if constexpr (requires(B& b) { b.game_audio().music_playing(); }) {
+			return m_backend.game_audio().music_playing();
+		} else if constexpr (requires(B& b) { b.game_audio().system().music_playing(); }) {
+			return m_backend.game_audio().system().music_playing();
+		} else {
+			return false;
+		}
+	}
+
+	/// Volumen maestro de juego (0..64; se satura a 64). Reparte entre música y SFX según el
+	/// backend; el juego no nombra `AudioSystem` ni el mezclador.
+	template <class B = Backend>
+	void set_master_volume(u8 volume) {
+		const u8 v = volume > 64u ? 64u : volume;
+		if constexpr (requires(B& b) { b.game_audio().set_master_volume(u8 {}); }) {
+			m_backend.game_audio().set_master_volume(v);
+		} else if constexpr (requires(B& b) { b.audio().set_master_volume(u8 {}); }) {
+			m_backend.audio().set_master_volume(v);
+		}
+	}
+
+	/// Volumen de la música (0..64; se satura a 64), sin tocar los SFX.
+	template <class B = Backend>
+	void set_music_volume(u8 volume) {
+		const u8 v = volume > 64u ? 64u : volume;
+		if constexpr (requires(B& b) { b.game_audio().set_music_volume(u8 {}); }) {
+			m_backend.game_audio().set_music_volume(v);
+		} else if constexpr (requires(B& b) { b.audio().set_music_volume(u8 {}); }) {
+			m_backend.audio().set_music_volume(v);
+		}
+	}
+
+	/// Volumen de los SFX (0..64; se satura a 64), sin tocar la música.
+	template <class B = Backend>
+	void set_sfx_volume(u8 volume) {
+		const u8 v = volume > 64u ? 64u : volume;
+		if constexpr (requires(B& b) { b.game_audio().set_sfx_volume(u8 {}); }) {
+			m_backend.game_audio().set_sfx_volume(v);
+		} else if constexpr (requires(B& b) { b.audio().set_sfx_volume(u8 {}); }) {
+			m_backend.audio().set_sfx_volume(v);
+		}
+	}
+
 	/// **Audio de juego** (`GameAudio` del backend si lo expone): banco por nombre, política de
 	/// voces (cooldown/límite) y ducking. El juego normal usa `define_sfx` + `play_sfx`; esta
 	/// vista es el escape para volúmenes (`set_music_volume`/`set_duck_volume`) o el banco.
@@ -498,7 +547,7 @@ public:
 		return m_backend.game_audio();
 	}
 
-	/// **Declara la política de un SFX por nombre de asset** (`SfxSpec`: prioridad, instancias
+	/// **Declara la política de un SFX por nombre de asset** (`SfxOptions`: prioridad, instancias
 	/// simultáneas máximas, cooldown en frames y ducking de la música). Resuelve la muestra del
 	/// manifiesto por nombre en el `GameAssets` del backend y la registra en el `SampleBank` de
 	/// su `GameAudio`; después `play_sfx(name)` aplica esa política. Llamar en `init` **antes**
@@ -506,7 +555,12 @@ public:
 	/// Devuelve `false` si el backend no tiene audio de juego, el asset no existe o la muestra
 	/// está vacía. Requiere `audio_init()` antes de disparar (no para registrar).
 	template <class B = Backend>
-	bool define_sfx(eng::util::StringView name, eng::audio::SfxSpec spec = {}) {
+	bool define_sfx(eng::util::StringView name, SfxOptions options = {}) {
+		eng::audio::SfxSpec spec {};
+		spec.priority = options.priority;
+		spec.max_instances = options.max_instances;
+		spec.cooldown_frames = options.cooldown_frames;
+		spec.duck_music = options.duck_music;
 		if constexpr (requires(B& b, eng::util::StringView n) {
 				      b.define_sfx_asset(n, eng::audio::SfxSpec {});
 			      }) {
@@ -520,7 +574,7 @@ public:
 
 	/// **SFX por nombre de asset**: si el nombre se declaró con `define_sfx`, dispara por el
 	/// `GameAudio` del backend (aplica cooldown, máximo de instancias, prioridad y ducking del
-	/// `SfxSpec`; el parámetro `priority` no se usa entonces). Si no está declarado, cae al
+	/// `SfxOptions`; el parámetro `priority` no se usa entonces). Si no está declarado, cae al
 	/// camino directo: resuelve la muestra del manifiesto y la reproduce con `priority`.
 	/// Devuelve el canal asignado o `-1` si no hay audio/sample/voz o la política lo rechaza.
 	/// El juego no nombra `SfxSample`, `SfxDef` ni canales.
@@ -1530,6 +1584,9 @@ private:
 		void update(Backend&, GameContext& ctx) {
 			self->m_context = ctx;
 			self->m_frame = ctx.frame.frame_index;
+			// Snapshot de la entrada del frame anterior: los hooks `before_update` sondean la
+			// entrada actual justo después y el juego puede consultar flancos (`any_pressed`...).
+			self->m_input.begin_frame();
 			// **Ganchos de frame** (S/P): antes de la lógica (p. ej. sondeo de entrada D).
 			if (self->m_frame_hooks.before_update != nullptr) {
 				self->m_frame_hooks.before_update(self->m_frame_hooks.ctx);

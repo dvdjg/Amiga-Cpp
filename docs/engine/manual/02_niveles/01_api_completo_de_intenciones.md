@@ -175,10 +175,16 @@ El objeto de juego de escenario implementa el mismo `init/update/render` con `au
 | `mouse.dx`, `mouse.dy` | Delta lógico en píxeles desde el frame anterior. |
 | `mouse.left_button`, `mouse.right_button` | Estado de los botones del ratón. |
 | `keys.pending` | Último scancode Amiga pulsado (0..0x7f; 0 = ninguno). |
-| `key(scancode)` | `true` si ese scancode es el pendiente del frame (`game_api_types.hpp:304`). |
-| `buttons()` | Máscara compacta: bit 0 izquierdo, bit 1 derecho (`game_api_types.hpp:309`). |
+| `key(scancode)` | `true` si ese scancode es el pendiente del frame. |
+| `key(Key)`, `key_pressed(Key)` | Teclas comunes `eng::Key` (`Return=0x44`, `Escape=0x45`, `Up/Down/Left/Right=0x4C..0x4F`, `F1..F10=0x50..0x59`, `Space=0x40`, etc.; códigos AHRM posicionales). |
+| `key_pressed(scancode)` | `true` solo en el flanco de pulsación de la tecla (no se repite al mantenerla). |
+| `buttons()` | Máscara compacta: bit 0 izquierdo, bit 1 derecho. |
+| `pad0_pressed()`, `pad0_released()`, `pad1_pressed()`, `pad1_released()` | `eng::PadEdges` con un `bool` por dirección/botón del pad y `any()`; solo `true` en el frame del flanco. |
+| `mouse_left_pressed()`, `mouse_left_released()`, `mouse_right_pressed()`, `mouse_right_released()` | Flancos de los botones del ratón. |
+| `any_pressed()` | `true` si hubo alguna pulsación nueva en pads, ratón o teclado; ideal para «pulsa fuego para continuar». |
+| `begin_frame()` | El `App` lo llama al inicio de cada frame antes de sondear la entrada; un host/test que rellene `Input` a mano debe llamarlo entre frames para activar los flancos. |
 
-No se sondean registros de hardware ni se instala la IRQ en el juego: la entrada por frame es responsabilidad del host (`GameApiHost`/`ScrollStageHost`) y del backend.
+No se sondean registros de hardware ni se instala la IRQ en el juego: la entrada por frame es responsabilidad del host (`GameApiHost`/`ScrollStageHost`) y del backend. El juego distingue estado mantenido (`pad0.fire`, `key(Key::Escape)`) de evento (`pad0_pressed().fire`, `key_pressed(Key::Escape)`, `any_pressed()`), sin mantener su propia copia del frame anterior.
 
 ## 8. Audio por nombre
 
@@ -186,10 +192,12 @@ El juego nunca crea canales, elige chip de audio ni toca un módulo. En Amiga, `
 
 | Intención | API | Declaración | Detalle |
 |---|---|---|---|
-| Registrar un SFX | `app.define_sfx("nombre", spec)` | `game.hpp:509` | Asocia el sample del manifiesto a una política (`SfxSpec`: cooldown, prioridad, instancias, ducking). Llamar en `init`. |
-| Disparar un SFX | `app.play_sfx("nombre", prioridad)` | `game.hpp:528` | Devuelve el canal asignado (≥ 0) o `-1` si el asset no existe, no hay voz o la política lo rechaza. |
+| Registrar un SFX | `app.define_sfx("nombre", options)` | `game.hpp:558` | Asocia el sample del manifiesto a una política D (`SfxOptions`: `priority`, `max_instances`, `cooldown_frames`, `duck_music`); sin opciones usa la política por defecto. Llamar en `init`. |
+| Disparar un SFX | `app.play_sfx("nombre", prioridad)` | `game.hpp:582` | Devuelve el canal asignado (≥ 0) o `-1` si el asset no existe, no hay voz o la política lo rechaza. |
 | Arrancar música | `app.play_music("nombre")` | `game.hpp:471` | Idempotente con el mismo módulo; cambia de tema si es otro. |
 | Parar música | `app.stop_music()` | `game.hpp:487` | No falla si no sonaba nada. |
+| Consultar música | `app.music_playing()` | `game.hpp:496` | `true` si hay música activa según el backend (host simula el estado). |
+| Volúmenes | `app.set_master_volume(v)`, `set_music_volume(v)`, `set_sfx_volume(v)` | `game.hpp:511`, `:522`, `:533` | Escala 0..64 (se satura a 64); no expone `AudioSystem` ni canales. |
 | Inicializar audio | `app.audio_init()`, `app.audio_init(config)` | `game.hpp:441`, `game.hpp:453` | Lo hace el host antes de `init`; `AudioMode::MusicOnly` evita el mezclador y su IRQ. |
 | Consultar handles | `app.assets().music(nombre)`, `sample(nombre)` | `game_api_types.hpp:538`, `:546` | Validez del asset; para sonar se usan las llamadas por nombre. |
 

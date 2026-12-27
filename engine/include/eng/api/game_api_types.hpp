@@ -290,6 +290,59 @@ struct Collision {
 	}
 };
 
+/// **Teclas comunes de Amiga** (scancodes crudos del AHRM, tabla de códigos 0x40–0x5F). Son
+/// posicionales (no ASCII): la leyenda impresa cambia por país. `Input::key(Key)` acepta estos
+/// valores sin que el juego escriba números mágicos; para teclas no listadas se usa el
+/// scancode Amiga directo de `keys.pending`. Tabla: AHRM 3.ª ed. «RAW Keycodes 40-5F hex».
+enum class Key : u8 {
+	Space = 0x40u,        ///< Barra espaciadora.
+	Backspace = 0x41u,    ///< Borrar hacia atrás.
+	Tab = 0x42u,          ///< Tabulador.
+	NumpadEnter = 0x43u,  ///< Enter del teclado numérico.
+	Return = 0x44u,       ///< Return/Enter principal.
+	Escape = 0x45u,       ///< Escape.
+	Delete = 0x46u,       ///< Suprimir.
+	NumpadMinus = 0x4au,  ///< Menos del teclado numérico.
+	Up = 0x4cu,           ///< Cursor arriba.
+	Down = 0x4du,         ///< Cursor abajo.
+	Right = 0x4eu,        ///< Cursor derecha.
+	Left = 0x4fu,         ///< Cursor izquierda.
+	F1 = 0x50u,           ///< Tecla de función F1.
+	F2 = 0x51u,
+	F3 = 0x52u,
+	F4 = 0x53u,
+	F5 = 0x54u,
+	F6 = 0x55u,
+	F7 = 0x56u,
+	F8 = 0x57u,
+	F9 = 0x58u,
+	F10 = 0x59u,          ///< Tecla de función F10.
+	Help = 0x5fu,         ///< Ayuda.
+};
+
+/// **Flancos de un pad en el frame** (`true` = botón/dirección pulsado ahora y no en el frame
+/// anterior). Lo devuelve `Input::pad0_pressed()`/`pad0_released()` (y `pad1_*`); el juego no
+/// mantiene su propia copia del estado anterior. Un botón mantenido solo genera flanco una vez.
+struct PadEdges {
+	bool up = false;      ///< Flanco de arriba.
+	bool down = false;    ///< Flanco de abajo.
+	bool left = false;    ///< Flanco de izquierda.
+	bool right = false;   ///< Flanco de derecha.
+	bool fire = false;    ///< Flanco de fuego (botón rojo).
+	bool fire2 = false;   ///< Flanco de fuego 2 (azul).
+	bool play = false;    ///< Flanco de Play/Pausa.
+	bool yellow = false;  ///< Flanco de botón amarillo.
+	bool green = false;   ///< Flanco de botón verde.
+	bool reverse = false; ///< Flanco de hombro izquierdo.
+	bool forward = false; ///< Flanco de hombro derecho.
+
+	/// `true` si algún campo del pad tuvo flanco en este frame.
+	[[nodiscard]] constexpr bool any() const noexcept {
+		return up || down || left || right || fire || fire2 || play || yellow || green ||
+		       reverse || forward;
+	}
+};
+
 /// **Entrada del frame** del juego (`eng::Input`): estado lógico por frame que el backend
 /// rellena antes de `update`; el juego solo lo lee. Incluye dos pads (joystick o CD32), ratón
 /// con delta por frame y botones, y teclado por scancode. No expone registros de hardware ni
@@ -299,17 +352,113 @@ struct Collision {
 /// `fire`, `fire2`, `play`, `yellow`, `green`, `reverse`, `forward`), `mouse` (`dx`/`dy` en
 /// píxeles lógicos desde el frame anterior, `left_button`/`right_button`), `keys.pending`
 /// (último scancode Amiga 0..0x7f pulsado, 0 = ninguno).
+///
+/// **Flancos:** `App` llama a `begin_frame()` antes de sondear la entrada de cada frame; después
+/// `pad0_pressed()`/`pad0_released()` (y `pad1_*`), `mouse_left_pressed()`/`released()`,
+/// `mouse_right_pressed()`/`released()`, `key_pressed(scancode)` y `any_pressed()` indican qué
+/// cambió respecto al frame anterior. Son constexpr y sin asignación: no añaden estado dinámico.
 struct Input : input::InputAggregator {
+	/// Snapshot del estado actual como «frame anterior». Lo llama el motor una vez por frame
+	/// antes del sondeo de entrada; los hosts/tests que rellenen `Input` a mano pueden llamarlo
+	/// entre frames para activar los flancos.
+	constexpr void begin_frame() noexcept {
+		prev_pad0_ = pad0;
+		prev_pad1_ = pad1;
+		prev_mouse_ = mouse;
+		prev_key_ = keys.pending;
+	}
+
 	/// `true` si el scancode `scancode` (0x00..0x7F, tabla Amiga) es la tecla pendiente del frame.
-	/// \param scancode código de tecla física Amiga (p. ej. 0x45 = Return).
+	/// \param scancode código de tecla física Amiga (p. ej. 0x45 = Escape).
 	[[nodiscard]] constexpr bool key(u8 scancode) const noexcept {
 		return keys.pending == scancode;
+	}
+	/// Variante tipada de `key` para las teclas comunes (`eng::Key::Return`, `Escape`, cursores…).
+	/// \param k tecla común de `eng::Key`.
+	[[nodiscard]] constexpr bool key(Key k) const noexcept {
+		return keys.pending == static_cast<u8>(k);
+	}
+	/// `true` si el scancode se acaba de pulsar en este frame (flanco de make; no se repite al
+	/// mantener la tecla). \param scancode scancode Amiga 0..0x7F.
+	[[nodiscard]] constexpr bool key_pressed(u8 scancode) const noexcept {
+		return scancode != 0u && keys.pending == scancode && prev_key_ != scancode;
+	}
+	/// `true` si la tecla común se acaba de pulsar en este frame. \param k tecla de `eng::Key`.
+	[[nodiscard]] constexpr bool key_pressed(Key k) const noexcept {
+		return key_pressed(static_cast<u8>(k));
 	}
 	/// Estado compacto de los botones del ratón: bit 0 = izquierdo, bit 1 = derecho.
 	[[nodiscard]] constexpr u8 buttons() const noexcept {
 		return static_cast<u8>((mouse.left_button ? 1u : 0u) |
 				       (mouse.right_button ? 2u : 0u));
 	}
+	/// Flancos de pulsación del pad 0 (joystick/CD32 del puerto 1).
+	[[nodiscard]] constexpr PadEdges pad0_pressed() const noexcept { return pressed_edges(pad0, prev_pad0_); }
+	/// Flancos de liberación del pad 0.
+	[[nodiscard]] constexpr PadEdges pad0_released() const noexcept { return released_edges(pad0, prev_pad0_); }
+	/// Flancos de pulsación del pad 1 (puerto 2).
+	[[nodiscard]] constexpr PadEdges pad1_pressed() const noexcept { return pressed_edges(pad1, prev_pad1_); }
+	/// Flancos de liberación del pad 1.
+	[[nodiscard]] constexpr PadEdges pad1_released() const noexcept { return released_edges(pad1, prev_pad1_); }
+	/// `true` si el botón izquierdo del ratón se acaba de pulsar.
+	[[nodiscard]] constexpr bool mouse_left_pressed() const noexcept {
+		return mouse.left_button && !prev_mouse_.left_button;
+	}
+	/// `true` si el botón izquierdo del ratón se acaba de soltar.
+	[[nodiscard]] constexpr bool mouse_left_released() const noexcept {
+		return !mouse.left_button && prev_mouse_.left_button;
+	}
+	/// `true` si el botón derecho del ratón se acaba de pulsar.
+	[[nodiscard]] constexpr bool mouse_right_pressed() const noexcept {
+		return mouse.right_button && !prev_mouse_.right_button;
+	}
+	/// `true` si el botón derecho del ratón se acaba de soltar.
+	[[nodiscard]] constexpr bool mouse_right_released() const noexcept {
+		return !mouse.right_button && prev_mouse_.right_button;
+	}
+	/// `true` si hubo alguna pulsación nueva en este frame (pads, ratón o teclado). Es la vía
+	/// típica para «pulsa fuego/tecla para continuar» en títulos y pausas.
+	[[nodiscard]] constexpr bool any_pressed() const noexcept {
+		return pad0_pressed().any() || pad1_pressed().any() || mouse_left_pressed() ||
+		       mouse_right_pressed() || (keys.pending != 0u && prev_key_ != keys.pending);
+	}
+
+private:
+	[[nodiscard]] static constexpr PadEdges pressed_edges(const input::PadState& cur,
+							      const input::PadState& prev) noexcept {
+		return PadEdges {cur.up && !prev.up, cur.down && !prev.down,
+				 cur.left && !prev.left, cur.right && !prev.right,
+				 cur.fire && !prev.fire, cur.fire2 && !prev.fire2,
+				 cur.play && !prev.play, cur.yellow && !prev.yellow,
+				 cur.green && !prev.green, cur.reverse && !prev.reverse,
+				 cur.forward && !prev.forward};
+	}
+	[[nodiscard]] static constexpr PadEdges released_edges(const input::PadState& cur,
+							       const input::PadState& prev) noexcept {
+		return PadEdges {!cur.up && prev.up, !cur.down && prev.down,
+				 !cur.left && prev.left, !cur.right && prev.right,
+				 !cur.fire && prev.fire, !cur.fire2 && prev.fire2,
+				 !cur.play && prev.play, !cur.yellow && prev.yellow,
+				 !cur.green && prev.green, !cur.reverse && prev.reverse,
+				 !cur.forward && prev.forward};
+	}
+
+	input::PadState prev_pad0_ {};     ///< Pad 0 en el frame anterior (para flancos).
+	input::PadState prev_pad1_ {};     ///< Pad 1 en el frame anterior.
+	input::MouseState prev_mouse_ {};  ///< Botones del ratón en el frame anterior.
+	u8 prev_key_ = 0u;                 ///< Scancode pendiente del frame anterior.
+};
+
+/// **Política de un SFX de juego** (`eng::SfxOptions`): vocabulario D para `define_sfx` sin
+/// nombrar tipos internos de audio. `priority` mayor gana una voz ocupada; `max_instances`
+/// limita instancias simultáneas del mismo sonido (0 = sin límite); `cooldown_frames` son los
+/// frames mínimos entre disparos (0 = sin cooldown); `duck_music` baja la música mientras el
+/// SFX suena.
+struct SfxOptions {
+	u8 priority = 1u;          ///< Prioridad frente a otras voces (0..255; mayor gana).
+	u8 max_instances = 2u;     ///< Instancias simultáneas máximas (0 = ilimitadas).
+	u16 cooldown_frames = 0u;  ///< Frames mínimos entre disparos del mismo sonido.
+	bool duck_music = false;   ///< `true` = bajar la música mientras suena este SFX.
 };
 
 /// **Música de juego** por nombre: handle de validez del asset del manifiesto. El juego no

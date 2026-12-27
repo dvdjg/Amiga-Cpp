@@ -297,24 +297,43 @@ struct eng::Input {
     eng::input::MouseState mouse; // dx/dy (px lógicos desde el frame anterior), left_button, right_button
     eng::input::KeyState keys;    // pending: último scancode Amiga 0x00..0x7F pulsado (0 = ninguno)
 
-    bool key(eng::u8 scancode) const noexcept; // true si el scancode es la tecla pendiente del frame
-    eng::u8 buttons() const noexcept;          // bit 0 = botón izquierdo, bit 1 = botón derecho
+    void begin_frame() noexcept;                    // el motor lo llama antes de sondear la entrada del frame
+    bool key(eng::u8 scancode) const noexcept;      // true si el scancode es la tecla pendiente del frame
+    bool key(eng::Key k) const noexcept;            // teclas comunes: Key::Return, Key::Escape, cursores, F1..F10...
+    bool key_pressed(eng::u8 scancode) const noexcept; // flanco de make: pulsada ahora y no en el frame anterior
+    bool key_pressed(eng::Key k) const noexcept;
+    eng::u8 buttons() const noexcept;               // bit 0 = botón izquierdo, bit 1 = botón derecho
+    eng::PadEdges pad0_pressed() const noexcept;    // flancos de pulsación del pad 0 (miembros bool + any())
+    eng::PadEdges pad0_released() const noexcept;   // flancos de liberación del pad 0
+    eng::PadEdges pad1_pressed() const noexcept;    // ídem pad 1
+    eng::PadEdges pad1_released() const noexcept;
+    bool mouse_left_pressed() const noexcept;       // clic izquierdo recién pulsado / liberado
+    bool mouse_left_released() const noexcept;
+    bool mouse_right_pressed() const noexcept;      // clic derecho recién pulsado / liberado
+    bool mouse_right_released() const noexcept;
+    bool any_pressed() const noexcept;              // alguna pulsación nueva (pads, ratón o teclado)
 };
 ```
 
-- **Semántica:** `app.input()` devuelve el estado lógico del frame; el backend lo actualiza antes de `update` (sin que el juego sondee registros ni llame a `poll_input`). `pad0`/`pad1` son estados de pad/joystick normalizados (un joystick de un botón usa `fire`); `mouse.dx`/`dy` son el desplazamiento relativo del ratón en píxeles lógicos desde el frame anterior y `left_button`/`right_button` el estado de los botones; `keys.pending` es el último scancode de teclado Amiga pulsado en el frame y `key(scancode)` lo consulta (p. ej. `0x45` = Return). `buttons()` resume los botones del ratón en una máscara.
-- **Errores:** sin entrada, todos los campos quedan a `false`/0; `key` devuelve `false`; no falla ni bloquea.
+- **Semántica:** `app.input()` devuelve el estado lógico del frame; el backend lo actualiza antes de `update` (sin que el juego sondee registros ni llame a `poll_input`). `pad0`/`pad1` son estados de pad/joystick normalizados (un joystick de un botón usa `fire`); `mouse.dx`/`dy` son el desplazamiento relativo del ratón en píxeles lógicos desde el frame anterior y `left_button`/`right_button` el estado de los botones; `keys.pending` es el último scancode de teclado Amiga pulsado en el frame y `key(scancode)` lo consulta (p. ej. `0x44` = Return, `0x45` = Escape). `buttons()` resume los botones del ratón en una máscara. `eng::Key` (en `game_api_types.hpp`) da los códigos comunes AHRM (`Space=0x40`, `Return=0x44`, `Escape=0x45`, cursores `0x4C..0x4F`, `F1..F10=0x50..0x59`): son posicionales, no ASCII. `App` llama a `begin_frame()` al inicio de cada frame antes de sondear la entrada; los métodos `*_pressed()`/`*_released()`/`any_pressed()` son flancos de un frame (mantener un botón no repite `pressed`; soltar dispara `released`) y no asignan memoria. Un host/test que rellene `Input` a mano debe llamar a `begin_frame()` entre frames para activar los flancos.
+- **Errores:** sin entrada, todos los campos quedan a `false`/0; `key`/`key_pressed` devuelven `false`; no falla ni bloquea.
 
 ## 8. Audio
 
 ```cpp
 bool eng::App::play_music(eng::util::StringView name);      // arranca (o cambia a) la música de asset `name`; false si no existe/no hay audio
 void eng::App::stop_music();                               // detiene la música actual; no falla
-bool eng::App::define_sfx(eng::util::StringView name);     // registra la política por defecto del SFX `name`; false si no existe/sin banco
+bool eng::App::music_playing();                            // true si hay música sonando según el backend
+bool eng::App::define_sfx(eng::util::StringView name, eng::SfxOptions options = {}); // registra política D; false si no existe/sin banco
 eng::s32 eng::App::play_sfx(eng::util::StringView name);   // dispara el SFX `name`; canal >= 0, o -1 si se rechaza
+void eng::App::set_master_volume(eng::u8 volume);          // 0..64 (se satura); música + SFX
+void eng::App::set_music_volume(eng::u8 volume);           // 0..64 (se satura)
+void eng::App::set_sfx_volume(eng::u8 volume);             // 0..64 (se satura)
 ```
 
-- **Semántica:** la música se pide **por escena** en `enter` (`app.play_music("theme")`) y se silencia en `exit` o al entrar en una escena sin música (`app.stop_music()`); una nueva llamada a `play_music` sustituye la música anterior. `define_sfx("bounce")` se llama en `init`/`enter` antes de disparar y registra la muestra del manifiesto con la política por defecto (prioridad, instancias, cooldown y ducking del perfil de juego); `play_sfx("bounce")` aplica esa política y devuelve un canal `>= 0` si el motor aceptó el disparo o `-1` si no había voz/muestra/audio. `eng::util::StringView` admite literales `"nombre"` y vistas `(ptr, tamaño)`; el nombre debe ser estable (literal o tabla del juego).
+`eng::SfxOptions { u8 priority; u8 max_instances; u16 cooldown_frames; bool duck_music; }` (en `game_api_types.hpp`) es la política de disparo D; sustituye a `eng::audio::SfxSpec` en la llamada del juego. `music_playing()` permite a menús/ajustes consultar el estado sin ver el reproductor; los volúmenes se expresan en la escala 0..64 del engine y se saturan a 64.
+
+- **Semántica:** la música se pide **por escena** en `enter` (`app.play_music("theme")`) y se silencia en `exit` o al entrar en una escena sin música (`app.stop_music()`); una nueva llamada a `play_music` sustituye la música anterior. `define_sfx("bounce")` se llama en `init`/`enter` antes de disparar y registra la muestra del manifiesto con la política D por defecto (prioridad, instancias, cooldown y ducking del perfil de juego) o la indicada en `SfxOptions`; `play_sfx("bounce")` aplica esa política y devuelve un canal `>= 0` si el motor aceptó el disparo o `-1` si no había voz/muestra/audio. `eng::util::StringView` admite literales `"nombre"` y vistas `(ptr, tamaño)`; el nombre debe ser estable (literal o tabla del juego).
 - **Perfil de audio (DEC-009, revisado en R2):** el engine elige y arranca el perfil en `run_game` antes de `game.init`; el perfil vigente es `AudioMode::Game` (música P61/Protracker en AUD1..AUD3 y mezclador SW de SFX en AUD0), construido con `eng::audio::audio_config_for(AudioMode::Game)`. El juego no llama a `audio_init`, no elige canales, no nombra `AudioMode`, `SfxMixer`, `P61Player` ni tipos de muestra/definición, ni escribe registros de Paula. La detección de formato del módulo y el buffer de reproducción son del engine. `define_sfx` registra la política en el banco y `play_sfx` devuelve el canal asignado (`>= 0`) cuando el mixer está listo.
 - **Errores:** `play_music`/`define_sfx` devuelven `false` si el nombre no existe, la muestra está vacía o el backend no tiene audio; `play_sfx` devuelve `-1` si el banco/motor rechaza el disparo (sin audio, sin voz libre, cooldown o límite de instancias); `stop_music` no falla. Ninguna llamada lanza ni reserva memoria en el bucle de juego.
 

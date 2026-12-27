@@ -83,8 +83,8 @@ public:
 	/// \param name nombre lógico estable (literal/tabla estática).
 	/// \param spec política de disparo (cooldown/prioridad).
 	/// \return `true` si quedó registrada.
-	bool define_sfx(util::StringView name, audio::SfxSpec spec = {}) {
-		return m_app.define_sfx(name, spec);
+	bool define_sfx(util::StringView name, SfxOptions options = {}) {
+		return m_app.define_sfx(name, options);
 	}
 	/// Dispara un SFX por nombre con la política del banco (`define_sfx`).
 	/// \param name nombre lógico del SFX.
@@ -99,6 +99,14 @@ public:
 	bool play_music(util::StringView name) { return m_app.play_music(name); }
 	/// Detiene la música activa (no falla si no había).
 	void stop_music() { m_app.stop_music(); }
+	/// `true` si hay música sonando.
+	[[nodiscard]] bool music_playing() { return m_app.music_playing(); }
+	/// Volumen maestro de juego (0..64, saturado).
+	void set_master_volume(u8 volume) { m_app.set_master_volume(volume); }
+	/// Volumen de música (0..64, saturado).
+	void set_music_volume(u8 volume) { m_app.set_music_volume(volume); }
+	/// Volumen de SFX (0..64, saturado).
+	void set_sfx_volume(u8 volume) { m_app.set_sfx_volume(volume); }
 
 private:
 	AppT& m_app;    ///< aplicación real (no propietaria; vive el host).

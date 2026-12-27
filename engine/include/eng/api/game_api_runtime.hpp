@@ -228,19 +228,26 @@ inline constexpr u32 kHostContractFrames = 12u;
 
 /// **Música de host** del contrato: acuse de recibo para `App::play_music`.
 struct HostAudio {
+	bool playing = false; ///< estado simbólico de música para `App::music_playing`.
 	/// Acepta cualquier música de host (todas las del manifiesto simulado existen).
 	/// \param track identificador simbólico devuelto por `HostAssets::music`.
 	/// \return siempre `true` en el contrato de host.
 	bool play_music(int track) noexcept {
 		(void)track;
+		playing = true;
 		return true;
 	}
-	/// Detiene la música de host (no-op).
-	void stop_music() noexcept {}
+	/// Detiene la música de host.
+	void stop_music() noexcept { playing = false; }
+	/// `true` si el contrato de host tiene música activa.
+	[[nodiscard]] bool music_playing() const noexcept { return playing; }
 };
 
 /// **SFX de host** del contrato: banco simulado por nombre para `App::play_sfx`.
 struct HostGameAudio {
+	u8 master_volume = 64u;
+	u8 music_volume = 64u;
+	u8 sfx_volume = 64u;
 	/// `true` para cualquier nombre (el manifiesto simulado tiene todos los SFX).
 	/// \param name nombre lógico del SFX.
 	[[nodiscard]] bool has(util::StringView name) const noexcept {
@@ -259,6 +266,12 @@ struct HostGameAudio {
 	/// Avance por frame del banco de SFX (no-op en host).
 	/// \param frame índice de frame del `App`.
 	void update(eng::u32 frame) noexcept { (void)frame; }
+	/// Volumen maestro simulado (0..64).
+	void set_master_volume(u8 volume) noexcept { master_volume = volume; }
+	/// Volumen de música simulado (0..64).
+	void set_music_volume(u8 volume) noexcept { music_volume = volume; }
+	/// Volumen de SFX simulado (0..64).
+	void set_sfx_volume(u8 volume) noexcept { sfx_volume = volume; }
 };
 
 /// **Assets de host** del contrato: manifiesto simulado que responde a las consultas de

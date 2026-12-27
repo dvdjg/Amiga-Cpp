@@ -74,10 +74,12 @@ struct Titulo : eng::Scene {
 
 | Llamada | Cuándo | Comportamiento |
 |---|---|---|
-| `app.define_sfx("nombre", spec)` | `init`, antes de disparar | Registra el sample del manifiesto con una política `SfxSpec` (cooldown, prioridad, instancias, ducking). Devuelve `false` si no hay asset, muestra vacía o backend sin audio de juego. |
+| `app.define_sfx("nombre", options)` | `init`, antes de disparar | Registra el sample del manifiesto con una política `eng::SfxOptions` (`priority`, `max_instances`, `cooldown_frames`, `duck_music`); sin opciones usa la política por defecto. Devuelve `false` si no hay asset, muestra vacía o backend sin audio de juego. |
 | `app.play_sfx("nombre", prioridad)` | `update` o transiciones | Devuelve el canal asignado (≥ 0) o `-1` si la política lo rechaza. En `700_arkanoid` se dispara al rebotar en pala (`play_scene.inc:248`), al romper ladrillo (`:202`) y al coger power-up (`:416`). |
 | `app.play_music("nombre")` | `enter` de escena | Arranca el módulo; si ya suena el mismo no lo reinicia. `700_arkanoid` reproduce `theme` en título (`main.cpp:202`) y juego (`play_scene.inc:82`). |
 | `app.stop_music()` | `exit` o cambio de escena | Silencia la música activa sin fallar si no había. |
+| `app.music_playing()` | `update`/HUD/ajustes | `true` si hay música activa; permite no relanzar un tema que ya suena. |
+| `app.set_master_volume(v)`, `set_music_volume(v)`, `set_sfx_volume(v)` | ajustes/opciones | Volumen 0..64 (saturado a 64); no expone canales ni mezclador. |
 
 No reserves canales, no llames a `SfxMixer` ni a `P61Player` y no mezcles nombres de música con nombres de SFX: el banco los resuelve por tipo. El coste real del audio conduce a las reglas de [AUDIO_MIXER.md](../../../engine/architecture/AUDIO_MIXER.md) y [GAME_AUDIO.md](../../../engine/architecture/GAME_AUDIO.md).
 
@@ -116,7 +118,7 @@ Cuando el HUD cambia cada frame y no quieres emitir un blit por dígito, la capa
 
 ## 5. Entrada, presupuesto y depuración
 
-- **Entrada:** `const auto& in = app.input();` una vez por `update`. Usa `in.pad0`/`in.pad1`, `in.mouse` e `in.key(scancode)`. `700_arkanoid` combina pads, ratón y modo automático en `play_scene.inc`; el HUD de depuración no se lee del juego.
+- **Entrada:** `const auto& in = app.input();` una vez por `update`. Usa estado mantenido (`in.pad0`, `in.mouse`, `in.key(eng::Key::Escape)`) para movimiento y flancos (`in.pad0_pressed().fire`, `in.mouse_left_pressed()`, `in.key_pressed(eng::Key::Return)`, `in.any_pressed()`) para disparar, pausar o confirmar menús sin repetir acciones al mantener pulsado. `700_arkanoid` combina pads, ratón y modo automático en `play_scene.inc`; el HUD de depuración no se lee del juego.
 - **Presupuesto:** `app.frame_budget()` (`game.hpp:610`) devuelve `FrameBudgetReport` (`game.hpp:104`) con `within_budget()` y `over_budget_flags()`. Úsalo para degradar calidad o desactivar adornos, no para medir fps dentro del juego; la mediana real se mide fuera con `tools/debug/measure-fps.mjs`.
 - **Capacidades:** `app.effect_caps()` (`game.hpp:1241`) expone `EffectCaps` (`palette.hpp:199`). Un juego puede consultar si su frontend tiene scroll hardware o framebuffer antes de activar una variante; `resolve_background_layer` (`game_api_types.hpp:428`) ya aplica la política para capas.
 - **Overlay de host:** declarar `display.name`, `number`, `version_major` y `version_minor` es suficiente; el host pinta nombre, número, versión, frame y fps sin consumir bitplanes del juego. No dibujes tú ese overlay.
