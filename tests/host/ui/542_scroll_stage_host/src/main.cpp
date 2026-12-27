@@ -52,6 +52,8 @@ struct RunState {
 	int updates = 0;
 	int renders = 0;
 	bool added = false;
+	bool prestarted = false;
+	bool save_ok = false;
 	bool saw_surface = false;
 	eng::StageSurface last_surface {};
 	eng::EffectCaps caps {};
@@ -102,6 +104,16 @@ struct MockBackend {
 /// Juego de escenario que conduce `run_stage_game` en host: registra una capa y avanza scroll.
 struct RunGame {
 	eng::BackgroundLayer bg {};
+	void prestart(auto& app) {
+		g_run.prestarted = true;
+		const eng::u8 payload[] = {'s', 't', 'a', 'g', 'e'};
+		eng::u8 out[8] {};
+		const bool written = app.save().write("stage", eng::Span<const eng::u8> {payload, sizeof(payload)}).ok();
+		const auto read = app.save().read("stage", eng::Span<eng::u8> {out, sizeof(out)});
+		bool same = read.ok() && read.bytes == sizeof(payload);
+		for (eng::u32 i = 0u; same && i < read.bytes; ++i) same = out[i] == payload[i];
+		g_run.save_ok = written && same;
+	}
 	void init(auto& app) {
 		++g_run.inits;
 		g_run.caps = app.effect_caps();
@@ -180,21 +192,28 @@ struct InitOnlyGame {
 // escenario. Se comprueba con un `App` de host mínimo.
 struct StageAppProbe {
 	eng::BackgroundLayer probe_layer {};
+	void prestart(auto& app) {
+		prestart_called = true;
+		has_save = requires { app.save(); };
+	}
 	void init(auto& app) {
 		has_surface = requires { app.surface(); };
 		has_add_layer = requires { app.add_background_layer(probe_layer); };
 		has_input = requires { app.input(); };
 		has_assets = requires { app.assets(); };
+		has_save = has_save && requires { app.save(); };
 		has_caps = requires { app.effect_caps(); };
 		has_no_screen = !requires { app.screen(); };
 		has_no_present = !requires { app.present(); };
 		has_music = requires { app.play_music(eng::util::StringView {"theme"}); };
 		has_stop_music = requires { app.stop_music(); };
 	}
+	bool prestart_called = false;
 	bool has_surface = false;
 	bool has_add_layer = false;
 	bool has_input = false;
 	bool has_assets = false;
+	bool has_save = false;
 	bool has_caps = false;
 	bool has_no_screen = false;
 	bool has_no_present = false;
@@ -215,6 +234,8 @@ int main() {
 	display.number = 700u;
 	const int rc = eng::run_stage_game(run_game, display);
 	check(rc == 0, "run_stage_game (host) devuelve 0");
+	check(g_run.prestarted, "run_stage_game (host) llama prestart antes de init");
+	check(g_run.save_ok, "StageApp::save() hace round-trip en prestart (HostBackend)");
 	check(g_run.inits == 1, "run_stage_game llama init una vez");
 	check(g_run.updates > 0, "run_stage_game llama update al menos una vez");
 	check(g_run.renders == g_run.updates, "run_stage_game llama render por frame");
@@ -235,14 +256,16 @@ int main() {
 		MockBackend backend {};
 		eng::detail::ScrollStageHost<StageAppProbe> host {probe, &display};
 		eng::App<MockBackend, eng::detail::ScrollStageHost<StageAppProbe>> app {backend, host};
+		host.prestart(app);
 		(void)app.set_display(display);
 		app.run(1u);
 	}
 	check(probe.has_surface && probe.has_add_layer && probe.has_input && probe.has_assets &&
-		      probe.has_caps && probe.has_music && probe.has_stop_music,
-	      "StageApp expone surface/add_background_layer/input/assets/effect_caps/audio");
+		      probe.has_save && probe.has_caps && probe.has_music && probe.has_stop_music,
+	      "StageApp expone surface/add_background_layer/input/assets/save/effect_caps/audio");
+	check(probe.prestart_called, "ScrollStageHost::prestart reenvia prestart al juego");
 	check(probe.has_no_screen && probe.has_no_present,
-	      "StageApp no expone Screen ni present (no mezcla el sustrato planar)");
+		"StageApp no expone Screen ni present (no mezcla el sustrato planar)");
 
 	// 3) Host directo con una capa: copia CPU de la ventana desplazada y parallax efectivo.
 	fill_pattern(g_buf_b, 0u, 40u);

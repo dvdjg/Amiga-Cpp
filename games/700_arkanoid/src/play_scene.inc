@@ -147,6 +147,39 @@ struct PlayScene : eng::Scene {
 		launch_dir = static_cast<eng::s8>(-launch_dir);
 	}
 
+	// Cajas de colisión en 1/16 px: la bola (8x8 px lógicos) y la pala se separan con
+	// `eng::Collision::resolve`, que elige el eje de menor penetración y el lado más cercano.
+	[[nodiscard]] eng::Box ball_box() const noexcept {
+		const eng::s16 half = static_cast<eng::s16>(kBallHalf * 16);
+		return eng::Box {static_cast<eng::s16>(ball_x - half),
+				 static_cast<eng::s16>(ball_y - half),
+				 static_cast<eng::u16>(half * 2), static_cast<eng::u16>(half * 2)};
+	}
+	[[nodiscard]] eng::Box paddle_box() const noexcept {
+		return eng::Box {static_cast<eng::s16>(paddle_x * 16),
+				 static_cast<eng::s16>(kPaddleY * 16),
+				 static_cast<eng::u16>(paddle_width() * 16),
+				 static_cast<eng::u16>(kPaddleH * 16)};
+	}
+	[[nodiscard]] eng::Box brick_box(eng::s32 c, eng::s32 r) const noexcept {
+		return eng::Box {static_cast<eng::s16>((kFieldX + c * kCell) * 16),
+				 static_cast<eng::s16>((kFieldY + r * kCell) * 16),
+				 static_cast<eng::u16>(kCell * 16), static_cast<eng::u16>(kCell * 16)};
+	}
+	[[nodiscard]] eng::Box wall_box(eng::s16 x, eng::s16 y, eng::s16 w, eng::s16 h) const noexcept {
+		return eng::Box {x, y, static_cast<eng::u16>(w), static_cast<eng::u16>(h)};
+	}
+	/// Separa la bola de `solid` con `Collision::resolve` y devuelve la resolución aplicada.
+	[[nodiscard]] eng::Collision::Resolution separate_ball(eng::Box solid,
+							       eng::Collision::Axis prefer) noexcept {
+		const auto r = eng::Collision::resolve(ball_box(), solid, prefer);
+		if (r.hit()) {
+			ball_x += r.dx;
+			ball_y += r.dy;
+		}
+		return r;
+	}
+
 	// Curva de pala redondeada: el centro devuelve casi vertical y la pendiente crece hacia
 	// los extremos (0,1,1,2,3,4,5,6,6 para |r| = 0..8), como el paddle redondo original.
 	static constexpr eng::s8 kPaddleCurve[9] = {0, 1, 1, 2, 3, 4, 5, 6, 6};
@@ -242,33 +275,38 @@ struct PlayScene : eng::Scene {
 	}
 
 	bool step_ball(auto& app, eng::s32 dx, eng::s32 dy) {
-		const eng::s32 old_x = ball_x;
-		const eng::s32 old_y = ball_y;
+		using Axis = eng::Collision::Axis;
 		ball_x += dx;
 		ball_y += dy;
 		const eng::s32 half = kBallHalf * 16;
+		const eng::s32 paddle_top = static_cast<eng::s32>(kPaddleY) * 16;
 		if (ball_x - half < static_cast<eng::s32>(kLeftWall) * 16) {
-			ball_x = static_cast<eng::s32>(kLeftWall) * 16 + half;
-			ball_vx = -ball_vx;
-			(void)app.play_sfx("bounce");
+			const eng::Box left_wall = wall_box(0, 0, kLeftWall * 16, kHeight * 16);
+			if (separate_ball(left_wall, Axis::X).hit()) {
+				ball_vx = -ball_vx;
+				(void)app.play_sfx("bounce");
+			}
 		}
 		if (ball_x + half > static_cast<eng::s32>(kRightWall) * 16) {
-			ball_x = static_cast<eng::s32>(kRightWall) * 16 - half;
-			ball_vx = -ball_vx;
-			(void)app.play_sfx("bounce");
+			const eng::Box right_wall = wall_box(kRightWall * 16, 0,
+							     (kWidth - kRightWall) * 16, kHeight * 16);
+			if (separate_ball(right_wall, Axis::X).hit()) {
+				ball_vx = -ball_vx;
+				(void)app.play_sfx("bounce");
+			}
 		}
 		if (ball_y - half < static_cast<eng::s32>(kTopWall) * 16) {
-			ball_y = static_cast<eng::s32>(kTopWall) * 16 + half;
-			ball_vy = -ball_vy;
-			(void)app.play_sfx("bounce");
+			const eng::Box top_wall = wall_box(0, 0, kWidth * 16, kTopWall * 16);
+			if (separate_ball(top_wall, Axis::Y).hit()) {
+				ball_vy = -ball_vy;
+				(void)app.play_sfx("bounce");
+			}
 		}
-		const eng::s32 paddle_top = static_cast<eng::s32>(kPaddleY) * 16;
-		const eng::s32 pw = static_cast<eng::s32>(paddle_width());
-		if (ball_vy > 0 && ball_y + half >= paddle_top && old_y + half <= paddle_top) {
-			const eng::s32 cx = ball_x >> 4;
-			if (cx >= static_cast<eng::s32>(paddle_x) - 2 &&
-			    cx <= static_cast<eng::s32>(paddle_x) + pw + 2) {
-				ball_y = paddle_top - half;
+		if (ball_vy > 0 && ball_y + half >= paddle_top) {
+			const auto pr = eng::Collision::resolve(ball_box(), paddle_box(), Axis::Y);
+			if (pr.hit() && pr.axis == Axis::Y && pr.dy < 0) {
+				ball_x += pr.dx;
+				ball_y += pr.dy;
 				bounce_from_paddle();
 				(void)app.play_sfx("bounce");
 				return false;
@@ -295,21 +333,11 @@ struct PlayScene : eng::Scene {
 					if (id == 0u) {
 						continue;
 					}
-					const eng::s32 bl = (kFieldX + c * kCell) * 16;
-					const eng::s32 bt = (kFieldY + r * kCell) * 16;
-					const eng::s32 br = bl + kCell * 16;
-					const eng::s32 bb = bt + kCell * 16;
-					if (old_y + half <= bt) {
-						ball_y = bt - half;
-						ball_vy = -ball_vy;
-					} else if (old_y - half >= bb) {
-						ball_y = bb + half;
-						ball_vy = -ball_vy;
-					} else if (old_x + half <= bl) {
-						ball_x = bl - half;
-						ball_vx = -ball_vx;
-					} else if (old_x - half >= br) {
-						ball_x = br + half;
+					const auto res = separate_ball(brick_box(c, r), Axis::None);
+					if (!res.hit()) {
+						continue;
+					}
+					if (res.axis == Axis::X) {
 						ball_vx = -ball_vx;
 					} else {
 						ball_vy = -ball_vy;
@@ -349,7 +377,7 @@ struct PlayScene : eng::Scene {
 		if (auto_mode) {
 			// Modo demo: mueve la pala mientras la bola baja hacia el punto de caída previsto
 			// (con rebote en muros) y apunta al ladrillo vivo más bajo cercano con ±11 px de
-			// impacto. Cuando quedan ≤12 ladrillos (fase final), simula una vez por caída los
+			// impacto. Cuando quedan ≤24 ladrillos (fase final), simula una vez por caída los
 			// 13 ángulos discretos sobre la rejilla real y elige el que alcanza el ladrillo
 			// más bajo (empate: menos pasos); así remata esquinas sin encarecer el frame medio.
 			if (!attached && ball_vy > 0) {
@@ -385,7 +413,7 @@ struct PlayScene : eng::Scene {
 				}
 				eng::s32 aim = found ? (target_x >= landing ? 11 : -11)
 						     : ((destroyed & 1u) != 0u ? 11 : -11);
-				if (found && bricks_left <= 12u) {
+				if (found && bricks_left <= 24u) {
 					if (!auto_aim_ready) {
 						static constexpr eng::u8 kAimR[7] = {0u, 2u, 3u, 4u, 5u, 6u, 7u};
 						const eng::s32 half = kBallHalf * 16;

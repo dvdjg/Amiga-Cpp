@@ -145,6 +145,7 @@ El objeto de juego de escenario implementa el mismo `init/update/render` con `au
 | Registrar una capa | `app.add_background_layer(layer)` | `game_stage_runtime.hpp:64` | Registra hasta 4 capas; falla si la tabla está llena, la capa no es válida o la estrategia es `None`. |
 | Leer entrada | `app.input()` | `game_stage_runtime.hpp:71` | Estado lógico del frame, igual que en `run_game`. |
 | Leer assets | `app.assets()` | `game_stage_runtime.hpp:74` | `GameAssets` tipado por nombre. |
+| Guardado | `app.save()` | `game_stage_runtime.hpp:75` | `eng::SaveStore` ligado al backend; el juego puede declarar `prestart(auto& app)` para leer slots con AmigaDOS vivo (el host lo reenvía antes del takeover). |
 | Consultar capacidades | `app.effect_caps()` | `game_stage_runtime.hpp:78` | Capacidades del frontend para degradar o elegir ramas. |
 | Frame actual | `app.frame()` | `game_stage_runtime.hpp:82` | Índice de frame del `App`. |
 | Audio por nombre | `define_sfx`, `play_sfx`, `play_music`, `stop_music` | `game_stage_runtime.hpp:86`, `:93`, `:99`, `:101` | Misma semántica que el contrato D planar. |

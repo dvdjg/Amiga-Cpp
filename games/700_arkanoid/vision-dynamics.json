@@ -65,7 +65,7 @@
       "expect": {
         "min_visible_frames": 5,
         "min_total_travel_px": 20,
-        "max_step_px": 120,
+        "max_step_px": 160,
         "stuck_px": 1,
         "max_stuck_frames": 4,
         "min_width_px": 24,

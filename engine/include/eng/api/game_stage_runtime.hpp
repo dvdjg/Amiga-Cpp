@@ -42,8 +42,9 @@ namespace eng::detail {
 
 /// **Aplicación que recibe un juego de escenario** (`StageApp`): envuelve el `App` real (o el de
 /// contrato) y expone solo el vocabulario de escenario del contrato D: `surface()`,
-/// `add_background_layer()`, `input()`, `assets()`, audio por nombre, `effect_caps()` y
-/// `frame()`. No expone `screen()` ni `present()`: el sustrato planar no se mezcla con el stage.
+/// `add_background_layer()`, `input()`, `assets()`, `save()`, audio por nombre, `effect_caps()`
+/// y `frame()`. No expone `screen()` ni `present()`: el sustrato planar no se mezcla con el
+/// stage. El juego puede declarar `prestart(auto& app)` para leer `app.save()` con AmigaDOS vivo.
 /// \tparam AppT tipo concreto del `App` que conduce el host (se deduce).
 /// \tparam Owner host de escenario (`ScrollStageHost`) dueño de la superficie y las capas.
 template <class AppT, class Owner>
@@ -72,6 +73,10 @@ public:
 	/// Registro tipado de assets del manifiesto (`sprite`, `palette`, `music`, `bitmap`…).
 	/// \return adaptador `GameAssets` del `App`.
 	[[nodiscard]] GameAssets assets() noexcept { return m_app.assets(); }
+	/// Almacén de guardado D (`SaveStore`) ligado al backend del `App`; en Amiga los slots se
+	/// leen en `prestart` (DOS vivo) y se persisten en `flush_saves()` al volver al SO.
+	/// \return referencia al `SaveStore` del `App`.
+	[[nodiscard]] SaveStore& save() noexcept { return m_app.save(); }
 	/// Capacidades de efectos que el host declara al juego para degradar calidad opcional; el
 	/// núcleo ya resuelve cada intención con su política.
 	/// \return `EffectCaps` del frontend activo (host de contrato: framebuffer simulado).
@@ -524,7 +529,7 @@ private:
 			::eng::amiga::poll_mouse(app.input().mouse, self.m_mouse);
 			::eng::amiga::poll_keyboard(self.m_keyboard);
 			app.input().keys.pending = self.m_keyboard.pending;
-		app.input().keys.held = self.m_keyboard.held;
+			app.input().keys.held = self.m_keyboard.held;
 		}
 	}
 	/// Thunk de `after_render`: actualiza la ventana de fps y dibuja el overlay de host.
@@ -603,6 +608,7 @@ int run_stage_game(Game& game, const GameDisplay& display) {
 #else
 	detail::HostBackend backend {};
 	App<detail::HostBackend, detail::ScrollStageHost<Game>> app {backend, host};
+	host.prestart(app);
 	(void)app.set_display(display);
 	app.run(detail::kHostContractFrames);
 	return 0;

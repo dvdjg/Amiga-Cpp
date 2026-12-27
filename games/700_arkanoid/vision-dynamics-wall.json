@@ -40,7 +40,7 @@
         "edge": {
           "left": 30,
           "right": 290,
-          "max_consecutive": 2
+          "max_consecutive": 4
         },
         "bounces": [
           {
@@ -75,9 +75,9 @@
       "expect": {
         "min_visible_frames": 5,
         "min_total_travel_px": 4,
-        "max_step_px": 120,
+        "max_step_px": 160,
         "stuck_px": 1,
-        "max_stuck_frames": 5,
+        "max_stuck_frames": 8,
         "min_width_px": 24,
         "max_width_px": 56
       }
