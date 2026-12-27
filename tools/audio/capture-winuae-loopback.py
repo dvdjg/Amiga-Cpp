@@ -2,7 +2,7 @@
 """Captura el audio de salida de WinUAE (loopback WASAPI del altavoz por defecto) a WAV.
 
 Uso típico desde la raíz del repo (Windows + paquete `soundcard`):
-  python tools/audio/capture-winuae-loopback.py --out out/tmp/captura.wav --seconds 24 -- \
+  python tools/audio/capture-winuae-loopback.py --out out/tmp/captura.wav --seconds 30 -- \
     node tools/debug/measure-fps.mjs 700_arkanoid A500_release --duration-ms 12000
 
 Graba en PCM 16 bits estéreo a 48 kHz. Si se pasa un comando tras `--`, lo lanza mientras
@@ -21,7 +21,7 @@ import numpy as np
 def main() -> int:
     ap = argparse.ArgumentParser(description='Captura por loopback la salida de audio del emulador')
     ap.add_argument('--out', required=True, help='WAV de salida (PCM 16 bits, 48 kHz, estéreo)')
-    ap.add_argument('--seconds', type=float, default=24.0, help='duración máxima de la captura')
+    ap.add_argument('--seconds', type=float, default=30.0, help='duración máxima de la captura')
     ap.add_argument('--rate', type=int, default=48000, help='frecuencia de muestreo')
     ap.add_argument('--tail-ms', type=float, default=250.0, help='cola tras terminar el comando')
     ap.add_argument('cmd', nargs=argparse.REMAINDER,

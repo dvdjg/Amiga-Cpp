@@ -22,7 +22,7 @@ Arkanoid completo para Amiga 500/OCS a 320×256 PAL y 50 Hz, con 5 planos (32 co
 - **Paddle**: sprite de 32×8 px (48 px con paddle ancho), con borde luminoso y sombra integrada en el arte; se mueve en X por ratón (posición absoluta acotada) o pad (izquierda/derecha a 4 px/frame).
 - **Bola**: BOB de 8×8 px dentro de ventana de 32×16 px, estela/brillo de 2 frames; velocidad base 3,0 px/frame (sube por nivel y por ladrillos rotos hasta 4,5 px/frame).
 - **Power-up**: cápsula de 16×8 px que cae a 1,5 px/frame al destruir el ladrillo especial; al recogerla el paddle pasa a 48 px durante 600 frames (12 s) con parpadeo en los últimos 120.
-- **Efectos**: flash de paleta de 1–2 frames al romper ladrillo, destello de un color en la fila golpeada, 2–3 fragmentos pequeños por Blitter al romper, flash blanco/cian al perder vida o cambiar de nivel, fundido de paleta al entrar/salir de escena.
+- **Efectos**: flash de paleta de 1–2 frames al romper ladrillo, destello de un color en la fila golpeada, flash blanco/cian al perder vida o cambiar de nivel, fundido de paleta al entrar/salir de escena. Los fragmentos por Blitter se retiraron para mantener la animación continua a 50 Hz.
 - **Pantallas de estado**: game over con puntuación final y «PRESS FIRE» para volver al título; victoria tras el nivel 3 con puntuación final y retorno al título; mensaje breve «LEVEL 2»/«LEVEL 3» al empezar cada nivel.
 
 ## Evolución temporal

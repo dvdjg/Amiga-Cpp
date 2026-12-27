@@ -55,7 +55,7 @@ node tools/check/api-contract.mjs
 node tests/contract/api_v1/run.mjs
 
 # Verificación automática de la música real (captura loopback de WinUAE + contraste con la partitura)
-python tools/audio/capture-winuae-loopback.py --out out/tmp/700_audio.wav --seconds 24 -- \
+python tools/audio/capture-winuae-loopback.py --out out/tmp/700_audio.wav --seconds 30 -- \
   node tools/debug/measure-fps.mjs 700_arkanoid A500_release --duration-ms 12000
 python tools/audio/analyze-waveform.py out/tmp/700_audio.wav \
   --score out/assets/700_arkanoid/theme.score.json --json out/tmp/700_audio_report.json
@@ -78,6 +78,7 @@ Puertos WinUAE de los scripts: `WINUAE_GDB_PORT` / `WINUAE_SIDE_CHANNEL_PORT` (p
 - **Ladrillos**: ids 1..4 (un golpe, colores por fila), 5 (especial con estrella que suelta el power-up, un golpe), 6..7 (fuerte, 2 golpes), 8..10 (oro, 3 golpes); al romperse se borra/redibuja la celda y se suma 10/20/30 puntos (más 100 al coger el power-up); los 3 mapas están en `levels.map.dat`.
 - **Vidas / estados**: 3 vidas; al caer la bola (y > 248) se pierde una y se reposiciona sobre el paddle (pausa de 40 frames); con 0 vidas pasa a `GAME OVER` con puntuación; al vaciar un nivel pasa al siguiente; tras el nivel 3 va a `YOU WIN`; game over/victoria vuelven al título (fuego o 600 frames).
 - **Power-up**: cápsula que cae a 1,5 px/frame al romper el ladrillo 5; al recogerla +100, paddle ancho 48 px durante 600 frames; si cae fuera se pierde.
+- **Efectos**: flash de paleta al romper ladrillo (la destrucción borra y redibuja la celda); sin fragmentos por Blitter para no introducir caídas de frame en la animación.
 - **HUD**: `SCORE` de 6 dígitos, `LV` y `LIVES` dibujados con sprites `hud_labels`/`digits` (redibujado por delta, celdas de dígito opacas para no dejar estelas). `SCORE`/`LV`/`LIVES` se actualizan sin texto rasterizado por CPU.
 - **Audio (R2)**: `run_game` usa `AudioMode::Game`: música Protracker propia (`theme.mod`, AUD1..AUD3 con máscara `0x0E`) y mixer de SFX en AUD0; `app.play_music("theme")`, `define_sfx` y `play_sfx` por nombre. `PtPlayer` usa CIA-B Timer A (tempo) y Timer B (DMA diferido); el reloj de µs del mini-SO vive en CIA-A Timer B para no pisarlo (ver `VALIDATION.md`).
 - **Rendimiento**: reparto de la carga inicial en fases (fondo, filas de ladrillos en 2 frames, sprites, HUD) para no superar el presupuesto de 50 Hz; bola restaura su núcleo 8×8 (o redibuja solo las celdas de ladrillo que solapa); paddle solo se restaura/redibuja cuando cambia; `FrameHooks` del engine sondean input y pintan el overlay de host (cada 128 frames desde el frame 60).

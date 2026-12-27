@@ -14,6 +14,7 @@
 #       [--build-all]                                      (barrido de compilacion de TODAS las demos)
 #       [--protect <target>,<block|set:0xVALUE>,<size>]   (repetible; WinUAE-DBG v2.1)
 #       [--fps-gate] [--fps-warn-only] [--fps-threshold <n>]  (gate de fps, opt-in)
+#       [--audio-gate]                                     (captura loopback y analiza la música de 700, opt-in)
 #       [--watchdog]                                      (heartbeat watchdog en cada run)
 #       [--on-target]                                      (incluye tests/amiga/verify.sh)
 # ---------------------------------------------------------------------------
@@ -44,6 +45,7 @@ PROTECTS=()
 FPS_GATE=0
 FPS_WARN_ONLY=0
 FPS_THRESHOLD=""
+AUDIO_GATE=0
 ON_TARGET=0
 WATCHDOG=0
 
@@ -77,6 +79,7 @@ while [ "$#" -gt 0 ]; do
 		--fps-gate) FPS_GATE=1; shift ;;
 		--fps-warn-only) FPS_GATE=1; FPS_WARN_ONLY=1; shift ;;
 		--fps-threshold) next_arg "$1" "$2"; FPS_THRESHOLD="$2"; shift 2 ;;
+		--audio-gate) AUDIO_GATE=1; shift ;;
 		--on-target) ON_TARGET=1; shift ;;
 		--watchdog) WATCHDOG=1; shift ;;
 		*) echo "Argumento desconocido: $1" >&2; exit 2 ;;
@@ -529,6 +532,16 @@ for demo_path in "${DEMO_DIRS[@]}"; do
 		fi
 	fi
 done
+
+if [ "$AUDIO_GATE" -eq 1 ]; then
+	echo "== audio gate (700_arkanoid) =="
+	if bash "$ROOT/games/700_arkanoid/analyze-audio.sh"; then
+		echo "audio gate OK."
+	else
+		echo "audio gate FAIL." >&2
+		FAILED=$((FAILED + 1))
+	fi
+fi
 
 echo ""
 echo "Regression report: $MD"

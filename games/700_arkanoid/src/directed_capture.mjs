@@ -102,6 +102,23 @@ class Side {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/// Mueve la pala con el joystick virtual del puerto 2 (4 px/frame = 200 px/s) durante `ms`.
+/// El canal lateral no expone `input joy` como acción; el comando de monitor GDB sí
+/// (`barto_gdbserver.cpp`: `input joy <port> <dir> <1|0>`).
+async function joyMove(conn, dir, ms) {
+  const p = conn.getProtocol();
+  await p.sendMonitorCommand(`input joy 1 ${dir} 1`, 2000);
+  await sleep(Math.max(20, Math.min(500, ms)));
+  await p.sendMonitorCommand(`input joy 1 ${dir} 0`, 2000);
+}
+
+/// Lleva el centro de la pala hacia `target` con pulsos de joystick acotados.
+async function steerPaddle(conn, paddle, target) {
+  const err = Math.round(target - paddle.center);
+  if (Math.abs(err) < 6) return;
+  await joyMove(conn, err > 0 ? 'right' : 'left', Math.abs(err) * 1000 / 200);
+}
+
 /// Analiza una captura: pala (fila 226), capsula (color 29) y bola (color 31, componente).
 function analyze(img) {
   const px = (x, y) => {
@@ -271,13 +288,9 @@ async function main() {
           continue;
         }
         // Modo pasivo: el modo auto del juego lleva la pala tras la bola; solo intervenimos
-        // cuando aparece una cápsula, moviendo la pala bajo ella (el auto se desactiva 4 s y
-        // vuelve solo al dejar de inyectar ratón).
-        if (st.capsule && st.paddle) {
-          let dx = Math.round(st.capsule.x - st.paddle.center);
-          dx = Math.max(-110, Math.min(110, dx));
-          if (Math.abs(dx) >= 2) await side.action(`input mouse move ${dx} 0`);
-        }
+        // cuando aparece una cápsula, llevando la pala bajo ella con el joystick (pulsos
+        // acotados de 4 px/frame). El auto vuelve solo tras 4 s sin entrada.
+        if (st.capsule && st.paddle) await steerPaddle(conn, st.paddle, st.capsule.x);
       } else {
         const h = hudLevelHash(img);
         if (baselineHash === null && st.paddle) baselineHash = h;
@@ -298,9 +311,7 @@ async function main() {
             const off = steerPhase ? 7 : -7;
             target = st.ball.x - off;
           }
-          let dx = Math.round(target - st.paddle.center);
-          dx = Math.max(-110, Math.min(110, dx));
-          if (Math.abs(dx) >= 2) await side.action(`input mouse move ${dx} 0`);
+          await steerPaddle(conn, st.paddle, target);
         } else if (!st.ball) {
           await side.action('input mouse button 0 1');
           await sleep(60);

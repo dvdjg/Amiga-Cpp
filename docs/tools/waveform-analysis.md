@@ -9,7 +9,7 @@ Graba por loopback WASAPI el altavoz por defecto de Windows mientras corre un co
 Requisitos: Windows con el altavoz activo y `pip install soundcard` (y `numpy`).
 
 ```bash
-python tools/audio/capture-winuae-loopback.py --out out/tmp/700_audio.wav --seconds 24 -- \
+python tools/audio/capture-winuae-loopback.py --out out/tmp/700_audio.wav --seconds 30 -- \
   node tools/debug/measure-fps.mjs 700_arkanoid A500_release --duration-ms 12000
 ```
 
