@@ -44,8 +44,15 @@ export function scaleIntervals(styleName, mode) {
   return NATURAL_MINOR;
 }
 
+export function chordTones(intervals) {
+  // Tríada diatónica en grados de la escala: 0,2,4 en escalas de 7 notas;
+  // en pentatónica (5 notas) el quinto grado es el índice 3.
+  return intervals.length === 5 ? [0, 2, 3] : [0, 2, 4];
+}
+
 export function degToMidi(tonicMidi, intervals, degree) {
-  return tonicMidi + intervals[mod(degree, 7)] + 12 * Math.floor(degree / 7);
+  const n = intervals.length;
+  return tonicMidi + intervals[mod(degree, n)] + 12 * Math.floor(degree / n);
 }
 
 export function fitMidi(midi, lo, hi) {

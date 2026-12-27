@@ -1,48 +1,10 @@
 import { SAMPLE } from './synth.mjs';
-import { evenRange, quarterRange, applySwing, uniqueRows } from './theory.mjs';
+import {
+  evenRange, quarterRange, applySwing, uniqueRows, chordTones,
+} from './theory.mjs';
+import { STYLES, STYLE_ALIASES, RHYTHMS, METERS, BARS_PER_PATTERN } from './profiles.mjs';
 
-export { SAMPLE };
-
-// Estilos: progresión por grados de escala, tempo/compás/ritmo y reparto de canales.
-// `rhythm` por defecto es el groove del estilo; el usuario puede sobreescribirlo.
-export const STYLES = {
-  nintendo: {
-    label: 'Nintendo 80s / chiptune', bpm: 132, meter: '4/4', rhythm: 'syncopated', complexity: 0.65,
-    leadSample: SAMPLE.LEAD, leadKind: 'melody', third: 'drums', drumStyle: 'nintendo', pulseDuty: 0.25,
-    progression: (minor) => (minor ? [0, 5, 2, 6, 0, 5, 3, 4] : [0, 4, 5, 3, 0, 3, 4, 0]),
-  },
-  reggae: {
-    label: 'Reggae / ska', bpm: 96, meter: '4/4', rhythm: 'offbeat', complexity: 0.55,
-    leadSample: SAMPLE.PLUCK, leadKind: 'skank', third: 'drums', drumStyle: 'reggae', pulseDuty: 0.5,
-    progression: () => [0, 3, 0, 4, 0, 5, 3, 4],
-  },
-  rock50: {
-    label: 'Rock de los 50 / boogie', bpm: 150, meter: '4/4', rhythm: 'shuffle', complexity: 0.6,
-    leadSample: SAMPLE.PLUCK, leadKind: 'riff', third: 'drums', drumStyle: 'rock50', pulseDuty: 0.5,
-    progression: () => [0, 0, 0, 0, 3, 3, 0, 0, 4, 3, 0, 4],
-  },
-  baroque: {
-    label: 'Barroco / contrapunto', bpm: 104, meter: '4/4', rhythm: 'straight', complexity: 0.7,
-    leadSample: SAMPLE.PLUCK, leadKind: 'arpeggio', third: 'harmony', harmony: 'arpeggio', pulseDuty: 0.5,
-    progression: () => [0, 5, 3, 4, 0, 3, 4, 0],
-  },
-  classical: {
-    label: 'Clásica / vals', bpm: 108, meter: '3/4', rhythm: 'straight', complexity: 0.5,
-    leadSample: SAMPLE.SOFT, leadKind: 'lyrical', third: 'harmony', harmony: 'chords', pulseDuty: 0.5,
-    progression: () => [0, 3, 4, 0, 0, 5, 3, 4],
-  },
-};
-
-export const STYLE_ALIASES = {
-  nintendo: 'nintendo', nes: 'nintendo', '8bit': 'nintendo', arcade: 'nintendo', chiptune: 'nintendo',
-  reggae: 'reggae', reggaeton: 'reggae', ska: 'reggae',
-  rock50: 'rock50', rock: 'rock50', rockandroll: 'rock50', rocknroll: 'rock50', 'rock50s': 'rock50',
-  baroque: 'baroque', barroco: 'baroque',
-  classical: 'classical', clasica: 'classical', classica: 'classical', waltz: 'classical', vals: 'classical',
-};
-export const RHYTHMS = ['auto', 'straight', 'swing', 'shuffle', 'syncopated', 'offbeat', 'march'];
-export const METERS = { '4/4': 16, '3/4': 12 };
-const BARS_PER_PATTERN = 4;
+export { SAMPLE, STYLES, STYLE_ALIASES, RHYTHMS, METERS, BARS_PER_PATTERN };
 
 function pick(arr, rng) {
   return arr[Math.min(arr.length - 1, Math.floor(rng() * arr.length))];
@@ -80,25 +42,33 @@ function leadRows(cfg, complexity, rpb, rhythm, rng) {
 
 // Cuatro compases de motivo (A A B A por posición de compás). Los offsets son grados de escala
 // relativos a la fundamental del acorde: 0,2,4 son tríada y los demás, notas de paso.
-export function makeMotifs(cfg, complexity, rpb, rhythm, rng) {
+export function makeMotifs(cfg, complexity, rpb, rhythm, rng, intervals) {
   const motifs = [];
+  const ct = chordTones(intervals);
+  const third = ct[1];
+  const fifth = ct[2];
+  const octave = intervals.length;
   for (let m = 0; m < 4; m++) {
     const rows = leadRows(cfg, complexity, rpb, rhythm, rng);
     const offsets = [];
     let prev = 0;
+    let lastLeap = 0;
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       const strong = row % 4 === 0;
       let off;
       if (cfg.leadKind === 'skank') {
-        off = [0, 2, 4, 2, 4, 2, 0, 2][i % 8];
+        const sk = [0, third, fifth, third, fifth, third, 0, third];
+        off = sk[i % sk.length];
       } else if (cfg.leadKind === 'arpeggio') {
         const arps = [
-          [0, 2, 4, 2, 4, 7, 4, 2], [0, 4, 2, 4, 0, 2, 4, 7],
-          [7, 4, 2, 4, 0, 2, 4, 2], [0, 2, 4, 7, 4, 2, 0, 2],
+          [0, third, fifth, third, fifth, octave, fifth, third],
+          [0, fifth, third, fifth, 0, third, fifth, octave],
+          [octave, fifth, third, fifth, 0, third, fifth, third],
+          [0, third, fifth, octave, fifth, third, 0, third],
         ];
         off = arps[m % 4][i % 8];
-        if (complexity > 0.7 && i % 5 === 4) off = i % 2 ? 2 : 4;
+        if (complexity > 0.7 && i % 5 === 4) off = i % 2 ? third : fifth;
       } else if (cfg.leadKind === 'riff') {
         const riffs = [
           [0, 2, 4, 5, 4, 2, 0, 2], [0, 2, 4, 7, 4, 2, 4, 0],
@@ -106,15 +76,26 @@ export function makeMotifs(cfg, complexity, rpb, rhythm, rng) {
         ];
         off = riffs[m % 4][i % 8];
       } else {
-        const strongPool = complexity > 0.65 ? [0, 2, 4, 7, 9] : [0, 2, 4, 7];
-        const weakPool = complexity > 0.65 ? [-3, -2, -1, 1, 2, 3, 4, 5, 6] : [-2, -1, 1, 2, 3, 4, 5];
+        // Tiempos fuertes en notas de acorde; débiles con grados de paso/bordadura.
+        const strongPool = complexity > 0.65
+          ? [0, third, fifth, octave, octave + third]
+          : [0, third, fifth, octave];
+        const weakPool = complexity > 0.65
+          ? [-3, -2, -1, 1, 2, 3, 4, 5, 6]
+          : [-2, -1, 1, 2, 3, 4, 5];
         const pool = strong ? strongPool : weakPool;
         const maxLeap = complexity > 0.6 ? 5 : 3;
-        const cands = pool.filter((x) => Math.abs(x - prev) <= maxLeap);
+        let cands = pool.filter((x) => Math.abs(x - prev) <= maxLeap);
+        // Compensación de salto: tras un salto grande, preferir paso en sentido contrario.
+        if (Math.abs(lastLeap) >= 4) {
+          const compensated = cands.filter((x) => x !== prev && Math.sign(x - prev) === -Math.sign(lastLeap));
+          if (compensated.length) cands = compensated;
+        }
         off = pick(cands.length ? cands : pool, rng);
       }
       if (i === rows.length - 1 && strong && cfg.leadKind !== 'riff') off = 0;
       offsets.push(off);
+      lastLeap = off - prev;
       prev = off;
     }
     motifs.push({ rows, offsets });
@@ -131,39 +112,52 @@ function withSwingRow(row, rhythm, rpb) {
 }
 
 // Línea de bajo: devuelve offsets de grado relativos a la fundamental del acorde.
-export function bassEvents(cfg, complexity, rpb, rhythm) {
+export function bassEvents(cfg, complexity, rpb, rhythm, intervals) {
   const beats = rpb / 4;
   const out = [];
+  const ct = chordTones(intervals);
+  const third = ct[1];
+  const fifth = ct[2];
+  const octave = intervals.length;
   const addPos = (posBeats, offset) => {
     const row = withSwingRow(Math.round(posBeats * 4), rhythm, rpb);
     if (row !== null) out.push({ row, offset });
   };
-  if (cfg.name === 'nintendo') {
-    if (complexity < 0.45) {
-      const offs = [0, 0, 4, 0];
-      for (let b = 0; b < beats; b++) addPos(b, offs[b % 4]);
-    } else {
-      const offs = [0, 0, 4, 0, 0, 7, 4, 0];
-      for (let e = 0; e < 2 * beats; e++) addPos(e * 0.5, offs[e % 8]);
-    }
-  } else if (cfg.name === 'reggae') {
-    const pat = [[0, 0], [1.5, 0], [2, 4], [3, 2]];
+  const style = cfg.bassStyle || cfg.name;
+  if (style === 'reggae' || style === 'andalusian') {
+    const pat = style === 'andalusian'
+      ? [[0, 0], [1, 0], [1.5, fifth], [2, 0], [3, third], [3.5, fifth]]
+      : [[0, 0], [1.5, 0], [2, fifth], [3, third]];
     for (const [pos, off] of pat) if (pos < beats) addPos(pos, off);
-    if (complexity > 0.65 && beats > 2) addPos(1.75, 2);
-  } else if (cfg.name === 'rock50') {
+    if (complexity > 0.65 && beats > 2) addPos(1.75, third);
+  } else if (style === 'rock50') {
     const offs = [0, 2, 4, 5, 0, 2, 4, 5];
     for (let e = 0; e < 2 * beats; e++) addPos(e * 0.5, offs[e % 8]);
-  } else if (cfg.name === 'baroque') {
+  } else if (style === 'baroque') {
     if (complexity > 0.65) {
-      const offs = [0, 4, 2, 4, 0, 4, 7, 4];
+      const offs = [0, fifth, third, fifth, 0, fifth, octave, fifth];
       for (let e = 0; e < 2 * beats; e++) addPos(e * 0.5, offs[e % 8]);
     } else {
-      const offs = [0, 4, 0, 2];
+      const offs = [0, fifth, 0, third];
       for (let b = 0; b < beats; b++) addPos(b, offs[b % 4]);
     }
-  } else {
-    const offs = [0, 4, 2, 4];
+  } else if (style === 'waltz') {
+    const offs = [0, fifth, third];
+    for (let b = 0; b < beats; b++) addPos(b, offs[b % 3]);
+  } else if (style === 'boomchuck') {
+    const offs = [0, fifth, 0, fifth];
+    for (let b = 0; b < beats; b++) addPos(b, offs[b % 4]);
+  } else if (style === 'classical') {
+    const offs = [0, fifth, third, fifth];
     for (let e = 0; e < 2 * beats; e++) addPos(e * 0.5, offs[e % 4]);
+  } else { // nintendo (y estilos con bajo bouncy)
+    if (complexity < 0.45) {
+      const offs = [0, 0, fifth, 0];
+      for (let b = 0; b < beats; b++) addPos(b, offs[b % 4]);
+    } else {
+      const offs = [0, 0, fifth, 0, 0, octave, fifth, 0];
+      for (let e = 0; e < 2 * beats; e++) addPos(e * 0.5, offs[e % 8]);
+    }
   }
   const seen = new Set();
   return out.filter((e) => (seen.has(e.row) ? false : (seen.add(e.row), true)))
@@ -209,18 +203,29 @@ export function drumEvents(cfg, complexity, rpb, rhythm, bar, totalBars) {
 }
 
 // Canal 3 armónico para estilos sin percusión (barroco: arpegio; clásica: acordes por tiempo).
-export function harmonyEvents(cfg, complexity, rpb, rhythm) {
+export function harmonyEvents(cfg, complexity, rpb, rhythm, intervals) {
   const out = [];
+  const ct = chordTones(intervals);
+  const third = ct[1];
+  const fifth = ct[2];
+  const octave = intervals.length;
   if (cfg.harmony === 'arpeggio') {
     const rows = evenRange(rpb);
-    const offs = [0, 2, 4, 2, 4, 7, 4, 2];
+    const offs = [0, third, fifth, third, fifth, octave, fifth, third];
     rows.forEach((row, i) => out.push({ row, offset: offs[i % offs.length] }));
+  } else if (cfg.harmony === 'waltz') {
+    // Vals: acordes/arpegio suave en los tiempos 2 y 3 (el 1 es el bajo).
+    const beats = rpb / 4;
+    for (let b = 1; b < beats; b++) {
+      out.push({ row: b * 4, offset: b % 2 === 1 ? third : fifth });
+      if (complexity > 0.6) out.push({ row: b * 4 + 2, offset: fifth });
+    }
   } else {
     const beats = rpb / 4;
-    const offs = [0, 2, 4, 2];
+    const offs = [0, third, fifth, third];
     for (let b = 0; b < beats; b++) {
       out.push({ row: b * 4, offset: offs[b % 4] });
-      if (complexity > 0.65 && b % 2 === 1) out.push({ row: b * 4 + 2, offset: 2 });
+      if (complexity > 0.65 && b % 2 === 1) out.push({ row: b * 4 + 2, offset: third });
     }
   }
   const map = new Map();
@@ -230,5 +235,3 @@ export function harmonyEvents(cfg, complexity, rpb, rhythm) {
   }
   return [...map.entries()].map(([row, offset]) => ({ row, offset })).sort((a, b) => a.row - b.row);
 }
-
-export { BARS_PER_PATTERN };

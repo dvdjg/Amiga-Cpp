@@ -1,0 +1,110 @@
+{
+  "barsPerPattern": 4,
+  "rhythms": ["auto", "straight", "swing", "shuffle", "syncopated", "offbeat", "march"],
+  "meters": {"4/4": 16, "3/4": 12},
+  "styleAliases": {
+    "nintendo": "nintendo", "nes": "nintendo", "8bit": "nintendo", "arcade": "nintendo", "chiptune": "nintendo",
+    "reggae": "reggae", "ska": "reggae",
+    "rock50": "rock50", "rock": "rock50", "rockandroll": "rock50", "rocknroll": "rock50", "rock50s": "rock50",
+    "baroque": "baroque", "barroco": "baroque",
+    "classical": "classical", "clasica": "classical", "classica": "classical", "waltz": "classical", "vals": "classical",
+    "andalusian": "andalusian", "andaluz": "andalusian", "flamenco": "andalusian",
+    "chinese": "chinese", "china": "chinese", "oriental": "chinese",
+    "german_folk": "german_folk", "german": "german_folk", "aleman": "german_folk",
+    "american_folk": "american_folk", "american": "american_folk", "folk": "american_folk", "country": "american_folk"
+  },
+  "styles": {
+    "nintendo": {
+      "label": "Nintendo 80s / chiptune", "bpm": 132, "meter": "4/4", "rhythm": "syncopated", "complexity": 0.65,
+      "leadSample": 2, "leadKind": "melody", "bassStyle": "nintendo", "third": "drums", "drumStyle": "nintendo",
+      "pulseDuty": 0.25, "cadence": "authentic", "variation": "none",
+      "progression": {
+        "major": [0, 4, 5, 3, 0, 3, 4, 0],
+        "minor": [0, 5, 2, 6, 0, 5, 4, 0]
+      }
+    },
+    "reggae": {
+      "label": "Reggae / ska", "bpm": 96, "meter": "4/4", "rhythm": "offbeat", "complexity": 0.55,
+      "leadSample": 3, "leadKind": "skank", "bassStyle": "reggae", "third": "drums", "drumStyle": "reggae",
+      "pulseDuty": 0.5, "cadence": "plagal", "variation": "none",
+      "progression": {
+        "major": [0, 3, 0, 4, 0, 5, 3, 0],
+        "minor": [0, 3, 0, 4, 0, 5, 3, 0]
+      }
+    },
+    "rock50": {
+      "label": "Rock de los 50 / boogie", "bpm": 150, "meter": "4/4", "rhythm": "shuffle", "complexity": 0.6,
+      "leadSample": 3, "leadKind": "riff", "bassStyle": "rock50", "third": "drums", "drumStyle": "rock50",
+      "pulseDuty": 0.5, "cadence": "authentic", "variation": "none",
+      "progression": {
+        "major": [0, 0, 0, 0, 3, 3, 0, 0, 4, 3, 0, 0],
+        "minor": [0, 0, 0, 0, 3, 3, 0, 0, 4, 3, 0, 0]
+      }
+    },
+    "baroque": {
+      "label": "Barroco / contrapunto", "bpm": 104, "meter": "4/4", "rhythm": "straight", "complexity": 0.7,
+      "leadSample": 3, "leadKind": "arpeggio", "bassStyle": "baroque", "third": "harmony", "harmony": "arpeggio",
+      "pulseDuty": 0.5, "cadence": "authentic", "variation": "retrograde",
+      "progression": {
+        "major": [0, 5, 3, 4, 0, 3, 4, 0],
+        "minor": [0, 5, 3, 4, 6, 3, 4, 0]
+      }
+    },
+    "classical": {
+      "label": "Clásica / vals", "bpm": 108, "meter": "3/4", "rhythm": "straight", "complexity": 0.5,
+      "leadSample": 4, "leadKind": "lyrical", "bassStyle": "classical", "third": "harmony", "harmony": "chords",
+      "pulseDuty": 0.5, "cadence": "authentic", "variation": "retrograde",
+      "progression": {
+        "major": [0, 3, 4, 0, 0, 5, 3, 0],
+        "minor": [0, 3, 4, 0, 0, 5, 3, 0]
+      }
+    },
+    "andalusian": {
+      "label": "Andaluz / frigio dominante", "bpm": 112, "meter": "4/4", "rhythm": "syncopated", "complexity": 0.55,
+      "leadSample": 3, "leadKind": "melody", "bassStyle": "andalusian", "third": "drums", "drumStyle": "rock50",
+      "pulseDuty": 0.5, "cadence": "authentic", "variation": "none",
+      "scale": [0, 1, 4, 5, 7, 8, 10],
+      "progression": {
+        "major": [0, 6, 5, 4, 0, 6, 4, 0],
+        "minor": [0, 6, 5, 4, 0, 6, 4, 0]
+      }
+    },
+    "chinese": {
+      "label": "Tradicional china / pentatónica", "bpm": 84, "meter": "4/4", "rhythm": "straight", "complexity": 0.45,
+      "leadSample": 4, "leadKind": "lyrical", "bassStyle": "classical", "third": "harmony", "harmony": "chords",
+      "pulseDuty": 0.5, "cadence": "authentic", "variation": "retrograde",
+      "scale": [0, 2, 4, 7, 9],
+      "progression": {
+        "major": [0, 3, 4, 0, 0, 3, 2, 0],
+        "minor": [0, 3, 4, 0, 0, 3, 2, 0]
+      }
+    },
+    "german_folk": {
+      "label": "Folclore alemán / vals", "bpm": 126, "meter": "3/4", "rhythm": "straight", "complexity": 0.55,
+      "leadSample": 2, "leadKind": "lyrical", "bassStyle": "waltz", "third": "harmony", "harmony": "waltz",
+      "pulseDuty": 0.5, "cadence": "authentic", "variation": "none",
+      "progression": {
+        "major": [0, 3, 0, 4, 0, 3, 4, 0],
+        "minor": [0, 3, 0, 4, 0, 3, 4, 0]
+      }
+    },
+    "american_folk": {
+      "label": "Folclore americano / boom-chuck", "bpm": 120, "meter": "4/4", "rhythm": "straight", "complexity": 0.55,
+      "leadSample": 3, "leadKind": "riff", "bassStyle": "boomchuck", "third": "drums", "drumStyle": "rock50",
+      "pulseDuty": 0.5, "cadence": "authentic", "variation": "none",
+      "scale": [0, 2, 4, 5, 7, 9, 10],
+      "progression": {
+        "major": [0, 3, 4, 0, 0, 3, 4, 0],
+        "minor": [0, 3, 4, 0, 0, 3, 4, 0]
+      }
+    }
+  },
+  "moods": {
+    "neutral": {"label": "Neutral", "tempoMult": 1.0, "registerShift": 0, "density": 0.6},
+    "happy": {"label": "Alegre", "tempoMult": 1.08, "registerShift": 0, "density": 0.72},
+    "lively": {"label": "Vivo", "tempoMult": 1.22, "registerShift": 0, "density": 0.9},
+    "calm": {"label": "Tranquilo", "tempoMult": 0.88, "registerShift": -12, "density": 0.35},
+    "sad": {"label": "Triste", "tempoMult": 0.82, "registerShift": -12, "density": 0.42},
+    "epic": {"label": "Épico", "tempoMult": 1.0, "registerShift": 0, "density": 0.85}
+  }
+}

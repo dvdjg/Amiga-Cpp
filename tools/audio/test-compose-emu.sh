@@ -75,6 +75,10 @@ for style in $STYLES; do
 		rock50) key="E"; meter="4/4"; rhythm="shuffle" ;;
 		baroque) key="Dm"; meter="4/4"; rhythm="straight" ;;
 		classical) key="C"; meter="3/4"; rhythm="straight" ;;
+		andalusian) key="Am"; meter="4/4"; rhythm="syncopated" ;;
+		chinese) key="D"; meter="4/4"; rhythm="straight" ;;
+		german_folk) key="C"; meter="3/4"; rhythm="straight" ;;
+		american_folk) key="G"; meter="4/4"; rhythm="straight" ;;
 		*) echo "[compose-e2e] estilo no soportado: $style" >&2; FAILED=$((FAILED + 1)); continue ;;
 	esac
 	export COMPOSE_STYLE="$style" COMPOSE_KEY="$key" COMPOSE_METER="$meter" COMPOSE_RHYTHM="$rhythm" COMPOSE_SEED=7

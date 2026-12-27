@@ -16,7 +16,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PERIOD_TABLE } from './compose/theory.mjs';
-import { STYLES, RHYTHMS, normalizeStyle, normalizeRhythm, composeTrack } from './compose/composer.mjs';
+import { STYLES, RHYTHMS, MOODS, normalizeStyle, normalizeRhythm, normalizeMood, composeTrack } from './compose/composer.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ARGV = process.argv.slice(2);
@@ -31,12 +31,15 @@ const USAGE = `Uso: node tools/audio/compose-mod.mjs [opciones]
   --key <C|Am|F#m|Bb...>        tonalidad (sin sufijo = mayor, m/min = menor)
   --bpm <32..255>               tempo (defecto del estilo)
   --meter <4/4|3/4>             compás (defecto del estilo)
-  --complexity <0..1>           densidad/ornamentos/amplitud melódica (def. del estilo)
+  --complexity <0..1>           densidad/ornamentos/amplitud melódica (def. estilo+mood)
+  --mood <neutral|happy|lively|calm|sad|epic>  ánimo (tempo relativo, registro y densidad)
   --rhythm <${RHYTHMS.join('|')}>  groove (auto = defecto del estilo)
   --seed <n>                    semilla determinista (def. 1)
   --title <texto>               título de 20 caracteres del .mod
   --out <fichero.mod>           salida (def. out/assets/compose/<style>-<key>-<meter>-<bpm>-s<seed>.mod)
   --no-score                    no escribir el .score.json junto al .mod
+  --ir <fichero.json>           escribe la representación intermedia (secciones/compases/eventos)
+  --no-ir                       no escribir el .ir.json (por defecto va junto al .mod)
   --list-styles                 muestra estilos, BPM/compás/ritmo y progresión por defecto
   --selftest                    genera y valida todos los estilos/tonalidades/compases`;
 
@@ -120,9 +123,10 @@ function selftest() {
 function listStyles() {
   for (const [name, cfg] of Object.entries(STYLES)) {
     const prog = cfg.progression(false).join(',');
-    console.log(`${name.padEnd(9)} ${cfg.label.padEnd(26)} bpm=${cfg.bpm} compás=${cfg.meter} ritmo=${cfg.rhythm} complejidad=${cfg.complexity} progresión=[${prog}]`);
+    console.log(`${name.padEnd(12)} ${cfg.label.padEnd(30)} bpm=${cfg.bpm} compás=${cfg.meter} ritmo=${cfg.rhythm} complejidad=${cfg.complexity} progresión=[${prog}]`);
   }
-  console.log('Alias: nes/8bit/chiptune, barroco, clasica/vals, rock/rockandroll, reggae/ska.');
+  console.log('Moods: ' + Object.entries(MOODS).map(([k, v]) => `${k}(x${v.tempoMult},reg${v.registerShift},dens${v.density})`).join(', '));
+  console.log('Alias: nes/8bit/chiptune, barroco, clasica/vals, rock/rockandroll, reggae/ska, andaluz/flamenco, china, aleman, americano/folk.');
   console.log(`Ritmos válidos: ${RHYTHMS.join(', ')}.`);
 }
 
@@ -142,25 +146,28 @@ function main() {
   const styleName = normalizeStyle(arg('--style', 'nintendo'));
   const keyText = arg('--key', 'C');
   const rhythm = normalizeRhythm(arg('--rhythm', 'auto'));
+  const mood = normalizeMood(arg('--mood', 'neutral'));
   const input = {
     style: styleName,
     key: keyText,
     rhythm,
+    mood,
     seed: Number(arg('--seed', '1')),
-    complexity: Number(arg('--complexity', String(STYLES[styleName].complexity))),
     title: arg('--title', ''),
   };
   const bpmText = arg('--bpm', '');
   if (bpmText !== '') input.bpm = Number(bpmText);
   const meterText = arg('--meter', '');
   if (meterText !== '') input.meter = meterText;
+  const complexityText = arg('--complexity', '');
+  if (complexityText !== '') input.complexity = Number(complexityText);
   if (!Number.isFinite(input.seed)) throw new Error('--seed debe ser entero');
-  if (!Number.isFinite(input.complexity)) throw new Error('--complexity debe ser número 0..1');
+  if (complexityText !== '' && !Number.isFinite(input.complexity)) throw new Error('--complexity debe ser número 0..1');
   if (bpmText !== '' && !Number.isFinite(input.bpm)) throw new Error('--bpm debe ser número 32..255');
   const result = composeTrack(input);
   const { meta } = result;
   const meterTag = meta.meter.replace('/', '');
-  const defaultOut = path.join(ROOT, 'out/assets/compose', `${meta.style}-${meta.key}-${meterTag}-${meta.bpm}-s${meta.seed}.mod`);
+  const defaultOut = path.join(ROOT, 'out/assets/compose', `${meta.style}-${meta.key}-${meterTag}-${meta.bpm}-${meta.mood}-s${meta.seed}.mod`);
   const outPath = path.resolve(arg('--out', defaultOut));
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
   fs.writeFileSync(outPath, result.mod);
@@ -169,10 +176,16 @@ function main() {
     result.score.module = path.basename(outPath);
     fs.writeFileSync(scorePath, JSON.stringify(result.score, null, 2) + '\n', 'utf8');
   }
-  console.log(`[compose] ${meta.style} (${meta.label}) · ${meta.key} ${meta.mode} · ${meta.bpm} BPM · ${meta.meter} · ritmo=${meta.rhythm} · complejidad=${meta.complexity} · semilla=${meta.seed}`);
+  const irPath = arg('--ir', '') !== '' ? path.resolve(arg('--ir', '')) : outPath.replace(/\.mod$/i, '.ir.json');
+  if (!has('--no-ir')) {
+    fs.mkdirSync(path.dirname(irPath), { recursive: true });
+    fs.writeFileSync(irPath, JSON.stringify(result.ir, null, 2) + '\n', 'utf8');
+  }
+  console.log(`[compose] ${meta.style} (${meta.label}) · ${meta.key} ${meta.mode} · ${meta.bpm} BPM · ${meta.meter} · ritmo=${meta.rhythm} · complejidad=${meta.complexity} · mood=${meta.mood} · semilla=${meta.seed}`);
   console.log(`[compose] ${meta.bars} compases, ${meta.patterns} patrones, ${meta.notes} notas, ${meta.drums} golpes de percusión, ${meta.bytes} B`);
   console.log(`[compose] MOD: ${outPath}`);
   if (!has('--no-score')) console.log(`[compose] partitura: ${scorePath}`);
+  if (!has('--no-ir')) console.log(`[compose] IR: ${irPath}`);
   return 0;
 }
 

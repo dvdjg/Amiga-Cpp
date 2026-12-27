@@ -48,6 +48,17 @@ def test_case(name, args, require_audio_pass=True):
     errs = []
     warns = []
     mod_path, score_path, score = generate(name, args)
+    ir_path = mod_path.replace('.mod', '.ir.json')
+    if not os.path.exists(ir_path):
+        errs.append('falta el fichero IR (.ir.json)')
+        ir = {}
+    else:
+        with open(ir_path, 'r', encoding='utf-8') as f:
+            ir = json.load(f)
+        if ir.get('version') != 1 or len(ir.get('bars', [])) != score['bars']:
+            errs.append('IR incoherente (versión o número de compases)')
+        if sum(len(b.get('melody', [])) for b in ir.get('bars', [])) != len([e for e in score['tracks']['lead'] if e.get('channel') == 2]):
+            errs.append('IR: eventos de melodía no coinciden con la partitura')
     mod = mod_io.parse_mod(mod_path)
     decoded = mod_io.decode_mod(mod)
     metrics = musical.score_metrics(score)
@@ -77,6 +88,8 @@ def test_case(name, args, require_audio_pass=True):
         warns.append(f"correlación de tonalidad baja ({a_tonal.get('keyCorrelation')})")
     return {
         'name': name, 'args': args, 'ok': not errs, 'errors': errs, 'warnings': warns,
+        'ir': {'sections': len(ir.get('sections', [])), 'bars': len(ir.get('bars', [])),
+               'mood': ir.get('meta', {}).get('mood')},
         'metrics': metrics,
         'audio': {
             'pitchRate': a_score.get('pitchRate'), 'drumGridRate': a_score.get('drumGridRate'),
@@ -107,6 +120,12 @@ def main():
             ('rock50-g-march', ['--style', 'rock50', '--key', 'G', '--rhythm', 'march', '--complexity', '0.8', '--seed', '2']),
             ('baroque-bb-34', ['--style', 'baroque', '--key', 'Bb', '--meter', '3/4', '--seed', '2']),
             ('classical-g-44', ['--style', 'classical', '--key', 'G', '--meter', '4/4', '--seed', '2']),
+            ('andalusian-am', ['--style', 'andalusian', '--key', 'Am', '--seed', '1']),
+            ('chinese-d', ['--style', 'chinese', '--key', 'D', '--seed', '1']),
+            ('german-folk-c', ['--style', 'german_folk', '--key', 'C', '--seed', '1']),
+            ('american-folk-g', ['--style', 'american_folk', '--key', 'G', '--seed', '1']),
+            ('nintendo-am-sad', ['--style', 'nintendo', '--key', 'Am', '--mood', 'sad', '--seed', '1']),
+            ('classical-c-lively', ['--style', 'classical', '--key', 'C', '--mood', 'lively', '--seed', '1']),
         ]
     results = [test_case(n, a) for n, a in cases]
 
@@ -122,6 +141,14 @@ def main():
     _, _, swing = generate('rhy-swing', ['--style', 'nintendo', '--key', 'C', '--rhythm', 'swing', '--seed', '4'])
     swing_odd = sum(1 for e in swing['tracks']['lead'] if e['row'] % 2 == 1)
     straight_odd = sum(1 for e in straight['tracks']['lead'] if e['row'] % 2 == 1)
+    _, _, neu = generate('mood-neutral', ['--style', 'nintendo', '--key', 'C', '--seed', '4'])
+    _, _, sad = generate('mood-sad', ['--style', 'nintendo', '--key', 'C', '--mood', 'sad', '--seed', '4'])
+    _, _, lively = generate('mood-lively', ['--style', 'nintendo', '--key', 'C', '--mood', 'lively', '--seed', '4'])
+
+    def melody_avg_midi(sc):
+        evs = [e for e in sc['tracks']['lead'] if e.get('channel') == 2]
+        return sum(e['midi'] for e in evs) / max(1, len(evs))
+
     invariants = [
         ('determinismo', det_ok, 'mismo seed debe dar el mismo .mod byte a byte'),
         ('variacion_por_semilla', seed_diff, 'otro seed debe cambiar la composición'),
@@ -129,6 +156,12 @@ def main():
          f"lead c0.9={len(high['tracks']['lead'])} vs c0.2={len(low['tracks']['lead'])}"),
         ('swing_desplaza_contratiempos', swing_odd > 0 and swing_odd > straight_odd,
          f"filas impares swing={swing_odd} straight={straight_odd}"),
+        ('mood_tempo', sad['bpm'] < neu['bpm'] < lively['bpm'],
+         f"sad={sad['bpm']} neutral={neu['bpm']} lively={lively['bpm']}"),
+        ('mood_densidad', sad['complexity'] < neu['complexity'] < lively['complexity'],
+         f"sad={sad['complexity']} neutral={neu['complexity']} lively={lively['complexity']}"),
+        ('mood_registro_triste', melody_avg_midi(sad) < melody_avg_midi(neu),
+         f"avg sad={melody_avg_midi(sad):.1f} neutral={melody_avg_midi(neu):.1f}"),
     ]
     for name, ok, detail in invariants:
         results.append({'name': name, 'ok': ok, 'errors': [] if ok else [detail], 'warnings': [], 'detail': detail})

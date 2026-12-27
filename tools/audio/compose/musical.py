@@ -2,16 +2,23 @@
 from collections import Counter
 
 
+def _chord_degrees(intervals):
+    return [0, 2, 3] if len(intervals) == 5 else [0, 2, 4]
+
+
 def _pc(tonic, intervals, degree):
-    return (tonic + intervals[degree % 7]) % 12
+    n = len(intervals)
+    return (tonic + intervals[degree % n]) % 12
 
 
 def chord_pcs(score, chord_deg):
-    return {_pc(score['tonicPc'], score['scaleSemitones'], chord_deg + k) for k in (0, 2, 4)}
+    iv = score['scaleSemitones']
+    return {_pc(score['tonicPc'], iv, chord_deg + k) for k in _chord_degrees(iv)}
 
 
 def scale_pcs(score):
-    return {_pc(score['tonicPc'], score['scaleSemitones'], d) for d in range(7)}
+    iv = score['scaleSemitones']
+    return {_pc(score['tonicPc'], iv, d) for d in range(len(iv))}
 
 
 def compare_with_mod(score, decoded):
@@ -88,6 +95,26 @@ def score_metrics(score):
 
     bars_with_bass = len({e['row'] // rpb for e in bass})
     bars_with_mel = len({e['row'] // rpb for e in melody})
+
+    # Quintas/octavas paralelas entre voces exteriores (bajo y primera nota fuerte
+    # de la melodía en cada compás).
+    outer = []
+    for b in range(bars):
+        be = [e for e in bass if e['row'] // rpb == b]
+        me = [e for e in melody if e['row'] // rpb == b and e['row'] % 4 == 0]
+        if be and me:
+            outer.append((be[0]['midi'], me[0]['midi']))
+    parallels = 0
+    for i in range(1, len(outer)):
+        b0, m0 = outer[i - 1]
+        b1, m1 = outer[i]
+        db, dm = b1 - b0, m1 - m0
+        if db != 0 and dm != 0 and (db > 0) == (dm > 0):
+            if ((b0 - m0) % 12 in (0, 7)) and ((b1 - m1) % 12 in (0, 7)):
+                parallels += 1
+    last_bar_deg = score['progression'][-1]
+    last_mel = [e for e in melody if e['row'] // rpb == bars - 1]
+    cadence_ok = bool(last_mel) and last_bar_deg == 0 and (last_mel[-1]['midi'] % 12) in chord_pcs(score, last_bar_deg)
     return {
         'notesBass': len(bass), 'notesMelody': len(melody), 'notesHarmony': len(harmony),
         'drums': len(score['tracks'].get('drums', [])),
@@ -104,6 +131,7 @@ def score_metrics(score):
         'melodyDistinct': len({e['midi'] for e in melody}),
         'bassAvgLeap': round(sum(bass_leaps) / len(bass_leaps), 2) if bass_leaps else 0.0,
         'barsWithBass': bars_with_bass, 'barsWithMelody': bars_with_mel,
+        'parallelPerfects': parallels, 'cadenceOk': cadence_ok,
     }
 
 
@@ -139,11 +167,15 @@ def check_score(score, decoded, m):
         warns.append(f"ámbito melódico estrecho ({m['melodyRange']} semitonos)")
     if abs(m['bassAvgLeap']) > 12:
         warns.append(f"saltos grandes en bajo ({m['bassAvgLeap']})")
-    styles_with_drums = score['style'] in ('nintendo', 'reggae', 'rock50')
-    if styles_with_drums and m['drums'] == 0:
+    if m['parallelPerfects'] > 0:
+        warns.append(f"quintas/octavas paralelas entre exterior y bajo: {m['parallelPerfects']}")
+    if not m['cadenceOk']:
+        errs.append('la cadencia final no resuelve en la tónica del compás')
+    drums_style = score.get('third', 'drums' if score['style'] in ('nintendo', 'reggae', 'rock50') else 'harmony') == 'drums'
+    if drums_style and m['drums'] == 0:
         errs.append('estilo rítmico sin percusión')
-    if not styles_with_drums and m['drums'] != 0:
+    if not drums_style and m['drums'] != 0:
         errs.append('estilo sin batería con eventos de percusión')
-    if not styles_with_drums and m['notesHarmony'] == 0:
+    if not drums_style and m['notesHarmony'] == 0:
         errs.append('estilo armónico sin tercera voz')
     return errs, warns

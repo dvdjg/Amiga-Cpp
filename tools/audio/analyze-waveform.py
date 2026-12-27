@@ -124,16 +124,35 @@ def tonal_metrics(mono, rate, first_active):
                 cents_weighted.append(((midi - k) * 100.0, mag * mag))
     total = float(chroma.sum())
     chroma_norm = chroma / total if total > 0 else chroma
-    best = None
+    krum = None
     for tonic in range(12):
         for mode, prof in (('mayor', KRUMHANSL_MAJOR), ('menor', KRUMHANSL_MINOR)):
             rotated = np.roll(prof, tonic)
             corr = float(np.corrcoef(chroma, rotated)[0, 1]) if np.std(chroma) > 0 else 0.0
-            if best is None or corr > best[0]:
-                best = (corr, tonic, mode)
-    corr, tonic, mode = best if best else (0.0, 0, 'mayor')
-    scale = {0, 2, 4, 5, 7, 9, 11} if mode == 'mayor' else {0, 2, 3, 5, 7, 8, 10}
-    diatonic = sum(chroma_norm[(tonic + d) % 12] for d in scale)
+            if krum is None or corr > krum[0]:
+                krum = (corr, tonic, mode)
+    # Encaje diatónico sobre varias escalas (no solo mayor/menor): frigio dominante,
+    # pentatónicas, etc. aparecen en los estilos del compositor.
+    scales = [
+        ('mayor', [0, 2, 4, 5, 7, 9, 11]), ('menor', [0, 2, 3, 5, 7, 8, 10]),
+        ('dórico', [0, 2, 3, 5, 7, 9, 10]), ('frigio', [0, 1, 3, 5, 7, 8, 10]),
+        ('frigio dominante', [0, 1, 4, 5, 7, 8, 10]), ('lidio', [0, 2, 4, 6, 7, 9, 11]),
+        ('mixolidio', [0, 2, 4, 5, 7, 9, 10]), ('menor armónica', [0, 2, 3, 5, 7, 8, 11]),
+        ('pentatónica mayor', [0, 2, 4, 7, 9]), ('pentatónica menor', [0, 3, 5, 7, 10]),
+    ]
+    fits = []
+    for mode, steps in scales:
+        for tonic in range(12):
+            fit = float(sum(chroma_norm[(tonic + d) % 12] for d in steps))
+            fits.append((fit, tonic, mode, steps))
+    best_fit = max(f[0] for f in fits)
+    near = [f for f in fits if f[0] >= best_fit - 0.012]
+    kr_corr, kr_tonic, kr_mode = krum if krum else (0.0, 0, 'mayor')
+    chosen = next((f for f in near if f[1] == kr_tonic and f[2] == kr_mode), near[0])
+    _, tonic, mode, steps = chosen
+    corr = kr_corr
+    diatonic = best_fit
+    key_name = f'{NOTE_NAMES[tonic]} {mode}'
     tuning_cents = 0.0
     if cents_weighted:
         w = np.array([c[1] for c in cents_weighted])
@@ -167,7 +186,7 @@ def tonal_metrics(mono, rate, first_active):
     else:
         bpm = 0.0
     return {
-        'key': f'{NOTE_NAMES[tonic]} {mode}',
+        'key': key_name,
         'keyCorrelation': round(corr, 3),
         'diatonicFit': round(float(diatonic), 3),
         'chroma': [round(float(x), 3) for x in chroma_norm],
