@@ -105,7 +105,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /// Analiza una captura: pala (fila 226), capsula (color 29) y bola (color 31, componente).
 function analyze(img) {
   const px = (x, y) => {
-    const i = ((OY + y * SCALE) * img.width + (OX + x * SCALE)) * 3;
+    const i = ((OY + y * SCALE) * img.width + (OX + x * SCALE)) * 4;
     return [img.data[i], img.data[i + 1], img.data[i + 2]];
   };
   // Pala: columnas no-fondo en varias filas de la pala (y=225..230), racha contigua mayor.
@@ -185,7 +185,7 @@ function hudLevelHash(img) {
   let h = 2166136261;
   for (let y = 2; y < 14; y++) {
     for (let x = 182; x < 194; x++) {
-      const i = ((OY + y * SCALE) * img.width + (OX + x * SCALE)) * 3;
+      const i = ((OY + y * SCALE) * img.width + (OX + x * SCALE)) * 4;
       h ^= img.data[i] + (img.data[i + 1] << 4) + (img.data[i + 2] << 8);
       h = Math.imul(h, 16777619) >>> 0;
     }
@@ -270,11 +270,11 @@ async function main() {
           await sleep(600);
           continue;
         }
-        let target = st.paddle ? st.paddle.center : 160;
-        if (st.capsule) target = st.capsule.x;
-        else if (st.ball && st.ball.y > 120) target = st.ball.x;
-        if (st.paddle) {
-          let dx = Math.round(target - st.paddle.center);
+        // Modo pasivo: el modo auto del juego lleva la pala tras la bola; solo intervenimos
+        // cuando aparece una cápsula, moviendo la pala bajo ella (el auto se desactiva 4 s y
+        // vuelve solo al dejar de inyectar ratón).
+        if (st.capsule && st.paddle) {
+          let dx = Math.round(st.capsule.x - st.paddle.center);
           dx = Math.max(-110, Math.min(110, dx));
           if (Math.abs(dx) >= 2) await side.action(`input mouse move ${dx} 0`);
         }
@@ -284,6 +284,11 @@ async function main() {
         if (baselineHash !== null && st.paddle && h !== baselineHash) {
           levelChanged++;
           if (levelChanged >= 4) break;
+        }
+        if (st.ball && st.ball.y >= 214) {
+          await side.action('input mouse button 0 1');
+          await sleep(40);
+          await side.action('input mouse button 0 0');
         }
         if (st.paddle) {
           let target = st.paddle.center;
