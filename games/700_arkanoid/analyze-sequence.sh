@@ -148,6 +148,20 @@ if [ -z "$DEMO_DIR" ]; then
 fi
 echo "[analyze-sequence] destino VISION.md: $DEMO_DIR/src/VISION.md"
 
+# Auditoría dinámica (cuantitativa + VLM local) si la demo declara su spec.
+# Obligatoria antes de la visión estática: detecta trayectorias atascadas,
+# saltos y rebotes que una descripción estática del VLM no ve.
+DYNAMICS_SPEC="$ROOT/$DEMO_DIR/vision-dynamics.json"
+if [ -f "$DYNAMICS_SPEC" ]; then
+	DYNAMICS_ARGS=("$ROOT/$SEQ_DIR" "--spec" "$DYNAMICS_SPEC" "--out-dir" "$ROOT/$SEQ_DIR")
+	if [ "${MOTION_OLLAMA:-1}" != "0" ]; then DYNAMICS_ARGS+=(--ollama --require-vlm); fi
+	echo "[analyze-sequence] auditoría dinámica: node tools/analyze/motion-audit.mjs ${DYNAMICS_ARGS[*]}"
+	if ! node "$ROOT/tools/analyze/motion-audit.mjs" "${DYNAMICS_ARGS[@]}"; then
+		echo "[analyze-sequence] FALLO: auditoría dinámica en $SEQ_DIR (ver VALIDACION_DINAMICA.md)" >&2
+		exit 1
+	fi
+fi
+
 REGIONS_SPEC="$ROOT/$DEMO_DIR/vision-regions.json"
 if [ -f "$REGIONS_SPEC" ]; then
 	echo "[analyze-sequence] invariantes de píxeles: node tools/analyze/scene-regions.mjs $SEQ_DIR --spec $DEMO_DIR/vision-regions.json"

@@ -1,0 +1,53 @@
+{
+  "content": {
+    "x": 76,
+    "y": 36,
+    "scale": 2,
+    "width": 320,
+    "height": 256
+  },
+  "diff_threshold": 24,
+  "min_frames": 6,
+  "require_motion": true,
+  "max_duplicate_pairs": 4,
+  "min_changed_pairs": 3,
+  "min_changed_ratio": 0.0001,
+  "min_max_changed_ratio": 0.02,
+  "tracks": [
+    {
+      "name": "ball",
+      "colors": [
+        "#ddeeff",
+        "#ffddaa",
+        "#aa8844"
+      ],
+      "tolerance": 8,
+      "roi": [
+        12,
+        24,
+        296,
+        196
+      ],
+      "min_pixels": 12,
+      "max_pixels": 300,
+      "max_bbox": 12,
+      "pick": "nearest",
+      "expect": {
+        "min_visible_frames": 5,
+        "min_total_travel_px": 30,
+        "max_step_px": 180,
+        "stuck_px": 1,
+        "max_stuck_frames": 4,
+        "edge": {
+          "left": 30,
+          "right": 290,
+          "max_consecutive": 2
+        }
+      }
+    }
+  ],
+  "ollama": {
+    "expect": "transición de nivel 1 a nivel 2 en Arkanoid: la pelota se mueve, el marcador sube y aparece una estructura de bloques nueva sin artefactos",
+    "expect_bounce": false
+  }
+}

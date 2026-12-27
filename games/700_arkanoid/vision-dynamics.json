@@ -1,0 +1,52 @@
+{
+  "content": {
+    "x": 76,
+    "y": 36,
+    "scale": 2,
+    "width": 320,
+    "height": 256
+  },
+  "diff_threshold": 24,
+  "min_frames": 4,
+  "require_motion": true,
+  "max_duplicate_pairs": 0,
+  "min_changed_pairs": 3,
+  "min_changed_ratio": 0.0001,
+  "tracks": [
+    {
+      "name": "ball",
+      "colors": [
+        "#ddeeff",
+        "#ffddaa",
+        "#aa8844"
+      ],
+      "tolerance": 8,
+      "roi": [
+        12,
+        24,
+        296,
+        196
+      ],
+      "min_pixels": 12,
+      "max_pixels": 300,
+      "max_bbox": 12,
+      "pick": "nearest",
+      "expect": {
+        "min_visible_frames": 4,
+        "min_total_travel_px": 20,
+        "max_step_px": 80,
+        "stuck_px": 1,
+        "max_stuck_frames": 2,
+        "edge": {
+          "left": 30,
+          "right": 290,
+          "max_consecutive": 2
+        }
+      }
+    }
+  ],
+  "ollama": {
+    "expect": "videojuego Arkanoid: una pelota debe moverse de forma continua, rebotar en muros o ladrillos y ser seguida por la pala; el HUD no debe parpadear",
+    "expect_bounce": false
+  }
+}

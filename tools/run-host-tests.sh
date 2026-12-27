@@ -191,6 +191,24 @@ if [ "${#ARGS[@]}" -eq 0 ] && [ -z "$CATEGORY" ]; then
 			exit 1
 		fi
 	fi
+	# Contrato dinamico: toda demo/juego nuevo declara vision-dynamics.json (motion-audit).
+	DEMO_DYNAMICS_CHECK="$ROOT/tools/check/demo-dynamics.mjs"
+	if [ -f "$DEMO_DYNAMICS_CHECK" ] && command -v node >/dev/null 2>&1; then
+		echo "== demo-dynamics =="
+		if ! node "$DEMO_DYNAMICS_CHECK"; then
+			echo "demo-dynamics fallo: demo/juego sin vision-dynamics.json (ver VALIDACION_DINAMICA.md)." >&2
+			exit 1
+		fi
+	fi
+	# Selftest del detector dinamico: rebote pasa; atasco y escena estatica fallan.
+	MOTION_SELFTEST="$ROOT/tools/check/motion-audit-selftest.mjs"
+	if [ -f "$MOTION_SELFTEST" ] && command -v node >/dev/null 2>&1; then
+		echo "== motion-audit-selftest =="
+		if ! node "$MOTION_SELFTEST"; then
+			echo "motion-audit-selftest fallo: el detector no distingue rebote de atasco/estatico." >&2
+			exit 1
+		fi
+	fi
 	# Markdown sin hard-wrap: parrafos/items en UNA linea logica (AGENTS §1.2).
 	MD_WRAP_CHECK="$ROOT/tools/check/md-wrap.mjs"
 	if [ -f "$MD_WRAP_CHECK" ] && command -v node >/dev/null 2>&1; then

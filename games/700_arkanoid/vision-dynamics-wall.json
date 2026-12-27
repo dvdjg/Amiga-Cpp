@@ -1,0 +1,62 @@
+{
+  "content": {
+    "x": 76,
+    "y": 36,
+    "scale": 2,
+    "width": 320,
+    "height": 256
+  },
+  "diff_threshold": 24,
+  "min_frames": 6,
+  "require_motion": true,
+  "max_duplicate_pairs": 1,
+  "min_changed_pairs": 4,
+  "min_changed_ratio": 0.0001,
+  "tracks": [
+    {
+      "name": "ball",
+      "colors": [
+        "#ddeeff",
+        "#ffddaa",
+        "#aa8844"
+      ],
+      "tolerance": 8,
+      "roi": [
+        12,
+        24,
+        296,
+        196
+      ],
+      "min_pixels": 12,
+      "max_pixels": 300,
+      "max_bbox": 12,
+      "pick": "nearest",
+      "expect": {
+        "min_visible_frames": 5,
+        "min_total_travel_px": 20,
+        "max_step_px": 80,
+        "stuck_px": 1,
+        "max_stuck_frames": 2,
+        "edge": {
+          "left": 30,
+          "right": 290,
+          "max_consecutive": 2
+        },
+        "bounces": [
+          {
+            "axis": "x",
+            "side": "any",
+            "left": 30,
+            "right": 290,
+            "min_reversal_px": 4,
+            "min_count": 1
+          }
+        ]
+      }
+    }
+  ],
+  "ollama": {
+    "expect": "pelota moviéndose dentro del campo de Arkanoid y rebotando en un muro lateral; no debe quedarse pegada al muro",
+    "expect_bounce": true
+  }
+}

@@ -13,6 +13,7 @@ import { WinUAEConnection } from '../../../../mcp-winuae-emu/dist/winuae-connect
 import { sideChannelCommand } from '../../../../mcp-winuae-emu/dist/side-channel.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readPng } from '../../../dist/tools/lib/image.js';
 
@@ -459,7 +460,7 @@ async function main() {
         await side.action(`screenshot ${SHOT.replace(/\\/g, '/')}`);
       }
     }
-    const ok = GOAL === 'powerup' ? wideSeen >= 8 : GOAL === 'wall' ? wallBounces >= 1 : levelChanged >= 4;
+    let ok = GOAL === 'powerup' ? wideSeen >= 8 : GOAL === 'wall' ? wallBounces >= 1 : levelChanged >= 4;
     console.log(`[directed ${GOAL}] fin: frames=${frames} capsuleSeen=${capsuleSeen} wideSeen=${wideSeen} maxPaddle=${maxPaddle} levelChanged=${levelChanged} wallBounces=${wallBounces} ok=${ok}`);
     // Selecciona hasta 8 frames: si hubo evento (capsula/pala ancha), de esos frames;
     // si no, del anillo final.
@@ -478,7 +479,32 @@ async function main() {
       fs.writeFileSync(path.join(VISION_DIR, 'sequence', name), r.png);
     });
     console.log(`[directed ${GOAL}] ${sel.length} frames -> ${path.join(OUT_DIR, 'frame_000.png')} y ${VISION_DIR}`);
-    exitCode = ok ? 0 : 1;
+    // Auditoría dinámica genérica sobre la secuencia dirigida (seguimiento cuantitativo + VLM local).
+    const dynFile = GOAL === 'wall' ? 'vision-dynamics-wall.json'
+      : GOAL === 'level' ? 'vision-dynamics-level.json' : 'vision-dynamics-powerup.json';
+    const dynPath = path.join(ROOT, 'games/700_arkanoid', dynFile);
+    if (fs.existsSync(dynPath)) {
+      const audit = spawnSync(process.execPath, [
+        'tools/analyze/motion-audit.mjs', path.relative(ROOT, path.join(VISION_DIR, 'sequence')).replace(/\\/g, '/'),
+        '--spec', path.relative(ROOT, dynPath).replace(/\\/g, '/'), '--out-dir', OUT_DIR,
+        '--ollama', '--require-vlm',
+      ], { cwd: ROOT, encoding: 'utf8' });
+      const lines = (audit.stdout || '').trim().split(/\r?\n/).filter(Boolean);
+      for (const l of lines.slice(-4)) console.log(l);
+      meta.dynamics = { ok: audit.status === 0, spec: dynFile, audit: lines.slice(-4) };
+      fs.writeFileSync(path.join(OUT_DIR, 'analysis.json'), JSON.stringify(meta, null, 2), 'utf8');
+      if (audit.status !== 0) {
+        console.error(`[directed ${GOAL}] falló motion-audit (${dynFile})`);
+        meta.ok = false;
+        ok = false;
+        exitCode = 1;
+      } else {
+        exitCode = ok ? 0 : 1;
+      }
+      fs.writeFileSync(path.join(OUT_DIR, 'analysis.json'), JSON.stringify(meta, null, 2), 'utf8');
+    } else {
+      exitCode = ok ? 0 : 1;
+    }
   } finally {
     if (lockHeld) await side.cmd(`lock release directed-${process.pid}`).catch(() => {});
     side.close();
