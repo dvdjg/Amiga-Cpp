@@ -1,0 +1,14 @@
+{
+  "content": { "x": 76, "y": 36, "scale": 2, "width": 320, "height": 256 },
+  "diff_threshold": 24,
+  "min_frames": 4,
+  "require_motion": true,
+  "max_duplicate_pairs": 12,
+  "min_changed_pairs": 2,
+  "min_changed_ratio": 0.001,
+  "allow_no_tracks": true,
+  "ollama": {
+    "expect": "pantalla de juego de Arkanoid ya iniciada, con campo, ladrillos, marcador, pala y bola; la bola se desplaza entre los frames y no hay congelaciones ni artefactos",
+    "expect_bounce": false
+  }
+}

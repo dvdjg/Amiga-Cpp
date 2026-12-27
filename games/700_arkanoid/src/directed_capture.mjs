@@ -3,7 +3,7 @@
 // raton emulado leyendo el framebuffer real (canal lateral) y guarda una secuencia + analisis.
 //
 // Uso:
-//   node games/700_arkanoid/src/directed_capture.mjs --goal powerup|level|wall [--side left|right]
+//   node games/700_arkanoid/src/directed_capture.mjs --goal powerup|level|wall|start [--side left|right]
 //        [--timeout-s 120] [--config A500_release] [--port 2455] [--gdb-port 2395]
 // Salidas en out/tmp/directed/<goal>[_<side>]/ (frames + analysis.json) y copia canonica en
 // out/tmp/vision700_<goal>[_<side>]/sequence/ para `vision-final.mjs`/`scene-regions.mjs`.
@@ -28,7 +28,8 @@ if (!['any', 'left', 'right'].includes(SIDE)) {
 const CONFIG = arg('--config', 'A500_release');
 const SIDE_PORT = parseInt(arg('--port', process.env.WINUAE_SIDE_CHANNEL_PORT || '2455'), 10);
 const GDB_PORT = parseInt(arg('--gdb-port', process.env.WINUAE_GDB_PORT || '2395'), 10);
-const TIMEOUT_S = parseFloat(arg('--timeout-s', GOAL === 'level' ? '240' : '90'));
+const TIMEOUT_S = parseFloat(arg('--timeout-s', GOAL === 'level' ? '240' : GOAL === 'start' ? '60' : '90'));
+const BOOT_WAIT_MS = parseInt(arg('--boot-wait-ms', GOAL === 'start' ? '1500' : '12000'), 10);
 const DEMO = '700_arkanoid';
 const TAG = GOAL === 'wall' && SIDE !== 'any' ? `wall_${SIDE}` : GOAL;
 const OUT_DIR = path.join(ROOT, 'out/tmp/directed', TAG);
@@ -293,7 +294,7 @@ async function main() {
   try {
     await conn.connect({ forceBreak: false, initializeStopped: true });
     await conn.getProtocol().continue();
-    await sleep(12000); // arranque de 700 + READY
+    await sleep(BOOT_WAIT_MS); // arranque de 700 + READY (start necesita ver el título)
     await side.connect();
     const ready = await side.cmd(`runstatus 0x${statusAddr.toString(16)}`);
     if (ready.magic !== '0x454e4752' || ready.state !== 3) {
@@ -301,11 +302,26 @@ async function main() {
     }
     await side.cmd(`lock acquire directed-${process.pid} assist`);
     lockHeld = true;
-    // Arranca la partida desde el titulo (fire = boton izquierdo del raton). Los objetivos
-    // `wall` y `level` no inyectan input: dejan que el titulo pase solo a PlayScene y que el
-    // modo auto juegue sin que un clic humano lo desactive (si se pierde una bola, el auto
-    // la relanza; un clic dejaria la pala parada con la bola pegada).
-    if (GOAL !== 'wall' && GOAL !== 'level') {
+    // `g_automation_keycode` (bajo `g_automation_keycode` del mapa) permite inyectar una tecla
+    // real que `poll_keyboard` convierte en `keys.pending`/`keys.held`; se deriva la dirección
+    // runtime con el delta del símbolo de estado conocido (`runtimeAddress - mapa`).
+    let keyAddr = 0;
+    try {
+      const mapText = fs.readFileSync(report.map, 'utf8');
+      const sym = (name) => {
+        const m = new RegExp(`0x([0-9a-fA-F]+)\\s+${name}\\b`).exec(mapText);
+        return m ? parseInt(m[1], 16) : null;
+      };
+      const linkStatus = sym('g_eng_run_status');
+      const linkKey = sym('g_automation_keycode');
+      if (linkStatus !== null && linkKey !== null) {
+        keyAddr = linkKey + (report.sideChannel.runtimeAddress - linkStatus);
+      }
+    } catch { keyAddr = 0; }
+    // Arranca la partida desde el título. `start` inyecta pulsos de Return por teclado en el
+    // bucle al detectar el título para validar `Input::any_pressed` y el fuego con teclado;
+    // `wall`/`level` no inyectan input para no desactivar el modo auto.
+    if (GOAL === 'powerup') {
       await sleep(900);
       await side.action('input mouse button 0 1');
       await sleep(90);
@@ -329,6 +345,9 @@ async function main() {
     let wallBounces = 0;
     let wallHold = 0;
     let lastWallFrame = -100;
+    let startClicked = false;
+    let startSeen = 0;
+    let titleSeen = 0;
     const ballTrail = [];
     while ((Date.now() - t0) / 1000 < TIMEOUT_S) {
       if (GOAL === 'level' && postLeft === 0) {
@@ -342,6 +361,45 @@ async function main() {
       const png = fs.readFileSync(SHOT);
       ring.push({ png, st, n: frames });
       if (ring.length > RING) ring.shift();
+      if (GOAL === 'start') {
+        if (!startClicked) {
+          // Título: sin pala todavía. Tras 2 muestras estables, Return (varios pulsos) debe pasar
+          // a PlayScene y lanzar la bola; si no hay dirección de teclado, cae al clic de ratón.
+          if (!st.paddle) {
+            ++titleSeen;
+            if (titleSeen >= 2) {
+              console.log(`[directed start] título detectado en n=${frames}; pulso Return (teclado)`);
+              // Tecla real inyectada en `g_automation_keycode`: `poll_keyboard` la convierte
+              // en make (`keys.pending`) y `TitleScene` la consume con `any_pressed()`.
+              if (keyAddr !== 0) {
+                // Varios pulsos: si el primero cae antes de que el título cumpla
+                // `tick > 30`, el flanco se consume sin transición; los siguientes
+                // llegan ya con el título armado.
+                for (let pulse = 0; pulse < 8; pulse++) {
+                  await conn.getProtocol().writeMemory(keyAddr, Buffer.from([0x44]));
+                  await sleep(160);
+                  await conn.getProtocol().writeMemory(keyAddr, Buffer.from([0xff]));
+                  await sleep(120);
+                }
+              } else {
+                await side.action('input mouse button 0 1');
+                await sleep(90);
+                await side.action('input mouse button 0 0');
+              }
+              startClicked = true;
+            }
+          }
+          continue;
+        }
+        // Juego activo: guardar frames hasta ver la pala 8 muestras y movimiento de bola.
+        eventFrames.push({ png, st, n: frames });
+        if (eventFrames.length > 24) eventFrames.shift();
+        if (st.paddle) {
+          ++startSeen;
+          if (startSeen >= 8) break;
+        }
+        continue;
+      }
       if (GOAL === 'level') {
         const h = hudLevelHash(img);
         if (lvBaseline === null) {
@@ -460,8 +518,8 @@ async function main() {
         await side.action(`screenshot ${SHOT.replace(/\\/g, '/')}`);
       }
     }
-    let ok = GOAL === 'powerup' ? wideSeen >= 8 : GOAL === 'wall' ? wallBounces >= 1 : levelChanged >= 4;
-    console.log(`[directed ${GOAL}] fin: frames=${frames} capsuleSeen=${capsuleSeen} wideSeen=${wideSeen} maxPaddle=${maxPaddle} levelChanged=${levelChanged} wallBounces=${wallBounces} ok=${ok}`);
+    let ok = GOAL === 'powerup' ? wideSeen >= 8 : GOAL === 'wall' ? wallBounces >= 1 : GOAL === 'start' ? startSeen >= 4 : levelChanged >= 4;
+    console.log(`[directed ${GOAL}] fin: frames=${frames} capsuleSeen=${capsuleSeen} wideSeen=${wideSeen} maxPaddle=${maxPaddle} levelChanged=${levelChanged} wallBounces=${wallBounces} startSeen=${startSeen} ok=${ok}`);
     // Selecciona hasta 8 frames: si hubo evento (capsula/pala ancha), de esos frames;
     // si no, del anillo final.
     const pool = eventFrames.length >= 4 ? eventFrames : ring;
@@ -471,7 +529,7 @@ async function main() {
       const idx = Math.min(pool.length - 1, Math.floor((i * (pool.length - 1)) / Math.max(1, n - 1)));
       sel.push(pool[idx]);
     }
-    const meta = { goal: GOAL, side: SIDE, frames, capsuleSeen, wideSeen, maxPaddle, levelChanged, wallBounces, ok, observations: observations.slice(0, 120), selected: sel.map((r) => ({ n: r.n, paddle: r.st.paddle, capsule: r.st.capsule, ball: r.st.ball })) };
+    const meta = { goal: GOAL, side: SIDE, frames, capsuleSeen, wideSeen, maxPaddle, levelChanged, wallBounces, startSeen, ok, observations: observations.slice(0, 120), selected: sel.map((r) => ({ n: r.n, paddle: r.st.paddle, capsule: r.st.capsule, ball: r.st.ball })) };
     fs.writeFileSync(path.join(OUT_DIR, 'analysis.json'), JSON.stringify(meta, null, 2), 'utf8');
     sel.forEach((r, i) => {
       const name = `frame_${String(i).padStart(3, '0')}.png`;
@@ -481,7 +539,8 @@ async function main() {
     console.log(`[directed ${GOAL}] ${sel.length} frames -> ${path.join(OUT_DIR, 'frame_000.png')} y ${VISION_DIR}`);
     // Auditoría dinámica genérica sobre la secuencia dirigida (seguimiento cuantitativo + VLM local).
     const dynFile = GOAL === 'wall' ? 'vision-dynamics-wall.json'
-      : GOAL === 'level' ? 'vision-dynamics-level.json' : 'vision-dynamics-powerup.json';
+      : GOAL === 'level' ? 'vision-dynamics-level.json'
+      : GOAL === 'start' ? 'vision-dynamics-start.json' : 'vision-dynamics-powerup.json';
     const dynPath = path.join(ROOT, 'games/700_arkanoid', dynFile);
     if (fs.existsSync(dynPath)) {
       const audit = spawnSync(process.execPath, [

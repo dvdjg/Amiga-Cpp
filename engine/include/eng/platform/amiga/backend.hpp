@@ -23,6 +23,8 @@
 #include <eng/core/types/ptr.hpp>
 #include <eng/core/types/types.hpp>
 #include <eng/core/util/noncopyable.hpp>
+#include <eng/core/util/string_view.hpp>
+#include <eng/os/file.hpp>
 #include <eng/field/raster.hpp>
 #include <eng/graphics/blitter_state.hpp>
 #include <eng/graphics/frame_plan.hpp>
@@ -44,7 +46,50 @@
 
 namespace eng::amiga {
 
-/// Backend Amiga minimo.
+/// **Caché de guardado Amiga** (BSS de fondo): `SaveStore` escribe aquí durante el juego y
+/// `flush_saves()` persiste al cerrar la sesión, ya con AmigaDOS vivo (`Permit`), porque con el
+/// sistema tomado (`Forbid`) no se puede esperar a la tarea de DOS. `save_read` lee del caché o,
+/// si el slot aún no se tocó, del fichero; debe llamarse en `prestart` (DOS vivo) o tras una
+/// escritura previa. Los ficheros viven en `dh1:save_<nombre>.sav`.
+namespace save_detail {
+inline constexpr u8 kSlots = 4u;
+inline constexpr usize kName = 24u;
+inline constexpr usize kData = 528u; // 10 B cabecera SaveStore + 512 B payload + margen
+struct Slot {
+	char name[kName] {};
+	u8 data[kData] {};
+	u16 len = 0u;
+	bool used = false;
+	bool dirty = false;
+	bool erased = false;
+};
+struct Cache {
+	Slot slots[kSlots] {};
+};
+/// Caché única del backend Amiga (compartida entre instancias; el juego tiene un solo backend).
+inline Cache& cache() noexcept {
+	static Cache c {};
+	return c;
+}
+inline bool same_name(const char* stored, util::StringView name) noexcept {
+	usize i = 0u;
+	while (i < name.size() && stored[i] != '\0' && stored[i] == name[i]) ++i;
+	return i == name.size() && stored[i] == '\0';
+}
+inline bool make_path(util::StringView name, char (&out)[40]) noexcept {
+	constexpr const char* prefix = "dh1:save_";
+	constexpr const char* suffix = ".sav";
+	usize n = 0u;
+	for (usize i = 0u; prefix[i] != '\0'; ++i) out[n++] = prefix[i];
+	if (name.size() > 20u || n + name.size() + 5u > sizeof(out)) return false;
+	for (usize i = 0u; i < name.size(); ++i) out[n++] = name[i];
+	for (usize i = 0u; suffix[i] != '\0'; ++i) out[n++] = suffix[i];
+	out[n] = '\0';
+	return true;
+}
+} // namespace save_detail
+
+/// Backend Amiga mínimo.
 ///
 /// Sus responsabilidades actuales son:
 /// - reservar bloques base para las arenas del engine;
@@ -987,6 +1032,150 @@ public:
 		return m_game_assets;
 	}
 	const eng::Assets& game_assets() const { return m_game_assets; }
+
+	/// **Guardado D** (`app.save()`): los slots se escriben en caché RAM durante el juego y se
+	/// persisten en `flush_saves()` al volver al SO. `save_read` admite caché o fichero (usar en
+	/// `prestart` con DOS vivo; en mitad del juego solo slots ya cacheados). Devuelve bytes, `-1`
+	/// inexistente, `-2` E/S, `-3` demasiado grande.
+	s32 save_read(util::StringView name, eng::Span<eng::u8> dst) noexcept {
+		auto& c = save_detail::cache();
+		for (u8 i = 0u; i < save_detail::kSlots; ++i) {
+			auto& s = c.slots[i];
+			if (!s.used || s.name[0] == '\0' || !save_detail::same_name(s.name, name)) continue;
+			if (s.erased) return -1;
+			if (dst.size() < s.len) return -3;
+			for (u16 k = 0u; k < s.len; ++k) dst[k] = s.data[k];
+			return static_cast<s32>(s.len);
+		}
+		char path[40] {};
+		if (!save_detail::make_path(name, path)) return -2;
+		const eng::os::FileHandle h = eng::os::file_open(path, eng::os::FileMode::Read);
+		if (h == 0u) return -1;
+		const eng::u32 sz = eng::os::file_size(h);
+		if (sz > save_detail::kData) {
+			eng::os::file_close(h);
+			return -3;
+		}
+		u8 slot_idx = save_detail::kSlots;
+		for (u8 i = 0u; i < save_detail::kSlots; ++i) {
+			if (!c.slots[i].used) { slot_idx = i; break; }
+		}
+		if (slot_idx >= save_detail::kSlots) {
+			eng::os::file_close(h);
+			return -2;
+		}
+		save_detail::Slot& slot = c.slots[slot_idx];
+		const eng::s32 rd = eng::os::file_read_sync(
+			h, eng::Span<eng::u8> {slot.data, static_cast<usize>(sz)}, 0u);
+		eng::os::file_close(h);
+		if (rd < 0 || static_cast<eng::u32>(rd) != sz) return -2;
+		slot.used = true;
+		slot.dirty = false;
+		slot.erased = false;
+		slot.len = static_cast<u16>(sz);
+		for (usize k = 0u; k < save_detail::kName; ++k) slot.name[k] = '\0';
+		for (usize k = 0u; k < name.size() && k < save_detail::kName - 1u; ++k) slot.name[k] = name[k];
+		if (dst.size() < slot.len) return -3;
+		for (u16 k = 0u; k < slot.len; ++k) dst[k] = slot.data[k];
+		return static_cast<s32>(slot.len);
+	}
+	/// Escritura diferida de un slot en la caché RAM (se persiste en `flush_saves()`).
+	s32 save_write(util::StringView name, eng::Span<const eng::u8> src) noexcept {
+		if (src.size() > save_detail::kData || name.size() > 20u) return -3;
+		auto& c = save_detail::cache();
+		u8 slot_idx = save_detail::kSlots;
+		for (u8 i = 0u; i < save_detail::kSlots; ++i) {
+			if (c.slots[i].used && save_detail::same_name(c.slots[i].name, name)) {
+				slot_idx = i;
+				break;
+			}
+		}
+		if (slot_idx >= save_detail::kSlots) {
+			for (u8 i = 0u; i < save_detail::kSlots; ++i) {
+				if (!c.slots[i].used) { slot_idx = i; break; }
+			}
+		}
+		if (slot_idx >= save_detail::kSlots) return -2;
+		save_detail::Slot& slot = c.slots[slot_idx];
+		for (usize k = 0u; k < save_detail::kName; ++k) slot.name[k] = '\0';
+		for (usize k = 0u; k < name.size() && k < save_detail::kName - 1u; ++k) slot.name[k] = name[k];
+		slot.len = static_cast<u16>(src.size());
+		for (usize k = 0u; k < src.size(); ++k) slot.data[k] = src[k];
+		slot.used = true;
+		slot.dirty = true;
+		slot.erased = false;
+		return static_cast<s32>(src.size());
+	}
+	/// Marca un slot para borrar en `flush_saves()` (tombstone en caché).
+	bool save_erase(util::StringView name) noexcept {
+		auto& c = save_detail::cache();
+		for (u8 i = 0u; i < save_detail::kSlots; ++i) {
+			if (c.slots[i].used && save_detail::same_name(c.slots[i].name, name)) {
+				c.slots[i].erased = true;
+				c.slots[i].dirty = true;
+				c.slots[i].len = 0u;
+				return true;
+			}
+		}
+		for (u8 i = 0u; i < save_detail::kSlots; ++i) {
+			if (!c.slots[i].used) {
+				auto& s = c.slots[i];
+				for (usize k = 0u; k < save_detail::kName; ++k) s.name[k] = '\0';
+				for (usize k = 0u; k < name.size() && k < save_detail::kName - 1u; ++k) s.name[k] = name[k];
+				s.used = true;
+				s.dirty = true;
+				s.erased = true;
+				s.len = 0u;
+				return true;
+			}
+		}
+		return false;
+	}
+	/// Persiste los slots sucios en `dh1:save_<nombre>.sav` (llamar con AmigaDOS vivo: tras
+	/// `restore_system()` o en modo cooperativo). Los errores se ignoran sin romper el cierre.
+	void flush_saves() noexcept {
+		auto& c = save_detail::cache();
+		for (u8 i = 0u; i < save_detail::kSlots; ++i) {
+			auto& s = c.slots[i];
+			if (!s.used || !s.dirty) continue;
+			char path[40] {};
+			usize nl = 0u;
+			while (nl < save_detail::kName && s.name[nl] != '\0') ++nl;
+			const util::StringView name {s.name, nl};
+			if (!save_detail::make_path(name, path)) { s.dirty = false; continue; }
+			if (s.erased) {
+				(void)eng::os::file_delete(path);
+				s.used = false;
+				s.dirty = false;
+				s.erased = false;
+				continue;
+			}
+			char tmp[44] {};
+			usize pl = 0u;
+			while (path[pl] != '\0' && pl + 4u < sizeof(tmp)) {
+				tmp[pl] = path[pl];
+				++pl;
+			}
+			for (const char* ext = ".tmp"; *ext != '\0'; ++ext) tmp[pl++] = *ext;
+			const eng::os::FileHandle h = eng::os::file_open(tmp, eng::os::FileMode::Write);
+			if (h == 0u) continue;
+			const eng::s32 wr = eng::os::file_write_sync(
+				h, eng::Span<const eng::u8> {s.data, s.len}, 0u);
+			eng::os::file_close(h);
+			if (wr != static_cast<eng::s32>(s.len)) {
+				(void)eng::os::file_delete(tmp);
+				continue;
+			}
+			// AmigaDOS Rename no sobrescribe: si el destino ya existe se borra y se reintenta,
+			// dejando el fichero previo intacto mientras el temporal se escribe completo.
+			bool moved = eng::os::file_rename(tmp, path);
+			if (!moved) {
+				(void)eng::os::file_delete(path);
+				moved = eng::os::file_rename(tmp, path);
+			}
+			if (moved) s.dirty = false;
+		}
+	}
 	/// Arranques reales de BLTSIZE durante la última ejecución del plan.
 	constexpr u32 blitter_starts() const { return m_blitter_starts; }
 	/// **Reprogramaciones de estado común evitadas** en la última ejecución del plan: jobs cuya

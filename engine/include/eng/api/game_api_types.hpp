@@ -288,6 +288,87 @@ struct Collision {
 	[[nodiscard]] static constexpr bool contains(Box box, s16 x, s16 y) noexcept {
 		return box.contains(x, y);
 	}
+
+	/// Eje de separación de una colisión (`Collision::Resolution`).
+	enum class Axis : u8 {
+		None = 0u, ///< No hay colisión.
+		X = 1u,    ///< Separar en horizontal (mover `dx`).
+		Y = 2u,    ///< Separar en vertical (mover `dy`).
+	};
+	/// **Vector mínimo de separación** de `moving` respecto a `solid`: eje elegido y desplazamiento
+	/// `(dx, dy)` que saca `moving` del solape (en píxeles; `moving.x += dx; moving.y += dy`).
+	struct Resolution {
+		Axis axis = Axis::None; ///< Eje de separación (`None` si no había solape).
+		s32 dx = 0;             ///< Desplazamiento horizontal a aplicar a `moving` (px).
+		s32 dy = 0;             ///< Desplazamiento vertical a aplicar a `moving` (px).
+		/// `true` si hubo solape y hay separación que aplicar.
+		[[nodiscard]] constexpr bool hit() const noexcept { return axis != Axis::None; }
+	};
+
+	/// Solape horizontal en píxeles (0 si no se solapan o solo se tocan por el borde).
+	/// \param a primera caja en píxeles.
+	/// \param b segunda caja en píxeles.
+	[[nodiscard]] static constexpr u16 overlap_x(Box a, Box b) noexcept {
+		if (!overlaps(a, b)) return 0u;
+		const s32 l = a.x > b.x ? static_cast<s32>(a.x) : static_cast<s32>(b.x);
+		const s32 ar = static_cast<s32>(a.x) + static_cast<s32>(a.w);
+		const s32 br = static_cast<s32>(b.x) + static_cast<s32>(b.w);
+		const s32 r = ar < br ? ar : br;
+		return r > l ? static_cast<u16>(r - l) : 0u;
+	}
+	/// Solape vertical en píxeles (0 si no se solapan o solo se tocan por el borde).
+	/// \param a primera caja en píxeles.
+	/// \param b segunda caja en píxeles.
+	[[nodiscard]] static constexpr u16 overlap_y(Box a, Box b) noexcept {
+		if (!overlaps(a, b)) return 0u;
+		const s32 t = a.y > b.y ? static_cast<s32>(a.y) : static_cast<s32>(b.y);
+		const s32 ab = static_cast<s32>(a.y) + static_cast<s32>(a.h);
+		const s32 bb = static_cast<s32>(b.y) + static_cast<s32>(b.h);
+		const s32 bot = ab < bb ? ab : bb;
+		return bot > t ? static_cast<u16>(bot - t) : 0u;
+	}
+	/// Calcula cómo sacar `moving` de `solid` con el menor desplazamiento. `prefer` fuerza un eje
+	/// cuando ambos solapan (`Axis::X`/`Axis::Y`), útil para plataformas (preferir `Y`) o
+	/// desplazamientos horizontales; con `Axis::None` elige el solape menor y, en empate, `Y`.
+	/// El signo del desplazamiento saca `moving` por el lado más cercano: si su centro está a la
+	/// izquierda/arriba del de `solid`, `dx`/`dy` es negativo; si está a la derecha/abajo,
+	/// positivo; con centros iguales usa negativo. No modifica las cajas.
+	/// \param moving caja que se quiere separar (jugador, bola, actor).
+	/// \param solid caja estática o de referencia.
+	/// \param prefer eje preferido o `Axis::None` para mínimo desplazamiento de salida.
+	/// \return eje, desplazamiento y `hit()`; `hit()==false` si no solapan.
+	[[nodiscard]] static constexpr Resolution resolve(Box moving, Box solid,
+							  Axis prefer = Axis::None) noexcept {
+		if (!overlaps(moving, solid)) return {};
+		const s32 mx = static_cast<s32>(moving.x);
+		const s32 my = static_cast<s32>(moving.y);
+		const s32 mw = static_cast<s32>(moving.w);
+		const s32 mh = static_cast<s32>(moving.h);
+		const s32 sx = static_cast<s32>(solid.x);
+		const s32 sy = static_cast<s32>(solid.y);
+		const s32 sw = static_cast<s32>(solid.w);
+		const s32 sh = static_cast<s32>(solid.h);
+		const s32 mcx = 2 * mx + mw;
+		const s32 scx = 2 * sx + sw;
+		const s32 mcy = 2 * my + mh;
+		const s32 scy = 2 * sy + sh;
+		// Distancia al borde exterior más cercano según el centro (sirve también si una caja
+		// está completamente contenida en la otra, donde el solape de intersección engaña).
+		const s32 dx = mcx <= scx ? (sx - (mx + mw)) : ((sx + sw) - mx);
+		const s32 dy = mcy <= scy ? (sy - (my + mh)) : ((sy + sh) - my);
+		const s32 ax = dx < 0 ? -dx : dx;
+		const s32 ay = dy < 0 ? -dy : dy;
+		Axis axis = Axis::Y;
+		if (prefer == Axis::X) {
+			axis = Axis::X;
+		} else if (prefer == Axis::Y) {
+			axis = Axis::Y;
+		} else {
+			axis = ay <= ax ? Axis::Y : Axis::X;
+		}
+		if (axis == Axis::X) return {Axis::X, dx, 0};
+		return {Axis::Y, 0, dy};
+	}
 };
 
 /// **Teclas comunes de Amiga** (scancodes crudos del AHRM, tabla de códigos 0x40–0x5F). Son
@@ -295,6 +376,15 @@ struct Collision {
 /// valores sin que el juego escriba números mágicos; para teclas no listadas se usa el
 /// scancode Amiga directo de `keys.pending`. Tabla: AHRM 3.ª ed. «RAW Keycodes 40-5F hex».
 enum class Key : u8 {
+	// Fila numérica y letras (posición física QWERTY US; la leyenda cambia por país; tabla
+	// posicional AHRM / `eng::ui::keymap.hpp`).
+	Digit1 = 0x01u, Digit2 = 0x02u, Digit3 = 0x03u, Digit4 = 0x04u, Digit5 = 0x05u,
+	Digit6 = 0x06u, Digit7 = 0x07u, Digit8 = 0x08u, Digit9 = 0x09u, Digit0 = 0x0au,
+	Q = 0x10u, W = 0x11u, E = 0x12u, R = 0x13u, T = 0x14u, Y = 0x15u, U = 0x16u,
+	I = 0x17u, O = 0x18u, P = 0x19u,
+	A = 0x20u, S = 0x21u, D = 0x22u, F = 0x23u, G = 0x24u, H = 0x25u, J = 0x26u,
+	K = 0x27u, L = 0x28u,
+	Z = 0x31u, X = 0x32u, C = 0x33u, V = 0x34u, B = 0x35u, N = 0x36u, M = 0x37u,
 	Space = 0x40u,        ///< Barra espaciadora.
 	Backspace = 0x41u,    ///< Borrar hacia atrás.
 	Tab = 0x42u,          ///< Tabulador.
@@ -378,6 +468,17 @@ struct Input : input::InputAggregator {
 	[[nodiscard]] constexpr bool key(Key k) const noexcept {
 		return keys.pending == static_cast<u8>(k);
 	}
+	/// `true` si la tecla `scancode` está mantenida este frame (si el backend publica `keys.held`;
+	/// el teclado sintético Amiga lo hace). Complementa `key()`/`key_pressed()` para repetición.
+	/// \param scancode scancode Amiga 0..0x7F.
+	[[nodiscard]] constexpr bool key_held(u8 scancode) const noexcept {
+		return scancode != 0u && keys.held == scancode;
+	}
+	/// `true` si la tecla común `k` está mantenida este frame.
+	/// \param k tecla de `eng::Key`.
+	[[nodiscard]] constexpr bool key_held(Key k) const noexcept {
+		return key_held(static_cast<u8>(k));
+	}
 	/// `true` si el scancode se acaba de pulsar en este frame (flanco de make; no se repite al
 	/// mantener la tecla). \param scancode scancode Amiga 0..0x7F.
 	[[nodiscard]] constexpr bool key_pressed(u8 scancode) const noexcept {
@@ -449,6 +550,49 @@ private:
 	u8 prev_key_ = 0u;                 ///< Scancode pendiente del frame anterior.
 };
 
+/// **Repetición de tecla para menús** (`eng::KeyRepeat`): máquina de estados pequeña y opcional
+/// para navegar listas/campos manteniendo una tecla. Se actualiza una vez por frame con
+/// `update(app.input())`; devuelve `true` en la pulsación inicial y, si la tecla sigue mantenida
+/// (`Input::keys.held`), tras `delay_frames` cada `period_frames`. Cambiar de tecla reinicia la
+/// espera; sin tecla se resetea. Si el backend no publica `keys.held`, solo hay pulsación
+/// inicial (no repite). No asigna memoria ni conoce el layout nacional.
+struct KeyRepeat {
+	u16 delay_frames = 16u;  ///< Frames que se mantiene la tecla antes de la primera repetición.
+	u16 period_frames = 4u;  ///< Frames entre repeticiones una vez iniciada (0 se trata como 1).
+
+	/// Reinicia el estado (sin tecla activa).
+	constexpr void reset() noexcept {
+		key_ = 0u;
+		wait_ = 0u;
+	}
+
+	/// Avanza un frame y dice si hay evento (pulsación inicial o repetición).
+	/// \param in entrada del frame (`app.input()`).
+	/// \return `true` en el frame de pulsación inicial y en cada tick de repetición.
+	[[nodiscard]] constexpr bool update(const Input& in) noexcept {
+		const u8 k = in.keys.held != 0u ? in.keys.held : in.keys.pending;
+		if (k == 0u) {
+			reset();
+			return false;
+		}
+		if (k != key_) {
+			key_ = k;
+			wait_ = delay_frames;
+			return true;
+		}
+		if (wait_ > 0u) {
+			--wait_;
+			if (wait_ != 0u) return false;
+		}
+		wait_ = period_frames != 0u ? period_frames : 1u;
+		return true;
+	}
+
+private:
+	u8 key_ = 0u;  ///< Tecla mantenida cuyo temporizador avanza.
+	u16 wait_ = 0u; ///< Frames restantes para el próximo evento.
+};
+
 /// **Política de un SFX de juego** (`eng::SfxOptions`): vocabulario D para `define_sfx` sin
 /// nombrar tipos internos de audio. `priority` mayor gana una voz ocupada; `max_instances`
 /// limita instancias simultáneas del mismo sonido (0 = sin límite); `cooldown_frames` son los
@@ -460,6 +604,165 @@ struct SfxOptions {
 	u16 cooldown_frames = 0u;  ///< Frames mínimos entre disparos del mismo sonido.
 	bool duck_music = false;   ///< `true` = bajar la música mientras suena este SFX.
 };
+
+/// **Estado de una operación de guardado** (`eng::SaveStore`).
+enum class SaveStatus : u8 {
+	Ok = 0u,        ///< Lectura/escritura completada.
+	Missing = 1u,   ///< El slot no existe.
+	IoError = 2u,   ///< Fallo de E/S o backend sin almacenamiento.
+	Corrupt = 3u,   ///< Cabecera/versión/CRC inválidos (contenido dañado o formato ajeno).
+	TooLarge = 4u,  ///< El payload no cabe en `kMaxBytes` o en el buffer de lectura.
+	Invalid = 5u,   ///< Nombre o argumentos inválidos.
+};
+
+/// Resultado de `SaveStore::read/write`: estado y bytes de payload (sin cabecera).
+struct SaveResult {
+	SaveStatus status = SaveStatus::IoError; ///< Estado de la operación.
+	u32 bytes = 0u;                          ///< Bytes de payload leídos/escritos (0 si no Ok).
+	/// `true` si la operación terminó correctamente.
+	[[nodiscard]] constexpr bool ok() const noexcept { return status == SaveStatus::Ok; }
+};
+
+/// **Almacén de guardado del juego** (`app.save()`): slots pequeños con nombre lógico para
+/// récords, ajustes y progreso. El juego no nombra ficheros, DOS ni bancos: escribe/lee un
+/// payload de hasta `kMaxBytes` y el backend decide dónde persiste (host: memoria simulada;
+/// Amiga: fichero `dh1:save_<nombre>.sav` diferido al fin de la sesión para no llamar a
+/// AmigaDOS con el sistema tomado). Cada slot se guarda con cabecera `ESV1` + longitud +
+/// checksum; una lectura con cabecera o checksum incorrectos devuelve `SaveStatus::Corrupt`
+/// sin entregar datos y un `write` sustituye el slot completo (nunca deja medio slot nuevo).
+/// El nombre admite `[A-Za-z0-9_-]`, 1..`kMaxName` caracteres.
+class SaveStore {
+public:
+	static constexpr usize kMaxName = 20u; ///< Longitud máxima del nombre lógico del slot.
+	static constexpr u32 kMaxBytes = 512u; ///< Payload máximo por slot (bytes).
+	static constexpr u32 kHeaderBytes = 10u; ///< Cabecera `ESV1` + longitud u16 + CRC32 u32.
+
+	/// Almacén vacío (sin backend): todas las operaciones devuelven `IoError`.
+	SaveStore() = default;
+
+	/// `true` si el backend expone almacenamiento de guardado.
+	[[nodiscard]] bool valid() const noexcept { return fn_read != nullptr && fn_write != nullptr; }
+
+	/// Lee el slot `name` en `dst`. Si el payload no cabe en `dst`, devuelve `TooLarge` sin
+	/// copiar. Si la cabecera o el checksum no cuadran, `Corrupt`. No modifica `dst` en error.
+	/// \param name nombre lógico del slot (`[A-Za-z0-9_-]`, 1..kMaxName).
+	/// \param dst buffer de destino (debe tener al menos el tamaño del payload).
+	/// \return estado + bytes de payload.
+	[[nodiscard]] SaveResult read(util::StringView name, Span<u8> dst) const noexcept {
+		if (!valid()) return {SaveStatus::IoError, 0u};
+		if (!valid_name(name)) return {SaveStatus::Invalid, 0u};
+		const s32 got = fn_read(ctx, name, Span<u8> {m_frame, sizeof(m_frame)});
+		if (got < 0) return {map_error(got), 0u};
+		const u32 n = static_cast<u32>(got);
+		if (n < kHeaderBytes) return {SaveStatus::Corrupt, 0u};
+		if (m_frame[0] != 'E' || m_frame[1] != 'S' || m_frame[2] != 'V' || m_frame[3] != '1') {
+			return {SaveStatus::Corrupt, 0u};
+		}
+		const u32 len = static_cast<u32>(m_frame[4]) | (static_cast<u32>(m_frame[5]) << 8u);
+		if (len > kMaxBytes || kHeaderBytes + len != n) return {SaveStatus::Corrupt, 0u};
+		const u32 crc = static_cast<u32>(m_frame[6]) | (static_cast<u32>(m_frame[7]) << 8u) |
+				(static_cast<u32>(m_frame[8]) << 16u) | (static_cast<u32>(m_frame[9]) << 24u);
+		u32 actual = 2166136261u;
+		for (u32 i = 0u; i < len; ++i) {
+			actual = (actual ^ m_frame[kHeaderBytes + i]) * 16777619u;
+		}
+		if (actual != crc) return {SaveStatus::Corrupt, 0u};
+		if (len > dst.size()) return {SaveStatus::TooLarge, 0u};
+		for (u32 i = 0u; i < len; ++i) dst[i] = m_frame[kHeaderBytes + i];
+		return {SaveStatus::Ok, len};
+	}
+
+	/// Escribe `src` en el slot `name` con cabecera y checksum. El payload máximo es
+	/// `kMaxBytes`. El backend debe sustituir el slot completo (en Amiga se difiere al cierre
+	/// de sesión: escribe un temporal completo y luego sustituye el original por rename).
+	/// \param name nombre lógico del slot (`[A-Za-z0-9_-]`, 1..kMaxName).
+	/// \param src payload a persistir.
+	/// \return estado + bytes de payload escritos.
+	SaveResult write(util::StringView name, Span<const u8> src) noexcept {
+		if (!valid()) return {SaveStatus::IoError, 0u};
+		if (!valid_name(name)) return {SaveStatus::Invalid, 0u};
+		if (src.size() > kMaxBytes) return {SaveStatus::TooLarge, 0u};
+		const u32 len = static_cast<u32>(src.size());
+		m_frame[0] = 'E'; m_frame[1] = 'S'; m_frame[2] = 'V'; m_frame[3] = '1';
+		m_frame[4] = static_cast<u8>(len & 0xffu);
+		m_frame[5] = static_cast<u8>((len >> 8u) & 0xffu);
+		u32 crc = 2166136261u;
+		for (u32 i = 0u; i < len; ++i) {
+			m_frame[kHeaderBytes + i] = src[i];
+			crc = (crc ^ src[i]) * 16777619u;
+		}
+		m_frame[6] = static_cast<u8>(crc & 0xffu);
+		m_frame[7] = static_cast<u8>((crc >> 8u) & 0xffu);
+		m_frame[8] = static_cast<u8>((crc >> 16u) & 0xffu);
+		m_frame[9] = static_cast<u8>((crc >> 24u) & 0xffu);
+		const s32 put = fn_write(ctx, name, Span<const u8> {m_frame, kHeaderBytes + len});
+		if (put < 0) return {map_error(put), 0u};
+		return {SaveStatus::Ok, len};
+	}
+
+	/// Borra el slot `name`. Devuelve `true` si el backend aceptó el borrado (un slot ya
+	/// inexistente puede devolver `true` o `false` según backend; en host es idempotente).
+	/// \param name nombre lógico del slot (`[A-Za-z0-9_-]`, 1..kMaxName).
+	bool erase(util::StringView name) noexcept {
+		if (!valid() || fn_erase == nullptr || !valid_name(name)) return false;
+		return fn_erase(ctx, name);
+	}
+
+private:
+	/// Un nombre de slot es no vacío, <= kMaxName y solo `[A-Za-z0-9_-]`.
+	[[nodiscard]] static constexpr bool valid_name(util::StringView name) noexcept {
+		if (name.empty() || name.size() > kMaxName) return false;
+		for (usize i = 0u; i < name.size(); ++i) {
+			const char c = name[i];
+			const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+					(c >= '0' && c <= '9') || c == '_' || c == '-';
+			if (!ok) return false;
+		}
+		return true;
+	}
+	[[nodiscard]] static constexpr SaveStatus map_error(s32 code) noexcept {
+		if (code == -1) return SaveStatus::Missing;
+		if (code == -3) return SaveStatus::TooLarge;
+		return SaveStatus::IoError;
+	}
+
+	template <class Backend>
+	friend SaveStore make_save_store(Backend& backend) noexcept;
+
+	void* ctx = nullptr; ///< backend no propietario (contexto opaco).
+	s32 (*fn_read)(void*, util::StringView, Span<u8>) = nullptr; ///< lectura cruda de slot.
+	s32 (*fn_write)(void*, util::StringView, Span<const u8>) = nullptr; ///< escritura cruda.
+	bool (*fn_erase)(void*, util::StringView) = nullptr; ///< borrado crudo (opcional).
+	mutable u8 m_frame[kHeaderBytes + kMaxBytes] {}; ///< marco de trabajo (cabecera + payload).
+};
+
+/// Construye el adaptador `SaveStore` del contrato D sobre un backend que exponga
+/// `save_read`/`save_write` (y opcionalmente `save_erase`). Si no los expone, el almacén
+/// devuelve `IoError` sin fallar. Lo usa `App::save()`.
+/// \tparam Backend tipo del backend del `App`.
+/// \param backend backend del `App` (debe sobrevivir al adaptador; el `App` lo posee).
+/// \return almacén de guardado ligado al backend.
+template <class Backend>
+[[nodiscard]] inline SaveStore make_save_store(Backend& backend) noexcept {
+	SaveStore out {};
+	out.ctx = static_cast<void*>(&backend);
+	if constexpr (requires(Backend& b, util::StringView n, Span<u8> d) { b.save_read(n, d); }) {
+		out.fn_read = [](void* c, util::StringView n, Span<u8> d) -> s32 {
+			return static_cast<Backend*>(c)->save_read(n, d);
+		};
+	}
+	if constexpr (requires(Backend& b, util::StringView n, Span<const u8> s) { b.save_write(n, s); }) {
+		out.fn_write = [](void* c, util::StringView n, Span<const u8> s) -> s32 {
+			return static_cast<Backend*>(c)->save_write(n, s);
+		};
+	}
+	if constexpr (requires(Backend& b, util::StringView n) { b.save_erase(n); }) {
+		out.fn_erase = [](void* c, util::StringView n) -> bool {
+			return static_cast<Backend*>(c)->save_erase(n);
+		};
+	}
+	return out;
+}
 
 /// **Música de juego** por nombre: handle de validez del asset del manifiesto. El juego no
 /// reproduce el contenido directamente: llama `app.play_music("nombre")` (el engine elige

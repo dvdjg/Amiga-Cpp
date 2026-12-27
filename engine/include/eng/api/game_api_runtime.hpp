@@ -98,6 +98,16 @@ public:
 		::eng::amiga::mark_ready();
 #endif
 	}
+	/// **Pre-arranque D (AmigaDOS vivo):** si el juego declara `prestart(auto& app)`, se llama
+	/// antes del takeover/`App::start()`; es el sitio seguro para `app.save().read(...)` o
+	/// cargas que usan DOS. En host/contrato no se llama (no hay takeover).
+	/// \param app fachada del `App`.
+	void prestart(auto& app) {
+		if constexpr (requires { m_demo.prestart(app); }) {
+			m_demo.prestart(app);
+		}
+	}
+
 	/// Reenvía el `update` del juego si lo implementa.
 	/// \param app fachada del `App`.
 	void update(auto& app) {
@@ -178,6 +188,7 @@ private:
 			::eng::amiga::poll_mouse(app.input().mouse, m_mouse);
 			::eng::amiga::poll_keyboard(m_keyboard);
 			app.input().keys.pending = m_keyboard.pending;
+			app.input().keys.held = m_keyboard.held;
 		}
 	}
 	/// Actualiza la ventana de fps cada frame y dibuja el overlay de host (identidad, frame y
@@ -374,6 +385,63 @@ struct HostBackend {
 	bool define_sfx_asset(util::StringView name, eng::audio::SfxSpec spec) noexcept {
 		(void)name;
 		(void)spec;
+		return true;
+	}
+
+	/// Slot de guardado simulado de host (`SaveStore`): nombre + bytes persistidos.
+	static constexpr u8 kSaveSlots = 4u;
+	struct HostSaveSlot {
+		char name[SaveStore::kMaxName + 1u] {};
+		u8 data[SaveStore::kHeaderBytes + SaveStore::kMaxBytes] {};
+		u16 len = 0u;
+		bool used = false;
+	};
+	HostSaveSlot saves[kSaveSlots] {};
+
+	u8 find_save(util::StringView n) const noexcept {
+		for (u8 i = 0u; i < kSaveSlots; ++i) {
+			if (!saves[i].used || saves[i].name[0] == '\0') continue;
+			usize j = 0u;
+			while (j < n.size() && saves[i].name[j] != '\0' && saves[i].name[j] == n[j]) ++j;
+			if (j == n.size() && saves[i].name[j] == '\0') return i;
+		}
+		return kSaveSlots;
+	}
+	/// Lectura simulada de un slot: `-1` no existe, `-3` no cabe en `dst`, o bytes leídos.
+	s32 save_read(util::StringView name, Span<u8> dst) noexcept {
+		const u8 idx = find_save(name);
+		if (idx >= kSaveSlots) return -1;
+		const HostSaveSlot& s = saves[idx];
+		if (dst.size() < s.len) return -3;
+		for (u16 i = 0u; i < s.len; ++i) dst[i] = s.data[i];
+		return static_cast<s32>(s.len);
+	}
+	/// Escritura simulada de un slot (memoria del proceso host; sin disco).
+	s32 save_write(util::StringView name, Span<const u8> src) noexcept {
+		if (src.size() > SaveStore::kHeaderBytes + SaveStore::kMaxBytes) return -3;
+		u8 idx = find_save(name);
+		if (idx >= kSaveSlots) {
+			for (u8 i = 0u; i < kSaveSlots; ++i) {
+				if (!saves[i].used) { idx = i; break; }
+			}
+		}
+		if (idx >= kSaveSlots) return -2;
+		HostSaveSlot& s = saves[idx];
+		s.used = true;
+		for (usize i = 0u; i <= SaveStore::kMaxName; ++i) s.name[i] = '\0';
+		for (usize i = 0u; i < name.size() && i < SaveStore::kMaxName; ++i) s.name[i] = name[i];
+		s.len = static_cast<u16>(src.size());
+		for (usize i = 0u; i < src.size(); ++i) s.data[i] = src[i];
+		return static_cast<s32>(src.size());
+	}
+	/// Borrado simulado idempotente.
+	bool save_erase(util::StringView name) noexcept {
+		const u8 idx = find_save(name);
+		if (idx >= kSaveSlots) return true;
+		HostSaveSlot& s = saves[idx];
+		s.used = false;
+		s.len = 0u;
+		s.name[0] = '\0';
 		return true;
 	}
 };

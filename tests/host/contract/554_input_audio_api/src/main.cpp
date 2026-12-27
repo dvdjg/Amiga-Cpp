@@ -33,6 +33,32 @@ static_assert(static_cast<eng::u8>(eng::Key::Up) == 0x4cu, "Up = 0x4c");
 static_assert(static_cast<eng::u8>(eng::Key::Left) == 0x4fu, "Left = 0x4f");
 static_assert(static_cast<eng::u8>(eng::Key::F1) == 0x50u, "F1 = 0x50");
 static_assert(static_cast<eng::u8>(eng::Key::F10) == 0x59u, "F10 = 0x59");
+static_assert(static_cast<eng::u8>(eng::Key::Digit1) == 0x01u, "Digit1 = 0x01");
+static_assert(static_cast<eng::u8>(eng::Key::Digit0) == 0x0au, "Digit0 = 0x0a");
+static_assert(static_cast<eng::u8>(eng::Key::Q) == 0x10u, "Q = 0x10");
+static_assert(static_cast<eng::u8>(eng::Key::A) == 0x20u, "A = 0x20");
+static_assert(static_cast<eng::u8>(eng::Key::Z) == 0x31u, "Z = 0x31");
+static_assert(static_cast<eng::u8>(eng::Key::M) == 0x37u, "M = 0x37");
+
+void test_key_repeat() {
+	eng::Input in {};
+	eng::KeyRepeat rep {};
+	rep.delay_frames = 3u;
+	rep.period_frames = 2u;
+	in.keys.pending = static_cast<eng::u8>(eng::Key::Down);
+	in.keys.held = static_cast<eng::u8>(eng::Key::Down);
+	check(in.key_held(eng::Key::Down), "key_held(Down)");
+	check(rep.update(in), "repetición: pulsación inicial");
+	in.keys.pending = 0u;
+	check(!rep.update(in), "repetición: espera 1");
+	check(!rep.update(in), "repetición: espera 2");
+	check(rep.update(in), "repetición: primer tick tras delay");
+	check(!rep.update(in), "repetición: periodo 1");
+	check(rep.update(in), "repetición: segundo tick");
+	in.keys.held = 0u;
+	check(!rep.update(in), "repetición: al soltar no hay evento");
+	check(!in.key_held(eng::Key::Down), "key_held false al soltar");
+}
 
 void test_input_edges() {
 	eng::Input in {};
@@ -115,6 +141,7 @@ struct AudioProbe {
 
 int main() {
 	test_input_edges();
+	test_key_repeat();
 	AudioProbe probe {};
 	eng::GameDisplay display {};
 	eng::run_game(probe, display);

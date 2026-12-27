@@ -132,8 +132,11 @@ struct OverScene : eng::Scene {
 	void update(auto& app) {
 		++tick;
 		const auto& in = app.input();
-		const bool fire = in.pad0.fire || in.pad1.fire || in.mouse.left_button;
-		if ((tick > 60u && fire) || tick >= 600u) {
+		// Flancos: mantener fuego pulsado desde la partida no encadena game over->título en el
+		// mismo botón; solo una pulsación nueva (pad/mouse/Return) confirma.
+		const bool confirm = in.pad0_pressed().fire || in.pad1_pressed().fire ||
+				     in.mouse_left_pressed() || in.key_pressed(eng::Key::Return);
+		if ((tick > 60u && confirm) || tick >= 600u) {
 			if (title != nullptr) {
 				(void)app.set_scene(*title);
 			}
@@ -216,8 +219,9 @@ struct TitleScene : eng::Scene {
 		fx.bars[0].phase = static_cast<eng::u16>((tick >> 6u) % 5u);
 		(void)app.set_frame_effects(fx);
 		const auto& in = app.input();
-		const bool fire = in.pad0.fire || in.pad1.fire || in.mouse.left_button;
-		if ((tick > 30u && fire) || tick >= 300u) {
+		// `any_pressed()` agrupa pads, ratón y teclado: una pulsación nueva confirma el título
+		// (no el estado mantenido de un botón que venía de otra escena).
+		if ((tick > 30u && in.any_pressed()) || tick >= 300u) {
 			if (play != nullptr) {
 				(void)app.set_scene(*play);
 			}
@@ -280,10 +284,16 @@ struct ArkanoidGame {
 		play.state = &state;
 		over.title = &title;
 		over.state = &state;
-		(void)app.define_sfx("bounce");
-		(void)app.define_sfx("brick");
-		(void)app.define_sfx("powerup_sfx");
-		(void)app.define_sfx("gameover");
+		// Política D de SFX (`eng::SfxOptions`): cooldown/prioridad/instancias sin nombrar
+		// `SfxSpec`; el perfil de audio lo sigue eligiendo el engine.
+		(void)app.define_sfx("bounce", eng::SfxOptions {
+			.priority = 2u, .max_instances = 2u, .cooldown_frames = 1u, .duck_music = false});
+		(void)app.define_sfx("brick", eng::SfxOptions {
+			.priority = 3u, .max_instances = 2u, .cooldown_frames = 0u, .duck_music = false});
+		(void)app.define_sfx("powerup_sfx", eng::SfxOptions {
+			.priority = 4u, .max_instances = 1u, .cooldown_frames = 0u, .duck_music = false});
+		(void)app.define_sfx("gameover", eng::SfxOptions {
+			.priority = 5u, .max_instances = 1u, .cooldown_frames = 0u, .duck_music = false});
 		(void)app.push_scene(title);
 	}
 };

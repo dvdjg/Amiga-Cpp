@@ -149,11 +149,13 @@ public:
 		: m_backend(backend), m_game(game), m_engine(backend, m_adapter) {
 		m_adapter.self = this;
 		m_assets_view = make_game_assets(m_backend);
+		m_save_view = make_save_store(m_backend);
 	}
 	constexpr App(Backend& backend, Game& game, MemoryManager& memory) noexcept
 		: m_backend(backend), m_game(game), m_engine(backend, m_adapter), m_memory(memory) {
 		m_adapter.self = this;
 		m_assets_view = make_game_assets(m_backend);
+		m_save_view = make_save_store(m_backend);
 	}
 	~App() {
 		shutdown();
@@ -544,6 +546,16 @@ public:
 			m_backend.audio().set_sfx_volume(v);
 		}
 	}
+
+	/// **Almacén de guardado D** (`eng::SaveStore`): récords, ajustes y progreso en slots con
+	/// nombre lógico (`[A-Za-z0-9_-]`, hasta 20 caracteres) y payload de hasta 512 bytes.
+	/// `read`/`write`/`erase` encapsulan cabecera `ESV1` + longitud + checksum y delegan en el
+	/// backend; el juego no ve ficheros ni DOS. En Amiga la escritura se difiere al cierre de la
+	/// sesión (sin AmigaDOS con el sistema tomado) y en host se simula en memoria.
+	/// \return referencia al almacén ligado al backend (válido aunque el backend no persista).
+	[[nodiscard]] SaveStore& save() noexcept { return m_save_view; }
+	/// Variante constante para consultas desde `render`/`update` sin modificar el almacén.
+	[[nodiscard]] const SaveStore& save() const noexcept { return m_save_view; }
 
 	/// **Audio de juego** (`GameAudio` del backend si lo expone): banco por nombre, política de
 	/// voces (cooldown/límite) y ducking. El juego normal usa `define_sfx` + `play_sfx`; esta
@@ -1811,6 +1823,7 @@ private:
 	alignas(16) inline static eng::u8 s_cursor_chip[ui::HardwareCursor::kBytes] {};
 	GameDisplay m_display {};
 	GameAssets m_assets_view {}; ///< adaptador D de assets ligado al backend (se construye en el ctor).
+	SaveStore m_save_view {};    ///< adaptador D de guardado ligado al backend (se construye en el ctor).
 	bool m_started = false;
 	bool m_shutdown = false;
 	bool m_async_present = false;   ///< modo async del `present()` (vía IRQ de blit)

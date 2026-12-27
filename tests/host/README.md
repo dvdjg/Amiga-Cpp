@@ -46,7 +46,7 @@ dependen de hardware y no necesitan WinUAE.
 | `audio` | 37 | [audio/README.md](audio/README.md) |
 | `board` | 20 | [board/README.md](board/README.md) |
 | `cards` | 12 | [cards/README.md](cards/README.md) |
-| `contract` | 4 | [contract/README.md](contract/README.md) |
+| `contract` | 6 | [contract/README.md](contract/README.md) |
 | `core` | 88 | [core/README.md](core/README.md) |
 | `debug` | 4 | [debug/README.md](debug/README.md) |
 | `field` | 54 | [field/README.md](field/README.md) |
@@ -66,4 +66,4 @@ dependen de hardware y no necesitan WinUAE.
 - `bash tools/run-host-tests.sh --strict --category <cat>` ejecuta los tests host sin extensiones GNU; categorías del subconjunto: `core`, `ai`, `sim`, `rpg`, `adv` (163 tests).
 - `bash tools/run-host-tests-msvc.sh` compila y ejecuta las mismas categorías con MSVC (`/std:c++23` en 14.52+, `/std:c++latest` en 14.51; forzable con `MSVC_STD=`). Detalle y límites en `docs/engine/architecture/HEADER_ONLY_SUBSET.md`.
 
-Total: 519 tests. Los IDs `HOST-NNN` son únicos en todo `tests/host/` (no por categoría).
+Total: 521 tests. Los IDs `HOST-NNN` son únicos en todo `tests/host/` (no por categoría).

@@ -118,15 +118,18 @@ extern "C" volatile eng::u8 g_automation_keycode;
 struct KeyboardState {
 	eng::u8 prev = 0xffu;   // último valor observado (arranca "sin tecla")
 	eng::u8 pending = 0u;   // make pendiente (0 = ninguno)
+	eng::u8 held = 0u;      // tecla mantenida en este frame (0 = ninguna)
 };
 
-/// Lee la tecla sintética inyectada por el host (edge de valor).
+/// Lee la tecla sintética inyectada por el host (edge de valor) y expone también la tecla
+/// mantenida para la repetición opcional de menús (`eng::KeyRepeat`).
 inline void poll_keyboard(KeyboardState& st) {
 	const eng::u8 cur = g_automation_keycode;
 	st.pending = 0u;
 	if (cur != st.prev && cur != 0xffu) {
 		st.pending = cur; // make: valor nuevo y distinto de "sin tecla"
 	}
+	st.held = (cur != 0xffu) ? cur : 0u;
 	st.prev = cur;
 }
 

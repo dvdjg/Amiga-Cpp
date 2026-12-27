@@ -123,7 +123,8 @@ El juego no construye hojas de sprite ni interpreta su memoria: pide el asset po
 | Declarar un mundo | `eng::World` | `game_api_types.hpp:248` | Agrupa `Tilemap` y `Camera`; `set_tilemap`, `tilemap`, `camera`. |
 | Mover la vista | `Camera::reset`, `reset_ring`, `move_by`, `set_position`, `center_on`, `set_scroll_x`, `set_scroll_y` | `game_api_types.hpp:198` | Coordenadas en píxeles de mundo; modo acotado o toroidal. |
 | Leer la cámara | `Camera::scroll_x`, `scroll_y` | `game_api_types.hpp:231` | Esquina superior izquierda visible en píxeles de mundo. |
-| Colisionar cajas | `Collision::overlaps`, `intersect`, `contains` | `game_api_types.hpp:271` | Funciones puras sobre `eng::Box`; bordes inclusivos. |
+| Colisionar cajas | `Collision::overlaps`, `intersect`, `contains` | `game_api_types.hpp:280` | Funciones puras sobre `eng::Box`; bordes inclusivos. |
+| Medir solape y resolver | `Collision::overlap_x`, `overlap_y`, `resolve` | `game_api_types.hpp:307` | `overlap_*` da píxeles de solape por eje; `resolve` devuelve `Resolution { axis, dx, dy }` con la separación mínima y `prefer = Axis::X`/`Y`. |
 | Declarar una capa con scroll | `eng::BackgroundLayer` | `game_api_types.hpp:370` | Bitmap de mundo, `scroll_x`, `y`, `depth`, `parallax_shift`, `view_w`, `view_h`. |
 | Validar la capa | `BackgroundLayer::valid` | `game_api_types.hpp:381` | Exige bitmap válido, ancho visible múltiplo de 16 y una palabra de guarda (`view_w + 16`). |
 | Calcular desplazamiento | `effective_scroll_x`, `source_x`, `source_shift` | `game_api_types.hpp:385` | Aplica el divisor de parallax (`parallax_shift`) y separa palabra y desplazamiento fino. |
@@ -174,10 +175,12 @@ El objeto de juego de escenario implementa el mismo `init/update/render` con `au
 | `pad0`, `pad1` | Dos puertos de joystick/CD32 con `up/down/left/right`, `fire`, `fire2`, `play`, `yellow`, `green`, `reverse`, `forward`. |
 | `mouse.dx`, `mouse.dy` | Delta lógico en píxeles desde el frame anterior. |
 | `mouse.left_button`, `mouse.right_button` | Estado de los botones del ratón. |
-| `keys.pending` | Último scancode Amiga pulsado (0..0x7f; 0 = ninguno). |
+| `keys.pending`, `keys.held` | Último scancode Amiga pulsado (0..0x7f; 0 = ninguno) y tecla mantenida en el frame. |
 | `key(scancode)` | `true` si ese scancode es el pendiente del frame. |
-| `key(Key)`, `key_pressed(Key)` | Teclas comunes `eng::Key` (`Return=0x44`, `Escape=0x45`, `Up/Down/Left/Right=0x4C..0x4F`, `F1..F10=0x50..0x59`, `Space=0x40`, etc.; códigos AHRM posicionales). |
+| `key(Key)`, `key_pressed(Key)` | Teclas comunes `eng::Key` (`Return=0x44`, `Escape=0x45`, `Up/Down/Left/Right=0x4C..0x4F`, `F1..F10=0x50..0x59`, `Space=0x40`, etc.; códigos AHRM posicionales), además de dígitos y letras (`Digit1..Digit0=0x01..0x0A`, `Q..P=0x10..0x19`, `A..L=0x20..0x28`, `Z..M=0x31..0x37`). |
 | `key_pressed(scancode)` | `true` solo en el flanco de pulsación de la tecla (no se repite al mantenerla). |
+| `key_held(scancode)` | `true` mientras la tecla sigue mantenida (`keys.held`). |
+| `eng::KeyRepeat` | Máquina de estados opcional para menús: `update(app.input())` devuelve `true` en la pulsación inicial y tras `delay_frames` cada `period_frames` mientras `key_held` siga activa. |
 | `buttons()` | Máscara compacta: bit 0 izquierdo, bit 1 derecho. |
 | `pad0_pressed()`, `pad0_released()`, `pad1_pressed()`, `pad1_released()` | `eng::PadEdges` con un `bool` por dirección/botón del pad y `any()`; solo `true` en el frame del flanco. |
 | `mouse_left_pressed()`, `mouse_left_released()`, `mouse_right_pressed()`, `mouse_right_released()` | Flancos de los botones del ratón. |
@@ -202,6 +205,18 @@ El juego nunca crea canales, elige chip de audio ni toca un módulo. En Amiga, `
 | Consultar handles | `app.assets().music(nombre)`, `sample(nombre)` | `game_api_types.hpp:538`, `:546` | Validez del asset; para sonar se usan las llamadas por nombre. |
 
 La política concreta del audio de juego (`GameAudio`) aplica cooldown, instancias, prioridad y ducking; el `App` poda el estado por frame y avanza la música en VBlank. El `main` de `700_arkanoid` registra `bounce`, `brick`, `powerup_sfx` y `gameover` en `init` y reproduce `theme` desde la escena de título. El perfil de audio y el reloj de música se detallan en [GAME_AUDIO.md](../../../engine/architecture/GAME_AUDIO.md) y [AUDIO_MIXER.md](../../../engine/architecture/AUDIO_MIXER.md).
+
+### 8.1 Guardado por slots
+
+| Intención | API | Declaración | Detalle |
+|---|---|---|---|
+| Abrir el almacén | `app.save()` | `game.hpp:556` | Devuelve `eng::SaveStore&` ligado al backend; en host es memoria simulada y en Amiga son ficheros `dh1:save_<nombre>.sav`. |
+| Escribir un slot | `save.write("slot", span)` | `game_api_types.hpp:681` | Payload opaco de hasta 512 bytes con cabecera `ESV1` y checksum; sustituye el slot completo. |
+| Leer un slot | `save.read("slot", span)` | `game_api_types.hpp:651` | Devuelve `SaveResult { status, bytes }`; no copia nada si está corrupto o no cabe. |
+| Borrar un slot | `save.erase("slot")` | `game_api_types.hpp:706` | `true` si el backend acepta el borrado. |
+| Entender errores | `SaveStatus` | `game_api_types.hpp:609` | `Missing`, `IoError`, `Corrupt`, `TooLarge`, `Invalid`; ninguna operación lanza ni reserva memoria. |
+
+El nombre admite `[A-Za-z0-9_-]` con 1..20 caracteres. En Amiga las escrituras se acumulan en una caché RAM y `flush_saves()` las persiste al volver al SO con un fichero temporal y rename; las lecturas de slots no cacheados se hacen en `prestart` con AmigaDOS vivo. Cobertura host: `tests/host/contract/555_save_store`.
 
 ## 9. Efectos, presupuesto y depuración
 

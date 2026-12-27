@@ -14,8 +14,9 @@ El juego incluye **solo** `#include <eng/api/game_api.hpp>` (más cabeceras est�
 - Dibujo de juego: `eng::Screen` con `fill_box`, `clear_box`, `frame`, `line`, `circle`, `pixel`, `text`, `text_words`, `sprite`, `bobs` y `present`.
 - Sprites y animación: `eng::Sprite`, `eng::Anim`, `eng::Actor` y `eng::SpriteLayer`.
 - Mundo, tiles, cámara y colisión: `eng::Tilemap`, `eng::World`, `eng::Camera`, `eng::Collision` y `eng::Box`.
-- Entrada: `eng::Input` con dos pads (`pad0`, `pad1`), ratón (`mouse.dx`/`dy`/botones) y teclado por scancode (`key`).
+- Entrada: `eng::Input` con dos pads (`pad0`, `pad1`), ratón (`mouse.dx`/`dy`/botones) y teclado por scancode (`key`, flancos y `eng::KeyRepeat`).
 - Audio: música por escena y SFX por nombre mediante `app.play_music(nombre)`, `app.stop_music()`, `app.define_sfx(nombre)` y `app.play_sfx(nombre)`; el engine elige formato y perfil de audio.
+- Guardado: `app.save()` (`eng::SaveStore`) con slots pequeños por nombre lógico, checksum y persistencia gestionada por el backend.
 - Assets tipados por nombre desde el manifiesto generado: `tileset`, `sprite`, `music`, `sample`, `palette`, `bitmap` vía `app.assets()`.
 - Utilidades mínimas de juego: `eng::util::Random`, `eng::util::lerp` y `eng::util::clamp`.
 
@@ -25,7 +26,7 @@ El juego incluye **solo** `#include <eng/api/game_api.hpp>` (más cabeceras est�
 - Música OctaMED/AHX (v1.0 usa P61 y Protracker, los formatos del camino de juego A500; ver §8.1).
 - Multijugador, red, enlace de dos máquinas y herramientas dentro del juego (editores, visores de depuración, consolas).
 - Pipelines Tiled dinámicos en runtime (los tiles se cocinan al manifiesto antes de compilar).
-- Guardado genérico, perfiles persistentes, GUI de widgets y menús de sistema.
+- Guardado de datos de tamaño arbitrario, perfiles persistentes complejos, GUI de widgets y menús de sistema.
 - Cualquier verbo o tipo que no esté listado en esta especificación; el juego de referencia `700_arkanoid` es el juez de lo que necesita v1.0.
 
 ## 2. Convenciones del contrato
@@ -113,6 +114,7 @@ eng::Screen screen();                          // contexto de dibujo del frame (
 eng::Input& input() noexcept;                  // entrada del frame (§7)
 auto& audio();                                 // vista de audio del engine (contrato D en §8)
 eng::GameAssets& assets() noexcept;            // assets tipados por nombre (§9)
+eng::SaveStore& save() noexcept;               // almacén de guardado (§3.5)
 void present();                                // publica el frame actual
 eng::u32 frame() const noexcept;               // índice de frame (0 en el primer frame)
 [[nodiscard]] bool pulse_palette(eng::u8 first, eng::u8 count, eng::u16 peak_rgb444, eng::u8 frames); // efecto de paleta portable
@@ -146,6 +148,28 @@ struct eng::Scene {
 - **Errores:** si una escena no define un gancho, el engine lo omite (`requires`); `enter`/`exit`/`update`/`render` no devuelven error. Un fallo de lógica se resuelve dentro de la escena (estado propio) o cambiando de escena con `set_scene`.
 
 Ejemplo compilable completo: `tests/contract/api_v1/lifecycle.cpp` (título→juego→game over con texto, puntuación y vidas).
+
+### 3.5 Guardado (`eng::SaveStore`)
+
+```cpp
+enum class eng::SaveStatus : eng::u8 { Ok, Missing, IoError, Corrupt, TooLarge, Invalid };
+struct eng::SaveResult { eng::SaveStatus status; eng::u32 bytes; bool ok() const noexcept; };
+
+class eng::SaveStore {
+public:
+    static constexpr eng::usize kMaxName = 20u;      // nombre lógico máximo
+    static constexpr eng::u32 kMaxBytes = 512u;      // payload máximo por slot
+    bool valid() const noexcept;
+    eng::SaveResult read(eng::util::StringView name, eng::Span<eng::u8> dst) const noexcept;
+    eng::SaveResult write(eng::util::StringView name, eng::Span<const eng::u8> src) noexcept;
+    bool erase(eng::util::StringView name) noexcept;
+};
+```
+
+- **Semántica:** `app.save()` devuelve el almacén ligado al backend (válido tras el arranque; en host es memoria simulada y en Amiga son ficheros `dh1:save_<nombre>.sav`). El nombre admite `[A-Za-z0-9_-]` con longitud 1..`kMaxName`; el payload es opaco para el engine y se guarda con cabecera `ESV1` + longitud + checksum FNV-1a. `write` sustituye el slot completo, `read` entrega el payload solo si cabecera y checksum coinciden, y `erase` borra el slot. En Amiga las escrituras y borrados se acumulan en una caché RAM durante el juego y se persisten al volver al SO (`flush_saves()`): no se llama a AmigaDOS con el sistema tomado; la escritura usa fichero temporal y sustitución por rename para no dejar un slot a medias. Las lecturas de slots aún no cargados deben hacerse en `prestart` (DOS vivo) o tras una escritura previa.
+- **Errores:** `Missing` si el slot no existe, `Corrupt` si la cabecera o el checksum no cuadran (no se copia nada a `dst`), `TooLarge` si el payload supera `kMaxBytes` o el destino de lectura, `Invalid` si el nombre no cumple el formato y `IoError` si el backend no tiene almacenamiento o falla la E/S. Ninguna operación lanza ni reserva memoria.
+
+Ejemplo y cobertura host: `tests/host/contract/555_save_store`.
 
 ## 4. Dibujo de juego (`eng::Screen`)
 
@@ -246,9 +270,15 @@ struct eng::Box {
     bool contains(eng::s16 px, eng::s16 py) const noexcept;
 };
 struct eng::Collision {
+    enum class Axis : eng::u8 { None = 0, X = 1, Y = 2 };
+    struct Resolution { Axis axis; eng::s32 dx; eng::s32 dy; bool hit() const noexcept; };
     static constexpr bool overlaps(eng::Box a, eng::Box b) noexcept;
     static constexpr eng::Box intersect(eng::Box a, eng::Box b) noexcept;
     static constexpr bool contains(eng::Box box, eng::s16 x, eng::s16 y) noexcept;
+    static constexpr eng::u16 overlap_x(eng::Box a, eng::Box b) noexcept; // píxeles de solape horizontal
+    static constexpr eng::u16 overlap_y(eng::Box a, eng::Box b) noexcept; // píxeles de solape vertical
+    static constexpr Resolution resolve(eng::Box moving, eng::Box solid,
+                                        Axis prefer = Axis::None) noexcept; // separación mínima
 };
 class eng::Tilemap {
 public:
@@ -280,7 +310,7 @@ public:
 ```
 
 - **`eng::Box`:** rectángulo de píxeles; `right()`/`bottom()` son inclusivos (`x + w − 1`, `y + h − 1`); `empty()` es `w == 0 || h == 0`; `contains(px, py)` incluye los bordes.
-- **`eng::Collision`:** reglas puras de colisión de juego sobre `Box` en píxeles: `overlaps(a, b)` es `true` si comparten al menos un píxel (cajas vacías no solapan), `intersect(a, b)` devuelve la intersección (vacía si no se tocan) y `contains(box, x, y)` es la pertenencia de punto. No usa estado ni memoria y es `constexpr`.
+- **`eng::Collision`:** reglas puras de colisión de juego sobre `Box` en píxeles: `overlaps(a, b)` es `true` si comparten al menos un píxel (cajas vacías no solapan), `intersect(a, b)` devuelve la intersección (vacía si no se tocan) y `contains(box, x, y)` es la pertenencia de punto. `overlap_x`/`overlap_y` devuelven los píxeles de solape en cada eje (0 si no se tocan o solo comparten borde). `resolve(moving, solid, prefer)` devuelve el vector mínimo que saca `moving` de `solid` (`axis`, `dx`, `dy`; `hit() == false` sin solape): el signo lleva `moving` al lado más cercano según los centros, `prefer = Axis::X`/`Y` fuerza el eje cuando ambos solapan y en empate sin preferencia elige `Y`. No usa estado ni memoria y es `constexpr`.
 - **`eng::Tilemap`:** vista no propietaria de un tilemap del manifiesto (`app.assets().tileset("nombre")`): banco de tiles, celdas y paleta. `valid()` exige banco, celdas y dimensiones; `cols()`/`rows()` son el número de celdas del mapa; `tile_at(col, row)` devuelve el id de tile con ajuste toroidal y 0 si el mapa está vacío. El índice es de celda (no píxel).
 - **`eng::Camera`:** ventana al mundo en píxeles. `reset(world, w, h)` la deja acotada al rectángulo `world` y recorta al moverla; `reset_ring(px, py, w, h)` la deja toroidal y envuelve en los ejes con período distinto de 0; `move_by(dx, dy)` desplaza por delta; `set_position(x, y)` fija la esquina superior izquierda visible; `center_on(x, y)` centra en un punto de mundo; `scroll_x()`/`scroll_y()` leen la posición y `set_scroll_x`/`set_scroll_y` la fijan por eje. La posición que consume el engine al materializar el mundo/capas es esta.
 - **`eng::World`:** agrupa un `Tilemap` (vista no propietaria) y una `Camera` para una escena de mapa. `set_tilemap(map)` liga el mapa y devuelve `map.valid()`; `tilemap()` lee la vista; `camera()` da acceso mutable (mover la vista en `update`) o constante. El juego no ve motores de scroll, anillos ni presenters: declara el tilemap y la cámara.
@@ -295,13 +325,14 @@ struct eng::Input {
     eng::input::PadState pad0;    // joy/CD32 puerto 1: up/down/left/right/fire/fire2/play/yellow/green/reverse/forward
     eng::input::PadState pad1;    // joy/CD32 puerto 2 (misma forma)
     eng::input::MouseState mouse; // dx/dy (px lógicos desde el frame anterior), left_button, right_button
-    eng::input::KeyState keys;    // pending: último scancode Amiga 0x00..0x7F pulsado (0 = ninguno)
+    eng::input::KeyState keys;    // pending: último scancode Amiga 0x00..0x7F pulsado; held: tecla mantenida este frame
 
     void begin_frame() noexcept;                    // el motor lo llama antes de sondear la entrada del frame
     bool key(eng::u8 scancode) const noexcept;      // true si el scancode es la tecla pendiente del frame
-    bool key(eng::Key k) const noexcept;            // teclas comunes: Key::Return, Key::Escape, cursores, F1..F10...
+    bool key(eng::Key k) const noexcept;            // teclas comunes: Key::Return, Key::Escape, cursores, F1..F10, letras...
     bool key_pressed(eng::u8 scancode) const noexcept; // flanco de make: pulsada ahora y no en el frame anterior
     bool key_pressed(eng::Key k) const noexcept;
+    bool key_held(eng::u8 scancode) const noexcept; // true si el scancode sigue mantenido este frame
     eng::u8 buttons() const noexcept;               // bit 0 = botón izquierdo, bit 1 = botón derecho
     eng::PadEdges pad0_pressed() const noexcept;    // flancos de pulsación del pad 0 (miembros bool + any())
     eng::PadEdges pad0_released() const noexcept;   // flancos de liberación del pad 0
@@ -315,8 +346,8 @@ struct eng::Input {
 };
 ```
 
-- **Semántica:** `app.input()` devuelve el estado lógico del frame; el backend lo actualiza antes de `update` (sin que el juego sondee registros ni llame a `poll_input`). `pad0`/`pad1` son estados de pad/joystick normalizados (un joystick de un botón usa `fire`); `mouse.dx`/`dy` son el desplazamiento relativo del ratón en píxeles lógicos desde el frame anterior y `left_button`/`right_button` el estado de los botones; `keys.pending` es el último scancode de teclado Amiga pulsado en el frame y `key(scancode)` lo consulta (p. ej. `0x44` = Return, `0x45` = Escape). `buttons()` resume los botones del ratón en una máscara. `eng::Key` (en `game_api_types.hpp`) da los códigos comunes AHRM (`Space=0x40`, `Return=0x44`, `Escape=0x45`, cursores `0x4C..0x4F`, `F1..F10=0x50..0x59`): son posicionales, no ASCII. `App` llama a `begin_frame()` al inicio de cada frame antes de sondear la entrada; los métodos `*_pressed()`/`*_released()`/`any_pressed()` son flancos de un frame (mantener un botón no repite `pressed`; soltar dispara `released`) y no asignan memoria. Un host/test que rellene `Input` a mano debe llamar a `begin_frame()` entre frames para activar los flancos.
-- **Errores:** sin entrada, todos los campos quedan a `false`/0; `key`/`key_pressed` devuelven `false`; no falla ni bloquea.
+- **Semántica:** `app.input()` devuelve el estado lógico del frame; el backend lo actualiza antes de `update` (sin que el juego sondee registros ni llame a `poll_input`). `pad0`/`pad1` son estados de pad/joystick normalizados (un joystick de un botón usa `fire`); `mouse.dx`/`dy` son el desplazamiento relativo del ratón en píxeles lógicos desde el frame anterior y `left_button`/`right_button` el estado de los botones; `keys.pending` es el último scancode de teclado Amiga pulsado en el frame, `keys.held` la tecla mantenida y `key`/`key_held` los consultan (p. ej. `0x44` = Return, `0x45` = Escape). `buttons()` resume los botones del ratón en una máscara. `eng::Key` (en `game_api_types.hpp`) da los códigos posicionales AHRM (`Space=0x40`, `Return=0x44`, `Escape=0x45`, cursores `0x4C..0x4F`, `F1..F10=0x50..0x59`), además de dígitos y letras (`Digit1..Digit0=0x01..0x0A`, filas `Q..P=0x10..0x19`, `A..L=0x20..0x28`, `Z..M=0x31..0x37`): son posicionales, no ASCII. `eng::KeyRepeat` (mismos códigos) es una máquina de estados opcional para menús: se actualiza una vez por frame con `update(app.input())` y devuelve `true` en la pulsación inicial y cada `period_frames` tras `delay_frames` mientras `keys.held` siga siendo la tecla; cambiar de tecla reinicia la espera y sin tecla se resetea. `App` llama a `begin_frame()` al inicio de cada frame antes de sondear la entrada; los métodos `*_pressed()`/`*_released()`/`any_pressed()` son flancos de un frame (mantener un botón no repite `pressed`; soltar dispara `released`) y no asignan memoria. Un host/test que rellene `Input` a mano debe llamar a `begin_frame()` entre frames para activar los flancos.
+- **Errores:** sin entrada, todos los campos quedan a `false`/0; `key`/`key_pressed`/`key_held` devuelven `false`; no falla ni bloquea.
 
 ## 8. Audio
 
@@ -403,6 +434,8 @@ Ejemplo compilable de las tres: `tests/contract/api_v1/input_audio_assets_util.c
 | Tilemap vacío / asset inexistente | `valid() == false`; `tile_at` = 0; paleta negra | Juego (comprobar en `init`) |
 | `World::set_tilemap` con tilemap vacío | devuelve `false`; el mundo queda sin tilemap | Juego |
 | Nombre de música/SFX inexistente o sin audio | `play_music`/`define_sfx` devuelven `false`; `play_sfx` devuelve `-1` | Juego (opcional) |
+| Slot de guardado inexistente o sin almacenamiento | `read` devuelve `SaveStatus::Missing`/`IoError`; `erase` devuelve `false` | Juego (opcional) |
+| Guardado corrupto, demasiado grande o nombre inválido | `read`/`write` devuelven `Corrupt`/`TooLarge`/`Invalid`; `read` no copia datos | Juego (opcional) |
 | Display fuera de límites o sin memoria | El bootstrap registra fallo de arranque en el runner y no entra al bucle | Bootstrap/runner |
 | Nombre de asset repetido o manifiesto no registrado | El registro falla en el bootstrap; las consultas D devuelven vacío | Bootstrap/engine |
 
@@ -419,7 +452,8 @@ El contrato D se implementa con las piezas existentes del engine y adaptadores m
 | `eng::Screen` | Objeto `Screen` del engine sobre el destino de dibujo de la escena y el plan del frame; `present` delega en `App::present()` mediante el publicador inyectado | `fill_box`/`clear_box`/`sprite`/`bobs` se encolan; `line`/`frame`/`circle`/`pixel`/`text` se resuelven en el contexto |
 | `eng::Sprite` / `eng::Anim` / `eng::Actor` / `eng::SpriteLayer` | `graphics::Sprite` y `graphics::Anim` existentes; `SpriteLayer` fija de actores que dibuja con `Screen::sprite` | La representación hardware/BOB la decide el motor |
 | `eng::Tilemap` / `eng::World` / `eng::Camera` / `eng::Collision` / `eng::Box` | `playfield::TilemapView` envuelto en `Tilemap`; `scene::Camera2D` envuelto en `Camera`; `World` agrupa tilemap+cámara; `Box`/`overlaps`/`intersect` del engine | El materializador de mundo/capas del planner se conecta por debajo sin cambiar el contrato |
-| `eng::Input` | Deriva de `input::InputAggregator` (pads, ratón y teclado por scancode) y añade `key`/`buttons` | El backend rellena el estado antes de `update` |
+| `eng::Input` | Deriva de `input::InputAggregator` (pads, ratón y teclado por scancode) y añade `key`/`buttons`/flancos, `key_held` y `eng::KeyRepeat` | El backend rellena el estado antes de `update`; `KeyboardState::held` publica la tecla mantenida |
+| `eng::SaveStore` / `app.save()` | Adaptador D con cabecera `ESV1` y checksum sobre `save_read`/`save_write`/`save_erase` del backend; host en memoria y Amiga en caché RAM con `flush_saves()` al volver al SO | En Amiga los ficheros son `dh1:save_<nombre>.sav`; el `prestart` lee con DOS vivo y la escritura usa temporal + rename |
 | Audio D (`play_music`/`stop_music`/`define_sfx`/`play_sfx`) | `App` reenvía al audio de juego del backend (`GameAudio`/`SampleBank` sobre el sistema de audio) con assets por nombre; perfil de juego elegido por el engine (`Game` desde R2, DEC-009); `play_sfx` resuelve el nombre una sola vez con `bank().find_id` | El juego no ve perfiles, canales, mezclador ni reproductor; SFX audibles con canal `>= 0` |
 | `eng::GameAssets` | Adaptador D que resuelve por nombre contra el registro de assets de dominio del backend (o el registro legacy si existe) y construye `Tilemap`/`Sprite`/`Palette`/`Bitmap`/handles | El registro lo hace la unidad de bootstrap generada (`--boot-cpp` + gancho débil `eng_game_register_assets`, DEC-011) |
 | `eng::util::Random`/`lerp`/`clamp` | `Xoroshiro64pp` del engine, interpolación entera y `util::clamp` existente | Sin heap ni libcalls en el camino de juego |

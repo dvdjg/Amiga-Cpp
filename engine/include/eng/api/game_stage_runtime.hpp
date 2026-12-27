@@ -185,6 +185,16 @@ public:
 #endif
 	}
 
+	/// **Pre-arranque D (AmigaDOS vivo):** reenvía `game.prestart(stage_app)` si el juego lo
+	/// declara, antes del takeover; es el sitio seguro para leer `app.save()` con DOS.
+	/// \param app fachada del `App`.
+	void prestart(auto& app) {
+		StageApp<decltype(app), ScrollStageHost> stage_app {app, *this};
+		if constexpr (requires { m_game.prestart(stage_app); }) {
+			m_game.prestart(stage_app);
+		}
+	}
+
 	/// Reenvía el `update` del juego y sincroniza la cámara del motor con la capa principal
 	/// (`scroll_x` efectivo tras parallax) y la superficie expuesta al juego.
 	/// \param app fachada del `App` del frame.
@@ -514,6 +524,7 @@ private:
 			::eng::amiga::poll_mouse(app.input().mouse, self.m_mouse);
 			::eng::amiga::poll_keyboard(self.m_keyboard);
 			app.input().keys.pending = self.m_keyboard.pending;
+		app.input().keys.held = self.m_keyboard.held;
 		}
 	}
 	/// Thunk de `after_render`: actualiza la ventana de fps y dibuja el overlay de host.

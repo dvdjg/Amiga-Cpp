@@ -328,7 +328,8 @@ struct PlayScene : eng::Scene {
 
 	void update(auto& app) {
 		const auto& in = app.input();
-		const bool fire = in.pad0.fire || in.pad1.fire || in.mouse.left_button;
+		const bool fire = in.pad0.fire || in.pad1.fire || in.mouse.left_button ||
+				  in.key_pressed(eng::Key::Return);
 		const bool human = fire || in.pad0.left || in.pad0.right || in.pad1.left ||
 				   in.pad1.right || in.mouse.dx != 0 || in.mouse.dy != 0;
 		if (human) {

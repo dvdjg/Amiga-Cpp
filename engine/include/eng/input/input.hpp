@@ -51,10 +51,12 @@ struct MouseState {
 };
 
 /// Estado del teclado (por scancode Amiga). `pending` es un make pendiente
-/// (0 = ninguno). El escaneo de matriz completo (64 teclas) puede añadirse luego
+/// (0 = ninguno) y `held` es la tecla mantenida en este frame (0 = ninguna; los backends que
+/// solo emiten eventos dejan 0). El escaneo de matriz completo (64 teclas) puede añadirse luego
 /// como `scanned[8]`; aquí se mantiene mínimo.
 struct KeyState {
 	u8 pending = 0;
+	u8 held = 0;
 };
 
 /// Agregador de entrada del frame. El backend lo rellena; la lógica lo lee.

@@ -12,8 +12,8 @@ Arkanoid clásico single-screen para Amiga 500/OCS (320×256 PAL, 50 Hz, 5 plano
 
 - **Ratón**: mueve el paddle en horizontal según `input.mouse.dx` (acotado al campo); el botón izquierdo es fuego (empezar partida, lanzar la bola, volver al título).
 - **Pad/joystick (puertos 0/1)**: izquierda/derecha mueven el paddle 4 px/frame; el botón de fuego lanza la bola, inicia la partida y confirma game over/título.
+- **Teclado**: `Return` inicia la partida desde el título (`Input::any_pressed()`), lanza la bola (`key_pressed(Key::Return)` como fuego) y confirma game over; el título y el game over siguen avanzando solos a los 300 / 600 frames sin entrada.
 - **Modo demo automático**: tras 200 frames sin entrada (4 s) el juego activa `auto_mode`: el paddle se mueve solo mientras la bola baja hacia el punto de caída previsto (con rebotes en muros), apunta al ladrillo vivo más bajo cercano y, cuando quedan ≤12 ladrillos, simula los 13 ángulos discretos una vez por caída para rematar esquinas; lanza la bola cada 20 ticks y sirve para los gates de fps/secuencia sin input externo. Cualquier entrada humana lo desactiva.
-- Título y game over avanzan solos a los 300 / 600 frames si no hay fuego.
 
 ## Estructura
 

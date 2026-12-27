@@ -179,6 +179,7 @@ int run_demo_impl(Demo& demo, const GameDisplay& display, eng::Ref<const MemoryC
 	[[maybe_unused]] auto system_restore = eng::util::make_scope_guard([&] {
 		app.shutdown();
 		if (system_takeover) backend.restore_system();
+		backend.flush_saves(); // AmigaDOS vivo otra vez: persiste los slots de SaveStore
 	});
 	if (!app.set_display(display) || !app.start()) {
 		::eng::debug::mark_failed(g_eng_run_status, ::eng::debug::BootFail::Display);
