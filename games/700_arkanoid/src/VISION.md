@@ -2,7 +2,7 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-12-27T15:15:48.007Z
+- Fecha: 2026-12-27T16:54:51.111Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
 - Frames: frame_000.png, frame_001.png, frame_003.png, frame_004.png, frame_005.png (5)
 - Secuencia: `out/run/700_arkanoid/A500_release/sequence`
@@ -15,27 +15,30 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 
 ## Respuesta (cruda)
 
-Las tres imágenes son idénticas. No hay cambios en la posición, estado o apariencia de ningún elemento entre ellas.
+**Análisis de las imágenes:**
 
-**Descripción de la escena:**
+Las tres imágenes muestran una secuencia de un juego de *Arkanoid* en una pantalla de 700x500 píxeles, con un estilo gráfico pixelado retro.
 
-*   **Juego:** Es una captura de pantalla del juego "ARKANOID 700 v1.0.16630".
-*   **Estado del juego:** Nivel 1 (LV 1), Puntuación 000000, Vidas 3.
-*   **Elementos gráficos:**
-    *   **Paredes laterales:** Dos postes verticales de color marrón oscuro, uno a cada lado del campo de juego.
-    *   **Bloques:** Una estructura de bloques en forma de escalera, compuesta por cuatro filas:
-        *   **Fila superior (roja):** Bloques rojos.
-        *   **Fila media (naranja):** Bloques naranjas.
-        *   **Fila inferior (verde):** Bloques verdes, con un bloque central de color púrpura que contiene un símbolo amarillo en forma de diamante.
-        *   **Fila más baja (azul):** Bloques azules.
-        *   **Fila más baja (roja):** Una fila de bloques rojos incompleta, con 7 bloques en la parte inferior.
-    *   **Raqueta:** Una raqueta de color morado con un borde amarillo, ubicada en la parte inferior derecha de la pantalla.
-    *   **Pelota:** Una pelota amarilla, situada justo encima de la raqueta.
-    *   **Fondo:** Un fondo degradado de azul oscuro a púrpura, con franjas horizontales.
-    *   **Texto de interfaz:** En la parte superior, se muestra el nombre del juego, la versión, el número de frames por segundo (FPS) y los indicadores de puntuación, nivel y vidas.
+**Elementos gráficos fijos:**
+*   **Fondo:** Un fondo degradado azul oscuro con franjas horizontales.
+*   **Marco:** Dos postes verticales marrones a ambos lados de la pantalla.
+*   **Interfaz superior:**
+    *   `SCORE 000010` (en la primera imagen) / `000020` (en las siguientes).
+    *   `LV 1`.
+    *   `LIVES 3`.
+*   **Bloques:** Una pared de bloques de colores (rojos, naranjas, verdes, azules) dispuestos en cuatro filas. Un bloque central en la fila verde es de color púrpura con un símbolo amarillo en su interior.
+*   **Paleta:** Una paleta rectangular de color púrpura y rosa en la parte inferior central.
+*   **Pelotas:** Dos pelotas blancas en la segunda y tercera imagen, que no están presentes en la primera.
 
-**Observaciones:**
+**Elementos que cambian entre imágenes:**
+*   **Puntuación:** Aumenta de `000010` a `000020` entre la primera y la segunda imagen.
+*   **Posición de la pelota:** En la primera imagen, hay una pelota blanca en el centro de la pantalla. En la segunda imagen, hay dos pelotas: una en la parte inferior izquierda y otra en la parte inferior derecha. En la tercera imagen, solo queda una pelota en la parte inferior izquierda, más alejada de la paleta.
 
-*   **Consistencia:** Todos los elementos están en la misma posición en las tres imágenes.
-*   **Contornos y fondo:** No hay artefactos, parpadeos, restos de posiciones anteriores ni píxeles cortados. Los contornos de los objetos son limpios y el fondo inmediatamente alrededor de cada objeto es uniforme y no muestra artefactos.
-*   **Incoherencias:** No hay elementos superpuestos, recortes o defectos visibles. La escena es estática y coherente.
+**Observaciones sobre los objetos en movimiento:**
+*   **Pelotas:** En la segunda imagen, las dos pelotas están claramente separadas y no se superponen. En la tercera imagen, la pelota se ha movido hacia la izquierda y hacia abajo, alejándose de la paleta. No hay artefactos visibles como bandas, halos o píxeles cortados. El fondo inmediatamente alrededor de las pelotas es el mismo fondo azul, sin restos de su posición anterior.
+
+**Elementos extraños o incoherentes:**
+*   **Número de pelotas:** La aparición de dos pelotas en la segunda imagen es inusual para un juego de *Arkanoid* estándar, donde normalmente solo hay una. Esto sugiere que el juego podría estar en un estado de prueba, o que hay un error en la lógica de generación de pelotas. La tercera imagen muestra solo una pelota, lo que indica que una de las dos ha desaparecido o se ha movido fuera de la pantalla.
+*   **Posición de la pelota en la tercera imagen:** La pelota está muy alejada de la paleta, lo que es inusual para un juego de este tipo, donde la pelota normalmente se mantiene cerca de la paleta para poder ser golpeada. Esto podría indicar que el juego tiene un comportamiento anómalo o que la pelota se ha desplazado por un error.
+
+**Conclusión:** Las imágenes muestran una secuencia de un juego de *Arkanoid* con una puntuación que aumenta y una pelota que se mueve. La aparición de dos pelotas en la segunda imagen y la posición inusual de la pelota en la tercera imagen sugieren que el juego podría estar en un estado de prueba o que hay un error en su lógica de juego.

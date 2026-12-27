@@ -56,6 +56,8 @@ struct PlayScene : eng::Scene {
 	eng::u8 hud_lives = 255u;
 	eng::u8 hud_level = 255u;
 	eng::u16 idle = 0u;
+	eng::s32 auto_aim_off = 0; // desplazamiento de impacto elegido por el auto (px)
+	bool auto_aim_ready = false; // el ángulo simulado se recalcula una vez por caída
 	bool auto_mode = false;
 
 	[[nodiscard]] eng::s16 paddle_width() const noexcept {
@@ -112,6 +114,7 @@ struct PlayScene : eng::Scene {
 		powerup_active = false;
 		pu_drawn = false;
 		attached = true;
+		auto_aim_ready = false;
 		ball_vx = 0;
 		ball_vy = 0;
 		pause = 30;
@@ -343,10 +346,11 @@ struct PlayScene : eng::Scene {
 		const eng::s16 pw = paddle_width();
 		const eng::s16 max_x = static_cast<eng::s16>(kRightWall - pw);
 		if (auto_mode) {
-			// Modo demo: mueve la pala solo mientras la bola baja, hacia el punto de caída
-			// previsto (con rebote en muros) y con un desplazamiento de impacto que alterna
-			// de lado al destruir ladrillos: así el ángulo de salida barre el campo en vez
-			// de rebotar siempre cerca de la vertical.
+			// Modo demo: mueve la pala mientras la bola baja hacia el punto de caída previsto
+			// (con rebote en muros) y apunta al ladrillo vivo más bajo cercano con ±11 px de
+			// impacto. Cuando quedan ≤12 ladrillos (fase final), simula una vez por caída los
+			// 13 ángulos discretos sobre la rejilla real y elige el que alcanza el ladrillo
+			// más bajo (empate: menos pasos); así remata esquinas sin encarecer el frame medio.
 			if (!attached && ball_vy > 0) {
 				const eng::s32 dy = static_cast<eng::s32>(kPaddleY - kBallHalf) * 16 - ball_y;
 				eng::s32 target_fp = ball_x;
@@ -363,7 +367,7 @@ struct PlayScene : eng::Scene {
 					}
 				}
 				const eng::s32 landing = target_fp >> 4;
-				eng::s16 target_x = landing;
+				eng::s32 target_x = landing;
 				eng::s32 best_d = 0x7fffffff;
 				bool found = false;
 				for (eng::s32 r = static_cast<eng::s32>(kRows) - 1; r >= 0 && !found; --r) {
@@ -371,21 +375,112 @@ struct PlayScene : eng::Scene {
 						if (cells[r * kCols + c] == 0u) continue;
 						const eng::s32 cx = kFieldX + c * kCell + kCell / 2;
 						const eng::s32 d = cx > landing ? cx - landing : landing - cx;
-						if (d < best_d) { best_d = d; target_x = static_cast<eng::s16>(cx); found = true; }
+						if (d < best_d) {
+							best_d = d;
+							target_x = cx;
+							found = true;
+						}
 					}
 				}
-				// El impacto desplazado fija el ángulo de salida: apuntar hacia el ladrillo
-				// más bajo aún vivo más cercano al punto de caída (barre el campo rápido).
-				const eng::s16 aim = found ? (target_x >= landing ? 11 : -11) : ((destroyed & 1u) != 0u ? 11 : -11);
+				eng::s32 aim = found ? (target_x >= landing ? 11 : -11)
+						     : ((destroyed & 1u) != 0u ? 11 : -11);
+				if (found && bricks_left <= 12u) {
+					if (!auto_aim_ready) {
+						static constexpr eng::u8 kAimR[7] = {0u, 2u, 3u, 4u, 5u, 6u, 7u};
+						const eng::s32 half = kBallHalf * 16;
+						const eng::s32 field_l = static_cast<eng::s32>(kLeftWall) * 16;
+						const eng::s32 field_r = static_cast<eng::s32>(kRightWall) * 16;
+						const eng::s32 top_y = static_cast<eng::s32>(kTopWall) * 16;
+						const eng::s32 pad_y = static_cast<eng::s32>(kPaddleY) * 16;
+						const eng::s32 start_x = landing * 16;
+						const eng::s32 start_y = static_cast<eng::s32>(kPaddleY - kBallHalf) * 16;
+						eng::s32 best_idx = 0;
+						eng::s32 best_row = -1;
+						eng::s32 best_steps = 0x7fffffff;
+						for (eng::s32 idx = -6; idx <= 6; ++idx) {
+							eng::s32 x = start_x;
+							eng::s32 y = start_y;
+							eng::s32 vx = (48 * kSinQ8[idx + 6]) >> 8;
+							eng::s32 vy = -((48 * kCosQ8[idx + 6]) >> 8);
+							if (vy > -1) vy = -1;
+							for (eng::s32 step = 0; step < 140; ++step) {
+								x += vx * 2;
+								y += vy * 2;
+								if (x - half < field_l) {
+									x = field_l + half;
+									vx = -vx;
+								}
+								if (x + half > field_r) {
+									x = field_r - half;
+									vx = -vx;
+								}
+								if (y - half < top_y) {
+									y = top_y + half;
+									vy = -vy;
+								}
+								if (y + half > pad_y) {
+									break;
+								}
+								const eng::s32 left = (x - half) >> 4;
+								const eng::s32 right = (x + half - 1) >> 4;
+								const eng::s32 top = (y - half) >> 4;
+								const eng::s32 bottom = (y + half - 1) >> 4;
+								if (right < kFieldX || left >= kFieldX + kCols * kCell ||
+								    bottom < kFieldY || top >= kFieldY + kRows * kCell) {
+									continue;
+								}
+								eng::s32 c0 = (left - kFieldX) >> 4;
+								eng::s32 c1 = (right - kFieldX) >> 4;
+								eng::s32 r0 = (top - kFieldY) >> 4;
+								eng::s32 r1 = (bottom - kFieldY) >> 4;
+								if (c0 < 0) c0 = 0;
+								if (r0 < 0) r0 = 0;
+								if (c1 > static_cast<eng::s32>(kCols) - 1) c1 = kCols - 1;
+								if (r1 > static_cast<eng::s32>(kRows) - 1) r1 = kRows - 1;
+								eng::s32 hit_row = -1;
+								for (eng::s32 r = r0; r <= r1 && hit_row < 0; ++r) {
+									for (eng::s32 c = c0; c <= c1; ++c) {
+										if (cells[r * kCols + c] != 0u) {
+											hit_row = r;
+											break;
+										}
+									}
+								}
+								if (hit_row >= 0) {
+									if (hit_row > best_row ||
+									    (hit_row == best_row && step < best_steps)) {
+										best_row = hit_row;
+										best_steps = step;
+										best_idx = idx;
+									}
+									break;
+								}
+							}
+						}
+						const eng::u8 mag = static_cast<eng::u8>(best_idx < 0 ? -best_idx : best_idx);
+						auto_aim_off = static_cast<eng::s32>(kAimR[mag]) *
+							       static_cast<eng::s32>(pw) / 16;
+						if (best_idx < 0) {
+							auto_aim_off = -auto_aim_off;
+						}
+						auto_aim_ready = true;
+					}
+					aim = auto_aim_off;
+				}
 				eng::s16 target = static_cast<eng::s16>(landing - aim - (pw / 2));
 				target = eng::util::clamp<eng::s16>(target, kLeftWall, max_x);
-				if (paddle_x < target - 6) {
-					paddle_x = static_cast<eng::s16>(paddle_x + 8);
-				} else if (paddle_x > target + 6) {
-					paddle_x = static_cast<eng::s16>(paddle_x - 8);
+				if (paddle_x < target) {
+					const eng::s16 d = static_cast<eng::s16>(target - paddle_x);
+					paddle_x = static_cast<eng::s16>(paddle_x + (d > 8 ? 8 : d));
+				} else if (paddle_x > target) {
+					const eng::s16 d = static_cast<eng::s16>(paddle_x - target);
+					paddle_x = static_cast<eng::s16>(paddle_x - (d > 8 ? 8 : d));
 				}
+			} else {
+				auto_aim_ready = false;
 			}
 		} else {
+			auto_aim_ready = false;
 			if (in.pad0.left || in.pad1.left) {
 				paddle_x = static_cast<eng::s16>(paddle_x - 4);
 			}
