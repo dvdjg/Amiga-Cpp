@@ -16,15 +16,16 @@ Test host de **portabilidad C++23** del subconjunto lógico: incluye en un solo 
 bash tools/run-host-tests.sh tests/host/core/544_cpp23_portability
 ```
 
-Para MSVC (x64, VS 2022/18 con `/std:c++latest`):
+Para MSVC (x64; detecta 14.52+ y usa `/std:c++23`, o `/std:c++latest` en 14.51):
 
-```cmd
-cl /nologo /std:c++latest /permissive- /Zc:__cplusplus /W3 /Iengine\include ^
-   /Fe:%TEMP%\544_msvc.exe tests\host\core\544_cpp23_portability\src\main.cpp
-%TEMP%\544_msvc.exe
+```bash
+bash tools/run-host-tests-msvc.sh tests/host/core/544_cpp23_portability
+MSVC_STD=c++latest bash tools/run-host-tests-msvc.sh tests/host/core/544_cpp23_portability
 ```
 
-`tools/run-host-tests.sh` compila con `-std=gnu++23`; para auditar extensiones usar además `g++ -std=c++23 -pedantic-errors -fsyntax-only -Iengine/include <tu.cpp>`.
+También se puede compilar a mano con `cl /std:c++23 /permissive- /Zc:__cplusplus /Iengine\include` (o `/std:c++latest`).
+
+`tools/run-host-tests.sh` usa `-std=gnu++23` por defecto y `--strict` cambia a `-std=c++23 -pedantic-errors` (sin extensiones GNU). `tools/check/cpp23-portability.sh` barre el manifiesto `header_only.json` (TU 544 + TU combinado + cada cabecera por separado) con GCC y Clang; este TU incluye ya todas las cabeceras de `core`, `ai`, `rpg`, `sim`, `adv`, `assets`, `hud`, `memory` y `field/tile_access.hpp`. Para auditar a mano, además `g++ -std=c++23 -pedantic-errors -fsyntax-only -Iengine/include <tu.cpp>`.
 
 ## Referencia
 

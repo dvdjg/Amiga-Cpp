@@ -1296,6 +1296,7 @@ private:
     template <bool Collect, class Saver>
     bool patch_animations_impl(graphics::FramePlan& plan, u8 restore_background_layers,
                                eng::Ref<TilePatchStats> stats, Saver& saver) {
+        (void)restore_background_layers; // parametro conservado para la API publica
         if constexpr (Collect) {
             if (stats.valid()) *stats = TilePatchStats {};
         } else {

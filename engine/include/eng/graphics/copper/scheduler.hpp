@@ -444,6 +444,9 @@ public:
 		u16 bytes_per_row, u16 bplcon0, u8 planes,
 		eng::ChipPlaneView bitplanes, u32 plane_bytes
 	) {
+		// Los planos se enlazan con BPL1MOD/BPL2MOD = 0 (layout continuo por plano);
+		// `bytes_per_row` queda en la firma compatible pero no altera los modulos.
+		(void)bytes_per_row;
 		move(
 			Register::DMACON,
 			static_cast<u16>(DmaSetClear | DmaMaster | DmaCopper | DmaBitplane)

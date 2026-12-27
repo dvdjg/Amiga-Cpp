@@ -338,6 +338,7 @@ constexpr void place_gates(WorldGenOutput<MaxRooms, MaxEdges>& out, eng::u64 see
 	}
 	// La raíz es el spawn (el árbol cuelga del nodo 0). Si el spawn pidió otro, se respeta.
 	(void)spawn;
+	(void)seed; // el orden de creacion del arbol ya es determinista sin PRNG
 
 	eng::u8 next_item = 0u;
 	eng::u16 counter = 0u;

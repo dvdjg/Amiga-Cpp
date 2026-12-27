@@ -60,4 +60,10 @@ dependen de hardware y no necesitan WinUAE.
 | `sim` | 38 | [sim/README.md](sim/README.md) |
 | `ui` | 34 | [ui/README.md](ui/README.md) |
 
+## Portabilidad C++23 y MSVC
+
+- `bash tools/check/cpp23-portability.sh` compila en C++23 estricto (`-std=c++23 -pedantic-errors`) el TU 544, un TU combinado y cada cabecera del manifiesto `header_only.json` con GCC y Clang.
+- `bash tools/run-host-tests.sh --strict --category <cat>` ejecuta los tests host sin extensiones GNU; categorías del subconjunto: `core`, `ai`, `sim`, `rpg`, `adv` (163 tests).
+- `bash tools/run-host-tests-msvc.sh` compila y ejecuta las mismas categorías con MSVC (`/std:c++23` en 14.52+, `/std:c++latest` en 14.51; forzable con `MSVC_STD=`). Detalle y límites en `docs/engine/architecture/HEADER_ONLY_SUBSET.md`.
+
 Total: 519 tests. Los IDs `HOST-NNN` son únicos en todo `tests/host/` (no por categoría).

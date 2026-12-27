@@ -99,8 +99,13 @@ public:
 	bool frame(eng::Box b, eng::u8 color) {
 		const eng::s16 x1 = b.right();
 		const eng::s16 y1 = b.bottom();
-		return line(b.x, b.y, x1, b.y, color) & line(b.x, y1, x1, y1, color) &
-		       line(b.x, b.y, b.x, y1, color) & line(x1, b.y, x1, y1, color);
+		// Se dibujan los cuatro lados aunque uno falle; `&` sobre bool disparaba
+		// -Wbitwise-instead-of-logical en Clang.
+		const bool top = line(b.x, b.y, x1, b.y, color);
+		const bool bottom = line(b.x, y1, x1, y1, color);
+		const bool left = line(b.x, b.y, b.x, y1, color);
+		const bool right = line(x1, b.y, x1, y1, color);
+		return top && bottom && left && right;
 	}
 	/// \param x,y  posición; \param s  cadena; \param color  índice.
 	/// \return `false` si no cupo.

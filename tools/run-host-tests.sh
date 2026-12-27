@@ -11,10 +11,13 @@
 # toolchain del proyecto, p. ej. el que resuelve `AMIGA_BIN_PATH` o la
 # extensión Bartman). No hay dependencia de WSL.
 #
-# Uso: tools/run-host-tests.sh [--category <cat>] [tests/host/<cat>/NNN_nombre ...]
+# Uso: tools/run-host-tests.sh [--strict] [--std <std>] [--category <cat>] [tests/host/<cat>/NNN_nombre ...]
 #   Sin argumentos: compila y corre TODOS los tests/host.
 #   Con rutas: solo esos tests.
 #   Con --category: solo los tests de esa categoría (p. ej. core, graphics, platform/amiga).
+#   Con --strict: usa `-std=c++23 -pedantic-errors` (sin extensiones GNU; audita
+#     portabilidad del subconjunto). Con `--std <std>` se fija el dialecto a mano.
+#   Compilador: `CXX` (g++ o clang++; por defecto g++).
 #   Ver docs/testing/TAXONOMY.md.
 # ---------------------------------------------------------------------------
 set -euo pipefail
@@ -22,12 +25,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="$ROOT/out/host-tests"
 STD="gnu++23"
+STRICT=0
 # `-Werror=narrowing`: un estrechamiento en un braced-init (p. ej. `scalar{R(v)}` de un
 # fixed) suele indicar una perdida de precision no intencionada; debe romper el build.
-# Limites de `constexpr` subidos: los tests que evaluan generacion procedural en
-# compilacion (p. ej. 445, el mundo de biomas) necesitan mas de las 33 M operaciones por
-# defecto; no afectan a los tests que no superan el limite.
-CXXFLAGS="-std=$STD -I$ROOT/engine/include -Wall -Wextra -Werror=narrowing -fno-rtti -O2 -static-libgcc -static-libstdc++ -fconstexpr-ops-limit=2000000000 -fconstexpr-loop-limit=100000000"
 
 CXX="${CXX:-g++}"
 
@@ -46,6 +46,9 @@ while [ "$#" -gt 0 ]; do
 	case "$1" in
 		--category) CATEGORY="${2:-}"; shift 2 ;;
 		--category=*) CATEGORY="${1#*=}"; shift ;;
+		--strict) STRICT=1; STD="c++23"; shift ;;
+		--std) STD="${2:-}"; shift 2 ;;
+		--std=*) STD="${1#*=}"; shift ;;
 		*) ARGS+=("$1"); shift ;;
 	esac
 done
@@ -56,10 +59,33 @@ if ! command -v "$CXX" >/dev/null 2>&1; then
 	exit 1
 fi
 
+# Diferencias GCC/Clang: los limites de constexpr y el enlazado estatico del runtime
+# tienen flags distintos (`-fconstexpr-steps` en Clang; `-fconstexpr-ops-limit` en GCC).
+IS_CLANG=0
+case "$(basename "$CXX")" in
+	*clang*) IS_CLANG=1 ;;
+esac
+STRICT_FLAGS=""
+if [ "$STRICT" -eq 1 ]; then
+	STRICT_FLAGS="-pedantic-errors"
+fi
+CXXFLAGS="-std=$STD -I$ROOT/engine/include -Wall -Wextra -Werror=narrowing -fno-rtti -O2 $STRICT_FLAGS"
+if [ "$IS_CLANG" -eq 1 ]; then
+	CXXFLAGS+=" -fconstexpr-steps=2000000000"
+else
+	# Limites de `constexpr` subidos: los tests que evaluan generacion procedural en
+	# compilacion (p. ej. 445, el mundo de biomas) necesitan mas de las 33 M operaciones por
+	# defecto; no afectan a los tests que no superan el limite.
+	CXXFLAGS+=" -static-libgcc -static-libstdc++ -fconstexpr-ops-limit=2000000000 -fconstexpr-loop-limit=100000000"
+fi
+
 # En MSYS2 puede aparecer `/usr/bin/ld.exe` antes del linker del runtime UCRT.
 # Forzar la carpeta del compilador evita mezclar toolchains durante el enlace.
-TOOLCHAIN_BIN="$(dirname "$(command -v "$CXX")")"
-CXXFLAGS+=" -B$TOOLCHAIN_BIN"
+# (Clang de llvm-mingw usa su propio sysroot/lld y no lo necesita.)
+if [ "$IS_CLANG" -eq 0 ]; then
+	TOOLCHAIN_BIN="$(dirname "$(command -v "$CXX")")"
+	CXXFLAGS+=" -B$TOOLCHAIN_BIN"
+fi
 
 mkdir -p "$BUILD_DIR"
 

@@ -280,6 +280,14 @@ El objetivo es que el usuario pueda **revisar** el trabajo antes de que se conso
 
 ---
 
+### 1.20 Portabilidad C++23 de cabeceras
+
+- **Estándar C++23, sin extensiones sin guardar.** Las cabeceras públicas (`engine/include/eng/**`) deben compilar con GCC/Clang `-std=c++23 -pedantic-errors` y MSVC `/std:c++23` (14.52+) o `/std:c++latest` (14.51); no se degrada a C++20 (`if consteval`/`consteval` son requisito). Las diferencias por compilador o arquitectura se encapsulan en `eng/core/types/types.hpp` (`ENG_*`) y `eng/core/util/type_traits.hpp`; no se dejan sueltos `__attribute__`, `__builtin_*`, `asm`, `typeof`, VLAs, statement expressions ni `__has_*`.
+- **Subconjunto header-only.** El manifiesto `header_only.json` declara los módulos consumibles sin `engine/src/platform`, `support/`, `eng/platform`, `eng/os` ni `eng/api`; el consumidor CMake enlaza `AmigaCpp::headers`. Detalle, matriz de compiladores y límites en `docs/engine/architecture/HEADER_ONLY_SUBSET.md`.
+- **Gate al tocar cabeceras.** `node tools/check/header-only.mjs`, `bash tools/check/cpp23-portability.sh` y `bash tools/run-host-tests.sh --strict --category core|ai|sim|rpg|adv` (MSVC: `bash tools/run-host-tests-msvc.sh`). CI: `.github/workflows/header-only.yml`.
+
+---
+
 ## 2. El repositorio
 
 - El repo mantiene un proyecto C Amiga legado en `legacy/` (`legacy/Makefile`, `legacy/out/a.exe`) y un flujo nuevo de demos del engine C++23 en `demos/` + `tools/`; no mezclarlos por error.

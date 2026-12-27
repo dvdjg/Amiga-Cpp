@@ -310,13 +310,22 @@ struct is_trivially_copyable : bool_constant<__is_trivially_copyable(T)> {};
 template <class T>
 inline constexpr bool is_trivially_copyable_v = is_trivially_copyable<T>::value;
 
+/// Clang 23+ marca `__has_trivial_destructor`/`__has_trivial_constructor` como obsoletos
+/// (`-Wdeprecated-builtins`) y recomienda sus equivalentes `__is_*`; GCC 15 (m68k) aun no
+/// tiene esos `__is_*`, asi que se elige por compilador. MSVC acepta los `__has_*`.
+#if defined(__clang__)
+template <class T>
+struct is_trivially_destructible : bool_constant<__is_trivially_destructible(T)> {};
+template <class T>
+struct is_trivially_default_constructible : bool_constant<__is_trivially_constructible(T)> {};
+#else
 template <class T>
 struct is_trivially_destructible : bool_constant<__has_trivial_destructor(T)> {};
 template <class T>
-inline constexpr bool is_trivially_destructible_v = is_trivially_destructible<T>::value;
-
-template <class T>
 struct is_trivially_default_constructible : bool_constant<__has_trivial_constructor(T)> {};
+#endif
+template <class T>
+inline constexpr bool is_trivially_destructible_v = is_trivially_destructible<T>::value;
 template <class T>
 inline constexpr bool is_trivially_default_constructible_v =
 	is_trivially_default_constructible<T>::value;

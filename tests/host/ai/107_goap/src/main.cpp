@@ -51,7 +51,7 @@ template <class D, usize A, usize N>
 void run_and_check(const char* label, u16 expected_cost, usize expected_len,
 		   const typename D::State& start, const typename D::Goal& goal,
 		   const eng::util::Array<typename D::Action, A>& actions) {
-	typename D::Planner<N> planner;
+	typename D::template Planner<N> planner;
 	u16 plan[32] {};
 	const usize n = planner.plan(start, goal, actions.span(), eng::Span<u16> {plan, 32u});
 	std::printf("  %-12s plan=%u acciones  coste=%u  nodos=%u\n", label,

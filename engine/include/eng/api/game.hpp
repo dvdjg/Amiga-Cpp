@@ -73,7 +73,13 @@
 
 /// Placement new mínimo del engine (sin heap): construcción en almacenamiento estático/al
 /// lado del `App` (`own_world`/`bitmap_stage`). No asigna ni lanza.
+#if defined(_MSC_VER)
+// MSVC ya declara/define el placement new en <new> (vcruntime_new.h); definirlo
+// aqui choca con C2084 cuando alguna cabecera o el consumidor incluye la STL.
+#include <new>
+#else
 inline void* operator new(eng::usize, void* ptr) noexcept { return ptr; }
+#endif
 
 namespace eng {
 
@@ -1200,7 +1206,8 @@ public:
 		const eng::Box b = target.box();
 		return m_world.emit(m_plan,
 				    eng::Span<const graphics::BobTarget> {&target.bob_target(), 1u},
-				    graphics::DirtyRect {b.x, b.y, b.w, b.h});
+				    graphics::DirtyRect {b.x, b.y, static_cast<eng::s16>(b.w),
+							 static_cast<eng::s16>(b.h)});
 	}
 
 	/// **Servicios de hardware** (`app.device()`): memoria, Blitter, Copper, raster. Es la vía

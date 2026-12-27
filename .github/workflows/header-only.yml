@@ -1,0 +1,90 @@
+name: header-only
+
+on:
+  push:
+    paths:
+      - 'engine/include/**'
+      - 'engine/header_only.json'
+      - 'header_only.json'
+      - 'CMakeLists.txt'
+      - 'cmake/**'
+      - 'tests/host/core/**'
+      - 'tests/host/ai/**'
+      - 'tests/host/sim/**'
+      - 'tests/host/rpg/**'
+      - 'tests/host/adv/**'
+      - 'tools/run-host-tests.sh'
+      - 'tools/run-host-tests-msvc.sh'
+      - 'tools/check/cpp23-portability.sh'
+      - 'tools/check/header-only.mjs'
+      - '.github/workflows/header-only.yml'
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux-gcc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-14 clang-18
+          g++-14 --version
+          clang-18 --version
+      - name: Manifest
+        run: node tools/check/header-only.mjs
+      - name: Strict C++23 sweep (GCC + Clang)
+        env:
+          CXX: g++-14
+          CLANGXX: clang++-18
+        run: bash tools/check/cpp23-portability.sh
+      - name: CMake INTERFACE + tests (GCC)
+        run: |
+          cmake -S . -B out/cmake-gcc -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DAMIGA_CPP_HEADER_ONLY_BUILD_TESTS=ON -DCMAKE_CXX_COMPILER=g++-14
+          cmake --build out/cmake-gcc
+          ctest --test-dir out/cmake-gcc --output-on-failure
+      - name: Strict host tests (GCC)
+        run: |
+          for c in core ai sim rpg adv; do
+            CXX=g++-14 bash tools/run-host-tests.sh --strict --category "$c"
+          done
+      - name: Strict host tests (Clang)
+        run: |
+          for c in core ai sim rpg adv; do
+            CXX=clang++-18 bash tools/run-host-tests.sh --strict --category "$c"
+          done
+
+  linux-clang:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18
+      - name: Strict C++23 sweep (Clang)
+        env:
+          CXX: clang++-18
+          CLANGXX: clang++-18
+        run: bash tools/check/cpp23-portability.sh
+      - name: CMake INTERFACE + tests (Clang)
+        run: |
+          cmake -S . -B out/cmake-clang -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DAMIGA_CPP_HEADER_ONLY_BUILD_TESTS=ON -DCMAKE_CXX_COMPILER=clang++-18
+          cmake --build out/cmake-clang
+          ctest --test-dir out/cmake-clang --output-on-failure
+
+  windows-msvc:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Strict host tests (MSVC)
+        shell: bash
+        run: bash tools/run-host-tests-msvc.sh
+      - name: Strict TU (MSVC /std:c++latest fallback)
+        shell: bash
+        run: |
+          MSVC_STD=c++latest bash tools/run-host-tests-msvc.sh \
+            tests/host/core/544_cpp23_portability

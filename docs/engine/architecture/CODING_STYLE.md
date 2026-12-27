@@ -5,7 +5,7 @@ abstraccion, pero sin perder control sobre memoria, coste y layout.
 
 ## Reglas base
 
-- Dialecto: `gnu++23`.
+- Dialecto: `gnu++23` en el runtime Amiga (m68k GCC); el subconjunto header-only debe compilar además en C++23 estricto (`-std=c++23 -pedantic-errors` en GCC/Clang y `/std:c++23` o `/std:c++latest` en MSVC; ver `HEADER_ONLY_SUBSET.md`).
 - Sin exceptions.
 - Sin RTTI.
 - Sin asignacion dinamica durante gameplay.
@@ -28,6 +28,15 @@ abstraccion, pero sin perder control sobre memoria, coste y layout.
   esperado, pensando en generar documentacion mas adelante.
 - Los comentarios deben aclarar decisiones close-to-the-metal: registros, DMA,
   memoria, blitter, copper, VBlank/HBlank o uso del ROM kernel.
+
+### Portabilidad C++23 y cabeceras públicas
+
+- **Estándar C++23 primero.** Toda cabecera pública (`engine/include/eng/**`) debe compilar con `-std=c++23 -pedantic-errors` (GCC/Clang) y `/std:c++23 /permissive- /Zc:__cplusplus` (MSVC 14.52+; `/std:c++latest` en 14.51). No se degrada a C++20: `if consteval`/`consteval` son requisito del engine.
+- **Sin extensiones sin encapsular.** En cabeceras no se usan sueltos `__attribute__`, `__builtin_*`, `asm`, `typeof`, VLAs, statement expressions ni `__has_*` directos. Las diferencias por compilador viven en `eng/core/types/types.hpp` (macros `ENG_*`) o `eng/core/util/type_traits.hpp`, con alternativa estándar o específica de MSVC y comentario del motivo.
+- **Ramas Amiga/m68k guardadas.** `asm`, `__mc68000__`, `__m68k__` y `eng/cpu/m68k` quedan bajo su guarda de arquitectura y nunca se compilan en host; el host usa la ruta portable equivalente.
+- **Cabeceras autocontenidas.** Cada cabecera pública compila por separado (incluye lo que usa y no depende del orden de includes de otra).
+- **Subconjunto header-only sin plataforma.** Las cabeceras de `header_only.json` no incluyen `eng/platform`, `eng/os`, `eng/api`, `support/` ni `engine/src/platform`; el consumidor CMake las enlaza como `AmigaCpp::headers`.
+- **Gate al tocar cabeceras.** Ejecutar `node tools/check/header-only.mjs`, `bash tools/check/cpp23-portability.sh` y `bash tools/run-host-tests.sh --strict --category <cat>` (MSVC: `bash tools/run-host-tests-msvc.sh`). CI: `.github/workflows/header-only.yml`; detalle en `HEADER_ONLY_SUBSET.md`.
 
 ### Documentación de código (obligatoria)
 

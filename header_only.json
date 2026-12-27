@@ -1,0 +1,45 @@
+{
+  "name": "amiga_cpp_headers",
+  "version": "0.1.0",
+  "description": "Subconjunto logico header-only del engine Amiga-Cpp para consumidores C++23 (p. ej. GDExtension).",
+  "license": "GPL-3.0-or-later",
+  "cxx_standard": 23,
+  "include_root": "engine/include",
+  "modules": [
+    "eng/core",
+    "eng/ai",
+    "eng/rpg",
+    "eng/sim",
+    "eng/adv",
+    "eng/assets",
+    "eng/hud",
+    "eng/memory"
+  ],
+  "extra_headers": [
+    "eng/field/tile_access.hpp"
+  ],
+  "install_extra_modules": [
+    "eng/cpu/m68k"
+  ],
+  "excluded_roots": [
+    "engine/src/platform",
+    "support",
+    "engine/include/eng/platform",
+    "engine/include/eng/os",
+    "engine/include/eng/api"
+  ],
+  "test_categories": [
+    "core",
+    "ai",
+    "sim",
+    "rpg",
+    "adv"
+  ],
+  "strict_tu": "tests/host/core/544_cpp23_portability/src/main.cpp",
+  "compilers": {
+    "gcc": "-std=c++23 -pedantic-errors",
+    "clang": "-std=c++23 -pedantic-errors",
+    "msvc_14_52": "/std:c++23 /permissive- /Zc:__cplusplus",
+    "msvc_14_51": "/std:c++latest /permissive- /Zc:__cplusplus"
+  }
+}
