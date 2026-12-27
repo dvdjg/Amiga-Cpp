@@ -129,10 +129,14 @@ function analyze(img) {
   const nonBg = new Uint8Array(320);
   for (let x = 12; x < 308; x++) {
     let count = 0;
+    let hasCapsule = false;
     for (let y = 225; y <= 230; y++) {
-      if (!eq(px(x, y), BG_PADDLE[0], BG_PADDLE[1], BG_PADDLE[2])) count++;
+      const c = px(x, y);
+      // La columna donde cae la capsula (color 29) no alarga la pala normal a 44+ px.
+      if (eq(c, RGB_CAPSULE[0], RGB_CAPSULE[1], RGB_CAPSULE[2])) hasCapsule = true;
+      if (!eq(c, BG_PADDLE[0], BG_PADDLE[1], BG_PADDLE[2])) count++;
     }
-    if (count >= 2) nonBg[x] = 1;
+    if (!hasCapsule && count >= 2) nonBg[x] = 1;
   }
   let paddle = null;
   for (let x = 12; x < 308;) {
@@ -210,6 +214,54 @@ function hudLevelHash(img) {
   return h;
 }
 
+/// Lee el dígito LV directamente de los bitplanes (5 planos intercalados por fila) por el
+/// canal lateral, sin lanzar una captura PNG que frene el emulador. Devuelve un hash FNV
+/// de la zona del dígito de nivel (x 180..194, y 2..13).
+async function readLevelStateFast(side) {
+  const regs = await side.cmd('mem dff000 292');
+  const rb = Buffer.from(regs.data, 'hex');
+  const u16 = (off) => (rb[off] << 8) | rb[off + 1];
+  const bplcon0 = u16(0x100);
+  const planes = (bplcon0 >> 12) & 7;
+  if (planes !== 5) return { hash: 0, paddle: false };
+  const bpl1 = (((u16(0xe0) << 16) | u16(0xe2)) & 0x0007fffe) >>> 0;
+  if (!bpl1) return { hash: 0, paddle: false };
+  const rowBytes = 40;
+  const len = rowBytes * planes * 14;
+  const mem = await side.cmd(`mem ${bpl1.toString(16)} ${len}`);
+  const bp = Buffer.from(mem.data, 'hex');
+  let h = 2166136261;
+  for (let y = 2; y < 14; y++) {
+    for (let x = 180; x < 195; x++) {
+      let v = 0;
+      const byte = x >> 3;
+      const bit = 7 - (x & 7);
+      for (let p = 0; p < planes; p++) {
+        const idx = (y * planes + p) * rowBytes + byte;
+        if (idx < bp.length && ((bp[idx] >> bit) & 1)) v |= 1 << p;
+      }
+      h ^= v;
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+  }
+  // Fila 228 de la pala: una racha >= 20 px no-fondo indica que PlayScene está activo.
+  const rowAddr = (bpl1 + 228 * planes * rowBytes) >>> 0;
+  const prow = Buffer.from((await side.cmd(`mem ${rowAddr.toString(16)} ${planes * rowBytes}`)).data, 'hex');
+  let best = 0;
+  let run = 0;
+  for (let x = 12; x < 308; x++) {
+    let v = 0;
+    const byte = x >> 3;
+    const bit = 7 - (x & 7);
+    for (let p = 0; p < planes; p++) {
+      const idx = p * rowBytes + byte;
+      if (idx < prow.length && ((prow[idx] >> bit) & 1)) v |= 1 << p;
+    }
+    if (v !== 0) { run++; if (run > best) best = run; } else run = 0;
+  }
+  return { hash: h, paddle: best >= 20 };
+}
+
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   fs.mkdirSync(path.join(VISION_DIR, 'sequence'), { recursive: true });
@@ -255,10 +307,17 @@ async function main() {
     let levelChanged = 0;
     const ring = [];
     const RING = 30;
+    const eventFrames = [];
+    const observations = [];
     let steerPhase = 0;
     let steerCounter = 0;
-    let lastLog = 0;
+    let lvBaseline = null;
+    let postLeft = 0;
     while ((Date.now() - t0) / 1000 < TIMEOUT_S) {
+      if (GOAL === 'level' && postLeft === 0) {
+        // Muestreo ligero (~1,8 s) para no frenar el emulador con capturas continuas.
+        await sleep(lvBaseline === null ? 800 : 1800);
+      }
       await side.action(`screenshot ${SHOT.replace(/\\/g, '/')}`);
       const img = readPng(SHOT);
       const st = analyze(img);
@@ -266,9 +325,50 @@ async function main() {
       const png = fs.readFileSync(SHOT);
       ring.push({ png, st, n: frames });
       if (ring.length > RING) ring.shift();
+      if (GOAL === 'level') {
+        const h = hudLevelHash(img);
+        if (lvBaseline === null) {
+          if (!st.paddle) continue;
+          lvBaseline = h;
+          baselineHash = h;
+          eventFrames.push({ png, st, n: frames });
+          if (eventFrames.length > 8) eventFrames.shift();
+          console.log(`[directed level] baseline LV en n=${frames} hash=${h.toString(16)}`);
+          continue;
+        }
+        if (postLeft === 0 && !(st.paddle && h !== lvBaseline)) {
+          eventFrames.push({ png, st, n: frames });
+          if (eventFrames.length > 8) eventFrames.shift();
+          continue;
+        }
+        if (postLeft === 0) {
+          postLeft = 8;
+          console.log(`[directed level] cambio de HUD LV detectado en n=${frames} (hash ${lvBaseline.toString(16)} -> ${h.toString(16)})`);
+        }
+        eventFrames.push({ png, st, n: frames });
+        if (eventFrames.length > 20) eventFrames.shift();
+        postLeft--;
+        levelChanged++;
+        if (postLeft === 0) break;
+        continue;
+      }
+      const isWide = !!(st.paddle && st.paddle.width >= 46 && !st.capsule);
+      if (GOAL === 'powerup' && (st.capsule || isWide)) {
+        eventFrames.push({ png, st, n: frames });
+        if (eventFrames.length > 60) eventFrames.shift();
+        if (frames % 2 === 0 || isWide) {
+          observations.push({
+            n: frames,
+            capsule: st.capsule ? [Number(st.capsule.x.toFixed(1)), Number(st.capsule.y.toFixed(1))] : null,
+            paddle: st.paddle ? [Math.round(st.paddle.center), st.paddle.width] : null,
+            ball: st.ball ? [Math.round(st.ball.x), Math.round(st.ball.y)] : null,
+            wide: isWide,
+          });
+        }
+      }
       if (st.paddle) maxPaddle = Math.max(maxPaddle, st.paddle.width);
       if (st.capsule) capsuleSeen++;
-      if (st.paddle && st.paddle.width >= 42) wideSeen++;
+      if (isWide) wideSeen++;
       if (frames % 40 === 0) {
         const s = st;
         console.log(
@@ -287,54 +387,39 @@ async function main() {
           await sleep(600);
           continue;
         }
-        // Modo pasivo: el modo auto del juego lleva la pala tras la bola; solo intervenimos
-        // cuando aparece una cápsula, llevando la pala bajo ella con el joystick (pulsos
-        // acotados de 4 px/frame). El auto vuelve solo tras 4 s sin entrada.
-        if (st.capsule && st.paddle) await steerPaddle(conn, st.paddle, st.capsule.x);
-      } else {
-        const h = hudLevelHash(img);
-        if (baselineHash === null && st.paddle) baselineHash = h;
-        if (baselineHash !== null && st.paddle && h !== baselineHash) {
-          levelChanged++;
-          if (levelChanged >= 4) break;
-        }
-        if (st.ball && st.ball.y >= 214) {
-          await side.action('input mouse button 0 1');
-          await sleep(40);
-          await side.action('input mouse button 0 0');
-        }
-        if (st.paddle) {
-          let target = st.paddle.center;
-          if (st.ball) {
-            // Alterna el punto de impacto para cambiar el angulo y recorrer el campo.
-            if (++steerCounter > 18) { steerCounter = 0; steerPhase ^= 1; }
-            const off = steerPhase ? 7 : -7;
-            target = st.ball.x - off;
+        // Modo pasivo: el modo auto del juego lleva la pala tras la bola. Solo intervenimos
+        // si la capsula cae fuera de la ventana de recogida (|err| > 12 px) y ya no da tiempo
+        // a esperar: asi el auto sigue activo casi toda la caida y la bola no se pierde por
+        // culpa de desactivarlo demasiado pronto (la pala mide 32 y la capsula 12).
+        if (st.capsule && st.paddle) {
+          const err = st.capsule.x - st.paddle.center;
+          if (Math.abs(err) > 12) {
+            const moveMs = Math.abs(err) * 1000 / 200; // joystick: 4 px/frame = 200 px/s
+            const fallMs = Math.max(0, 224 - st.capsule.y) * 1000 / 75; // capsula: 1,5 px/frame
+            if (moveMs + 150 >= fallMs) await steerPaddle(conn, st.paddle, st.capsule.x);
           }
-          await steerPaddle(conn, st.paddle, target);
-        } else if (!st.ball) {
-          await side.action('input mouse button 0 1');
-          await sleep(60);
-          await side.action('input mouse button 0 0');
-          await sleep(500);
         }
+      } else {
+        // Modo auto del juego: no inyectar entrada (el auto se activa a los 200 frames sin
+        // input y juega/rompe ladrillos solo).
       }
-      if (st.paddle && st.paddle.width >= 42 && GOAL === 'powerup') {
-        // guardar unas muestras mas para que el ultimo frame sea pala ancha estable
+      if (GOAL === 'powerup' && st.paddle && st.paddle.width >= 46 && !st.capsule) {
+        // muestra extra para que el ultimo frame sea pala ancha estable
         await side.action(`screenshot ${SHOT.replace(/\\/g, '/')}`);
       }
     }
     const ok = GOAL === 'powerup' ? wideSeen >= 8 : levelChanged >= 4;
     console.log(`[directed ${GOAL}] fin: frames=${frames} capsuleSeen=${capsuleSeen} wideSeen=${wideSeen} maxPaddle=${maxPaddle} levelChanged=${levelChanged} ok=${ok}`);
-    // Selecciona hasta 8 frames del anillo: inicio del evento hasta el final.
+    // Selecciona hasta 8 frames: si hubo evento (capsula/pala ancha), de esos frames;
+    // si no, del anillo final.
+    const pool = eventFrames.length >= 4 ? eventFrames : ring;
     const sel = [];
-    const target = GOAL === 'powerup' ? 8 : 8;
-    const n = Math.min(ring.length, target);
+    const n = Math.min(pool.length, 8);
     for (let i = 0; i < n; i++) {
-      const idx = Math.min(ring.length - 1, Math.floor((i * (ring.length - 1)) / Math.max(1, n - 1)));
-      sel.push(ring[idx]);
+      const idx = Math.min(pool.length - 1, Math.floor((i * (pool.length - 1)) / Math.max(1, n - 1)));
+      sel.push(pool[idx]);
     }
-    const meta = { goal: GOAL, frames, capsuleSeen, wideSeen, maxPaddle, levelChanged, ok, selected: sel.map((r) => ({ n: r.n, paddle: r.st.paddle, capsule: r.st.capsule, ball: r.st.ball })) };
+    const meta = { goal: GOAL, frames, capsuleSeen, wideSeen, maxPaddle, levelChanged, ok, observations: observations.slice(0, 120), selected: sel.map((r) => ({ n: r.n, paddle: r.st.paddle, capsule: r.st.capsule, ball: r.st.ball })) };
     fs.writeFileSync(path.join(OUT_DIR, 'analysis.json'), JSON.stringify(meta, null, 2), 'utf8');
     sel.forEach((r, i) => {
       const name = `frame_${String(i).padStart(3, '0')}.png`;

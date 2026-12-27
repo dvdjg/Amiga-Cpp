@@ -144,6 +144,10 @@ struct PlayScene : eng::Scene {
 		launch_dir = static_cast<eng::s8>(-launch_dir);
 	}
 
+	// Curva de pala redondeada: el centro devuelve casi vertical y la pendiente crece hacia
+	// los extremos (0,1,1,2,3,4,5,6,6 para |r| = 0..8), como el paddle redondo original.
+	static constexpr eng::s8 kPaddleCurve[9] = {0, 1, 1, 2, 3, 4, 5, 6, 6};
+
 	void bounce_from_paddle() {
 		const eng::s32 pw = static_cast<eng::s32>(paddle_width());
 		const eng::s32 center = static_cast<eng::s32>(paddle_x) * 16 + (pw * 16) / 2;
@@ -152,10 +156,8 @@ struct PlayScene : eng::Scene {
 		eng::s32 r = (rel * 8) / half; // -8..8 (1/8 de la semianchura)
 		if (r < -8) r = -8;
 		if (r > 8) r = 8;
-		eng::s32 idx = (r * 6) / 8; // -6..6
-		if (idx >= -1 && idx <= 1) {
-			idx = rel < 0 ? -2 : 2;
-		}
+		const eng::s32 mag = kPaddleCurve[r < 0 ? -r : r];
+		const eng::s32 idx = rel < 0 ? -mag : mag; // -6..6 (pasos de 10 grados)
 		const eng::s32 sp = ball_speed();
 		ball_vx = (sp * kSinQ8[idx + 6]) >> 8;
 		ball_vy = -((sp * kCosQ8[idx + 6]) >> 8);
@@ -341,16 +343,41 @@ struct PlayScene : eng::Scene {
 		const eng::s16 pw = paddle_width();
 		const eng::s16 max_x = static_cast<eng::s16>(kRightWall - pw);
 		if (auto_mode) {
-			// Modo demo: solo mueve el paddle mientras la bola baja, hacia el punto de caída
-			// previsto, con paso de 8 px y zona muerta de 6 px (menos redibujados de paddle
-			// por frame que perseguir la bola siempre, que agotaba el margen con música).
+			// Modo demo: mueve la pala solo mientras la bola baja, hacia el punto de caída
+			// previsto (con rebote en muros) y con un desplazamiento de impacto que alterna
+			// de lado al destruir ladrillos: así el ángulo de salida barre el campo en vez
+			// de rebotar siempre cerca de la vertical.
 			if (!attached && ball_vy > 0) {
 				const eng::s32 dy = static_cast<eng::s32>(kPaddleY - kBallHalf) * 16 - ball_y;
 				eng::s32 target_fp = ball_x;
 				if (dy > 0) {
 					target_fp = ball_x + (ball_vx * dy) / ball_vy;
+					const eng::s32 lo = static_cast<eng::s32>(kLeftWall + kBallHalf) * 16;
+					const eng::s32 hi = static_cast<eng::s32>(kRightWall - kBallHalf) * 16;
+					const eng::s32 span = hi - lo;
+					if (span > 0) {
+						eng::s32 x = (target_fp - lo) % (span * 2);
+						if (x < 0) x += span * 2;
+						if (x > span) x = span - (x - span);
+						target_fp = lo + x;
+					}
 				}
-				eng::s16 target = static_cast<eng::s16>((target_fp >> 4) - (pw / 2));
+				const eng::s32 landing = target_fp >> 4;
+				eng::s16 target_x = landing;
+				eng::s32 best_d = 0x7fffffff;
+				bool found = false;
+				for (eng::s32 r = static_cast<eng::s32>(kRows) - 1; r >= 0 && !found; --r) {
+					for (eng::s32 c = 0; c < static_cast<eng::s32>(kCols); ++c) {
+						if (cells[r * kCols + c] == 0u) continue;
+						const eng::s32 cx = kFieldX + c * kCell + kCell / 2;
+						const eng::s32 d = cx > landing ? cx - landing : landing - cx;
+						if (d < best_d) { best_d = d; target_x = static_cast<eng::s16>(cx); found = true; }
+					}
+				}
+				// El impacto desplazado fija el ángulo de salida: apuntar hacia el ladrillo
+				// más bajo aún vivo más cercano al punto de caída (barre el campo rápido).
+				const eng::s16 aim = found ? (target_x >= landing ? 11 : -11) : ((destroyed & 1u) != 0u ? 11 : -11);
+				eng::s16 target = static_cast<eng::s16>(landing - aim - (pw / 2));
 				target = eng::util::clamp<eng::s16>(target, kLeftWall, max_x);
 				if (paddle_x < target - 6) {
 					paddle_x = static_cast<eng::s16>(paddle_x + 8);

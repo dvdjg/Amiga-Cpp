@@ -44,7 +44,8 @@ constexpr eng::u16 kPalette[32] = {
 };
 
 // Velocidad angular de salida al golpear el paddle: 13 entradas para -60..+60 grados en pasos de
-// 10 grados, en Q8 (sen/cos * 256). Con |índice| >= 2 se garantiza |vx| >= 0.34·v y |vy| >= 0.5·v.
+// 10 grados, en Q8 (sen/cos * 256). El sentido sale de rel y la magnitud de una curva redondeada
+// (centro casi vertical, extremos hasta +-60 grados).
 constexpr eng::s32 kSinQ8[13] = {-222, -196, -165, -128, -88, -44, 0, 44, 88, 128, 165, 196, 222};
 constexpr eng::s32 kCosQ8[13] = {128, 165, 196, 222, 241, 252, 256, 252, 241, 222, 196, 165, 128};
 

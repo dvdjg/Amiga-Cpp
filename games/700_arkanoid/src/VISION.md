@@ -2,7 +2,7 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-12-26T15:43:42.701Z
+- Fecha: 2026-12-27T09:30:56.405Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
 - Frames: frame_000.png, frame_001.png, frame_003.png, frame_004.png, frame_005.png (5)
 - Secuencia: `out/run/700_arkanoid/A500_release/sequence`
@@ -17,35 +17,22 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 
 **Análisis de las imágenes:**
 
-Las tres imágenes muestran una captura de pantalla del juego *Arkanoid 700*, en el nivel 1, con 3 vidas y una puntuación de 20 puntos. El estado del juego es idéntico en las tres imágenes, excepto por la posición del proyectil (la pelota) y el contorno de la pala.
+Las tres imágenes muestran una partida del juego *Arkanoid 700*, en el nivel 1, con 3 vidas y una puntuación de 20 puntos. El fondo es un gradiente de azules oscuros con líneas horizontales. El juego tiene una estructura de paredes verticales de color marrón a ambos lados.
 
-**Elementos gráficos observables:**
+**Elementos fijos:**
+*   **Bloques:** En la parte superior, hay una matriz de bloques de colores (rojos, naranjas, verdes, azules) dispuestos en cuatro filas. Un bloque en la fila verde, en la posición central, es de color púrpura y contiene un símbolo de estrella amarilla. Este bloque no cambia entre las imágenes.
+*   **Barra de juego:** En la parte inferior, hay una barra horizontal de color multicolor (con tonos de rosa, azul y amarillo) que sirve como "pala" para rebotar la pelota. Su posición y apariencia son idénticas en todas las imágenes.
+*   **Información de juego:** En la parte superior, se muestra el texto "ARKANOID 700 v1.0.16628 | F572 49.6FPS", "SCORE 000020", "LV 1" y "LIVES 3". Este texto es el mismo en todas las imágenes.
 
-*   **Interfaz de usuario (UI) en la parte superior:**
-    *   En la esquina superior izquierda: texto que indica el nombre del juego, versión y rendimiento (`ARKANOID 700 v1.0.16557 | F572 49.6FPS`).
-    *   En la parte superior central: `SCORE 000020`, `LV 1`, `LIVES 3`.
-    *   Todos los elementos de la UI están fijos y no cambian entre las imágenes.
-
-*   **Campo de juego:**
-    *   **Pala (paddle):** Una barra horizontal de color morado y rosa, situada en la parte inferior del campo. Su posición es idéntica en las tres imágenes.
-    *   **Pelota (ball):** Un círculo amarillo brillante. Su posición cambia entre las imágenes.
-    *   **Bloques (bricks):** Una estructura de bloques de colores (rojos, naranjas, verdes, azules) dispuestos en filas. Un bloque central en la fila verde es de color púrpura con un símbolo amarillo en su interior. La disposición de los bloques es idéntica en las tres imágenes.
-    *   **Fondo:** Un fondo degradado de azul oscuro a púrpura, con líneas horizontales. No hay cambios en el fondo.
-
-*   **Elementos que cambian entre imágenes:**
-
-    *   **Posición de la pelota:**
-        *   **Imagen 1:** La pelota está en la parte inferior derecha, justo encima de la pala.
-        *   **Imagen 2:** La pelota se ha movido hacia arriba y a la izquierda, ahora está más cerca del centro derecho del campo.
-        *   **Imagen 3:** La pelota vuelve a estar en la parte inferior derecha, en la misma posición que en la imagen 1.
-
-    *   **Contorno de la pelota:**
-        *   En la imagen 1, el contorno de la pelota es limpio y no tiene artefactos.
-        *   En la imagen 2, el contorno de la pelota parece tener un ligero halo o borde rectangular alrededor, lo que podría ser un artefacto de renderizado o un efecto de movimiento.
-        *   En la imagen 3, el contorno de la pelota vuelve a ser limpio, similar a la imagen 1.
+**Elementos móviles:**
+*   **Pelota:** La pelota, un círculo amarillo, se mueve en el espacio entre la barra y los bloques.
+    *   En la **imagen 1**, la pelota está en la parte inferior derecha del área de juego, cerca de la barra.
+    *   En la **imagen 2**, la pelota se ha movido hacia arriba y a la izquierda, ahora está más cerca del centro de la pantalla.
+    *   En la **imagen 3**, la pelota ha continuado su movimiento hacia arriba y a la derecha, ahora está en la parte superior derecha del área de juego, cerca de los bloques superiores.
 
 **Observaciones:**
+*   **Contorno de la pelota:** En todas las imágenes, el contorno de la pelota es limpio, sin halos ni artefactos. No hay píxeles cortados ni restos de su posición anterior.
+*   **Fondo alrededor de la pelota:** El fondo inmediatamente alrededor de la pelota es el mismo gradiente azul, y no hay ningún rectángulo de color uniforme que la cubra. La pelota simplemente se desplaza sobre el fondo.
+*   **Posición de la pelota:** La pelota se mueve de forma coherente y continua entre las imágenes, lo que sugiere que las imágenes están tomadas en un instante sucesivo de la partida. No hay elementos superpuestos ni incompletos.
 
-*   Las imágenes no muestran una secuencia temporal lógica del juego, ya que la pelota no sigue una trayectoria coherente (vuelve a su posición inicial en la imagen 3). Esto sugiere que las imágenes podrían ser capturas de pantalla tomadas en momentos distintos o que el juego está en pausa.
-*   El contorno de la pelota en la imagen 2 es el único elemento que parece defectuoso o incoherente, ya que presenta un halo o borde rectangular que no está presente en las otras dos imágenes.
-*   No hay elementos superpuestos, recortes ni píxeles cortados en los bordes de los objetos. El fondo permanece igual en todas las imágenes.
+**Conclusión:** Las imágenes muestran una secuencia temporal de la pelota en movimiento dentro del juego. El único cambio observable es la posición de la pelota, que se desplaza hacia arriba y a la derecha. Todos los demás elementos, incluyendo los bloques, la barra y la información de juego, permanecen estáticos y sin artefactos visibles.
