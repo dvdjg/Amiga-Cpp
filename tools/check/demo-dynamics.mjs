@@ -65,8 +65,8 @@ function checkSpec(dir) {
 	}
 	const tracks = spec.tracks;
 	if (!Array.isArray(tracks) || tracks.length === 0) {
-		if (spec.require_motion !== false) {
-			problems.push(`${rel(specPath)}: sin tracks; si la demo es estática declara "require_motion": false`);
+		if (spec.require_motion !== false && !spec.scroll && spec.allow_no_tracks !== true) {
+			problems.push(`${rel(specPath)}: sin tracks; declara "require_motion": false, "allow_no_tracks": true (global+VLM) o un bloque "scroll"`);
 		}
 		return problems;
 	}
@@ -74,8 +74,9 @@ function checkSpec(dir) {
 		if (!t || typeof t !== 'object') { problems.push(`${rel(specPath)}: tracks[${i}] no es objeto`); return; }
 		if (!t.name || typeof t.name !== 'string') problems.push(`${rel(specPath)}: tracks[${i}].name obligatorio`);
 		const colors = t.colors || (t.color ? [t.color] : []);
-		if (!Array.isArray(colors) || colors.length === 0) {
-			problems.push(`${rel(specPath)}: tracks[${i}] (${t.name || '?'}) necesita colors/color`);
+		const hasBg = Boolean(t.background || Array.isArray(t.background_bands));
+		if (!hasBg && (!Array.isArray(colors) || colors.length === 0)) {
+			problems.push(`${rel(specPath)}: tracks[${i}] (${t.name || '?'}) necesita colors/color o background/background_bands`);
 		}
 	});
 	return problems;

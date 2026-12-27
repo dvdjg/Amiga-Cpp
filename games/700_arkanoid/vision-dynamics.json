@@ -43,10 +43,43 @@
           "max_consecutive": 2
         }
       }
+    },
+    {
+      "name": "paddle",
+      "background": "#112233",
+      "tolerance": 6,
+      "roi": [
+        12,
+        224,
+        296,
+        8
+      ],
+      "min_pixels": 100,
+      "max_pixels": 2500,
+      "max_bbox": 60,
+      "min_width": 24,
+      "max_width": 56,
+      "min_height": 4,
+      "max_height": 10,
+      "pick": "largest",
+      "expect": {
+        "min_visible_frames": 5,
+        "min_total_travel_px": 20,
+        "max_step_px": 120,
+        "stuck_px": 1,
+        "max_stuck_frames": 4,
+        "min_width_px": 24,
+        "max_width_px": 56
+      }
     }
   ],
   "ollama": {
     "expect": "videojuego Arkanoid: una pelota debe moverse de forma continua, rebotar en muros o ladrillos y ser seguida por la pala; el HUD no debe parpadear",
     "expect_bounce": false
+  },
+  "capture": {
+    "wait_ms": 12500,
+    "frames": 6,
+    "interval_ms": 150
   }
 }

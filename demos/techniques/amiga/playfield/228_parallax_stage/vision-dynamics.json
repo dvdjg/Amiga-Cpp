@@ -1,0 +1,39 @@
+{
+  "content": {
+    "x": 76,
+    "y": 30,
+    "scale": 2,
+    "width": 320,
+    "height": 256
+  },
+  "diff_threshold": 24,
+  "min_frames": 4,
+  "require_motion": true,
+  "max_duplicate_pairs": 0,
+  "min_changed_pairs": 3,
+  "min_changed_ratio": 0.01,
+  "allow_no_tracks": true,
+  "scroll": {
+    "axis": "x",
+    "roi": [
+      0,
+      0,
+      320,
+      256
+    ],
+    "max_shift_px": 24,
+    "min_shift_px": 2,
+    "min_moving_pairs": 3,
+    "direction": "left",
+    "sample_step_px": 2
+  },
+  "ollama": {
+    "expect": "demo de parallax con dos capas de paisaje (fondo lento y primer plano rápido) que se desplazan horizontalmente de forma continua sin saltos ni artefactos",
+    "expect_bounce": false
+  },
+  "capture": {
+    "wait_ms": 1500,
+    "frames": 6,
+    "interval_ms": 300
+  }
+}

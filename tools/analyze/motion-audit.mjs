@@ -23,14 +23,19 @@
 //   diff_threshold: N                              (umbral por canal, def. 24)
 //   min_frames, require_motion, min_changed_pairs, max_duplicate_pairs,
 //   min_changed_ratio, min_max_changed_ratio       (comprobaciones globales)
+//   scroll: { axis: "x"|"y", roi: [x,y,w,h], max_shift_px, min_shift_px,
+//             min_moving_pairs, direction: "left"|"right"|"any" }  (movimiento global)
 //   tracks: [{
-//     name, colors: ["#RRGGBB", ...] | color, tolerance,
-//     roi: [x, y, w, h], min_pixels, max_pixels, max_bbox, pick,
+//     name, colors: ["#RRGGBB", ...] | color | background: "#RRGGBB",
+//     background_bands: [...], band_height, tolerance,
+//     roi: [x, y, w, h], min_pixels, max_pixels, max_bbox,
+//     min_width, max_width, min_height, max_height, pick, max_jump_px,
 //     expect: { min_visible_frames, min_total_travel_px, max_step_px,
-//               stuck_px, max_stuck_frames,
+//               stuck_px, max_stuck_frames, min_width_px, max_width_px,
 //               edge: { left, right, max_consecutive },
 //               bounces: [{ axis, side, left, right, min_reversal_px, min_count }] }
 //   }]
+//   allow_no_tracks: true                         (movimiento global + VLM sin track)
 //   ollama: { expect, expect_bounce: bool }        (pista corta para el VLM local)
 // ---------------------------------------------------------------------------
 import fs from 'node:fs';
@@ -162,17 +167,81 @@ if (spec.min_max_changed_ratio !== undefined && maxChangedRatio < spec.min_max_c
 	fail(`cambio máximo por par ${(maxChangedRatio * 100).toFixed(3)}% < ${(spec.min_max_changed_ratio * 100).toFixed(3)}% (sin transición de contenido)`);
 }
 
+// ---- 1b. Movimiento global de scroll (correlación de bloques en ROI) -----------
+let scrollResult = null;
+if (spec.scroll) {
+	const sc = spec.scroll;
+	const axis = sc.axis || 'x';
+	const sRoi = sc.roi ? toImageRect(sc.roi) : roi;
+	const maxShift = sc.max_shift_px ?? 24;
+	const minShift = sc.min_shift_px ?? 1;
+	const minMoving = sc.min_moving_pairs ?? 1;
+	const direction = sc.direction || 'any';
+	const step = Math.max(1, Math.round(sc.sample_step_px ?? 2));
+	const sampleGrid = (img) => {
+		const cells = [];
+		for (let gy = 0; gy < content.height; gy += step) {
+			for (let gx = 0; gx < content.width; gx += step) {
+				const px = Math.round(content.x + (gx + 0.5) * content.scale);
+				const py = Math.round(content.y + (gy + 0.5) * content.scale);
+				if (px < sRoi.x0 || px >= sRoi.x1 || py < sRoi.y0 || py >= sRoi.y1) continue;
+				const i4 = (py * img.width + px) * 4;
+				cells.push({ gx, gy, l: 0.299 * img.data[i4] + 0.587 * img.data[i4 + 1] + 0.114 * img.data[i4 + 2] });
+			}
+		}
+		return cells;
+	};
+	const grids = frames.map((fr) => sampleGrid(fr.img));
+	const shifts = [];
+	for (let i = 1; i < frames.length; ++i) {
+		const b = grids[i];
+		const gridIndex = new Map(b.map((c) => [`${c.gx},${c.gy}`, c.l]));
+		let bestD = 0, bestErr = Infinity;
+		for (let d = -maxShift; d <= maxShift; ++d) {
+			let err = 0, n = 0;
+			for (const c of grids[i - 1]) {
+				const nx = axis === 'x' ? c.gx + d : c.gx;
+				const ny = axis === 'y' ? c.gy + d : c.gy;
+				const val = gridIndex.get(`${nx},${ny}`);
+				if (val === undefined) continue;
+				err += Math.abs(c.l - val);
+				++n;
+			}
+			if (n < 8) continue;
+			const mean = err / n;
+			if (mean < bestErr) { bestErr = mean; bestD = d; }
+		}
+		shifts.push(bestD);
+	}
+	const moving = shifts.filter((s) => Math.abs(s) >= minShift);
+	if (moving.length < minMoving) fail(`scroll ${axis}: pares con desplazamiento >=${minShift}px ${moving.length} < ${minMoving} (shifts ${shifts.join(',')})`);
+	if (direction !== 'any') {
+		const wantSign = (direction === 'right' || direction === 'down') ? 1 : -1;
+		if (!moving.every((s) => Math.sign(s) === wantSign)) {
+			fail(`scroll ${axis}: dirección esperada ${direction}, shifts ${shifts.join(',')}`);
+		}
+	}
+	scrollResult = { axis, shifts, moving_pairs: moving.length };
+}
+
 // ---- 2. Seguimiento de entidades por color -------------------------------------
 const trackResults = [];
 for (const track of spec.tracks || []) {
 	const name = track.name || 'track';
 	const cols = (track.colors || (track.color ? [track.color] : [])).map(parseColor);
-	if (cols.length === 0) { fail(`${name}: sin colors/color en el spec`); continue; }
+	const bgColor = track.background ? parseColor(track.background) : null;
+	const bgBands = Array.isArray(track.background_bands) ? track.background_bands.map(parseColor) : null;
+	if (cols.length === 0 && !bgColor && !bgBands) { fail(`${name}: sin colors/color/background en el spec`); continue; }
 	const tol = track.tolerance ?? 8;
+	const bgBandH = track.band_height ?? 8;
 	const tRoi = track.roi ? toImageRect(track.roi) : roi;
 	const minPixels = track.min_pixels ?? 1;
 	const maxPixels = track.max_pixels ?? 1e9;
 	const maxBBox = track.max_bbox ?? 1e9;
+	const minW = track.min_width ?? 0;
+	const maxW = track.max_width ?? 1e9;
+	const minH = track.min_height ?? 0;
+	const maxH = track.max_height ?? 1e9;
 	const maxJumpPick = track.max_jump_px ?? track.expect?.max_step_px ?? Infinity;
 	const scale = content.scale || 1;
 	const observations = [];
@@ -180,14 +249,33 @@ for (const track of spec.tracks || []) {
 	for (const fr of frames) {
 		const img = fr.img;
 		const mask = new Uint8Array(img.width * img.height);
+		const bgForRow = new Map();
+		const bgAtImageY = (y) => {
+			if (bgForRow.has(y)) return bgForRow.get(y);
+			let c = bgColor;
+			if (bgBands) {
+				const gy = (y + 0.5 - content.y) / scale;
+				const bi = Math.max(0, Math.min(bgBands.length - 1, Math.floor(gy / bgBandH)));
+				c = bgBands[bi];
+			}
+			bgForRow.set(y, c);
+			return c;
+		};
 		for (let y = tRoi.y0; y < tRoi.y1; ++y) {
+			const bg = (bgColor || bgBands) ? bgAtImageY(y) : null;
 			for (let x = tRoi.x0; x < tRoi.x1; ++x) {
 				const i4 = (y * img.width + x) * 4;
 				let hit = false;
-				for (const c of cols) {
-					if (Math.abs(img.data[i4] - c[0]) <= tol &&
-					    Math.abs(img.data[i4 + 1] - c[1]) <= tol &&
-					    Math.abs(img.data[i4 + 2] - c[2]) <= tol) { hit = true; break; }
+				if (bg) {
+					hit = Math.abs(img.data[i4] - bg[0]) > tol ||
+					      Math.abs(img.data[i4 + 1] - bg[1]) > tol ||
+					      Math.abs(img.data[i4 + 2] - bg[2]) > tol;
+				} else {
+					for (const c of cols) {
+						if (Math.abs(img.data[i4] - c[0]) <= tol &&
+						    Math.abs(img.data[i4 + 1] - c[1]) <= tol &&
+						    Math.abs(img.data[i4 + 2] - c[2]) <= tol) { hit = true; break; }
+					}
 				}
 				if (hit) mask[y * img.width + x] = 1;
 			}
@@ -220,7 +308,8 @@ for (const track of spec.tracks || []) {
 				}
 				const bw = (x1 - x0 + 1) / scale;
 				const bh = (y1 - y0 + 1) / scale;
-				if (mp >= minPixels && mp <= maxPixels && bw <= maxBBox && bh <= maxBBox) {
+				if (mp >= minPixels && mp <= maxPixels && bw <= maxBBox && bh <= maxBBox &&
+				    bw >= minW && bw <= maxW && bh >= minH && bh <= maxH) {
 					comps.push({
 						x: (sx / mp + 0.5 - content.x) / scale,
 						y: (sy / mp + 0.5 - content.y) / scale,
@@ -266,6 +355,18 @@ for (const track of spec.tracks || []) {
 	}
 	if (ex.max_step_px !== undefined && maxStep > ex.max_step_px) {
 		fail(`${name}: salto entre muestras ${maxStep.toFixed(1)} px > ${ex.max_step_px} px (teletransporte/captura)`);
+	}
+	if (ex.min_width_px !== undefined || ex.max_width_px !== undefined) {
+		for (const o of visible) {
+			if (ex.min_width_px !== undefined && o.w < ex.min_width_px) {
+				fail(`${name}: ancho ${o.w} px < ${ex.min_width_px} px en ${o.frame}`);
+				break;
+			}
+			if (ex.max_width_px !== undefined && o.w > ex.max_width_px) {
+				fail(`${name}: ancho ${o.w} px > ${ex.max_width_px} px en ${o.frame}`);
+				break;
+			}
+		}
 	}
 	const stuckPx = ex.stuck_px ?? 0.5;
 	const maxStuck = ex.max_stuck_frames ?? 1;
@@ -443,6 +544,7 @@ const ok = failures.length === 0;
 const result = {
 	ok, spec: specPath || null, frames: frames.length,
 	global: { pairs, duplicate_pairs: duplicatePairs, changed_pairs: changedPairs, max_changed_ratio: +maxChangedRatio.toFixed(6) },
+	scroll: scrollResult,
 	tracks: trackResults,
 	vlm: vlmResult,
 	failures,
@@ -452,7 +554,8 @@ if (asJson) {
 	console.log(JSON.stringify(result, null, 2));
 } else {
 	const trackSummary = trackResults.map((t) => `${t.name}:vis=${t.visible_frames}/${t.total_frames},travel=${t.travel_px}px,stuck=${t.max_stuck_run}${t.bounces.length ? ',' + t.bounces.map((b) => `bounce${b.axis}/${b.side}=${b.count}`).join(',') : ''}`).join(' ');
-	console.log(`[motion-audit] ${ok ? 'PASS' : 'FAIL'} frames=${frames.length} changedPairs=${changedPairs}/${pairs.length} maxChange=${(maxChangedRatio * 100).toFixed(2)}%${trackSummary ? ' | ' + trackSummary : ''}${vlmResult ? ` | vlm=${vlmResult.ok ? 'OK' : 'SOSPECHA'}` : ''}`);
+	const scrollSummary = scrollResult ? `scroll${scrollResult.axis}=[${scrollResult.shifts.join(',')}] ` : '';
+	console.log(`[motion-audit] ${ok ? 'PASS' : 'FAIL'} frames=${frames.length} changedPairs=${changedPairs}/${pairs.length} maxChange=${(maxChangedRatio * 100).toFixed(2)}%${scrollSummary ? ' | ' + scrollSummary.trim() : ''}${trackSummary ? ' | ' + trackSummary : ''}${vlmResult ? ` | vlm=${vlmResult.ok ? 'OK' : 'SOSPECHA'}` : ''}`);
 	if (vlmResult && !vlmResult.ok) console.log(`[motion-audit] VLM: ${vlmResult.checks.join('; ')}`);
 	for (const f of failures) console.log(`[motion-audit] FALLO: ${f}`);
 }

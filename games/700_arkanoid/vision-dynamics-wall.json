@@ -53,6 +53,34 @@
           }
         ]
       }
+    },
+    {
+      "name": "paddle",
+      "background": "#112233",
+      "tolerance": 6,
+      "roi": [
+        12,
+        224,
+        296,
+        8
+      ],
+      "min_pixels": 100,
+      "max_pixels": 2500,
+      "max_bbox": 60,
+      "min_width": 24,
+      "max_width": 56,
+      "min_height": 4,
+      "max_height": 10,
+      "pick": "largest",
+      "expect": {
+        "min_visible_frames": 5,
+        "min_total_travel_px": 4,
+        "max_step_px": 120,
+        "stuck_px": 1,
+        "max_stuck_frames": 5,
+        "min_width_px": 24,
+        "max_width_px": 56
+      }
     }
   ],
   "ollama": {

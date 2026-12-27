@@ -2,8 +2,10 @@
 # ---------------------------------------------------------------------------
 # Regresion completa del engine: para cada demo ejecuta build -> run -> analyze
 # y, si la demo tiene analyze-sequence.sh, la secuencia de verificacion temporal
-# (FrameScope, PixelAssert, Vision Review). Genera un informe Markdown/JSON en
-# out/regression/<timestamp>/. Sustituye a test-regression.ps1.
+# (FrameScope, PixelAssert, Vision Review). Si declara `vision-dynamics.json`,
+# captura su secuencia (bloque `capture` del spec) y ejecuta `motion-audit`
+# (seguimiento cuantitativo + VLM local; columna Dynamics del informe).
+# Genera un informe Markdown/JSON en out/regression/<timestamp>/. Sustituye a test-regression.ps1.
 #
 # Uso: tools/test-regression.sh [--demo <ruta>] [--release-build] [--skip-run]
 #       [--keep-going] [--warp] [--pixel-assert] [--require-pixel-assert-ok]
@@ -344,8 +346,8 @@ MD="$REPORT_DIR/regression-report.md"
 {
 	echo "# Regression $TIMESTAMP"
 	echo ""
-	echo "| Demo | Build | Run | Analyze | Sequence | PixelAssert | Vision | Flicker | Notes |"
-	echo "|---|---:|---:|---:|---:|---:|---:|---:|---|"
+	echo "| Demo | Build | Run | Analyze | Sequence | PixelAssert | Vision | Flicker | Dynamics | Notes |"
+	echo "|---|---:|---:|---:|---:|---:|---:|---:|---:|---|"
 } >"$MD"
 
 JSON_RESULTS="[]"
@@ -362,7 +364,7 @@ for demo_path in "${DEMO_DIRS[@]}"; do
 	else
 		demo_id="$demo_name"
 	fi
-	build="pending"; run="skipped"; analyze="pending"; sequence="none"; pixel_assert="none"; essential="none"; flicker="none"; notes=""
+	build="pending"; run="skipped"; analyze="pending"; sequence="none"; pixel_assert="none"; essential="none"; flicker="none"; dynamics="none"; notes=""
 
 	echo "== ${demo_name}: build =="
 	build_args=("$BUILD" "$relative_demo")
@@ -437,6 +439,42 @@ for demo_path in "${DEMO_DIRS[@]}"; do
 			else
 				sequence="fail"; notes="sequence"
 			fi
+		fi
+	fi
+
+	# Auditoria dinamica (obligatoria si la demo/juego declara vision-dynamics.json):
+	# captura una secuencia con los parametros `capture` del spec (o defaults) sobre la
+	# configuracion construida y ejecuta motion-audit (cuantitativo + VLM local).
+	if [ -f "$demo_path/vision-dynamics.json" ] && [ "$SKIP_RUN" -eq 0 ] && command -v node >/dev/null 2>&1; then
+		echo "== ${demo_name}: dynamics =="
+		dynamics="pending"
+		reg_cfg="A500_debug"
+		[ "$RELEASE_BUILD" -eq 1 ] && reg_cfg="A500_release"
+		DYN_SPEC_FILE="$demo_path/vision-dynamics.json"
+		dyn_meta="$(DYN_SPEC_FILE="$DYN_SPEC_FILE" node -e "const fs=require('fs');const s=JSON.parse(fs.readFileSync(process.env.DYN_SPEC_FILE,'utf8'));const c=s.capture||{};const a=c.extra_args||[];process.stdout.write([c.wait_ms??'',c.settle_ms??'',c.frames??6,c.interval_ms??200,c.joy??'',c.joy_through===false?'0':'1',Array.isArray(a)?a.join(' '):''].join('|'))" 2>/dev/null || printf '||6|200||1|')"
+		IFS='|' read -r cap_wait cap_settle cap_frames cap_interval cap_joy cap_joythrough cap_extra <<<"$dyn_meta"
+		dyn_run_args=("$relative_demo" --config "$reg_cfg" --sequence-frames "${cap_frames:-6}" --sequence-interval-ms "${cap_interval:-200}")
+		[ -n "$cap_wait" ] && dyn_run_args+=(--wait-ms "$cap_wait")
+		[ -n "$cap_settle" ] && dyn_run_args+=(--settle-ms "$cap_settle")
+		if [ -n "$cap_joy" ]; then
+			dyn_run_args+=(--joy "$cap_joy")
+			[ "$cap_joythrough" != "0" ] && dyn_run_args+=(--joy-through-sequence)
+		fi
+		if [ -n "$cap_extra" ]; then
+			read -r -a _extra_words <<<"$cap_extra"
+			dyn_run_args+=("${_extra_words[@]}")
+		fi
+		if bash "$ROOT/tools/run/run-demo.sh" "${dyn_run_args[@]}" >/dev/null 2>&1; then
+			dyn_seq_dir="$ROOT/out/run/$demo_id/$reg_cfg/sequence"
+			dyn_audit_args=("$dyn_seq_dir" "--spec" "$DYN_SPEC_FILE" "--out-dir" "$dyn_seq_dir")
+			if [ "${MOTION_OLLAMA:-1}" != "0" ]; then dyn_audit_args+=(--ollama --require-vlm); fi
+			if node "$ROOT/tools/analyze/motion-audit.mjs" "${dyn_audit_args[@]}"; then
+				dynamics="ok"
+			else
+				dynamics="fail"; notes="${notes:+$notes,}dynamics"
+			fi
+		else
+			dynamics="fail"; notes="${notes:+$notes,}dynamics-capture"
 		fi
 	fi
 
@@ -517,7 +555,7 @@ for demo_path in "${DEMO_DIRS[@]}"; do
 	fi
 
 	{
-		echo "| $demo_name | $build | $run | $analyze | $sequence | $pixel_assert | $essential | $flicker | $notes |"
+		echo "| $demo_name | $build | $run | $analyze | $sequence | $pixel_assert | $essential | $flicker | $dynamics | $notes |"
 	} >>"$MD"
 
 	if [ "$build" != "ok" ] || { [ "$run" != "ok" ] && [ "$run" != "skipped" ]; } || \
@@ -525,6 +563,7 @@ for demo_path in "${DEMO_DIRS[@]}"; do
 	   { [ "$pixel_assert" != "ok" ] && [ "$pixel_assert" != "none" ]; } || \
 	   [ "$essential" = "fail" ] || \
 	   [ "$flicker" = "fail" ] || \
+	   { [ "$dynamics" != "ok" ] && [ "$dynamics" != "none" ]; } || \
 	   { [ "$REQUIRE_FLICKER_OK" -eq 1 ] && [ "$flicker" = "candidates" ]; }; then
 		FAILED=$((FAILED + 1))
 		if [ "$KEEP_GOING" -eq 0 ]; then

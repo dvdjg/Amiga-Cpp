@@ -1,0 +1,25 @@
+{
+  "content": {
+    "x": 76,
+    "y": 30,
+    "scale": 2,
+    "width": 320,
+    "height": 256
+  },
+  "diff_threshold": 24,
+  "min_frames": 4,
+  "require_motion": true,
+  "max_duplicate_pairs": 0,
+  "min_changed_pairs": 2,
+  "min_changed_ratio": 0.002,
+  "allow_no_tracks": true,
+  "ollama": {
+    "expect": "nivel de plataformas con scroll: el jugador corre/salta, los enemigos y la plataforma móvil se mueven, el marcador del HUD cambia y no hay congelaciones ni saltos ni artefactos",
+    "expect_bounce": false
+  },
+  "capture": {
+    "settle_ms": 1500,
+    "frames": 4,
+    "interval_ms": 500
+  }
+}

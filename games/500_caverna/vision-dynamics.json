@@ -1,0 +1,27 @@
+{
+  "content": {
+    "x": 76,
+    "y": 30,
+    "scale": 2,
+    "width": 320,
+    "height": 208
+  },
+  "diff_threshold": 24,
+  "min_frames": 4,
+  "require_motion": true,
+  "max_duplicate_pairs": 0,
+  "min_changed_pairs": 3,
+  "min_changed_ratio": 0.0002,
+  "allow_no_tracks": true,
+  "ollama": {
+    "expect": "cueva 2D con jugador, enemigos y proyectiles que se mueven a izquierda/derecha sobre el terreno; el movimiento es continuo y sin congelaciones, saltos raros ni artefactos",
+    "expect_bounce": false
+  },
+  "capture": {
+    "wait_ms": 2000,
+    "frames": 6,
+    "interval_ms": 100,
+    "joy": "1:right",
+    "joy_through": true
+  }
+}
