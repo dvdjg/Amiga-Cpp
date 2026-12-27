@@ -43,6 +43,7 @@
 #include <eng/core/math/geometry.hpp>
 #include <eng/core/types/span.hpp>
 #include <eng/core/types/types.hpp>
+#include <eng/core/util/type_traits.hpp>
 #include <eng/core/util/priority_queue.hpp>
 
 namespace eng::ai {
@@ -345,22 +346,51 @@ private:
 		return Cross::op(a, b, p);
 	}
 
-	/// Valor absoluto del escalar (para la métrica Manhattan).
+public:
+	/// Valor absoluto del escalar (para la métrica Manhattan). En enteros con signo de hasta
+	/// 16 bits calcula en `s32` (evita `-(-32768)` en `int` de 16 bits de m68k) y satura al
+	/// máximo positivo de `S` si el resultado no cabe.
 	[[nodiscard]] static constexpr S abs_s(S v) noexcept {
-		return v < eng::math::scalar_traits<S>::zero() ? static_cast<S>(-v) : v;
+		if constexpr (eng::util::is_integral_v<S> && eng::util::is_signed_v<S> &&
+			      sizeof(S) <= 2u) {
+			const eng::s32 w = static_cast<eng::s32>(v);
+			const eng::s32 a = w < 0 ? -w : w;
+			const eng::s32 max_s =
+				static_cast<eng::s32>((1u << (sizeof(S) * 8u - 1u)) - 1u);
+			return static_cast<S>(a > max_s ? max_s : a);
+		} else {
+			return v < eng::math::scalar_traits<S>::zero() ? static_cast<S>(-v) : v;
+		}
 	}
 
 	/// Distancia Manhattan `|dx| + |dy|` (saturada a `u16`). Es **admisible** para la
-	/// heurística del A* y se usa también como métrica auxiliar.
+	/// heurística del A* y se usa también como métrica auxiliar. Con `s16` (y enteros con
+	/// signo de hasta 16 bits) las diferencias se calculan en `s32` (rango ±65535, que no
+	/// cabe en `s16`) y la suma se satura a `0xffff`; antes `a.x - b.x` desbordaba y la
+	/// heurística quedaba muy subestimada. El resto de escalares (`s32`, `float`, `Fixed`)
+	/// mantiene la fórmula de `scalar_traits`.
 	[[nodiscard]] static constexpr eng::u16 manhattan(Point a, Point b) noexcept {
-		const S d = static_cast<S>(abs_s(static_cast<S>(a.x - b.x)) +
-					   abs_s(static_cast<S>(a.y - b.y)));
-		const S cap = eng::math::scalar_traits<S>::from_int(0xffff);
-		if (cap < d) {
-			return 0xffffu;
+		if constexpr (eng::util::is_integral_v<S> && eng::util::is_signed_v<S> &&
+			      sizeof(S) <= 2u) {
+			const eng::s32 dx = static_cast<eng::s32>(a.x) - static_cast<eng::s32>(b.x);
+			const eng::s32 dy = static_cast<eng::s32>(a.y) - static_cast<eng::s32>(b.y);
+			const eng::u32 ax = static_cast<eng::u32>(dx < 0 ? -dx : dx);
+			const eng::u32 ay = static_cast<eng::u32>(dy < 0 ? -dy : dy);
+			const eng::u32 sum = ax + ay;
+			return sum > 0xffffu ? static_cast<eng::u16>(0xffffu)
+					     : static_cast<eng::u16>(sum);
+		} else {
+			const S d = static_cast<S>(abs_s(static_cast<S>(a.x - b.x)) +
+						   abs_s(static_cast<S>(a.y - b.y)));
+			const S cap = eng::math::scalar_traits<S>::from_int(0xffff);
+			if (cap < d) {
+				return 0xffffu;
+			}
+			return static_cast<eng::u16>(eng::math::scalar_traits<S>::to_int(d));
 		}
-		return static_cast<eng::u16>(eng::math::scalar_traits<S>::to_int(d));
 	}
+
+private:
 
 	/// Ancla = primer vértice (evita dividir para el centroide).
 	[[nodiscard]] constexpr eng::u16 anchor_distance(eng::u16 a, eng::u16 b) const noexcept {

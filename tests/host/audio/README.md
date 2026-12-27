@@ -42,3 +42,4 @@ Categoría `audio` de la batería host (L1). El índice de categorías está en 
 | HOST-423 | [acp1_v3_additive](423_acp1_v3_additive/README.md) | Writer y vistas ACP1 v3 aditivo: unidad instrumental, parciales, notas, pitch y ganancia. |
 | HOST-424 | [harmonic_separation](424_harmonic_separation/README.md) | Separador host experimental: candidatos F0, energía de parciales y modelos instrumentales aditivos. |
 | HOST-425 | [spectral_prototypes](425_spectral_prototypes/README.md) | Separador host experimental por STFT: prototipos espectrales, activación temporal, desplazamiento de bins y variantes de 3/8 prototipos. |
+| HOST-551 | [audio_headers_host](551_audio_headers_host/README.md) | Cabeceras de audio Amiga (`sfx_mixer`/`music_player`/`audio_system`/`game_audio`/`api/audio`) compilan en host con `ENG_AMIGA` off y degradan sin hardware (mixer no listo, reproductores `play=false`). |

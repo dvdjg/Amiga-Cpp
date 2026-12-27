@@ -55,6 +55,7 @@ struct MusicModule {
 	       (static_cast<eng::u32>(module[base + 5u]) << 8u);
 }
 
+#if defined(ENG_AMIGA)
 namespace p61_amiga {
 
 /// Bloque de control de P61 (espejo de `p61.h`). Vive en el símbolo global
@@ -114,6 +115,31 @@ inline void set_position(u8 position) {
 }
 
 } // namespace p61_amiga
+#else
+namespace p61_amiga {
+
+/// Bloque de control de P61 en host: misma forma portable, sin símbolos ASM m68k.
+struct P61ControlBlock {
+	u16 Master = 0;
+	u16 UseTempo = 0;
+	u16 Play = 0;
+	u16 E8 = 0;
+	const void* VBR = nullptr;
+	u16 Pos = 0;
+	u16 Pattern = 0;
+	u16 Row = 0;
+	s32 ChannelOffset[4] {};
+};
+inline P61ControlBlock _P61_ControlBlock {};
+inline u16 _P61_dma = 0;
+
+inline s32 init(const void*, const void*, const void*) { return -1; }
+inline void music() {}
+inline void end() {}
+inline void set_position(u8) {}
+
+} // namespace p61_amiga
+#endif // ENG_AMIGA
 
 /// Reproductor de música P61 orientado a juego.
 ///
@@ -142,8 +168,14 @@ public:
 		if (module.data.empty()) {
 			return false;
 		}
+#if defined(ENG_AMIGA)
 		m_playing = (p61_amiga::init(module.data.data(), nullptr, buffer.data()) == 0);
 		return m_playing;
+#else
+		(void)buffer;
+		m_playing = false;
+		return false; // reproductor ASM P61: solo Amiga
+#endif
 	}
 
 	/// Detiene la música.
@@ -200,6 +232,7 @@ private:
 // interrupción CIA-B Timer-A para el timing; no requiere update por frame).
 // ---------------------------------------------------------------------------
 
+#if defined(ENG_AMIGA)
 namespace pt_amiga {
 
 // Las `_Pt*` (`support/music/pt.asm`) salvan `d2-d7/a2-a6` -> solo clobberan `d0/d1/a0/a1`. Se
@@ -273,6 +306,23 @@ inline u16 get_channel_period(u8 channel) {
 #undef PT_CB_INIT
 
 } // namespace pt_amiga
+#else
+namespace pt_amiga {
+
+inline u8 _mt_Enable = 0;
+
+inline void init(const void*, const void*, u8) {}
+inline void install_cia() {}
+inline void remove_cia() {}
+inline void end() {}
+inline void master_volume(u8) {}
+inline void channel_mask(u8) {}
+inline u32 get_pos() { return 0u; }
+inline u16 get_period() { return 0u; }
+inline u16 get_channel_period(u8) { return 0u; }
+
+} // namespace pt_amiga
+#endif // ENG_AMIGA
 
 /// Reproductor de música Protracker (`.mod`), orientado a juego.
 ///
@@ -286,11 +336,16 @@ public:
 		if (module.data.empty()) {
 			return false;
 		}
+#if defined(ENG_AMIGA)
 		pt_amiga::init(module.data.data(), nullptr, 0);
 		pt_amiga::install_cia();
 		pt_amiga::_mt_Enable = 1;
 		m_playing = true;
 		return true;
+#else
+		m_playing = false;
+		return false; // reproductor ASM Protracker: solo Amiga
+#endif
 	}
 
 	/// Detiene la música y desinstala la interrupción.
@@ -354,7 +409,7 @@ public:
 	/// concreto se elige en el ASM con `-DMED_MODULE_NUM=<n>` (1..3 de `assets/amiga/audio/`,
 	/// 0 = `octamed_test.med`); aquí se exige que el build traiga el define para activar.
 	bool play(const MusicModule& module) {
-#if !defined(ENG_AUDIO_OCTAMED) || !defined(MED_MODULE_NUM)
+#if !defined(ENG_AMIGA) || !defined(ENG_AUDIO_OCTAMED) || !defined(MED_MODULE_NUM)
 		(void)module;
 		return false; // build sin playroutine MED (o sin módulo): no hay `_startmusic`
 #else
@@ -368,7 +423,7 @@ public:
 	/// Para el módulo. `_endmusic` (no re-arranca: un segundo `_startmusic` relocalizaría el
 	/// módulo y daría Guru).
 	void stop() {
-#if defined(ENG_AUDIO_OCTAMED) && defined(MED_MODULE_NUM)
+#if defined(ENG_AMIGA) && defined(ENG_AUDIO_OCTAMED) && defined(MED_MODULE_NUM)
 		if (m_playing) {
 			__asm__ volatile("jsr _endmusic" : : : "d0", "d1", "a0", "a1", "cc", "memory");
 			m_playing = false;

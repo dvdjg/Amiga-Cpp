@@ -66,10 +66,12 @@ constexpr u32 kPluginDataBytes = 64;
 /// (el mixer no lo usa, solo necesita un puntero válido).
 constexpr u32 kPluginBufferBytes = 896;
 
+#if defined(ENG_AMIGA)
 namespace mixer_amiga {
 
 /// Estructura de efecto: define una muestra a reproducir. Debe coincidir
 /// byte a byte con `MXEffect` de mixer.i (20 bytes, empaquetado).
+/// Solo existe en builds Amiga: el ABI de 20 bytes es de m68k (punteros de 32 bits).
 struct MixerEffect {
 	s32 length = 0;             // longitud en bytes (longword)
 	const u8* sample = nullptr; // puntero a la muestra (cualquier tipo de RAM)
@@ -197,6 +199,7 @@ inline u16 get_counter() {
 #undef MX_CB_NO_A0D0
 
 } // namespace mixer_amiga
+#endif // ENG_AMIGA
 
 	/// Una muestra preprocesada lista para el mixer. Expone la memoria como
 	/// `Span<const u8>` (tamaño viaja con la vista); ownership/leases se administran en `AudioSystem`.
@@ -234,6 +237,7 @@ public:
 	/// Inicializa transaccionalmente: reinicia el estado y, ante cualquier fallo, no deja bloques vivos.
 	bool init(MemoryManager& memory) {
 		shutdown();
+#if defined(ENG_AMIGA)
 		m_memory = memory;
 		m_buffer_size = 0u;
 		m_plugin_buffer_size = 0u;
@@ -255,16 +259,23 @@ public:
 		mixer_amiga::start();
 		m_ready = true;
 		return true;
+#else
+		(void)memory;
+		m_ready = false;
+		return false; // mixer Amiga (ASM + Paula): no existe en host
+#endif
 	}
 
 	/// Detiene el mixer, desinstala el handler y devuelve sus bloques a los bancos. El llamador
 	/// debe garantizar que Paula ya no puede leer el buffer Chip antes de invocarlo.
 	void shutdown() {
+#if defined(ENG_AMIGA)
 		if (m_ready) {
 			mixer_amiga::stop();
 			mixer_amiga::remove_handler();
 			m_ready = false;
 		}
+#endif
 		release_buffers();
 		m_memory.reset();
 		m_buffer_size = 0u;
@@ -273,9 +284,13 @@ public:
 
 	/// Volumen maestro del mixer (0..64).
 	void set_master_volume(u8 volume) {
+#if defined(ENG_AMIGA)
 		if (m_ready) {
 			mixer_amiga::volume(static_cast<u16>(volume & 0x7fu));
 		}
+#else
+		(void)volume;
+#endif
 	}
 
 	/// Reproduce una muestra en el mejor canal libre. `priority` mayor gana.
@@ -284,6 +299,7 @@ public:
 		if (!m_ready || sample.data.empty()) {
 			return -1;
 		}
+#if defined(ENG_AMIGA)
 		mixer_amiga::MixerEffect fx;
 		fx.length = static_cast<s32>(sample.data.size());
 		fx.sample = sample.data.data();
@@ -292,6 +308,10 @@ public:
 		fx.loop_offset = static_cast<s32>(loop_offset);
 		fx.plugin = nullptr;
 		return mixer_amiga::play_fx(fx, 0);
+#else
+		(void)priority; (void)mode; (void)loop_offset;
+		return -1;
+#endif
 	}
 
 	/// Reproduce en un canal software concreto (MixCh0..MixCh3).
@@ -299,6 +319,7 @@ public:
 		if (!m_ready || sample.data.empty()) {
 			return -1;
 		}
+#if defined(ENG_AMIGA)
 		mixer_amiga::MixerEffect fx;
 		fx.length = static_cast<s32>(sample.data.size());
 		fx.sample = sample.data.data();
@@ -307,13 +328,21 @@ public:
 		fx.loop_offset = static_cast<s32>(loop_offset);
 		fx.plugin = nullptr;
 		return mixer_amiga::play_channel_fx(fx, mixer_channel);
+#else
+		(void)mixer_channel; (void)priority; (void)mode; (void)loop_offset;
+		return -1;
+#endif
 	}
 
 	/// Detiene la reproducción en el canal dado (máscara hw+mixer).
 	void stop(SfxChannel channel) {
+#if defined(ENG_AMIGA)
 		if (m_ready && channel >= 0) {
 			mixer_amiga::stop_fx(static_cast<u16>(channel));
 		}
+#else
+		(void)channel;
+#endif
 	}
 
 	/// ¿Está ocupado el canal dado?
@@ -321,23 +350,41 @@ public:
 		if (!m_ready || channel < 0) {
 			return false;
 		}
+#if defined(ENG_AMIGA)
 		return mixer_amiga::channel_status(static_cast<u16>(channel)) == MixChBusy;
+#else
+		(void)channel;
+		return false;
+#endif
 	}
 
 	/// Estado de una voz software concreta (0..3), para release de leases al terminar naturalmente.
 	[[nodiscard]] bool channel_active(u16 voice) const {
+#if defined(ENG_AMIGA)
 		return m_ready && voice < 4u &&
 			mixer_amiga::channel_status(static_cast<u16>(MixCh0 << voice)) == MixChBusy;
+#else
+		(void)voice;
+		return false;
+#endif
 	}
 
 	/// Número total de canales software disponibles.
 	u32 total_channels() const {
+#if defined(ENG_AMIGA)
 		return m_ready ? mixer_amiga::total_channel_count() : 0u;
+#else
+		return 0u;
+#endif
 	}
 
 	/// Tamaño mínimo (en bytes) al que deben ser múltiplos las muestras.
 	u32 sample_min_size() const {
+#if defined(ENG_AMIGA)
 		return m_ready ? mixer_amiga::sample_min_size() : 4u;
+#else
+		return 4u;
+#endif
 	}
 
 	constexpr bool ready() const { return m_ready; }
@@ -348,13 +395,24 @@ public:
 	u32 buffer_bytes() const { return static_cast<u32>(m_buffer.view.size()); }
 
 	/// Reinicia el contador de interrupciones del mixer (diagnóstico).
-	void reset_counter() { if (m_ready) mixer_amiga::reset_counter(); }
+	void reset_counter() {
+#if defined(ENG_AMIGA)
+		if (m_ready) mixer_amiga::reset_counter();
+#endif
+	}
 	/// Nº de interrupciones del mixer desde el último reset (diagnóstico).
-	u16 counter() const { return m_ready ? mixer_amiga::get_counter() : 0u; }
+	u16 counter() const {
+#if defined(ENG_AMIGA)
+		return m_ready ? mixer_amiga::get_counter() : 0u;
+#else
+		return 0u;
+#endif
+	}
 
 private:
 	/// Devuelve el buffer Chip de salida al banco (los de plugins son BSS estático).
 	void release_buffers() noexcept {
+#if defined(ENG_AMIGA)
 		if (!m_memory.valid()) {
 			return;
 		}
@@ -362,6 +420,7 @@ private:
 			m_memory->chip().release(m_buffer);
 			m_buffer = {};
 		}
+#endif
 	}
 
 	bool m_ready = false;
