@@ -67,8 +67,9 @@ incorporó **por tema**:
 
 ## Créditos y atribución
 
-Código e ideas tomadas de terceros, con su licencia. Si incorporas código de una
-fuente nueva, añádela aquí en la misma pasada.
+Código e ideas tomadas de terceros, con su licencia. Si incorporas código de una fuente nueva, añádela aquí en la misma pasada.
+
+**Licencia del repositorio:** el runtime y el código propio se distribuyen bajo **GPL-3.0-or-later**, heredada del ecosistema `vscode-amiga-debug` (ese paquete declara `GPL-3.0-or-later` y `support/gcc8_a_support.s` es idéntico a su plantilla); el texto está en `LICENSE` en la raíz. Los componentes de terceros enumerados abajo (p. ej. zlib de aPLib/ZX0, dominio público de ptplayer, assets) conservan su licencia y procedencia propias; revisa cada entrada antes de redistribuir.
 
 ### Audio
 

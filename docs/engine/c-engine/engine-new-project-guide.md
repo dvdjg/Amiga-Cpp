@@ -26,7 +26,7 @@ Referencia práctica para **arrancar un juego o demo** reutilizando el motor de 
 - Copias como mínimo **`engine/`** (include + src) y **`support/`** (runtime GCC/ABI y ensamblador que espera el linker).
 - Adaptas un **Makefile** tomando como modelo el de la raíz: `VPATH`, `m68k-amiga-elf-gcc`, `elf2hunk`, lista de `.c` de app + `wildcard engine/src/*.c`.
 - Mantén la **misma convención** de salida `out/<nombre>.exe` y, si usas ADF, el flujo de [build.md](../../build/build.md) / `make adf`.
-- **Licencia**: el proyecto hereda **GPL-3.0** del ecosistema vscode-amiga-debug; un juego comercial suele requerir plan legal aparte o sustituir el runtime según asesoramiento.
+- **Licencia**: el proyecto hereda **GPL-3.0-or-later** del ecosistema vscode-amiga-debug (texto en `LICENSE` en la raíz; `support/gcc8_a_support.s` es byte a byte el de la plantilla de `vscode-amiga-debug`, cuyo `package.json` declara `GPL-3.0-or-later`); los componentes de terceros conservan su propia licencia (ver «Créditos y atribución» en `docs/README.md`). Un juego comercial suele requerir plan legal aparte o sustituir el runtime según asesoramiento.
 
 ---
 
