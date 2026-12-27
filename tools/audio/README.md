@@ -15,6 +15,9 @@ real o sintético en los `.raw` de **8 bits con signo** que el mixer del engine 
 | `wave.ts` | utilidades de WAV compartidas |
 | `capture-winuae-loopback.py` | captura por loopback WASAPI el audio que reproduce WinUAE (PCM 16 bits, 48 kHz) mientras corre un comando; requiere `pip install soundcard` |
 | `analyze-waveform.py` | analiza un WAV: nivel, saturación, silencios/huecos, FFT, tonalidad/encaje diatónico, afinación, tempo y —con `--score`— acierto de las notas esperadas y ataques en rejilla (ver `docs/tools/waveform-analysis.md`) |
+| `compose-mod.mjs` | compositor procedural de `.mod` (estilos nintendo/reggae/rock50/baroque/classical, tonalidad, BPM, compás, ritmo y complejidad) + `.score.json` compatible con `analyze-waveform.py`; módulos en `compose/` (ver `docs/tools/procedural-music.md`) |
+| `test-compose.py` | pruebas automáticas del compositor sin emulador: validación estructural, contraste partitura↔.mod con parser propio, render de referencia a WAV y análisis de audio + métricas musicales (`--quick` para 5 casos) |
+| `test-compose-emu.sh` | prueba opt-in de extremo a extremo en WinUAE: sustituye temporalmente el tema de 700 por cada estilo, mide con `analyze-audio.sh` y restaura el tema original |
 
 ## Comandos
 

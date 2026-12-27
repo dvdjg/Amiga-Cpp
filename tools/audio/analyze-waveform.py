@@ -239,7 +239,10 @@ def verify_score(mono, rate, score, first_active, start_override_s=None, offset_
     for kind in ('bass', 'lead'):
         for ev in score['tracks'].get(kind, []):
             events.append({**ev, 'kind': ev.get('kind', kind)})
-    calibrate_events = [e for e in events if e['kind'] in ('bass', 'lead')]
+    # Calibrar con TODAS las notas pitcheadas (bajo, lead, pluck, armonía): si solo se
+    # usa un subconjunto, un estilo con melodía de pluck podía alinear por el bajo y
+    # descolocar la ventana corta del pluck.
+    calibrate_events = events
 
     def eval_offset(off_s):
         hits = 0
@@ -255,7 +258,7 @@ def verify_score(mono, rate, score, first_active, start_override_s=None, offset_
                 misses += 1
         return hits, misses
 
-    search = range(-120, 121, offset_step_ms)
+    search = range(-200, 201, offset_step_ms)
     best = (base_start, -1, 0, 0)
     if start_override_s is None:
         for ms in search:

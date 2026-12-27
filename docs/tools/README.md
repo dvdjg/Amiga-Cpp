@@ -34,6 +34,7 @@ Reglas principales (ver también `docs/STRUCTURE.md` §6):
 | Atlas de iconos del HUD | `tools/assets/README.md`, `docs/engine/architecture/HUD_SYSTEM.md` §8.2 | `tools/assets/hud-atlas.mjs` (`--selftest` en la pasada completa de `run-host-tests.sh`) |
 | Audio (muestras del mixer) | `tools/audio/README.md` | `tools/audio/*.ts` |
 | Análisis de forma de onda real (WinUAE) | `docs/tools/waveform-analysis.md` | `tools/audio/capture-winuae-loopback.py`, `tools/audio/analyze-waveform.py` |
+| Composición procedural de módulos | `docs/tools/procedural-music.md` | `tools/audio/compose-mod.mjs` (+ `tools/audio/compose/*.mjs`) |
 | FrameScope | `docs/testing/FRAMESCOPE_ROADMAP.md` | `tools/framescope/*` |
 | Entrada (mouse) | `tools/input/*`, `docs/emulation/MOUSE_AUTOMATION.md` | `tools/input/mouse-path.*` |
 | Programas independientes para PC | `host-tools/README.md`, `playground/README.md` | `host-tools/`, `playground/` |
