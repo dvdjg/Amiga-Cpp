@@ -52,8 +52,8 @@ inline void advance_minutes(WorldClock& clock, eng::u32 minutes) noexcept {
 	// La hora del día sale de otro divu.w; su resto son los minutos de esa hora.
 	eng::u16 minute_of_hour = 0u;
 	const eng::u16 hour = eng::util::divu_w(rest_of_day, kMinutesPerHour, minute_of_hour);
-	clock.hour = hour;
-	clock.minute = minute_of_hour;
+	clock.hour = static_cast<eng::u8>(hour);
+	clock.minute = static_cast<eng::u8>(minute_of_hour);
 	const eng::u32 next_day = clock.day + days;
 	clock.day = next_day > kLastDay ? kLastDay : next_day;
 }

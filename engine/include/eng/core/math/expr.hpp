@@ -213,7 +213,7 @@ concept Indexed = requires(const T& t, int i) {
 /// Evalúa `e` **dentro** de `dst` componente a componente (declarada aquí para que
 /// `Expr::assign_to` la encuentre).
 template <typename Dst, typename E>
-[[gnu::always_inline]] constexpr void eval_into(Dst& dst, const E& e);
+ENG_ALWAYS_INLINE constexpr void eval_into(Dst& dst, const E& e);
 
 /// Base CRTP de todo nodo. Aporta la evaluación y la asignación fusionada.
 template <typename Derived>
@@ -226,7 +226,7 @@ struct Expr {
 
 	/// Evalúa **toda** la expresión al tipo `S` (escalar o contenedor).
 	template <typename S>
-	[[nodiscard, gnu::always_inline]] constexpr S eval() const {
+	[[nodiscard]] ENG_ALWAYS_INLINE constexpr S eval() const {
 		return et_cast<S>(self().value());
 	}
 
@@ -253,7 +253,7 @@ struct Val : Expr<Val<T>> {
 
 	/// Componente `i`: si `T` es contenedor, su componente; si es escalar, se difunde
 	/// (`broadcast`) para poder llenar un contenedor con una constante.
-	[[nodiscard, gnu::always_inline]] constexpr auto at(int i) const {
+	[[nodiscard]] ENG_ALWAYS_INLINE constexpr auto at(int i) const {
 		if constexpr (Indexed<T>) {
 			return et_get(v, i);
 		} else {
@@ -298,8 +298,8 @@ struct Bin : Expr<Bin<Op, L, R>> {
 
 	constexpr Bin(L l, R r) : lhs(l), rhs(r) {}
 
-	[[nodiscard, gnu::always_inline]] constexpr auto value() const { return Op::apply(lhs.value(), rhs.value()); }
-	[[nodiscard, gnu::always_inline]] constexpr auto at(int i) const { return Op::apply(lhs.at(i), rhs.at(i)); }
+	[[nodiscard]] ENG_ALWAYS_INLINE constexpr auto value() const { return Op::apply(lhs.value(), rhs.value()); }
+	[[nodiscard]] ENG_ALWAYS_INLINE constexpr auto at(int i) const { return Op::apply(lhs.at(i), rhs.at(i)); }
 };
 
 /// Nodo unario de negación.
@@ -309,8 +309,8 @@ struct Negate : Expr<Negate<L>> {
 
 	constexpr explicit Negate(L l) : lhs(l) {}
 
-	[[nodiscard, gnu::always_inline]] constexpr auto value() const { return -lhs.value(); }
-	[[nodiscard, gnu::always_inline]] constexpr auto at(int i) const { return -lhs.at(i); }
+	[[nodiscard]] ENG_ALWAYS_INLINE constexpr auto value() const { return -lhs.value(); }
+	[[nodiscard]] ENG_ALWAYS_INLINE constexpr auto at(int i) const { return -lhs.at(i); }
 };
 
 // ============================================================================
@@ -396,7 +396,7 @@ template <typename V, typename R>
 // ============================================================================
 
 template <typename Dst, typename E>
-[[gnu::always_inline]] constexpr void eval_into(Dst& dst, const E& e) {
+ENG_ALWAYS_INLINE constexpr void eval_into(Dst& dst, const E& e) {
 	const int n = et_count(dst);
 	for (int i = 0; i < n; ++i) {
 		et_set(dst, i, e.at(i));

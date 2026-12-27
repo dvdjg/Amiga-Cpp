@@ -57,7 +57,7 @@ template <typename S>
 /// `always_inline`: con `MiniFloat16` g++ lo emitiría fuera de línea y cada llamada en un
 /// bucle de gameplay pagaría un `jsr`+`rts` (~20 ciclos) por un cálculo de 2 comparaciones.
 template <typename S>
-[[nodiscard, gnu::always_inline]] constexpr S move_towards(S cur, S target, S max_delta) {
+[[nodiscard]] ENG_ALWAYS_INLINE constexpr S move_towards(S cur, S target, S max_delta) {
 	if (target < cur) return (cur - target < max_delta) ? target : cur - max_delta;
 	return (target - cur < max_delta) ? target : cur + max_delta;
 }
@@ -66,7 +66,7 @@ template <typename S>
 /// Sirve para ignorar el ruido del joystick y para que un actor no "vibre" en reposo.
 /// `always_inline` por el mismo motivo que `move_towards` (evitar el `jsr` en MF).
 template <typename S>
-[[nodiscard, gnu::always_inline]] constexpr S deadzone(S x, S dead) {
+[[nodiscard]] ENG_ALWAYS_INLINE constexpr S deadzone(S x, S dead) {
 	if (x < -dead) return x + dead;
 	return dead < x ? x - dead : scalar_traits<S>::zero();
 }

@@ -60,17 +60,17 @@ public:
 	}
 
 	/// Parchea el dato de un MOVE.
-	__attribute__((always_inline)) inline void set(MoveSlot slot, u16 value) {
+	ENG_ALWAYS_INLINE inline void set(MoveSlot slot, u16 value) {
 		m_b.patch_data(slot, value);
 	}
 	/// Parchea el REGISTRO (destino) de un MOVE: permite que un slot cambie de destino
 	/// (p. ej. escribir COLOR01..06 o COLOR09..13 segun la fase).
-	__attribute__((always_inline)) inline void set_reg(MoveSlot slot, RegisterOffset reg) {
+	ENG_ALWAYS_INLINE inline void set_reg(MoveSlot slot, RegisterOffset reg) {
 		m_b.patch_move_reg(slot, reg);
 	}
 	/// Parchea la linea de un WAIT (0..255; por encima la estructura necesita overflow y
 	/// el builder queda no valido).
-	__attribute__((always_inline)) inline void set_wait(WaitSlot slot, u16 line) {
+	ENG_ALWAYS_INLINE inline void set_wait(WaitSlot slot, u16 line) {
 		m_b.patch_wait(slot, line);
 	}
 

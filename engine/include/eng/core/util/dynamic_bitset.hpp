@@ -7,8 +7,8 @@
 /// conoce en carga (tiles sucios de un chunk grande, flags de entidades, máscaras).
 ///
 /// El crecimiento se hace **solo en `init`**; en `frame` no se reserva. Las palabras son
-/// de 32 bits exactos (`__UINT32_TYPE__`), como `BitSet`, para el mismo ancho en m68k y
-/// en host.
+/// de 32 bits exactos (`eng::u32`), como `BitSet`, para el mismo ancho en m68k, host y
+/// MSVC.
 ///
 /// Uso:
 ///   eng::util::InlineAlloc<256> alloc;
@@ -32,7 +32,7 @@ class DynamicBitSet {
 	static_assert(Allocator<A>, "DynamicBitSet: A debe cumplir Allocator");
 
 public:
-	using word_type = __UINT32_TYPE__;
+	using word_type = decltype(eng::u32{});
 	static constexpr eng::usize word_bits = 32u;
 
 	constexpr explicit DynamicBitSet(A& alloc) noexcept : m_alloc(&alloc) {}

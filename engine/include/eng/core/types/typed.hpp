@@ -37,8 +37,9 @@
 namespace eng {
 
 namespace detail {
-/// Detiene la CPU ante un índice de plano inválido (como `Span::at`).
-[[noreturn]] inline void typed_range_error() { __builtin_trap(); }
+/// Detiene la CPU ante un índice de plano inválido (como `Span::at`): `ENG_TRAP`
+/// (en GCC/Clang/m68k `__builtin_trap`/`illegal`; en MSVC `__debugbreak`).
+[[noreturn]] inline void typed_range_error() { ENG_TRAP(); }
 
 /// `U` con el `const` de `From` propagado (para `as_const`/`as_words`/`as_bytes`).
 template <class From, class U>

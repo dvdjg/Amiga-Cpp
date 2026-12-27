@@ -63,15 +63,25 @@ template <class T>
 	static_assert(sizeof(T) <= 4u, "countl_zero: ancho máximo 32 bits");
 	using U = make_unsigned_t<T>;
 	constexpr int width = static_cast<int>(sizeof(T) * 8u);
-	constexpr int long_width = static_cast<int>(sizeof(unsigned long) * 8u);
 	// `__builtin_clzl` acaba en `__clzsi2`, que el libgcc del 68000 **si** enlaza (a
 	// diferencia de `__popcountsi2`; medido en `001_sim_bench`). No se sustituye por SWAR:
-	// la version manual es mas lenta.
+	// la version manual es mas lenta. En compiladores sin el builtin (MSVC), el bucle
+	// portable opera dentro del ancho exacto de `T` y mantiene `constexpr`.
 	const unsigned long v = static_cast<unsigned long>(static_cast<U>(value));
 	if (v == 0ul) {
 		return width;
 	}
+#if ENG_HAS_BUILTIN(__builtin_clzl)
+	constexpr int long_width = static_cast<int>(sizeof(unsigned long) * 8u);
 	return static_cast<int>(__builtin_clzl(v)) - (long_width - width);
+#else
+	for (int bit = width - 1; bit >= 0; --bit) {
+		if (((v >> static_cast<unsigned>(bit)) & 1ul) != 0ul) {
+			return width - 1 - bit;
+		}
+	}
+	return width; // inalcanzable si v != 0 dentro del ancho de T
+#endif
 }
 
 /// Ceros a la derecha (bits bajos a 0) dentro del ancho de `T`.
@@ -87,7 +97,16 @@ template <class T>
 	if (v == 0ul) {
 		return width;
 	}
-	return __builtin_ctzl(v);
+#if ENG_HAS_BUILTIN(__builtin_ctzl)
+	return static_cast<int>(__builtin_ctzl(v));
+#else
+	for (int bit = 0; bit < width; ++bit) {
+		if (((v >> static_cast<unsigned>(bit)) & 1ul) != 0ul) {
+			return bit;
+		}
+	}
+	return width; // inalcanzable si v != 0 dentro del ancho de T
+#endif
 }
 
 /// Unos a la izquierda dentro del ancho de `T`.
@@ -177,19 +196,5 @@ template <class T>
 	return ((value & 0x000000fful) << 24u) | ((value & 0x0000ff00ul) << 8u) |
 	       ((value & 0x00ff0000ul) >> 8u) | ((value & 0xff000000ul) >> 24u);
 }
-
-/// Reinterpreta el patrón de bits de un tipo como otro del MISMO tamaño, sin
-/// violar el aliasing. Requiere tipos copiables trivialmente (p. ej. `u32`↔`float`).
-#if defined(__has_builtin)
-#if __has_builtin(__builtin_bit_cast)
-template <class To, class From>
-[[nodiscard]] constexpr To bit_cast(const From& src) noexcept {
-	static_assert(sizeof(To) == sizeof(From), "bit_cast: los tipos deben medir lo mismo");
-	static_assert(is_trivially_copyable_v<To> && is_trivially_copyable_v<From>,
-		      "bit_cast: solo tipos copiables trivialmente");
-	return __builtin_bit_cast(To, src);
-}
-#endif
-#endif
 
 } // namespace eng::util

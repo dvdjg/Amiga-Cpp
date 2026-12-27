@@ -43,7 +43,7 @@ public:
 	/// Fija las constantes del lote. `regs` = bloque de registros del hardware (`HwRegs::instance()`
 	/// en Amiga; `HwRegs::for_test` en tests). `wait_fn`/`wait_user` = servicio de espera opcional
 	/// (ver `WaitFn`); el lote solo guarda el contexto, nunca lo interpreta.
-	__attribute__((always_inline)) inline void begin(HwRegs regs, eng::u16 words,
+	ENG_ALWAYS_INLINE inline void begin(HwRegs regs, eng::u16 words,
 							 eng::u16 height, eng::s16 amod,
 							 eng::s16 dmod, WaitFn wait_fn = nullptr,
 							 void* wait_user = nullptr) {
@@ -67,7 +67,7 @@ public:
 
 	/// Lanza UN objeto (espera al anterior antes de reprogramar los punteros). `source`/`dest`
 	/// son `graphics::BlitPtr` (Chip RAM).
-	__attribute__((always_inline)) inline void one(eng::graphics::BlitPtr source,
+	ENG_ALWAYS_INLINE inline void one(eng::graphics::BlitPtr source,
 						       eng::graphics::BlitPtr dest, eng::u8 shift) {
 		wait();
 		const eng::u16 s = static_cast<eng::u16>(static_cast<eng::u16>(shift & 0x0fu) << 12u);
@@ -79,7 +79,7 @@ public:
 	}
 
 	/// Espera al ultimo objeto del lote.
-	__attribute__((always_inline)) inline bool end() {
+	ENG_ALWAYS_INLINE inline bool end() {
 		wait();
 		return true;
 	}
@@ -87,7 +87,7 @@ public:
 private:
 	/// Escribe el par PTH/PTL en una sola escritura de 32 bits (registros contiguos alineados
 	/// a 4 bytes; el build usa `-fno-strict-aliasing`).
-	__attribute__((always_inline)) inline void write_ptr(eng::u16 word_index,
+	ENG_ALWAYS_INLINE inline void write_ptr(eng::u16 word_index,
 							     eng::graphics::BlitPtr p) const {
 		*reinterpret_cast<volatile eng::u32*>(&regs_.word(word_index)) =
 			static_cast<eng::u32>(p.addr.value);
@@ -95,7 +95,7 @@ private:
 
 	/// BBUSY (DMACONR bit 14): `btst` sobre la palabra completa. Con servicio de fondo, lo drena
 	/// en cada vuelta (mismo patron que `AmigaBackend::wait_blitter`).
-	__attribute__((always_inline)) inline void wait() const {
+	ENG_ALWAYS_INLINE inline void wait() const {
 		if (wait_fn_ == nullptr) {
 			while ((regs_.word(kDmaconr) & 0x4000u) != 0u) {
 			}

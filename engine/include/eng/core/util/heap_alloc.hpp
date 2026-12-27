@@ -27,7 +27,32 @@
 #error "HeapAlloc es solo para herramientas host; el runtime Amiga no tiene heap"
 #endif
 
+/// En MSVC no existe el builtin `__builtin_malloc`/`__builtin_free`; este header es
+/// host-only (no se compila con `ENG_AMIGA`), así que se usa `<cstdlib>` en ese caso.
+#if !(ENG_COMPILER_GCC || ENG_COMPILER_CLANG)
+#include <cstdlib>
+#endif
+
 namespace eng::util {
+
+namespace detail {
+/// Asigna `bytes` bytes del heap del anfitrión (GCC/Clang: builtin; MSVC: `std::malloc`).
+[[nodiscard]] inline void* host_alloc(usize bytes) noexcept {
+#if ENG_COMPILER_GCC || ENG_COMPILER_CLANG
+	return __builtin_malloc(bytes);
+#else
+	return std::malloc(bytes);
+#endif
+}
+/// Libera un bloque de `host_alloc`. `nullptr` es no-op.
+inline void host_free(void* p) noexcept {
+#if ENG_COMPILER_GCC || ENG_COMPILER_CLANG
+	__builtin_free(p);
+#else
+	std::free(p);
+#endif
+}
+} // namespace detail
 
 struct HeapAlloc {
 	/// Entrega `bytes` con la alineacion pedida; vacio si no hay memoria.
@@ -37,7 +62,7 @@ struct HeapAlloc {
 		}
 		const usize a = align == 0u ? 1u : align;
 		// Hueco extra para el puntero original + el desalineado hasta `a`.
-		void* raw = __builtin_malloc(bytes + a + sizeof(void*));
+		void* raw = detail::host_alloc(bytes + a + sizeof(void*));
 		if (raw == nullptr) {
 			return {};
 		}
@@ -54,7 +79,7 @@ struct HeapAlloc {
 			return;
 		}
 		void* raw = reinterpret_cast<void**>(block.data())[-1];
-		__builtin_free(raw);
+		detail::host_free(raw);
 	}
 };
 

@@ -39,13 +39,10 @@
 #include <eng/core/math/numeric_traits.hpp>
 #include <eng/retro/fixed_q.hpp>
 
-/// Fuerza el inline donde la llamada cuesta más que el cálculo (68000). Macro local,
-/// anulada al final para no contaminar a quien incluye.
-#if defined(__GNUC__) || defined(__clang__)
-#define ENG_MF_FIX_AI [[gnu::always_inline]]
-#else
-#define ENG_MF_FIX_AI
-#endif
+/// Fuerza el inline donde la llamada cuesta más que el cálculo (68000). Alias de
+/// `ENG_ALWAYS_INLINE` (portable: vacío en MSVC); se anula al final para no contaminar a
+/// quien incluye.
+#define ENG_MF_FIX_AI ENG_ALWAYS_INLINE
 
 namespace eng::retro {
 

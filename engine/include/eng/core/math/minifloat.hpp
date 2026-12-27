@@ -59,12 +59,9 @@
 #include <eng/core/types/types.hpp>
 
 /// Fuerza el inline de los operadores (en 68000 un `jsr`/`rts` cuesta más que la propia
-/// suma de mantisas). Macro local, anulada al final.
-#if defined(__GNUC__) || defined(__clang__)
-#define ENG_MF16_AI [[gnu::always_inline]]
-#else
-#define ENG_MF16_AI
-#endif
+/// suma de mantisas). Alias de `ENG_ALWAYS_INLINE` (portable: vacío en MSVC); se anula al
+/// final para no contaminar a quien incluye.
+#define ENG_MF16_AI ENG_ALWAYS_INLINE
 
 namespace eng::math {
 
@@ -113,22 +110,11 @@ struct MiniFloat16 {
 
 namespace detail {
 
-/// Reinterpretación de bits sin STL (`std::bit_cast`). El builtin de GCC/Clang es
-/// `constexpr` y no arrastra cabeceras; fuera de ellos se cae a un `union` (no
-/// `constexpr`, pero el target del engine es gnu++23).
+/// Reinterpretación de bits sin STL (`std::bit_cast`): delega en el `eng::util::bit_cast`
+/// portable (builtin de GCC/Clang/MSVC o `<bit>`/union de último recurso).
 template <typename To, typename From>
 [[nodiscard]] constexpr To mf16_bit_cast(const From& src) {
-#if defined(__GNUC__) || defined(__clang__)
-	return __builtin_bit_cast(To, src);
-#else
-	union Pun {
-		From f;
-		To t;
-	};
-	Pun u {};
-	u.f = src;
-	return u.t;
-#endif
+	return eng::util::bit_cast<To>(src);
 }
 
 /// `mf16_clz8[i]` = ceros a la izquierda de un byte `i` (8 si `i == 0`). 256 bytes; es

@@ -126,7 +126,7 @@ public:
 	/// Marca uso reciente de la página para la política LRU. Las visitas consecutivas al
 	/// mismo slot no reescriben el sello: en el scroll hay muchas consultas por frame a la
 	/// misma página y la escritura repetida costaba miles de ciclos.
-	[[gnu::always_inline]] void touch(u16 page) noexcept {
+	ENG_ALWAYS_INLINE void touch(u16 page) noexcept {
 		if (page >= m_page_count) return;
 		const u16 slot = m_page_slot[page];
 		if (slot == kNoSlot || slot == m_last_touched) return;

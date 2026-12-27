@@ -494,7 +494,7 @@ public:
 	/// Un offset inventado exige `RegisterOffset{...}` explicito (greppable y validable).
 	/// Camino caliente (emisión por línea): `always_inline` para que el estado del builder
 	/// viva en registro, no en memoria.
-	__attribute__((always_inline)) inline void move(RegisterOffset offset, u16 value) {
+	ENG_ALWAYS_INLINE inline void move(RegisterOffset offset, u16 value) {
 		write_pair(offset.offset, value);
 	}
 
@@ -502,7 +502,7 @@ public:
 	/// 32 bits. En chip RAM (copperlists de cientos de palabras por frame) la contienda por
 	/// el bus hace que 1 store de 32 bits cueste bastante menos que 2 de 16. `m_used_words`
 	/// es siempre par, así que el destino está alineado a 4 bytes.
-	__attribute__((always_inline)) inline void move32(RegisterOffset offset, u16 value) {
+	ENG_ALWAYS_INLINE inline void move32(RegisterOffset offset, u16 value) {
 		const u16 used = m_used_words;
 		if (m_capacity_words < 2u || used > m_capacity_words - 2u) {
 			m_ok = false;
@@ -529,7 +529,7 @@ public:
 	///
 	/// Usa la mascara `0xff00`: compara los 8 bits verticales e ignora la posicion
 	/// horizontal. Es la espera mas comun (cambios al principio de linea).
-	__attribute__((always_inline)) inline WaitSlot wait_line(u8 vpos) {
+	ENG_ALWAYS_INLINE inline WaitSlot wait_line(u8 vpos) {
 		const u16 index = m_used_words;
 		write_pair(wait_word(vpos), 0xff00);
 		return WaitSlot {index};
@@ -610,7 +610,7 @@ public:
 	MoveSlot move_at(Register reg, u16 value) { return move_at(RegisterOffset {static_cast<u16>(reg)}, value); }
 
 	/// Parchea el word de valor de un MOVE emitido antes (slot devuelto por `move_at`).
-	__attribute__((always_inline)) inline void patch_data(MoveSlot slot, u16 value) {
+	ENG_ALWAYS_INLINE inline void patch_data(MoveSlot slot, u16 value) {
 		if (m_ok && static_cast<u32>(slot.data_word()) < m_used_words) {
 			m_words[slot.data_word()] = value;
 		}
@@ -621,7 +621,7 @@ public:
 	/// encima, la lista necesita el par de overflow (`wait_line_pal`) y hay que reemitirla;
 	/// en ese caso el builder queda marcado como no valido (`ok() == false`) en vez de
 	/// escribir un byte bajo que la espera no cumpliria.
-	__attribute__((always_inline)) inline void patch_wait(WaitSlot slot, u16 vpos, u8 hpos = 1) {
+	ENG_ALWAYS_INLINE inline void patch_wait(WaitSlot slot, u16 vpos, u8 hpos = 1) {
 		if (m_ok && static_cast<u32>(slot.opcode_word()) < m_used_words) {
 			if (vpos > 255u) {
 				m_ok = false; // la estructura no tiene overflow: el parche seria incorrecto
@@ -633,7 +633,7 @@ public:
 
 	/// Parchea el **registro** (word0) de un MOVE ya emitido: permite que un slot cambie
 	/// de destino (p. ej. escribir COLOR01..06 o COLOR09..13 segun la fase del efecto).
-	__attribute__((always_inline)) inline void patch_move_reg(MoveSlot slot, RegisterOffset reg) {
+	ENG_ALWAYS_INLINE inline void patch_move_reg(MoveSlot slot, RegisterOffset reg) {
 		if (m_ok && static_cast<u32>(slot.data_word()) < m_used_words) {
 			m_words[slot.opcode_word()] = reg.offset;
 		}
@@ -743,7 +743,7 @@ private:
 	/// límite con margen de 1 palabra: si quedara justo una palabra libre, un par la
 	/// desbordaría a medias, así que se exige `+2 <= capacity`; el camino rápido evita
 	/// tocar memoria salvo las dos escrituras.
-	__attribute__((always_inline)) inline void write_pair(u16 a, u16 b) {
+	ENG_ALWAYS_INLINE inline void write_pair(u16 a, u16 b) {
 		const u16 used = m_used_words;
 		if (m_capacity_words < 2u || used > m_capacity_words - 2u) {
 			m_ok = false;

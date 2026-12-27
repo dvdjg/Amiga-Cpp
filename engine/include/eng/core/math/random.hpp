@@ -10,11 +10,9 @@
 /// la misma secuencia), así que aquí se expone la forma estándar y limpia
 /// `rotl32`, con este comentario como referencia al truco 68000.
 ///
-/// Portabilidad host/cruz. `eng::u32` = `unsigned long` es de 32 bits en el
-/// cruce m68k pero de 64 en el host GCC x86. La aritmética de bits del PRNG
-/// debe operar SIEMPRE en 32 bits exactos, así que internamente se usa
-/// `__UINT32_TYPE__` (uint32_t de GNU, freestanding) y el resultado se
-/// devuelve como `eng::u32`.
+/// Portabilidad host/cruz. `eng::u32` es exactamente de 32 bits en todos los targets
+/// (m68k, host Linux/GCC y MSVC): internamente se usa ese mismo tipo de 32 bits exactos
+/// (sin depender de `unsigned long`, que cambia de ancho) y se devuelve como `eng::u32`.
 ///
 /// Uso:
 ///   eng::Xoroshiro64pp rng{s0, s1};
@@ -29,7 +27,7 @@ namespace eng {
 
 namespace detail {
 
-using u32c = __UINT32_TYPE__; // uint32_t GNU freestanding (32 bits host y m68k)
+using u32c = decltype(eng::u32{}); // entero exacto de 32 bits (host, MSVC y m68k)
 
 /// Rotación a la izquierda de 32 bits por `k` (k en [1,31]).
 constexpr u32c rotl32(u32c x, u32c k) { return (x << k) | (x >> (32u - k)); }

@@ -59,7 +59,7 @@ template <typename S>
 /// `always_inline`: es la operación más usada y con `MiniFloat16` g++ la emitiría fuera de
 /// línea (un `jsr`+`rts` por `lerp` en un bucle caliente cuesta más que el producto).
 template <typename S>
-[[nodiscard, gnu::always_inline]] constexpr S lerp(S a, S b, S t) {
+[[nodiscard]] ENG_ALWAYS_INLINE constexpr S lerp(S a, S b, S t) {
 	return a + mul_norm(b - a, t);
 }
 
@@ -90,7 +90,7 @@ template <typename S>
 /// Necesita `exp2` del escalar (`scalar_math.hpp`), así que no se ofrece para fixed.
 /// `always_inline` para no pagar un `jsr` por frame en el seguimiento de cámara (MF).
 template <typename S>
-[[nodiscard, gnu::always_inline]] constexpr S smooth_damp(S cur, S target, S rate, S dt) {
+[[nodiscard]] ENG_ALWAYS_INLINE constexpr S smooth_damp(S cur, S target, S rate, S dt) {
 	const S decay = scalar_exp2<S>::op(scalar_traits<S>::zero() - mul_norm(rate, dt));
 	return target + mul_norm(cur - target, decay);
 }
@@ -100,7 +100,7 @@ template <typename S>
 /// Con `MiniFloat16` el cociente lleva ~1e-3 de error, pero el ajuste de ±1 paso lo
 /// absorbe; el resultado siempre cae dentro del rango.
 template <typename S>
-[[nodiscard, gnu::always_inline]] constexpr S repeat(S t, S len) {
+[[nodiscard]] ENG_ALWAYS_INLINE constexpr S repeat(S t, S len) {
 	const S q = div_norm(t, len); // truncado hacia cero
 	const S base = mul_norm(scalar_traits<S>::from_int(scalar_traits<S>::to_int(q)), len);
 	S r = t - base;
@@ -111,7 +111,7 @@ template <typename S>
 
 /// Rebote triangular en `[0, len]`: sube y baja (fase de ida/vuelta). Se apoya en `repeat`.
 template <typename S>
-[[nodiscard, gnu::always_inline]] constexpr S pingpong(S t, S len) {
+[[nodiscard]] ENG_ALWAYS_INLINE constexpr S pingpong(S t, S len) {
 	const S two_len = mul_norm(scalar_traits<S>::from_int(2), len);
 	const S r = repeat(t, two_len);
 	return r < len ? r : two_len - r;

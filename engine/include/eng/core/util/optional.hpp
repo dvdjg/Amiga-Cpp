@@ -29,8 +29,9 @@
 namespace eng::util {
 
 namespace detail {
-/// Parada ante un acceso a un `Optional`/`Expected` sin valor (en m68k, `illegal`).
-[[noreturn]] inline void bad_access() { __builtin_trap(); }
+/// Parada ante un acceso a un `Optional`/`Expected` sin valor: `ENG_TRAP` (en m68k,
+/// `illegal` 0x4afc vía `__builtin_trap`; en MSVC, `__debugbreak`).
+[[noreturn]] inline void bad_access() { ENG_TRAP(); }
 } // namespace detail
 
 /// \tparam T tipo de elemento almacenado

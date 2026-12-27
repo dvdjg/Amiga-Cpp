@@ -9,8 +9,8 @@
 /// constante de compilación, así que el almacenamiento va inline en el objeto y
 /// no hay punteros ni asignación.
 ///
-/// Representación: palabras de 32 bits exactos (`__UINT32_TYPE__`), no `unsigned
-/// long`, para que el ancho sea el mismo en m68k y en el host de tests. Los bits
+/// Representación: palabras de 32 bits exactos (`eng::u32`, sin depender de `unsigned
+/// long`), para que el ancho sea el mismo en m68k, host de tests y MSVC. Los bits
 /// por encima de `N` en la última palabra no cuentan en `count`/`all`/`any`.
 ///
 /// Uso:
@@ -37,7 +37,7 @@ class BitSet {
 	static_assert(N > 0u, "BitSet: N debe ser mayor que 0");
 
 public:
-	using word_type = __UINT32_TYPE__;
+	using word_type = decltype(eng::u32{});
 
 	static constexpr usize bits = N;
 	static constexpr usize word_bits = 32u;

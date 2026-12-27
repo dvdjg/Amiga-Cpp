@@ -59,7 +59,7 @@ public:
 	/// `cmod`/`dmod` los de C/D. Para cookie-cut interleaved del par `[…imagen][…máscara]`
 	/// el `bmod` es el mismo que `amod` (`= words·2`). `wait_fn`/`wait_user` = servicio de
 	/// espera opcional (ver `WaitFn`); el lote solo guarda el contexto, nunca lo interpreta.
-	__attribute__((always_inline)) inline void begin(HwRegs regs, BlobOp op, eng::u16 words,
+	ENG_ALWAYS_INLINE inline void begin(HwRegs regs, BlobOp op, eng::u16 words,
 							 eng::u16 height, eng::s16 amod, eng::s16 bmod,
 							 eng::s16 cmod, eng::s16 dmod,
 							 WaitFn wait_fn = nullptr, void* wait_user = nullptr) {
@@ -106,7 +106,7 @@ public:
 	/// se encadenan las escrituras sin esperar, la siguiente pisa a la encolada y el
 	/// blit sale incompleto (probado: BOBs con anillos cortados). El original también
 	/// espera por objeto (`BlitBob`, `spr_layer/Sprite_Layer/GFX/blitter.asm:94`).
-	__attribute__((always_inline)) inline void one(eng::graphics::BlitPtr a, eng::graphics::BlitPtr b,
+	ENG_ALWAYS_INLINE inline void one(eng::graphics::BlitPtr a, eng::graphics::BlitPtr b,
 						       eng::graphics::BlitPtr d, eng::u8 shift) {
 		wait();
 		if (op_ == BlobOp::Clear) {
@@ -152,7 +152,7 @@ public:
 	/// entre planos (los strides del job). Es la forma de lote de las copias
 	/// `CopyRect`/`RestoreRect`/`TileBlockCopy` sin desplazamiento del camino genérico
 	/// (`submit_blit_job`), con el estado común fijado una sola vez en `begin`.
-	__attribute__((always_inline)) inline void one_planes(eng::graphics::BlitPtr src,
+	ENG_ALWAYS_INLINE inline void one_planes(eng::graphics::BlitPtr src,
 							      eng::graphics::BlitPtr dst,
 							      eng::u8 planes, eng::u32 src_step,
 							      eng::u32 dst_step) {
@@ -169,12 +169,12 @@ public:
 	/// (fuente y destino), de modo que un blit de 3 palabras con `ASH`/`BSH` lee y escribe
 	/// solo 2 palabras y usa la tercera como arrastre del barrel shifter. La referencia
 	/// («SPR Layer») lo fija justo antes de dibujar sus 9 BOBs.
-	__attribute__((always_inline)) inline void set_window_masks(eng::u16 afwm, eng::u16 alwm) {
+	ENG_ALWAYS_INLINE inline void set_window_masks(eng::u16 afwm, eng::u16 alwm) {
 		write_long(kBltafwm, (static_cast<eng::u32>(afwm) << 16u) | alwm);
 	}
 
 	/// Espera al último blob del lote.
-	__attribute__((always_inline)) inline bool end() {
+	ENG_ALWAYS_INLINE inline bool end() {
 		wait();
 		return true;
 	}
@@ -184,7 +184,7 @@ private:
 	/// `move.l a2,bltapt`): una transaccion de bus en vez de dos. Los registros de punteros
 	/// ($048-$056) estan alineados a 4 bytes y el build usa `-fno-strict-aliasing`. El par
 	/// puede escribirse con el Blitter ocupado: queda latcheado para el siguiente blit.
-	__attribute__((always_inline)) inline void write_ptr(eng::u16 word_index,
+	ENG_ALWAYS_INLINE inline void write_ptr(eng::u16 word_index,
 							     eng::graphics::BlitPtr p) {
 		write_long(word_index, static_cast<eng::u32>(p.addr.value));
 	}
@@ -192,7 +192,7 @@ private:
 	/// Escribe un registro doble (par contiguo de 16 bits) como una escritura de 32 bits,
 	/// big-endian: el primer registro del par va en los 16 bits altos. Los pares usados
 	/// (CON0/CON1, AFWM/ALWM, CMOD/BMOD, AMOD/DMOD) estan alineados a 4 bytes.
-	__attribute__((always_inline)) inline void write_long(eng::u16 word_index, eng::u32 v) {
+	ENG_ALWAYS_INLINE inline void write_long(eng::u16 word_index, eng::u32 v) {
 		*reinterpret_cast<volatile eng::u32*>(&regs_.word(word_index)) = v;
 	}
 
@@ -204,7 +204,7 @@ private:
 	/// Mientras gira el sondeo, si hay `wait_fn_` registrado se llama en **cada vuelta** con el
 	/// contexto de `wait_user_` y la línea de raster actual: así el fondo (tareas del mini-SO)
 	/// avanza en vez de ser tiempo muerto. Es el único uso de `wait_fn_`/`wait_user_`.
-	__attribute__((always_inline)) inline void wait() const {
+	ENG_ALWAYS_INLINE inline void wait() const {
 		regs_.word(kDmacon) = 0x8400u; // SETCLR | BLTPRI: activa nasty
 		while ((regs_.word(kDmaconr) & 0x4000u) != 0u) {
 			if (wait_fn_ != nullptr) {

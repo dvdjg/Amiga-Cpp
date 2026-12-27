@@ -445,7 +445,7 @@ private:
 	/// Los contadores (`m_count_by_line`, `m_line_start`, `m_line_cursor`) son miembros y
 	/// no locales: 3 arrays de 256 `u16` en pila costaban 1 KB de marco por frame y gcc
 	/// los recargaba con `lea`/`-1024(sp)` en cada acceso (medido en la 086).
-	__attribute__((always_inline)) inline void sort_by_top() {
+	ENG_ALWAYS_INLINE inline void sort_by_top() {
 		ENG_PROF_BEGIN(eng::debug::prof_sort_lines);
 		if (m_count < 2u) {
 			for (u16 i = 0; i < m_count; ++i) m_perm[i] = i;

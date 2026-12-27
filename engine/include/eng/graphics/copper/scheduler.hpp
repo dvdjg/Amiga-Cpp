@@ -168,7 +168,7 @@ public:
 	/// Se mantiene publico porque algunos drivers tempranos necesitan registrar
 	/// movimientos concretos. A medida que aparezcan APIs mas expresivas, este metodo
 	/// deberia usarse cada vez menos fuera del scheduler. Camino caliente: `always_inline`.
-	__attribute__((always_inline)) inline void move(Register reg, u16 value) {
+	ENG_ALWAYS_INLINE inline void move(Register reg, u16 value) {
 		m_builder.move(reg, value);
 		if constexpr (Report) {
 			++m_report.display_moves;
@@ -178,7 +178,7 @@ public:
 	/// Emite un MOVE a un destino del **dominio** (`RegisterOffset`): offset ya validado
 	/// por un constructor del dominio (colors, punteros, sprites). Inventar un offset
 	/// requiere `RegisterOffset{...}` explicito y el validador de setup lo comprueba.
-	__attribute__((always_inline)) inline void move(RegisterOffset offset, u16 value) {
+	ENG_ALWAYS_INLINE inline void move(RegisterOffset offset, u16 value) {
 		m_builder.move(offset, value);
 		if constexpr (Report) {
 			++m_report.display_moves;
@@ -186,7 +186,7 @@ public:
 	}
 
 	/// MOVE con escritura de 32 bits (1 store); útil en copperlists largas por línea.
-	__attribute__((always_inline)) inline void move32(RegisterOffset offset, u16 value) {
+	ENG_ALWAYS_INLINE inline void move32(RegisterOffset offset, u16 value) {
 		m_builder.move32(offset, value);
 		if constexpr (Report) {
 			++m_report.display_moves;
@@ -289,7 +289,7 @@ public:
 	/// Emite un WAIT de raster sin asociarlo a una paleta. Camino caliente.
 	/// \param line  línea de espera (0..255).
 	/// \return slot del WAIT (para `patch_wait`).
-	__attribute__((always_inline)) inline WaitSlot wait_line(u8 line) {
+	ENG_ALWAYS_INLINE inline WaitSlot wait_line(u8 line) {
 		const WaitSlot slot = m_builder.wait_line(line);
 		if constexpr (Report) {
 			m_timeline.reserve_wait(line);
@@ -304,7 +304,7 @@ public:
 	/// timeline solo reserva las lineas 0..255 (zona visible); las lineas del borde
 	/// inferior/VBlank no compiten por H-BLANK y no se presupuestan aqui.
 	/// \return slot del WAIT (para `patch_wait`).
-	__attribute__((always_inline)) inline WaitSlot wait_line_safe(u16 line) {
+	ENG_ALWAYS_INLINE inline WaitSlot wait_line_safe(u16 line) {
 		const WaitSlot slot = m_builder.wait_line_pal(line);
 		if constexpr (Report) {
 			if (line <= 255u) {
@@ -318,7 +318,7 @@ public:
 	/// Emite un WAIT a una posicion concreta (V y H): para "copper bars" a mitad de
 	/// scanline. Camino caliente.
 	/// \return slot del WAIT (para `patch_wait`).
-	__attribute__((always_inline)) inline WaitSlot wait_position(u8 line, u8 hpos) {
+	ENG_ALWAYS_INLINE inline WaitSlot wait_position(u8 line, u8 hpos) {
 		const WaitSlot slot = m_builder.wait_position(line, hpos);
 		m_timeline.reserve_wait(line);
 		++m_report.waits;
@@ -329,7 +329,7 @@ public:
 	/// `CopWaitSafe` conservando la comparacion horizontal (`ListBuilder::wait_position_pal`).
 	/// Para cambios de paleta por scanline mas alla de la linea 255 sin perder el H.
 	/// \return slot del WAIT (para `patch_wait`).
-	__attribute__((always_inline)) inline WaitSlot wait_position_safe(u16 line, u8 hpos) {
+	ENG_ALWAYS_INLINE inline WaitSlot wait_position_safe(u16 line, u8 hpos) {
 		const WaitSlot slot = m_builder.wait_position_pal(line, hpos);
 		if (line <= 255u) {
 			m_timeline.reserve_wait(static_cast<u8>(line & 0xffu));
@@ -524,7 +524,7 @@ public:
 	/// `colors` es la paleta de dominio (`PaletteWords`, con su tamaño). Los
 	/// parametros `first/count` permiten que un efecto actualice solo un tramo sin
 	/// que el llamador tenga que recalcular registros COLORxx. Camino caliente.
-	__attribute__((always_inline)) inline void emit_palette(eng::PaletteWords colors, u8 first = 0, u8 count = 32) {
+	ENG_ALWAYS_INLINE inline void emit_palette(eng::PaletteWords colors, u8 first = 0, u8 count = 32) {
 		if (colors.empty() || first >= 32) {
 			return;
 		}

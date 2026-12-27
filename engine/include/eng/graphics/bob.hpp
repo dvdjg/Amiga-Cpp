@@ -770,7 +770,7 @@ inline bool bob_draw_interleaved_pair(FramePlan& plan, const Bob& bob, u8 frame,
 /// `bob.height` mutada (mutarla rompería `source_plane_stride_bytes` en los layouts por
 /// plano). Precondiciones, validadas por los llamadores: `valid(bob, t)`,
 /// `frame < frame_count`, `y >= 0`.
-__attribute__((always_inline)) inline bool draw_rows(FramePlan& plan, const Bob& bob, u8 frame,
+ENG_ALWAYS_INLINE inline bool draw_rows(FramePlan& plan, const Bob& bob, u8 frame,
 						     s16 x, s16 y, u16 first_row, u16 rows,
 						     const BobTarget& t) {
 	using namespace bob_detail;
@@ -866,7 +866,7 @@ __attribute__((always_inline)) inline bool draw_rows(FramePlan& plan, const Bob&
 /// \param t      geometría de destino (planos Chip, `row_bytes`, planos, layout).
 /// \return `false` si el `bob`/`t` no son válidos, el frame está fuera de rango o el
 ///         cookie-cut interleaved no lo cubre el ejecutor.
-__attribute__((always_inline)) inline bool bob_draw(FramePlan& plan, const Bob& bob, u8 frame, s16 x, s16 y, const BobTarget& t) {
+ENG_ALWAYS_INLINE inline bool bob_draw(FramePlan& plan, const Bob& bob, u8 frame, s16 x, s16 y, const BobTarget& t) {
 	using namespace bob_detail;
 	if (!valid(bob, t) || frame >= bob.frame_count) {
 		return false;

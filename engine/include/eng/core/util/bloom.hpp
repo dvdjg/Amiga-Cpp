@@ -94,7 +94,7 @@ public:
 	[[nodiscard]] constexpr BloomFilterStats stats() const noexcept { return m_stats; }
 
 private:
-	using Word = __UINT32_TYPE__;
+	using Word = decltype(eng::u32{});
 	static constexpr usize word_bits = 32u;
 	static constexpr usize word_count = Bits / word_bits;
 

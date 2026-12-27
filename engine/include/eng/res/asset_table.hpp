@@ -28,7 +28,7 @@ public:
 
 	/// Registra vistas no propietarias de nombre y bytes; quien llama mantiene vivos ambos rangos.
 	template <class Tag>
-	__attribute__((noinline)) bool add(eng::util::StringView name, const eng::u8* data,
+	ENG_NOINLINE bool add(eng::util::StringView name, const eng::u8* data,
 					   eng::usize size) noexcept {
 		if (name.empty() || data == nullptr || size == 0u || m_count >= kMaxAssets ||
 		    find(name) != kNotFound) {

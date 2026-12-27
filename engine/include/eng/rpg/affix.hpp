@@ -82,7 +82,7 @@ struct ModSources {
 			} else if (pct < -100) {
 				pct = -100;
 			}
-			scaled.add_pct = pct;
+			scaled.add_pct = static_cast<eng::s8>(pct);
 		}
 		out[written] = scaled;
 		++written;

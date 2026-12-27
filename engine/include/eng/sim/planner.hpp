@@ -210,7 +210,7 @@ public:
 	}
 
 private:
-	typename Ai::Planner<MaxNodes> m_planner {};
+	typename Ai::template Planner<MaxNodes> m_planner {};
 	PlanRunner<MaxSteps> m_runner {};
 
 	static_assert(MaxNodes > 0u, "PlannerDriver: MaxNodes > 0");

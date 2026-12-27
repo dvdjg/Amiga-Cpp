@@ -43,10 +43,11 @@ namespace detail {
 
 /// Detiene la CPU ante una violacion de rango.
 ///
-/// En m68k `__builtin_trap` emite `illegal` (0x4afc), la instruccion de depuracion
-/// por excelencia: el emulador se detiene y la traza apunta al fallo exacto.
+/// Usa `ENG_TRAP`: en GCC/Clang/m68k `__builtin_trap` emite `illegal` (0x4afc), la
+/// instruccion de depuracion por excelencia; en MSVC `__debugbreak()`; el emulador o
+/// el depurador se detienen y la traza apunta al fallo exacto.
 [[noreturn]] inline void span_out_of_bounds() {
-	__builtin_trap();
+	ENG_TRAP();
 }
 
 } // namespace detail

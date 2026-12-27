@@ -29,6 +29,7 @@
 #include <eng/core/types/span.hpp>
 #include <eng/core/types/types.hpp>
 #include <eng/core/types/typed.hpp>
+#include <eng/graphics/copper/copper.hpp>
 #include <eng/graphics/sprite_chain.hpp>
 #include <eng/graphics/sprite_limits.hpp>
 

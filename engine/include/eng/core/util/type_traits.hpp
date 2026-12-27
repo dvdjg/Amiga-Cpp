@@ -332,20 +332,20 @@ template <unsigned Bytes>
 struct uint_of;
 template <>
 struct uint_of<1> {
-	using type = __UINT8_TYPE__;
+	using type = decltype(eng::u8{});
 };
 template <>
 struct uint_of<2> {
-	using type = __UINT16_TYPE__;
+	using type = decltype(eng::u16{});
 };
 template <>
 struct uint_of<4> {
-	using type = __UINT32_TYPE__;
+	using type = decltype(eng::u32{});
 };
 /// Necesario en host LP64 (`usize`/`u64` son de 8 bytes); en m68k no se usa.
 template <>
 struct uint_of<8> {
-	using type = __UINT64_TYPE__;
+	using type = decltype(eng::u64{});
 };
 
 } // namespace detail
@@ -371,19 +371,19 @@ template <unsigned Bytes>
 struct int_of;
 template <>
 struct int_of<1> {
-	using type = __INT8_TYPE__;
+	using type = decltype(eng::s8{});
 };
 template <>
 struct int_of<2> {
-	using type = __INT16_TYPE__;
+	using type = decltype(eng::s16{});
 };
 template <>
 struct int_of<4> {
-	using type = __INT32_TYPE__;
+	using type = decltype(eng::s32{});
 };
 template <>
 struct int_of<8> {
-	using type = __INT64_TYPE__;
+	using type = decltype(eng::s64{});
 };
 
 } // namespace detail

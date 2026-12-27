@@ -55,13 +55,10 @@
 #include <eng/core/math/numeric_traits.hpp>
 #include <eng/core/math/scalar_fwd.hpp>
 
-/// Fuerza el inline donde una llamada cuesta más que el cálculo (68000). Se anula al
-/// final del fichero para no contaminar al que incluye.
-#if defined(__GNUC__) || defined(__clang__)
-#define ENG_MF_AI [[gnu::always_inline]]
-#else
-#define ENG_MF_AI
-#endif
+/// Fuerza el inline donde una llamada cuesta más que el cálculo (68000). Alias de
+/// `ENG_ALWAYS_INLINE` (portable: vacío en MSVC); se anula al final del fichero para no
+/// contaminar al que incluye.
+#define ENG_MF_AI ENG_ALWAYS_INLINE
 
 namespace eng::math {
 

@@ -92,19 +92,23 @@ struct mesh_traits<eng::math::Fixed<s32, E, P>> {
 							    const Vec3t<scalar>& c,
 							    const Vec3t<scalar>& cam) {
 #if defined(__SIZEOF_INT128__) && !defined(__m68k__)
+		// `__int128` es una extensión de compilador (GCC/Clang, detectada por
+		// `__SIZEOF_INT128__`); `__extension__` evita que `-pedantic-errors` la
+		// rechace en un modo que ya está guardado por detección de compilador.
+		__extension__ using int128_t = __int128;
 		const long long ux = static_cast<long long>(b.v[0].v) - a.v[0].v;
 		const long long uy = static_cast<long long>(b.v[1].v) - a.v[1].v;
 		const long long uz = static_cast<long long>(b.v[2].v) - a.v[2].v;
 		const long long vx = static_cast<long long>(c.v[0].v) - a.v[0].v;
 		const long long vy = static_cast<long long>(c.v[1].v) - a.v[1].v;
 		const long long vz = static_cast<long long>(c.v[2].v) - a.v[2].v;
-		const __int128 nx = static_cast<__int128>(uy) * vz - static_cast<__int128>(uz) * vy;
-		const __int128 ny = static_cast<__int128>(uz) * vx - static_cast<__int128>(ux) * vz;
-		const __int128 nz = static_cast<__int128>(ux) * vy - static_cast<__int128>(uy) * vx;
-		const __int128 wx = static_cast<long long>(cam.v[0].v) - a.v[0].v;
-		const __int128 wy = static_cast<long long>(cam.v[1].v) - a.v[1].v;
-		const __int128 wz = static_cast<long long>(cam.v[2].v) - a.v[2].v;
-		const __int128 d = nx * wx + ny * wy + nz * wz;
+		const int128_t nx = static_cast<int128_t>(uy) * vz - static_cast<int128_t>(uz) * vy;
+		const int128_t ny = static_cast<int128_t>(uz) * vx - static_cast<int128_t>(ux) * vz;
+		const int128_t nz = static_cast<int128_t>(ux) * vy - static_cast<int128_t>(uy) * vx;
+		const int128_t wx = static_cast<long long>(cam.v[0].v) - a.v[0].v;
+		const int128_t wy = static_cast<long long>(cam.v[1].v) - a.v[1].v;
+		const int128_t wz = static_cast<long long>(cam.v[2].v) - a.v[2].v;
+		const int128_t d = nx * wx + ny * wy + nz * wz;
 		return d < 0 ? -1 : (d > 0 ? 1 : 0);
 #else
 		static_assert(sizeof(P) == 0,

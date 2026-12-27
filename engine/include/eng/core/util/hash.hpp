@@ -87,9 +87,18 @@ template <class T>
 	return hash_u32(h);
 }
 
-/// Hash de texto (`StringView`) sin copiar: recorre los bytes de la vista.
+/// Hash de texto (`StringView`) sin copiar: recorre los bytes de la vista. Itera los
+/// `char` y los convierte a `u8` uno a uno (sin `reinterpret_cast` de puntero, que no
+/// es válido en una función `constexpr` portable); el resultado es idéntico a
+/// `hash_bytes` sobre los mismos bytes.
 [[nodiscard]] constexpr u32 hash_string(StringView text) noexcept {
-	return hash_bytes(Span<const u8> {reinterpret_cast<const u8*>(text.data()), text.size()});
+	u32 h = 2166136261u ^ static_cast<u32>(text.size());
+	for (usize i = 0u; i < text.size(); ++i) {
+		const u8 b = static_cast<u8>(text.data()[i]);
+		h = static_cast<u32>((h << 5u) + h + b);
+		h ^= h >> 13u;
+	}
+	return hash_u32(h);
 }
 
 /// Functor de hash por tipo, punto de extensión de `HashMap`/`HashSet`. Por defecto

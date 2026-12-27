@@ -93,7 +93,7 @@ inline eng::Block<eng::TileBankTag> xlimited_build_blocks_bitmap(
     eng::Block<eng::TileBankTag> block = memory.chip().reserve<eng::TileBankTag>(bytes, 16);
     if (!block.valid() || row_fn == nullptr) return block;
     eng::u8* data = block.view.data();
-    __builtin_memset(data, 0, bytes);
+    for (eng::u32 i = 0u; i < bytes; ++i) data[i] = 0u;
     for (eng::u16 tile = 0; tile < tile_count; ++tile) {
         const eng::u8 glyph = static_cast<eng::u8>(tile & 15u);
         const eng::u8 variant = static_cast<eng::u8>((tile >> 4u) & 3u);
@@ -149,7 +149,7 @@ inline eng::Block<eng::TileBankTag> xlimited_build_blocks_bitmap_from_planar(
         return block;
     }
     eng::u8* data = block.view.data();
-    __builtin_memset(data, 0, bytes);
+    for (eng::u32 i = 0u; i < bytes; ++i) data[i] = 0u;
     for (eng::u16 tile = 0u; tile < tile_count; ++tile) {
         const eng::u16 bx = tile % 20u;
         const eng::u16 by = tile / 20u;
@@ -196,7 +196,7 @@ inline eng::Block<eng::TileBankTag> xlimited_build_blocks_bitmap_from_indexed(
     eng::Block<eng::TileBankTag> block = memory.chip().reserve<eng::TileBankTag>(bytes, 16);
     if (!block.valid() || indexed.empty()) return block;
     eng::u8* data = block.view.data();
-    __builtin_memset(data, 0, bytes);
+    for (eng::u32 i = 0u; i < bytes; ++i) data[i] = 0u;
     const eng::u32 tw8 = tile_width / 8u; // bytes por planelínea de tile (2 a 16px)
     for (eng::u16 tile = 0; tile < tile_count; ++tile) {
         const eng::u16 bx = tile % blocks_per_row;

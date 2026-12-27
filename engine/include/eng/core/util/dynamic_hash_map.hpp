@@ -163,7 +163,7 @@ public:
 	}
 
 private:
-	using word_t = __UINT32_TYPE__;
+	using word_t = decltype(eng::u32{});
 	static constexpr usize kWordBits = 32u;
 
 	[[nodiscard]] constexpr usize word_count() const noexcept { return m_slots / kWordBits; }

@@ -457,13 +457,13 @@ public:
 
 	/// BOB OR (aditivo) por desplazamiento: `A`=objeto, `B=D`=destino, minterm `$FC`.
 	/// El llamador rellena `source`/`destination` y deja `mask` vacia.
-	__attribute__((always_inline)) inline bool add_or_blob(const BlitJob& job) {
+	ENG_ALWAYS_INLINE inline bool add_or_blob(const BlitJob& job) {
 		return add_blit_job(job, BlitJobKind::OrBlob);
 	}
 
 	/// **Blit con operación lógica** (`B = D`, minterm en `job.minterm`): `A` = fuente.
 	/// El llamador fija `source`/`destination` y el minterm (`Or`/`And`/`Xor`).
-	__attribute__((always_inline)) inline bool add_logic_blit(const BlitJob& job) {
+	ENG_ALWAYS_INLINE inline bool add_logic_blit(const BlitJob& job) {
 		return add_blit_job(job, BlitJobKind::LogicBlit);
 	}
 
@@ -471,7 +471,7 @@ public:
 	/// una fila de `words_per_row` palabras repetida en vertical con `source_modulo_bytes`.
 	/// El llamador fija `source` (fila del patrón), `destination`, `words_per_row`,
 	/// `height`, `bitplane_count` y `source_modulo_bytes = -(words_per_row*2)`.
-	__attribute__((always_inline)) inline bool add_pattern_fill(const BlitJob& job) {
+	ENG_ALWAYS_INLINE inline bool add_pattern_fill(const BlitJob& job) {
 		return add_blit_job(job, BlitJobKind::PatternFill);
 	}
 
@@ -684,7 +684,7 @@ private:
 
 	/// Camino caliente (1 vez por BOB): `always_inline` para no pagar un `jsr` por objeto
 	/// ni recargar `m_blit_job_count`/`m_blit_budget` desde memoria en cada anadido.
-	__attribute__((always_inline)) inline bool add_blit_job(const BlitJob& input, BlitJobKind kind) {
+	ENG_ALWAYS_INLINE inline bool add_blit_job(const BlitJob& input, BlitJobKind kind) {
 		if (m_blit_job_count >= max_blit_jobs) {
 			m_ok = false;
 			return false;
@@ -701,7 +701,7 @@ private:
 	/// incluye los **límites de `BLTSIZE`** (ancho 1..63 palabras —64 se codifica como 0 y el
 	/// encoder no lo maneja— y alto ≤ 1024, que se codifica como 0): un job fuera de rango deja el
 	/// plan no-ok en vez de programar un blit truncado.
-	__attribute__((always_inline)) inline bool finish_blit_job(BlitJob& job) noexcept {
+	ENG_ALWAYS_INLINE inline bool finish_blit_job(BlitJob& job) noexcept {
 		const BlitJobKind kind = job.kind;
 		const bool masked = kind == BlitJobKind::MaskedBobCookieCut ||
 				    kind == BlitJobKind::MaskedBlobNoSave;

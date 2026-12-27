@@ -442,7 +442,7 @@ static_assert(sizeof(Face) == 10 && __builtin_offsetof(Face, count) == 8,
 static_assert(__builtin_offsetof(Mesh3D, materials) == 8, "objdat: cabecera 5x s16");
 
 /// Diagnóstico: el descriptor de malla no cuadra con su blob. `illegal` en m68k.
-[[noreturn]] inline void mesh_invalid() { __builtin_trap(); }
+[[noreturn]] inline void mesh_invalid() { ENG_TRAP(); }
 
 /// Enlaza el mesh al objeto validando primero (sin detener la CPU): devuelve el `Status` de
 /// `MeshBlob::check` si el descriptor no cuadra. Úsalo cuando quieras gestionar el asset corrupto.

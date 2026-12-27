@@ -401,7 +401,7 @@ public:
 		/// El Blitter **no recorta**: si el sprite no cabe entero en el destino (por
 		/// cualquiera de los cuatro lados), no se emite (evita escribir fuera de la reserva
 		/// del bitmap). El juego decide si mueve o recorta antes de pedirlo.
-		__attribute__((always_inline)) inline bool at(s16 x, s16 y, u8 frame) {
+		ENG_ALWAYS_INLINE inline bool at(s16 x, s16 y, u8 frame) {
 			if (!active || sheet == nullptr) {
 				return false;
 			}

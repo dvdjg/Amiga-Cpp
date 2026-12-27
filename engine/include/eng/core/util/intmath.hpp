@@ -69,8 +69,8 @@ template <class Cost>
 /// `noinline` deliberado: si GCC lo inlinea en un contexto donde conoce el rango de los
 /// operandos, reconoce el patrón y lo sustituye por `__divsi3` de libgcc (verificado);
 /// como función propia se compila a dos `divu.w` y no arrastra libgcc.
-[[gnu::noinline]] [[nodiscard]] constexpr u32 divmod32(u32 numerator, u32 divisor,
-                                                        u32& remainder) noexcept {
+[[nodiscard]] ENG_NOINLINE constexpr u32 divmod32(u32 numerator, u32 divisor,
+                                                    u32& remainder) noexcept {
 	remainder = 0u;
 	if (divisor == 0u) {
 		return 0u;

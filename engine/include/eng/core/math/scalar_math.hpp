@@ -43,10 +43,10 @@ constexpr double k_ln2 = 0.69314718055994530942;
 template <typename F, typename U, int MantBits, eng::u32 ExpMask, int ExpBias, int Iter>
 [[nodiscard]] constexpr F sqrt_newton(F x) {
 	if (x <= F(0)) return F(0);
-	const U bits = __builtin_bit_cast(U, x);
+	const U bits = eng::util::bit_cast<U>(x);
 	const int e = static_cast<int>((bits >> MantBits) & ExpMask) - ExpBias;
 	const U seed_bits = static_cast<U>(ExpBias + e / 2) << MantBits;
-	F y = __builtin_bit_cast(F, seed_bits);
+	F y = eng::util::bit_cast<F>(seed_bits);
 	for (int i = 0; i < Iter; ++i) y = F(0.5) * (y + x / y);
 	return y;
 }

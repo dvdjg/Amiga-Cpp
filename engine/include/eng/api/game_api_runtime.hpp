@@ -37,7 +37,7 @@
 /// sus assets en el `Assets` del backend antes de `init` (GAP-021): si existe, `run_game` lo llama
 /// con el registro del backend; si no, se omite. Se declara solo en Amiga (el host de contrato no
 /// enlaza manifiestos).
-extern "C" bool eng_game_register_assets(void* assets) __attribute__((weak));
+extern "C" bool eng_game_register_assets(void* assets) ENG_WEAK;
 #endif
 
 namespace eng::detail {

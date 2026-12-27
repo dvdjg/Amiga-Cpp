@@ -26,8 +26,10 @@
 
 namespace eng::util {
 
-/// Manipulador de hexadecimal para `TextLine`: `hex(value, digits)`.
-struct Hex {
+/// Manipulador de hexadecimal para `TextLine`: `hex(value, digits)`. Se llama
+/// `HexValue` (no `Hex`) para no chocar con `eng::util::Hex`, la coordenada hexagonal
+/// de `grid.hpp`, cuando un TU incluye las dos cabeceras.
+struct HexValue {
 	u32 value = 0u; ///< valor a escribir en hexadecimal
 	u8 digits = 1u; ///< mínimo de dígitos (relleno de ceros a la izquierda)
 };
@@ -36,8 +38,8 @@ struct Hex {
 /// \param value valor u32 a formatear.
 /// \param digits mínimo de dígitos (1..8 útil; no recorta el valor).
 /// \return manipulador para `TextLine::operator<<`.
-[[nodiscard]] constexpr Hex hex(u32 value, u8 digits = 1u) noexcept {
-	return Hex {value, digits};
+[[nodiscard]] constexpr HexValue hex(u32 value, u8 digits = 1u) noexcept {
+	return HexValue {value, digits};
 }
 
 /// Manipulador decimal con **ancho mínimo** (relleno de ceros): `dec(7, 3)` → `007`.
@@ -152,7 +154,7 @@ public:
 	/// Añade un valor hexadecimal con `digits` mínimos.
 	/// \param value manipulador creado por `hex()`.
 	/// \return `*this` para encadenar.
-	TextLine& operator<<(Hex value) noexcept {
+	TextLine& operator<<(HexValue value) noexcept {
 		if (!m_truncated && !to_chars_hex(m_text, value.value, value.digits)) {
 			m_truncated = true;
 		}

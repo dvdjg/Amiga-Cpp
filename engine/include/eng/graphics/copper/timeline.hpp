@@ -131,14 +131,14 @@ public:
 
 private:
 	/// Marca la linea como tocada; devuelve `true` si YA estaba tocada.
-	__attribute__((always_inline)) inline bool mark_touched(u8 line) {
+	ENG_ALWAYS_INLINE inline bool mark_touched(u8 line) {
 		const u16 w = static_cast<u16>(line >> 5u);
 		const u32 b = static_cast<u32>(1u) << (line & 31u);
 		const bool was = (m_touched[w] & b) != 0u;
 		m_touched[w] |= b;
 		return was;
 	}
-	__attribute__((always_inline)) inline bool touched(u8 line) const {
+	ENG_ALWAYS_INLINE inline bool touched(u8 line) const {
 		return (m_touched[line >> 5u] & (static_cast<u32>(1u) << (line & 31u))) != 0u;
 	}
 

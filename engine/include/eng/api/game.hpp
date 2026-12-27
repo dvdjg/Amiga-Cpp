@@ -86,7 +86,7 @@ namespace detail {
 /// \tparam T tipo del mundo almacenado (su tamaño define el array estático).
 template <class T>
 struct OwnedWorldStorage {
-	alignas(16) inline static eng::u8 bytes[sizeof(T)] __attribute__((section(".data"))) = {};
+	alignas(16) inline static eng::u8 bytes[sizeof(T)] ENG_SECTION(".data") = {};
 };
 /// Tag de banco para objetos grandes propiedad del `App` (`App::own<T>()`).
 struct OwnedCpuTag {};

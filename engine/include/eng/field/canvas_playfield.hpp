@@ -78,7 +78,10 @@ public:
     void clear(u8 color = 0u) noexcept {
         if (!m_initialized || m_total_bytes == 0u) return;
         if (color == 0u) {
-            __builtin_memset(m_frontbuffer.ptr(), 0, m_total_bytes);
+            // Limpieza portable (sin `__builtin_memset`, que MSVC no expone): el
+            // optimizador la reduce a memset en m68k/host.
+            u8* const data = m_frontbuffer.ptr();
+            for (u32 i = 0u; i < m_total_bytes; ++i) data[i] = 0u;
             return;
         }
         const u32 bytes = static_cast<u32>(m_bytes_per_row);
