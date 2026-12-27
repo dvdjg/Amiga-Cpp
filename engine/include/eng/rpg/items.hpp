@@ -14,7 +14,11 @@
 /// - `ItemStore`: pool de instancias de capacidad fija con huecos reciclados y **handles con
 ///   generación** (`ItemHandle`, 2 bytes): reutilizar un hueco invalida los handles viejos
 ///   (mismo patrón que `TaskHandle`/`TimerHandle` del engine), de modo que una referencia
-///   muerta nunca apunta a otra instancia distinta.
+///   muerta nunca apunta a otra instancia distinta. La generación es `u8` y salta el 0:
+///   cada hueco tiene **255 vidas**; tras 255 reciclados vuelve a 1 y un handle de hace
+///   255 vidas puede volver a coincidir (ABA). Si un juego recicla un hueco más de 255
+///   veces entre dos referencias vivas debe retirar el hueco o ampliar handle + save a
+///   `u16` en una versión nueva del formato (ver `save.hpp`, `kRpgSaveVersion`).
 ///
 /// Verificación: HOST-455. NO VERIFICADA por demo (vertical slice en
 /// `docs/guides/roadmap/ROADMAP_RPG.md` M6).
@@ -28,9 +32,12 @@ namespace eng::rpg {
 
 /// Referencia a una instancia del `ItemStore`. `slot` indexa el hueco; `generation` distingue
 /// su vida al reciclarlo. `{0xff, 0}` = sin objeto (el default).
+/// Límite: `generation` es `u8` sin 0, de modo que un hueco tiene 255 vidas; al superar
+/// 255 reciclados la generación vuelve a 1 y los handles de hace 255 vidas pueden
+/// coincidir con la instancia nueva (ver `ItemStore`).
 struct ItemHandle {
 	eng::u8 slot = 0xffu;      ///< índice del hueco (0xff = ninguno)
-	eng::u8 generation = 0u;   ///< vida del hueco (0 = inválido; sube al liberar/reutilizar)
+	eng::u8 generation = 0u;   ///< vida del hueco (0 = inválido; 1..255, vuelve a 1 tras 255 reciclados)
 
 	/// ¿El handle puede apuntar a una instancia? (la liveness la confirma el store).
 	[[nodiscard]] constexpr bool valid() const noexcept {
@@ -108,6 +115,11 @@ struct ItemCatalog {
 
 /// Pool de instancias de objetos con capacidad fija. Sin heap: `MaxItems` huecos (≤ 254)
 /// se reciclan al destruir, subiendo la generación para invalidar handles viejos.
+/// **Límite de reciclado**: la generación es `u8` (0 reservado a inválido), así que cada
+/// hueco admite 255 vidas; el reciclado 256 vuelve a la generación 1 y un handle viejo de
+/// esos 255 ciclos puede revalidarse (ABA). El pool no reserva versión extra para no
+/// cambiar el layout de 2 bytes ni el formato de save; un contenido que recicle tanto
+/// debe ampliar `ItemHandle`/save o no reutilizar el hueco.
 template <eng::u8 MaxItems>
 class ItemStore {
 public:
@@ -226,7 +238,8 @@ private:
 		bool live = false;       ///< ¿hay instancia viva en el hueco?
 	};
 
-	/// Siguiente generación de un hueco, saltando el 0 (reservado a "inválido").
+	/// Siguiente generación de un hueco, saltando el 0 (reservado a "inválido"): 1..255 y
+	/// vuelta a 1 tras 255 reciclados (límite documentado en la clase).
 	[[nodiscard]] static eng::u8 next_generation(eng::u8 generation) noexcept {
 		const eng::u8 next = generation + 1u;
 		return next == 0u ? 1u : next;

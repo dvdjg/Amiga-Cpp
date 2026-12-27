@@ -18,6 +18,7 @@
 #include <eng/core/math/linalg.hpp>
 #include <eng/core/types/span.hpp>
 #include <eng/core/types/types.hpp>
+#include <eng/core/util/type_traits.hpp>
 #include <eng/adv/types.hpp>
 #include <eng/adv/walkbox.hpp>
 
@@ -101,41 +102,72 @@ template <class S>
 	return best;
 }
 
-/// ¿El segmento `p→q` permanece dentro de la unión de cajas? (muestreo; referencia de
-/// visibilidad para el suavizado de la ruta).
+/// ¿El segmento `p→q` permanece dentro de la unión de cajas? **Muestreo**: prueba
+/// `samples + 1` puntos equiespaciados (extremos incluidos), no intersección exacta.
+/// Por tanto un hueco/obstáculo más estrecho que `longitud / samples` puede caer entre
+/// dos muestras y no detectarse; el llamador que necesite precisión debe subir `samples`
+/// o validar por su cuenta. Es el criterio de visibilidad del suavizado de ruta.
 /// \param boxes cajas de la sala.
-/// \param p origen del segmento.
-/// \param q destino del segmento.
-/// \param samples número de puntos de control (≥ 2).
+/// \param p origen del segmento (mundo).
+/// \param q destino del segmento (mundo).
+/// \param samples número de intervalos de muestreo (≥ 2; se eleva a 2 si es menor).
 /// \return `true` si todos los puntos de control caen en alguna caja válida.
 template <class S>
 [[nodiscard]] constexpr bool line_clear(eng::Span<const Walkbox<S>> boxes, eng::math::Vec<2, S> p,
 					eng::math::Vec<2, S> q, eng::u16 samples = 8) noexcept {
 	const eng::u16 n = samples < 2 ? 2 : samples;
-	for (eng::u16 i = 0; i <= n; i++) {
-		const S t = static_cast<S>(i) / static_cast<S>(n);
-		const eng::math::Vec<2, S> pt {{static_cast<S>(p.v[0] + (q.v[0] - p.v[0]) * t),
-					static_cast<S>(p.v[1] + (q.v[1] - p.v[1]) * t)}};
-		if (box_at(boxes, pt) == kWalkboxInvalid) return false;
+	if constexpr (eng::util::is_integral_v<S>) {
+		// Escalar entero: interpola en `s32` para que `i/n` no sea una división entera
+		// (con `s16`, `i/n` era 0 para todo i<n y solo se probaban los extremos) y para
+		// que `(q-p)*i` no desborde el ancho de `S` con coordenadas grandes.
+		const eng::s32 den = static_cast<eng::s32>(n);
+		for (eng::u16 i = 0u; i <= n; ++i) {
+			const eng::s32 k = static_cast<eng::s32>(i);
+			const eng::s32 x = static_cast<eng::s32>(p.v[0]) +
+					   ((static_cast<eng::s32>(q.v[0]) - static_cast<eng::s32>(p.v[0])) * k) / den;
+			const eng::s32 y = static_cast<eng::s32>(p.v[1]) +
+					   ((static_cast<eng::s32>(q.v[1]) - static_cast<eng::s32>(p.v[1])) * k) / den;
+			const eng::math::Vec<2, S> pt {{static_cast<S>(x), static_cast<S>(y)}};
+			if (box_at(boxes, pt) == kWalkboxInvalid) return false;
+		}
+	} else {
+		// Escalar fraccionario (`float`, `Fixed`): `div_norm`/`mul_norm` funcionan aunque
+		// el escalar no tenga `operator/` (p. ej. Fixed).
+		const S den = eng::math::scalar_traits<S>::from_int(static_cast<int>(n));
+		for (eng::u16 i = 0u; i <= n; ++i) {
+			const S t = eng::math::div_norm(
+				eng::math::scalar_traits<S>::from_int(static_cast<int>(i)), den);
+			const eng::math::Vec<2, S> pt {
+				{static_cast<S>(p.v[0] + eng::math::mul_norm(static_cast<S>(q.v[0] - p.v[0]), t)),
+				 static_cast<S>(p.v[1] + eng::math::mul_norm(static_cast<S>(q.v[1] - p.v[1]), t))}};
+			if (box_at(boxes, pt) == kWalkboxInvalid) return false;
+		}
 	}
 	return true;
 }
 
 /// Calcula una ruta caminable entre dos puntos del mundo a través de las walkboxes.
+/// La cadena de cajas se reconstruye invirtiendo los enlaces `prev` de `scratch` (no hay
+/// buffer fijo de 64 cajas: admite hasta `boxes.size()` cajas).
 /// \param boxes cajas de la sala (orden de datos; `valid()` filtra centinelas).
 /// \param from punto de salida (mundo).
-/// \param to destino pedido (mundo; si cae fuera, se ajusta al borde de la última caja).
+/// \param to destino pedido (mundo; si cae fuera del grafo, la ruta falla con 0).
 /// \param adjacency_tolerance tolerancia de contacto entre cajas (px).
-/// \param scratch buffers de trabajo con capacidad ≥ `boxes.size()`.
-/// \param out puntos de salida (≥ 2 recomendado); se devuelven **en orden de avance**.
-/// \return número de puntos escritos; 0 si no hay ruta (p. ej. cajas desconectadas).
+/// \param scratch buffers de trabajo con capacidad ≥ `boxes.size()`; el router reescribe
+///        `scratch.prev` (los enlaces se invierten para recorrer la ruta hacia delante).
+/// \param out puntos de salida; `out.size() ≥ 1` para una ruta de un solo punto (misma
+///        caja) y `out.size() ≥ nº de cajas de la ruta` para una ruta multi-caja. Si la
+///        ruta no cabe, se devuelve 0 explícitamente (no se truncan waypoints en silencio).
+///        Se devuelven **en orden de avance**.
+/// \return número de puntos escritos (1 = destino si `from` y `to` están en la misma caja);
+///         0 si no hay ruta, no hay capacidad en `out` o los buffers de trabajo son cortos.
 template <class S>
 [[nodiscard]] eng::usize walkbox_route(eng::Span<const Walkbox<S>> boxes, eng::math::Vec<2, S> from,
 				       eng::math::Vec<2, S> to, S adjacency_tolerance,
 				       RouteScratch<S> scratch, eng::Span<eng::math::Vec<2, S>> out) noexcept {
 	const eng::usize n = boxes.size();
 	if (n == 0 || scratch.best.size() < n || scratch.prev.size() < n || scratch.state.size() < n ||
-	    out.size() < 2) {
+	    out.empty()) {
 		return 0;
 	}
 	const eng::u16 start = box_at(boxes, from);
@@ -181,32 +213,41 @@ template <class S>
 	}
 	if (scratch.prev[goal] == kWalkboxInvalid) return 0;
 
-	// Cadena de cajas start→goal y puntos de paso en los bordes de entrada.
-	eng::u16 chain[64] {};
-	eng::usize chain_len = 0;
-	for (eng::u16 c = goal; c != kWalkboxInvalid && chain_len < 64; c = scratch.prev[c]) {
-		chain[chain_len++] = c;
-		if (c == start) break;
+	// Cadena de cajas start→goal sin buffer fijo: se invierten los enlaces `prev` (goal→…→
+	// start) in-place para que queden start→…→goal. Se acota a `n` pasos para detectar un
+	// ciclo o un estado incoherente sin salir del span. `scratch.prev` es scratch del router.
+	eng::u16 forward_head = kWalkboxInvalid;
+	eng::u16 c = goal;
+	eng::usize chain_len = 0u;
+	while (c != kWalkboxInvalid && chain_len < n) {
+		const eng::u16 prev = (c == start) ? kWalkboxInvalid : scratch.prev[c];
+		scratch.prev[c] = forward_head;
+		forward_head = c;
+		c = prev;
+		++chain_len;
 	}
-	if (chain_len == 0 || chain[chain_len - 1] != start) return 0;
+	if (c != kWalkboxInvalid || forward_head != start || chain_len == 0u) return 0;
 
 	eng::usize count = 0;
 	eng::math::Vec<2, S> cursor = from;
-	for (eng::usize k = chain_len - 1; k > 0; k--) {
-		const eng::u16 current = chain[k];
-		const eng::u16 next = chain[k - 1];
+	for (eng::u16 current = forward_head; current != kWalkboxInvalid;) {
+		const eng::u16 next = scratch.prev[current];
+		if (next == kWalkboxInvalid) break;
 		// Punto de entrada a la caja siguiente desde el cursor actual.
 		walkbox_dist_t<S> d {};
 		const eng::math::Vec<2, S> wp = boxes[next].closest_point(cursor, d);
-		if (count < out.size()) out[count++] = wp;
+		if (count >= out.size()) return 0; // no cabe: error explícito, sin truncar la ruta
+		out[count++] = wp;
 		// Avanza el cursor al borde de la caja actual más cercano al siguiente punto.
 		const eng::math::Vec<2, S> leave = boxes[current].closest_point(wp, d);
 		cursor = leave;
+		current = next;
 	}
 	// Punto final: destino si cae dentro de la caja meta; si no, su borde más cercano.
 	walkbox_dist_t<S> d {};
 	const eng::math::Vec<2, S> end = boxes[goal].contains(to) ? to : boxes[goal].closest_point(to, d);
-	if (count < out.size()) out[count++] = end;
+	if (count >= out.size()) return 0; // no cabe el punto final (ruta de un punto: basta out[1])
+	out[count++] = end;
 
 	// Suavizado: elimina waypoints intermedios si el segmento es visible (dentro de la unión).
 	if (count > 2) {

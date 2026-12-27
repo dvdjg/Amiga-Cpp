@@ -43,3 +43,5 @@ Categoría `sim` de la batería host (L1). El índice de categorías está en [.
 
 | HOST-490 | [physics3d](490_physics3d/README.md) | `eng/sim/physics3d.hpp`: física 3D arcade mínima con esferas, suelo, impulso, sleep y time scale; `float` y `Fixed<s16,8>`. |
 | HOST-493 | [animation3d](493_animation3d/README.md) | `eng/scene3d/animation3d.hpp`: clips por ticks, tracks de posición/rotación, shortest-turns, loop/one-shot, eventos y ratio Q4.12 correcto. |
+| HOST-546 | [world_frame_clock](546_world_frame_clock/README.md) | `eng/sim/world_core.hpp`: `tick_realized` es el dueño único del reloj de frame; `tick_realized`+`tick_abstract` incrementan `frame()` una vez, `tick_abstract` aislado no y `begin_frame()` cubre el bucle solo abstracto. |
+| HOST-547 | [manhattan_bounds](547_manhattan_bounds/README.md) | `eng/sim/types.hpp`: `manhattan` en `s32` (diferencias ±65535 y saturación a `u16`) y `abs_s16(-32768)==32768`. |

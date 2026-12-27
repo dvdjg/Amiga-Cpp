@@ -119,14 +119,25 @@ inline void quest_invalidate(QuestRuntime<MaxQuests>& rt) noexcept {
 	rt.seen_epoch = 0xffffffffu;
 }
 
-/// Stage actual de la quest dentro de su definición (0..stage_count-1); 0 si inactiva.
+/// Stage actual de la quest dentro de su definición (0..stage_count-1); 0 si la quest no
+/// existe, está `Inactive`, está `Done` o su stage guardado es incoherente con la definición.
+/// Comprobar el estado antes de restar evita el subdesbordamiento de `u8` cuando una quest
+/// inactiva (stage 0) tiene `stage_first > 0`.
 template <eng::u8 MaxQuests>
 [[nodiscard]] inline eng::u8 quest_stage(const QuestBook& book, const QuestRuntime<MaxQuests>& rt,
 					 eng::u8 q) noexcept {
 	if (q >= MaxQuests || q >= book.quests.size()) {
 		return 0u;
 	}
-	return static_cast<eng::u8>(rt.stage[q] - book.quests[q].stage_first);
+	if (rt.state[q] != QuestState::Active) {
+		return 0u;
+	}
+	const QuestDef& def = book.quests[q];
+	if (rt.stage[q] < def.stage_first) {
+		return 0u;
+	}
+	const eng::u8 rel = static_cast<eng::u8>(rt.stage[q] - def.stage_first);
+	return rel < def.stage_count ? rel : 0u;
 }
 
 /// Nº de stages de la quest (para el journal: "stage 2/3").

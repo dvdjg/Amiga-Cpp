@@ -62,19 +62,61 @@ struct NavCross2 {
 	}
 };
 
-/// **Política de cruz ancha para coordenadas `s16`**: producto 16×16→32 (`eng::math::mul_wide`) para
-/// evitar el desbordamiento de `NavCross2` en `s16`. Es una **política genérica de navegación** (no
-/// de un backend): solo el producto ancho aprovecha el `muls.w` del 68000; el concepto (acumular el
-/// producto en un tipo más ancho) vale para cualquier plataforma.
+/// **Política de cruz ancha para coordenadas `s16`**: calcula las diferencias en `s32` (hasta
+/// ±65535, que no cabe en `s16`) y cada producto en **signo + magnitud** con `mulu.w` 16×16→32
+/// (`eng::math::mulu16`), comparando magnitudes en `u32` en vez de restar en `s32` (el
+/// resultado puede superar ±2^31 con coordenadas en los extremos de `s16`). Devuelve el
+/// valor exacto cuando cabe en `s32` y lo **satura** conservando el signo cuando no; el
+/// consumo del navmesh (y de cualquier política de cruz) es el **signo**. Es una política
+/// genérica de navegación: el 68000 aprovecha `mulu.w` y no arrastra libcalls de 32/64 bits.
 struct NavCrossWide {
 	using result = eng::s32;
+
+	/// Valor absoluto de una diferencia `s32` ya acotada a ±65535, como `u16` (cabe justo
+	/// en el ancho de `mulu.w`). \param v diferencia en `[-65535, 65535]`. \return `|v|`.
+	[[nodiscard]] static constexpr eng::u16 abs_u16(eng::s32 v) noexcept {
+		return static_cast<eng::u16>(v < 0 ? -v : v);
+	}
+
+	/// Producto cruz `(b−a)×(p−a)` sin desbordar: signo/magnitud con `mulu16`, y resta de
+	/// los dos términos comparando sus magnitudes. \param a,b,p vértices en `s16`.
+	/// \return cruz exacta si cabe en `s32`; si no, `±s32_max` con el signo real.
 	[[nodiscard]] static constexpr result op(NavPoint<eng::s16> a, NavPoint<eng::s16> b,
 						 NavPoint<eng::s16> p) noexcept {
-		const eng::s16 abx = static_cast<eng::s16>(b.x - a.x);
-		const eng::s16 aby = static_cast<eng::s16>(b.y - a.y);
-		const eng::s16 apx = static_cast<eng::s16>(p.x - a.x);
-		const eng::s16 apy = static_cast<eng::s16>(p.y - a.y);
-		return eng::math::mul_wide(abx, apy) - eng::math::mul_wide(aby, apx);
+		const eng::s32 abx = static_cast<eng::s32>(b.x) - static_cast<eng::s32>(a.x);
+		const eng::s32 aby = static_cast<eng::s32>(b.y) - static_cast<eng::s32>(a.y);
+		const eng::s32 apx = static_cast<eng::s32>(p.x) - static_cast<eng::s32>(a.x);
+		const eng::s32 apy = static_cast<eng::s32>(p.y) - static_cast<eng::s32>(a.y);
+		const eng::u32 p_mag = eng::math::mulu16(abs_u16(abx), abs_u16(apy));
+		const eng::u32 q_mag = eng::math::mulu16(abs_u16(aby), abs_u16(apx));
+		const bool p_neg = p_mag != 0u && ((abx < 0) != (apy < 0));
+		const bool q_neg = q_mag != 0u && ((aby < 0) != (apx < 0));
+		constexpr eng::u32 kMax = 0x7fffffffu; // |s32_min| = s32_max + 1; satura a este tope
+		if (p_mag == 0u && q_mag == 0u) {
+			return 0;
+		}
+		if (p_neg == q_neg) {
+			const bool p_larger = p_mag >= q_mag;
+			const eng::u32 mag = p_larger ? p_mag - q_mag : q_mag - p_mag;
+			if (mag == 0u) {
+				return 0;
+			}
+			const bool neg = p_larger ? p_neg : !q_neg;
+			const eng::u32 clamped = mag > kMax ? kMax : mag;
+			return neg ? -static_cast<result>(clamped) : static_cast<result>(clamped);
+		}
+		// Signos opuestos: el resultado tiene el signo del término no nulo dominante; la
+		// magnitud es la suma y puede desbordar `u32`, así que se satura sin calcularla.
+		bool neg;
+		if (p_mag != 0u) {
+			neg = p_neg;
+		} else {
+			neg = !q_neg;
+		}
+		const eng::u32 big = p_mag > q_mag ? p_mag : q_mag;
+		const eng::u32 small = p_mag > q_mag ? q_mag : p_mag;
+		const eng::u32 clamped = (big > kMax || small > kMax - big) ? kMax : big + small;
+		return neg ? -static_cast<result>(clamped) : static_cast<result>(clamped);
 	}
 };
 

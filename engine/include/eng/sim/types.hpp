@@ -130,16 +130,24 @@ struct SimTraitsLean {
 	return a < b ? a : b;
 }
 
-/// Valor absoluto de un `s16` como `u16` (sin ramas de signo dudosas).
+/// Valor absoluto de un `s16` como `u16` (sin ramas de signo dudosas). Calcula en `s32`
+/// para que `-(-32768)` no desborde `int` de 16 bits en m68k.
 [[nodiscard]] constexpr eng::u16 abs_s16(eng::s16 v) noexcept {
-	return v < 0 ? static_cast<eng::u16>(-v) : static_cast<eng::u16>(v);
+	return v < 0 ? static_cast<eng::u16>(-static_cast<eng::s32>(v))
+		     : static_cast<eng::u16>(v);
 }
 
 /// Distancia Manhattan entre dos puntos (coste de rejilla; sin cuadrado ni raíz).
+/// Las diferencias se calculan en `s32` (el rango de diferencias de `s16` es ±65535) y
+/// el resultado se **satura** a `0xffff` si la suma excede el ancho de `u16`.
 [[nodiscard]] constexpr eng::u16 manhattan(eng::s16 ax, eng::s16 ay, eng::s16 bx,
 					   eng::s16 by) noexcept {
-	return static_cast<eng::u16>(abs_s16(static_cast<eng::s16>(ax - bx)) +
-				     abs_s16(static_cast<eng::s16>(ay - by)));
+	const eng::s32 dx = static_cast<eng::s32>(ax) - static_cast<eng::s32>(bx);
+	const eng::s32 dy = static_cast<eng::s32>(ay) - static_cast<eng::s32>(by);
+	const eng::u32 dxa = static_cast<eng::u32>(dx < 0 ? -dx : dx);
+	const eng::u32 dya = static_cast<eng::u32>(dy < 0 ? -dy : dy);
+	const eng::u32 sum = dxa + dya;
+	return sum > 0xffffu ? static_cast<eng::u16>(0xffffu) : static_cast<eng::u16>(sum);
 }
 
 /// Visibilidad/efecto de un rasgo de personalidad, como porcentaje con signo en

@@ -22,7 +22,8 @@
 /// nodos del hash una vez por octava (en vez de 4 por píxel) con resultado **bit a bit
 /// idéntico** a las funciones libres (`HOST-444` lo verifica; en 68000 el hash es el
 /// grueso del coste — 16 multiplicaciones de 32 bits por muestra). Es una caché de
-/// **generación**: no reentrante y para `period > 0`.
+/// **generación**: no reentrante, para `period > 0` y **no segura para hilos** (la
+/// rejilla estática por escalar es compartida; ver `noise_grid_cache`).
 ///
 /// ## Límites por escalar (importante)
 ///
@@ -61,7 +62,7 @@ struct noise_traits {
 
 namespace noise_detail {
 
-using u32c = __UINT32_TYPE__; // 32 bits exactos en host y m68k (igual que random.hpp)
+using u32c = decltype(eng::u32{}); // 32 bits exactos en host, MSVC y m68k (igual que random.hpp)
 
 // Diagnóstico de dominio en compilación (mismo patrón que minifloat_math): una constante
 // fuera de rango "llama" a una función no-constexpr y el compilador falla nombrando el
@@ -545,6 +546,11 @@ private:
 
 /// Rejilla compartida por escalar para los atajos `*_cached` (una viva a la vez; son
 /// funciones de **generación**, no reentrantes — documentado en `NoiseGrid2`).
+/// **No es segura para hilos**: el objeto `static` es único por proceso y `build`/consulta
+/// mutan sus campos sin sincronización; dos hilos con distinta semilla/periodo se pisan.
+/// En un sistema con hilos, cada contexto debe usar su propio `NoiseGrid2` (o serializar
+/// las llamadas `*_cached`); las funciones libres (`fbm2`/`turbulence2`/`ridged2`) no
+/// comparten estado. En el runtime Amiga (un único flujo lógico) el uso normal es seguro.
 /// \tparam S escalar del ruido. \return rejilla estática del escalar.
 template <typename S>
 [[nodiscard]] NoiseGrid2<S>& noise_grid_cache() {

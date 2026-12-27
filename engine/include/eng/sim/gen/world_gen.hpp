@@ -135,6 +135,8 @@ template <class Fx>
 /// En **m68k** el llamador debe elegir un `Fx` sin libcalls (`Fixed`), porque `MiniFloat16`+
 /// `worley2` generan `__divsf3`/`__mulsi3` que `-nostdlib` no enlaza; el `generate()` por defecto
 /// usa bandas enteras y esto se reserva al host (precocinado) o a un futuro ruido en punto fijo.
+/// Los `double` de este bloque son **solo constantes de compilación** convertidas con
+/// `scalar_const<Fx>::from` (no hay `double` en runtime con `Fx=Fixed` ni en m68k).
 template <eng::u16 MaxRooms, eng::u16 MaxEdges, class Fx>
 constexpr void assign_biomes_fbm(WorldGenOutput<MaxRooms, MaxEdges>& out, eng::u64 seed,
 				 const eng::u16 (&cell_of_room)[MaxRooms], eng::u16 rooms,
@@ -165,6 +167,11 @@ constexpr void assign_biomes_fbm(WorldGenOutput<MaxRooms, MaxEdges>& out, eng::u
 }
 
 /// Construye el mundo. `true` si todo cupo en las cotas (`graph.node_count() == params.rooms`).
+/// \param out salida con capacidad `MaxRooms`/`MaxEdges` (se reinicia con `{}`).
+/// \param seed semilla de 64 bits. \param params tamaños y política de generación.
+/// **Pila**: los arrays locales (`cell_of_room`/`cell_used`, y en el BFS
+/// `dist`/`queue`/`seen`) suman ~8 bytes por `MaxRooms` (≈1 KB con 128 salas). Es una
+/// llamada de setup, no de bucle por frame; queda documentada para elegir `MaxRooms`.
 // `inline` (no `constexpr`): el GCC m68k a `-O0` da un ICE de CFI (`dwarf2cfi.cc`) con el cuerpo
 // `constexpr` + lambdas de este tamaño. La generación es determinista y pura igualmente (no necesita
 // evaluarse en compile-time); a `-O1/-O2` compila en ambos modos.

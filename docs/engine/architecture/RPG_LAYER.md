@@ -67,7 +67,7 @@ Antes de crear cada pieza se buscó su equivalente en el engine (regla §1.7 de 
 
 Decisiones que blindan el núcleo:
 
-- **Handles con generación** (`ItemHandle {slot, generation}`): reciclar un hueco al destruir sube la generación y **invalida los handles viejos**; una referencia muerta nunca apunta a otra instancia. Cargar partida restaura slot y generación exactos (`ItemStore::restore`), así el inventario y el equipo guardados siguen valiendo.
+- **Handles con generación** (`ItemHandle {slot, generation}`): reciclar un hueco al destruir sube la generación y **invalida los handles viejos**; una referencia muerta nunca apunta a otra instancia. La generación es `u8` sin 0: cada hueco tiene **255 vidas** y el reciclado 256 vuelve a la generación 1 (un handle de hace 255 vidas puede coincidir; si un juego recicla tanto un hueco con referencias vivas debe retirarlo o ampliar handle/save). Cargar partida restaura slot y generación exactos (`ItemStore::restore`), así el inventario y el equipo guardados siguen valiendo.
 - **Cambio efectivo en hechos**: `epoch()` (contador global) permite salir en O(1) cuando nada cambió; `changed(id)` dice qué cambió. Un consumidor (quests en M5, UI) guarda su último epoch; reescribir el mismo valor no lo despierta.
 - **Etiqueta exigida por ranura como dato** (`Equipment::required_tags`): el motor no tiene un `enum` de ranuras; cuántas hay y qué exige cada una es contenido.
 - **Pipeline de atributos con fases fijas** (suma → porcentaje recortado a ±100 → recorte final a `s16`), aritmética con `mul_wide`/`div32`/`divu_w` (nativas del 68000, sin `float` ni libcalls de 32 bits).

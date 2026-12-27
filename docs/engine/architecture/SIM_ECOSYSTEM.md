@@ -308,10 +308,10 @@ pila del 68000).
 
 `SimWorld` ofrece dos entradas, ambas sin heap y acotadas:
 
-- `tick_realized(rng)`: por cada criatura realizada y viva —necesidades, entorno, olvido de
+- `tick_realized(rng)`: **dueño único del reloj de frame** (`begin_frame` al entrar) y, por cada criatura realizada y viva —necesidades, entorno, olvido de
   trackers y conocimiento, mente y decisión—. Es el camino por frame; su codegen está
   gateado por `tools/analyze/codegen-report.mjs` (sin libcalls de 32 bits ni 68020).
-- `tick_abstract(rng)`: reparte el mundo lejano. En cada llamada procesa solo las criaturas
+- `tick_abstract(rng)`: reparte el mundo lejano **sin avanzar el reloj** (el ejemplo es el patrón `tick_realized` + `tick_abstract` por frame: un solo incremento de `frame()`; un bucle solo abstracto llama a `begin_frame()`). En cada llamada procesa solo las criaturas
   con `id % stagger_period == cursor`; avanza el cursor. Aplica necesidades, entorno,
   olvido rápido de trackers/conocimiento y **migración** por el grafo de habitaciones hacia
   el refugio cuando el entorno es severo.

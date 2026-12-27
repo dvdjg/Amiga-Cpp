@@ -294,8 +294,7 @@ cambia por agente y el camino se calcula a petición. Verificación: HOST-116.
 compartida); A* recorre la adyacencia. `find_path` devuelve los puntos medios de los
 portales y `find_smooth_path` aplica **string-pulling** con el algoritmo del embudo (*simple
 stupid funnel*) para quedarse solo con las esquinas visibles. Es **genérico sobre el escalar**
-(`NavPoint<S>`), con el producto cruz como **política** (`Cross`; `NavCrossWide` con `muls.w` para
-`s16`). `locate_from(p, hint)` es la **caché de `locate`** por agente (prueba el polígono anterior
+(`NavPoint<S>`), con el producto cruz como **política** (`Cross`; `NavCrossWide` para `s16`: diferencias en `s32`, producto 16×16→32 con `mulu.w` y saturación con signo si la cruz excede `s32`; HOST-545). `locate_from(p, hint)` es la **caché de `locate`** por agente (prueba el polígono anterior
 y sus vecinos); `add_portal` admite **coste** y **terreno**, y `MovementProfile` filtra los portales
 que el agente puede cruzar. Usa el primer vértice como ancla (evita dividir). Verificación:
 HOST-118.

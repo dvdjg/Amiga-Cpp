@@ -17,11 +17,14 @@
 /// - **Plano realizado** (`tick_realized`): las criaturas cercanas a la cámara se marcan
 ///   con `flags::realized`; cada frame se actualizan sus necesidades, se envejecen sus
 ///   trackers, se actualiza su mente y se elige comportamiento. Aquí se ejecuta la IA
-///   completa y (fuera del engine) el pathfinding y la física.
+///   completa y (fuera del engine) el pathfinding y la física. Es el **dueño único del
+///   reloj de frame** (`begin_frame`): `tick_realized` + `tick_abstract` por frame avanzan
+///   `frame()` una sola vez.
 /// - **Plano abstracto** (`tick_abstract`): el resto del mundo sigue vivo de forma
 ///   barata y **escalonada** (`stagger_period`): las necesidades avanzan, los trackers se
 ///   olvidan más rápido y las criaturas migran entre habitaciones adyacentes hacia su
-///   refugio cuando llueve. Sin pathfinding ni percepción.
+///   refugio cuando llueve. Sin pathfinding ni percepción y **sin avanzar el reloj de
+///   frame** (en un bucle solo abstracto se llama `begin_frame`).
 ///
 /// El grafo de habitaciones es una adyacencia simple (hasta 4 vecinos por room): es la
 /// columna del pathfinding macro off-screen. El `Projection` (2D/iso/3D) vive fuera de
@@ -358,7 +361,17 @@ public:
 	[[nodiscard]] constexpr Colony& colony() noexcept { return m_colony; }
 	[[nodiscard]] constexpr const Colony& colony() const noexcept { return m_colony; }
 
+	/// Reloj de frames del mundo: número de frames completos desde la creación (avanza una
+	/// vez por frame con `begin_frame`, que llaman `tick_realized` o un bucle abstracto puro).
+	/// \return contador de frames (se envuelve a `u16` pasados 65535).
 	[[nodiscard]] constexpr eng::u16 frame() const noexcept { return m_frame; }
+
+	/// **Único dueño del reloj de frame**: avanza `m_frame` una vez. Lo llama
+	/// `tick_realized` al principio de cada frame; un bucle que solo use `tick_abstract`
+	/// (sin plano realizado) debe llamar a `begin_frame()` una vez por frame para que
+	/// maduración, memoria y marcas de tiempo avancen. No lo llames además de
+	/// `tick_realized` en el mismo frame (contaría dos veces).
+	constexpr void begin_frame() noexcept { ++m_frame; }
 
 	// --- LOD: marcar el conjunto realizado ---
 
@@ -503,11 +516,15 @@ public:
 
 	// --- Ticks ---
 
-	/// Un frame del plano realizado: necesidades -> olvido de trackers -> mente ->
-	/// decisión por utilidad. La integración física y el pathfinding los hace el juego.
+	/// Un frame del plano realizado: avanza el reloj de frame (`begin_frame`), y por cada
+	/// criatura realizada actualiza necesidades -> olvido de trackers -> mente -> decisión
+	/// por utilidad. Es el **dueño del frame** del patrón normal `tick_realized` +
+	/// `tick_abstract` (este último ya no avanza el reloj: entre ambos se cuenta un frame).
+	/// La integración física y el pathfinding los hace el juego.
+	/// \param rng generador del mundo (para la decisión por utilidad).
 	template <class Rng>
 	constexpr void tick_realized(Rng& rng) noexcept {
-		++m_frame;
+		begin_frame();
 		for (eng::usize i = 0; i < m_creatures.size(); ++i) {
 			Creature& c = m_creatures[i];
 			if (!c.alive() || !c.realized()) {
@@ -563,7 +580,11 @@ public:
 	}
 
 	/// Tick abstracto escalonado: en cada llamada se procesa 1/`stagger_period` de las
-	/// criaturas no realizadas (las que caen en `m_cursor`). Avanza el cursor.
+	/// criaturas no realizadas (las que caen en `m_cursor`). Avanza el cursor, pero **no**
+	/// el reloj de frame: el dueño del frame es `tick_realized` (o `begin_frame` en un
+	/// bucle solo abstracto). Así `tick_realized` + `tick_abstract` en el mismo frame
+	/// incrementan `frame()` una sola vez.
+	/// \param rng generador del mundo (reservado para decisiones; el tick abstracto no decide).
 	template <class Rng>
 	constexpr void tick_abstract(Rng& rng) noexcept {
 		if constexpr (!Traits::abstract_tick) {
@@ -596,7 +617,6 @@ public:
 			advance_life(c);
 		}
 		m_cursor = static_cast<eng::u8>((m_cursor + 1u) % period);
-		++m_frame;
 	}
 
 	/// Transmite conocimiento de una criatura a otra (padre→cría, explorador→manada).
@@ -611,6 +631,10 @@ public:
 
 	/// y devuelve la longitud (0 si no hay ruta o no cabe). Es el pathfinding macro de la
 	/// simulación abstracta; la ruta fina dentro de la región la hace `eng::util`/`eng::ai`.
+	/// Coste de pila: `queue`/`came`/`seen`/`rev` ocupan ~4 bytes por `MaxRooms` (≈1 KB
+	/// con el máximo 254); llamada puntual, no por criatura-frame. \param from sala origen.
+	/// \param to sala destino. \param out destino de la ruta (al menos 1); se trunca a
+	/// `out.size()`. \return nº de salas escritas (0 si no hay ruta o `out` vacío).
 	[[nodiscard]] constexpr eng::u8 route_room(RoomId from, RoomId to,
 						   eng::Span<RoomId> out) const noexcept {
 		if (from >= MaxRooms || to >= MaxRooms || out.empty()) {
