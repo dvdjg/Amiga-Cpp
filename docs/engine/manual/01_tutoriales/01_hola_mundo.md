@@ -101,8 +101,6 @@ Coloca el `main.cpp` y el `README.md` en `demos/<familia>/<categoría>/NNN_tema/
 
 ## Siguiente
 
-[Tutorial 02 — Bucle, VBlank y frame](02_bucle_vblank_y_frame.md): por qué `update` va después del
-VBlank y cómo encaja el diseño. Ejemplo vivo: `demos/features/engine/amiga/061_indexed_display`
-(que además dibuja un framebuffer indexado).
+[Tutorial 02 — Bucle, VBlank y frame](02_bucle_vblank_y_frame.md): por qué `update` va después del VBlank y cómo encaja el diseño. Después, el [Tutorial 03 — Primer juego con el contrato D](03_primer_juego_contrato_d.md) pasa al include único `game_api.hpp` y a `run_game`.
 
 Volver a [Tutoriales](README.md) · [índice del manual](../README.md).

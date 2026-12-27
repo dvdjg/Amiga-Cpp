@@ -54,8 +54,12 @@ escena arriba, su `update`/`render` **sustituyen** a los del `Game`; `enter`/`ex
 ```cpp
 struct Titulo {
 	void enter(eng::App& app) { app.play_music("title"); }
-	void update(eng::App& app) { if (app.input().pad0.fire) app.set_scene(m_juego); }
+	void update(eng::App& app) {
+		if (app.input().pad0.fire && m_juego != nullptr) app.set_scene(*m_juego);
+	}
 	void render(eng::App& app) { app.screen().text(8, 8, "PULSA FUEGO", 1); app.present(); }
+
+	MiJuego* m_juego = nullptr;
 };
 ```
 
@@ -70,7 +74,6 @@ El bucle por defecto ya es «una iteración = un frame».
 
 ## Siguiente
 
-Tutorial 03 — *Dibujo con `Screen`* (planificado; ver la tabla de [Tutoriales](README.md)).
-Arquitectura del frame: [05_arquitectura/frame_path](../05_arquitectura/frame_path.md).
+[Tutorial 03 — Primer juego con el contrato D](03_primer_juego_contrato_d.md): cómo `run_game` conduce este mismo ciclo con `GameDisplay`, escenas y `Screen` sin tocar el backend. Para escenarios de scroll y parallax, [Tutorial 04](04_escenario_scroll_parallax.md). Arquitectura del frame: [05_arquitectura/frame_path](../05_arquitectura/frame_path.md).
 
 Volver a [Tutoriales](README.md) · [índice del manual](../README.md).

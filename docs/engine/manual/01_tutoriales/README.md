@@ -1,23 +1,21 @@
 # Tutoriales guiados
 
-Camino **de cero a juego**, en orden. Cada tutorial es **autónomo**, trae **código funcional**
-compilable y enlaza la **demo real** del repo que lo valida (regla del manual §4).
+Camino **de cero a juego**, en orden. Cada tutorial enlaza el **código funcional** y la **demo real** del repo que lo valida. Empieza por el 01 si vienes de cero; si ya conoces `App`, ve directo al [Tutorial 03](#tutoriales-del-contrato-d) para el contrato de juego D.
 
 | # | Tutorial | Aprende |
 |---|---|---|
-| 01 | 01_hola_mundo.md | Backend Amiga, `App`, `start()`/`run()`, `g_eng_run_status`. |
-| 02 | 02_bucle_vblank_y_frame.md | `init`/`update`/`render`, `app.frame()`, el latido de VBlank. |
-| 03 | 03_dibujo_con_screen.md | `clear`/`fill`/`frame`/`line`/`text`, `present()`. |
-| 04 | 04_escena_y_display.md | `GameDisplay`, composición, `takeover`, doble buffer. |
-| 05 | 05_entrada_del_jugador.md | `app.input()` (`pad0`/`pad1`, ratón, teclado). |
-| 06 | 06_audio.md | SFX (`SfxMixer`) y música (`AudioSystem`). |
-| 07 | 07_objetos_y_sprites.md | `Sprite`, `SpriteScene`, `ActorDesc`, degradación a BOB. |
-| 08 | 08_tiles_y_scroll.md | `ScrollPlan`, `TileScroll`, corkscrew 8-way. |
-| 09 | 09_recursos_y_ficheros.md | `Vfs`, `Assets`, carga síncrona/asíncrona. |
-| 10 | 10_mundo_y_planificador.md | `World`, `ScenePlan`, estrategias (`Single`/`Dpf`/`Bands`). |
-| 11 | 11_framebuffer_indexado.md | `IndexedDisplay` / C2P (efectos por píxel). |
-| 12 | 12_mini_os_y_tareas.md | Mensajes, timers, tareas de fondo. |
-| 13 | 13_publicar_el_juego.md | Build/run/depuración/validación (enlaza `docs/build/`). |
+| 01 | [01_hola_mundo.md](01_hola_mundo.md) | Backend Amiga, `App`, `start()`/`run()`, `g_eng_run_status`. |
+| 02 | [02_bucle_vblank_y_frame.md](02_bucle_vblank_y_frame.md) | `init`/`update`/`render`, `app.frame()`, el latido de VBlank. |
+
+## Tutoriales del contrato D
+
+Estos tutoriales usan el contrato D (`#include <eng/api/game_api.hpp>`) y las capas del API documentadas en [02_niveles](../02_niveles/README.md). El [API completo de intenciones](../02_niveles/01_api_completo_de_intenciones.md) es la referencia de todas las llamadas que aparecen.
+
+| # | Tutorial | Aprende | Código real |
+|---|---|---|---|
+| 03 | [03_primer_juego_contrato_d.md](03_primer_juego_contrato_d.md) | `run_game`, `GameDisplay`, escenas, `Screen`, sprites, assets/input/audio por nombre y `present()`. | [700_arkanoid](../../../../games/700_arkanoid/src/main.cpp) |
+| 04 | [04_escenario_scroll_parallax.md](04_escenario_scroll_parallax.md) | `run_stage_game`, `BackgroundLayer`, `StageSurface`, `StageApp` y el hook DPF `stage_begin_dpf`. | [228_parallax_stage](../../../../demos/techniques/amiga/playfield/228_parallax_stage/src/main.cpp) |
+| 05 | [05_audio_assets_hud_efectos.md](05_audio_assets_hud_efectos.md) | Assets tipados, `define_sfx`/`play_sfx`/`play_music`, HUD por sprites o `HudTextRow`, `BackgroundGradient`/`FrameEffects`, presupuesto y depuración. | [700_arkanoid](../../../../games/700_arkanoid) |
 
 ## Tutoriales por género
 
@@ -32,4 +30,4 @@ Después de esos fundamentos, estas guías construyen un juego real de cada fami
 | [generos/04_beat_em_up.md](generos/04_beat_em_up.md) | Beat-em-up lateral; profundidad de suelo, hitboxes por frame, combos, oleadas y arena. |
 | [generos/05_puzzles.md](generos/05_puzzles.md) | Puzzles de fichas, deslizamiento, lógica y aventura; estado, undo/redo, niveles y verificación. |
 
-Volver al [índice del manual](../README.md).
+Ver también [niveles de abstracción](../02_niveles/README.md), [guías de operación](../../../build/BUILD_AND_RUN.md) y [procedimiento de demos y juegos](../../../guides/methodology/PROCEDIMIENTO_DEMOS_Y_JUEGOS.md). Volver al [índice del manual](../README.md).
