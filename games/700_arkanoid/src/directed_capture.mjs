@@ -3,10 +3,12 @@
 // raton emulado leyendo el framebuffer real (canal lateral) y guarda una secuencia + analisis.
 //
 // Uso:
-//   node games/700_arkanoid/src/directed_capture.mjs --goal powerup|level [--timeout-s 120]
+//   node games/700_arkanoid/src/directed_capture.mjs --goal powerup|level|wall [--timeout-s 120]
 //        [--config A500_release] [--port 2455] [--gdb-port 2395]
 // Salidas en out/tmp/directed/<goal>/ (frames + analysis.json) y copia canonica en
 // out/tmp/vision700_<goal>/sequence/ para `vision-final.mjs`/`scene-regions.mjs`.
+// `wall` detecta un rebote en muro lateral (bola cerca de x=16/304, y vuelve hacia dentro) y
+// guarda frames antes/despues para comprobar que no se queda pegada al muro.
 import { WinUAEConnection } from '../../../../mcp-winuae-emu/dist/winuae-connection.js';
 import { sideChannelCommand } from '../../../../mcp-winuae-emu/dist/side-channel.js';
 import * as fs from 'node:fs';
@@ -21,7 +23,7 @@ const GOAL = arg('--goal', 'powerup');
 const CONFIG = arg('--config', 'A500_release');
 const SIDE_PORT = parseInt(arg('--port', process.env.WINUAE_SIDE_CHANNEL_PORT || '2455'), 10);
 const GDB_PORT = parseInt(arg('--gdb-port', process.env.WINUAE_GDB_PORT || '2395'), 10);
-const TIMEOUT_S = parseFloat(arg('--timeout-s', GOAL === 'level' ? '240' : '90'));
+const TIMEOUT_S = parseFloat(arg('--timeout-s', GOAL === 'level' ? '240' : GOAL === 'wall' ? '90' : '90'));
 const DEMO = '700_arkanoid';
 const OUT_DIR = path.join(ROOT, 'out/tmp/directed', GOAL);
 const VISION_DIR = path.join(ROOT, 'out/tmp', `vision700_${GOAL}`);
@@ -293,11 +295,15 @@ async function main() {
     }
     await side.cmd(`lock acquire directed-${process.pid} assist`);
     lockHeld = true;
-    // Arranca la partida desde el titulo (fire = boton izquierdo del raton).
-    await sleep(900);
-    await side.action('input mouse button 0 1');
-    await sleep(90);
-    await side.action('input mouse button 0 0');
+    // Arranca la partida desde el titulo (fire = boton izquierdo del raton). El objetivo
+    // `wall` no inyecta input: deja que el titulo pase solo a PlayScene y que el modo auto
+    // juegue sin que un clic humano lo desactive.
+    if (GOAL !== 'wall') {
+      await sleep(900);
+      await side.action('input mouse button 0 1');
+      await sleep(90);
+      await side.action('input mouse button 0 0');
+    }
     const t0 = Date.now();
     let frames = 0;
     let capsuleSeen = 0;
@@ -313,6 +319,10 @@ async function main() {
     let steerCounter = 0;
     let lvBaseline = null;
     let postLeft = 0;
+    let wallBounces = 0;
+    let wallHold = 0;
+    let lastWallFrame = -100;
+    const ballTrail = [];
     while ((Date.now() - t0) / 1000 < TIMEOUT_S) {
       if (GOAL === 'level' && postLeft === 0) {
         // Muestreo ligero (~1,8 s) para no frenar el emulador con capturas continuas.
@@ -351,6 +361,41 @@ async function main() {
         levelChanged++;
         if (postLeft === 0) break;
         continue;
+      }
+      if (GOAL === 'wall') {
+        if (wallHold > 0) {
+          eventFrames.push({ png, st, n: frames });
+          if (eventFrames.length > 14) eventFrames.shift();
+          if (--wallHold === 0) break;
+          continue;
+        }
+        // La bola alterna dos frames de paleta y el detector solo ve el núcleo color 31 en
+        // uno de ellos: se conservan las últimas posiciones detectadas aunque falte alguna
+        // captura intermedia. La ventana de 6 muestras cubre ~1,5 s a ~9 capturas/s.
+        if (st.ball && st.ball.y > 28 && st.ball.y < 216) {
+          ballTrail.push({ n: frames, x: st.ball.x, y: st.ball.y });
+          if (ballTrail.length > 6) ballTrail.shift();
+        }
+        if (ballTrail.length >= 4 && frames - lastWallFrame > 10) {
+          const p0 = ballTrail[ballTrail.length - 4];
+          const p1 = ballTrail[ballTrail.length - 3];
+          const p2 = ballTrail[ballTrail.length - 2];
+          const p3 = ballTrail[ballTrail.length - 1];
+          const leftBounce = p2.x <= 30 && p3.x >= p2.x + 2 && p1.x >= p2.x && p0.x >= p1.x - 2;
+          const rightBounce = p2.x >= 290 && p3.x <= p2.x - 2 && p1.x <= p2.x && p0.x <= p1.x + 2;
+          if (leftBounce || rightBounce) {
+            ++wallBounces;
+            lastWallFrame = frames;
+            wallHold = 4;
+            console.log(`[directed wall] rebote ${leftBounce ? 'izquierdo' : 'derecho'} n=${frames} ` +
+              `x=${p0.x.toFixed(0)}->${p1.x.toFixed(0)}->${p2.x.toFixed(0)}->${p3.x.toFixed(0)} ` +
+              `y=${p2.y.toFixed(0)}`);
+            eventFrames.length = 0;
+            for (const r of ring.slice(-10)) eventFrames.push(r);
+            ballTrail.length = 0;
+            continue;
+          }
+        }
       }
       const isWide = !!(st.paddle && st.paddle.width >= 46 && !st.capsule);
       if (GOAL === 'powerup' && (st.capsule || isWide)) {
@@ -408,8 +453,8 @@ async function main() {
         await side.action(`screenshot ${SHOT.replace(/\\/g, '/')}`);
       }
     }
-    const ok = GOAL === 'powerup' ? wideSeen >= 8 : levelChanged >= 4;
-    console.log(`[directed ${GOAL}] fin: frames=${frames} capsuleSeen=${capsuleSeen} wideSeen=${wideSeen} maxPaddle=${maxPaddle} levelChanged=${levelChanged} ok=${ok}`);
+    const ok = GOAL === 'powerup' ? wideSeen >= 8 : GOAL === 'wall' ? wallBounces >= 1 : levelChanged >= 4;
+    console.log(`[directed ${GOAL}] fin: frames=${frames} capsuleSeen=${capsuleSeen} wideSeen=${wideSeen} maxPaddle=${maxPaddle} levelChanged=${levelChanged} wallBounces=${wallBounces} ok=${ok}`);
     // Selecciona hasta 8 frames: si hubo evento (capsula/pala ancha), de esos frames;
     // si no, del anillo final.
     const pool = eventFrames.length >= 4 ? eventFrames : ring;
@@ -419,7 +464,7 @@ async function main() {
       const idx = Math.min(pool.length - 1, Math.floor((i * (pool.length - 1)) / Math.max(1, n - 1)));
       sel.push(pool[idx]);
     }
-    const meta = { goal: GOAL, frames, capsuleSeen, wideSeen, maxPaddle, levelChanged, ok, observations: observations.slice(0, 120), selected: sel.map((r) => ({ n: r.n, paddle: r.st.paddle, capsule: r.st.capsule, ball: r.st.ball })) };
+    const meta = { goal: GOAL, frames, capsuleSeen, wideSeen, maxPaddle, levelChanged, wallBounces, ok, observations: observations.slice(0, 120), selected: sel.map((r) => ({ n: r.n, paddle: r.st.paddle, capsule: r.st.capsule, ball: r.st.ball })) };
     fs.writeFileSync(path.join(OUT_DIR, 'analysis.json'), JSON.stringify(meta, null, 2), 'utf8');
     sel.forEach((r, i) => {
       const name = `frame_${String(i).padStart(3, '0')}.png`;

@@ -427,12 +427,16 @@ struct PlayScene : eng::Scene {
 				launch();
 			}
 		} else {
-			const eng::s32 sx = ball_vx / 4;
-			const eng::s32 sy = ball_vy / 4;
-			const eng::s32 lx = ball_vx - 3 * sx;
-			const eng::s32 ly = ball_vy - 3 * sy;
+			// Cuatro subpasos por frame, recalculando el delta con la velocidad viva: tras un
+			// rebote en muro/ladrillo los subpasos restantes deben viajar en el sentido nuevo.
+			// Si se precalculan `sx/lx` una vez, los subpasos posteriores al rebote vuelven a
+			// empujar la bola contra el muro y la dejan pegada o con el signo invertido.
 			for (eng::u8 i = 0u; i < 4u; ++i) {
-				if (step_ball(app, i == 3u ? lx : sx, i == 3u ? ly : sy)) {
+				const eng::s32 qx = ball_vx / 4;
+				const eng::s32 qy = ball_vy / 4;
+				const eng::s32 dx = i == 3u ? ball_vx - 3 * qx : qx;
+				const eng::s32 dy = i == 3u ? ball_vy - 3 * qy : qy;
+				if (step_ball(app, dx, dy)) {
 					break;
 				}
 			}
