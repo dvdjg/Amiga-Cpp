@@ -44,7 +44,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const GAME_DEFAULT = ['games/700_arkanoid/src', 'games/000_template/src', 'games/701_pong/src', 'games/702_scroll_stage/src'];
+const GAME_DEFAULT = ['games/700_arkanoid/src', 'games/000_template/src', 'games/701_pong/src', 'games/702_scroll_stage/src', 'games/703_caverna_stage/src'];
 const GAME_API = 'engine/include/eng/api/game_api.hpp';
 const SOURCE_EXT = new Set(['.cpp', '.hpp', '.h', '.cc', '.cxx', '.hh', '.hxx', '.inc', '.s', '.asm']);
 

@@ -106,3 +106,8 @@ En Mega Drive y Neo Geo el resolvedor **no** cae a `CpuBlit` (no hay framebuffer
 - [GAME_API_V1_SPEC.md](GAME_API_V1_SPEC.md): contrato D congelado de `run_game` y tipos de juego.
 - [DPF_WORLD.md](DPF_WORLD.md) y [PLAYFIELD_SCROLL_ARCHITECTURE.md](PLAYFIELD_SCROLL_ARCHITECTURE.md): motores de escenario y su modelo de playfields.
 - Tests host: `tests/host/contract/541_stage_contract` (firmas de `StageSurface`/`run_stage_game` y convivencia), `tests/host/ui/542_scroll_stage_host` (`ScrollStageHost`/`StageApp`, `CpuBlit` simulado, orden de capas) y `tests/host/ui/234_app_screen` (ejecutor de `BackgroundLayer`); perfiles por máquina en `tests/host/contract/543_platform_effect_caps`.
+
+
+### Actualizacion D v1.2 (703_caverna_stage)
+
+`StageApp::set_tilemap(StageTilemap&)` y `ScrollStageHost::materialize_tilemap` materializan un mundo DPF 3+3 D-only desde dos `Tilemap`/`Palette` de assets (320x208, 16x16, anillo 240) con `TilemapWorld`/Xlimited interno; `games/703_caverna_stage` valida el corte con assets de 500 y `tools/check/game-quality-gate.sh` (49,92 fps, 6/6, live capture, motion/VLM). Es el primer corte de la migracion D de 500; actores/HUD/audio quedan pendientes. `games/702_scroll_stage` es el consumidor D-only de F1 (`BackgroundLayer` + `FlatScrollLayer`, sin copias por frame) y `tools/run/live-capture.mjs` + `tools/check/game-quality-gate.sh` son el gate de calidad asociado.

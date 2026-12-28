@@ -340,6 +340,29 @@ using eng::Projectiles = eng::scene::ProjectilePool<eng::s16, 32u>;
 
 Ejemplo: `tests/contract/api_v1/projectiles.cpp`.
 
+### 6.2 StageTilemap: mundo DPF D de escenario (v1.2, corte inicial 500/206)
+
+```cpp
+struct eng::StageTilemap {
+    eng::Tilemap background;  // PF1: mapa de fondo (16x16, 3 planos en el corte)
+    eng::Tilemap foreground;  // PF2: mapa de terreno/primer plano (indice 0 transparente)
+    eng::Palette palette;     // paleta RGB444 de ambos playfields
+    eng::u16 view_w, view_h;  // ventana visible (corte: 320x208)
+    eng::u16 tile_w, tile_h;  // tile (corte: 16x16)
+    eng::u8 planes;           // planos por playfield (corte: 3; DPF 3+3)
+    eng::u16 ring_height;     // anillo Y (corte: 240 = view_h + 2*tile_h)
+    eng::u16 tileset_count;   // tiles por banco (1..128)
+    eng::u16 background_empty_tile, foreground_empty_tile;
+    eng::s32 scroll_x, scroll_y; // camara en pixeles de mundo (>=0)
+    constexpr bool valid() const noexcept;
+};
+// StageApp::set_tilemap(StageTilemap&) -> bool
+```
+
+- **Semantica:** el juego D de escenario declara dos `Tilemap` obtenidos de `app.assets().tileset("...")(`, una `Palette` de `app.assets().palette("...")`, la geometria fija del corte y la camara; llama `app.set_tilemap(map)` en `init`. El host `run_stage_game`/ `ScrollStageHost` construye un `TilemapWorld` DPF 3+3 propiedad del `App` (bancos D convertidos a bloques interleaved, callbacks de fila sobre `TilemapView::bank`), mueve la camara con `scroll_x`/`scroll_y` en `update` y compone/parchea la copperlist (scroll hardware/anillo, sin copias de pantalla completa ni jobs de juego por frame). No se mezcla con `add_background_layer`/`Screen` en la misma escena.
+- **Limites del corte (v1.2):** ventana 320x208, tile 16x16, 3 planos por campo, anillo 240, mapas de hasta 256x32 celdas y hasta 128 tiles; `valid()` rechaza geometrias fuera de rango y `set_tilemap` devuelve `false`. Es la base para migrar el mundo/tilemap de `500_caverna`; los actores/HUD/audio de 500 siguen pendientes de su adaptador D.
+- **Evidencia:** `games/703_caverna_stage` (corte D-only con assets de 500) pasa `tools/check/game-quality-gate.sh` (60 s, 6/6, live capture, motion/VLM) y `api-contract`; `Tilemap::view()` es el acceso interno para adaptadores del host.
+
 ## 7. Entrada (`eng::Input`)
 
 ```cpp
@@ -512,3 +535,5 @@ v1.0 queda **congelada**: los juegos de referencia y los hilos H1–H7 no editan
 
 
 **v1.1 (aditiva):** agrega `eng::Projectiles` y `Screen::bitmap` con `source_y`/subrectangulo; v1.0 sigue siendo el nucleo congelado y los cambios son solo adiciones compatibles.
+
+**v1.2 (aditiva):** agrega `StageTilemap` y `StageApp::set_tilemap` para el mundo DPF D de escenario (corte 320x208, DPF 3+3) y el acceso interno `Tilemap::view()`; compatible con v1.0/v1.1.

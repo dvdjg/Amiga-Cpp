@@ -188,6 +188,10 @@ public:
 	[[nodiscard]] constexpr u16 tile_at(u16 col, u16 row) const noexcept {
 		return m_view.tile_at(col, row);
 	}
+	/// Vista interna del tilemap para los adaptadores del host de escenario; el juego no
+	/// necesita usarla (solo declara el `Tilemap` en `StageTilemap`/`World`).
+	/// \return vista no propietaria de banco, celdas y paleta.
+	[[nodiscard]] constexpr const playfield::TilemapView& view() const noexcept { return m_view; }
 
 private:
 	playfield::TilemapView m_view {}; ///< vista no propietaria del banco, celdas y paleta.
@@ -787,6 +791,45 @@ struct StageSurface {
 /// `fade`/`mix` y vista de palabras. `app.assets().palette("nombre")` devuelve la paleta del
 /// manifiesto; una paleta ausente es negra.
 using Palette = eng::Palette;
+
+/// **Tilemap DPF de escenario para juego D** (v1.2, corte inicial para migrar 500/206):
+/// declara dos `Tilemap` de banco (`background` = mapa de fondo, `foreground` = mapa de
+/// terreno/primer plano) de 16x16 y 3 planos por mapa (DPF 3+3), su paleta y la cámara en
+/// píxeles de mundo. El host de escenario (`run_stage_game`) construye con esto un
+/// `TilemapWorld` DPF con scroll hardware (anillo X/Y y Copper): el juego solo actualiza
+/// `scroll_x`/`scroll_y` y consulta `app.surface()`; no declara planos, callbacks ni motores.
+/// Límites de este corte: ventana 320x208, tile 16x16, 3 planos por campo, anillo 240 px,
+/// hasta 128 tiles y mapas de hasta 256x32 celdas. Los campos fuera de rango hacen
+/// `valid() == false` y `StageApp::set_tilemap` devuelve `false`.
+struct StageTilemap {
+	Tilemap background {};  ///< Mapa de fondo (PF1; banco de tiles de 3 planos).
+	Tilemap foreground {};  ///< Mapa de primer plano/terreno (PF2; índice 0 transparente).
+	Palette palette {};     ///< Paleta de 32 colores RGB444 de ambos playfields.
+	u16 view_w = 320u;      ///< Ancho visible en píxeles (múltiplo de 16; fijo 320 en este corte).
+	u16 view_h = 208u;      ///< Alto visible en píxeles (fijo 208).
+	u16 tile_w = 16u;       ///< Ancho de tile en píxeles (fijo 16).
+	u16 tile_h = 16u;       ///< Alto de tile en píxeles (fijo 16).
+	u8 planes = 3u;         ///< Planos por playfield (fijo 3; DPF 3+3).
+	u16 ring_height = 240u; ///< Alto del anillo de scroll Y (fijo view_h + 2*tile_h = 240).
+	u16 tileset_count = 128u; ///< Tiles por banco (1..128; 16 glifos x 4 variantes = 64/128).
+	u16 background_empty_tile = 15u; ///< Tile vacío de PF1 (por defecto 15).
+	u16 foreground_empty_tile = 0u;  ///< Tile transparente de PF2 (por defecto 0).
+	s32 scroll_x = 0;       ///< Cámara X en píxeles de mundo (>= 0; el host satura al mapa).
+	s32 scroll_y = 0;       ///< Cámara Y en píxeles de mundo (>= 0; el host satura al mapa).
+
+	/// `true` si ambos mapas son válidos y la geometría cae en los límites soportados por el
+	/// host DPF 3+3 (320x208, 16x16, 3 planos, anillo 240, <=128 tiles, <=256x32 celdas).
+	/// \return validez de la declaración para `StageApp::set_tilemap`.
+	[[nodiscard]] constexpr bool valid() const noexcept {
+		return background.valid() && foreground.valid() &&
+		       background.cols() == foreground.cols() && background.rows() == foreground.rows() &&
+		       background.cols() > 0u && background.cols() <= 256u &&
+		       background.rows() > 0u && background.rows() <= 32u &&
+		       view_w == 320u && view_h == 208u && tile_w == 16u && tile_h == 16u &&
+		       planes == 3u && ring_height == 240u && tileset_count > 0u &&
+		       tileset_count <= 128u && scroll_x >= 0 && scroll_y >= 0;
+	}
+};
 
 /// Helpers internos del adaptador D→S de assets; no forman parte del contrato D.
 namespace detail {

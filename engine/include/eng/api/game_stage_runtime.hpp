@@ -34,11 +34,26 @@
 #include <eng/graphics/bitmap_view.hpp>
 
 #if defined(ENG_AMIGA)
+#include <eng/field/tile_map.hpp>
+#include <eng/platform/amiga/backend.hpp>
 #include <eng/platform/amiga/entry.hpp>
 #include <eng/platform/amiga/input_poll.hpp>
+#include <eng/scene/plan.hpp>
+#include <eng/scene/tilemap_world.hpp>
+#include <eng/field/xlimited_scene.hpp>
 #endif
 
 namespace eng::detail {
+
+#if defined(ENG_AMIGA)
+/// Mapa fijo de hasta 256 columnas para el DPF D de escenario (corte 320x208, 16x16, DPF 3+3).
+using StageTilemapMap = eng::playfield::FixedTileLayerMap<256u>;
+/// Geometria fija del mundo DPF D de escenario: tile 16x16, anillo Y de 240 px, 3 planos por campo.
+constexpr eng::playfield::ScrollConsts kStageTilemapScroll {16u, 16u, 240u, 240u * 3u, 3u};
+/// Motor DPF 3+3 del host para declaraciones `StageTilemap` (capacidades minimas sin actores).
+using StageTilemapWorld = eng::scene::TilemapWorld<eng::amiga::AmigaBackend, StageTilemapMap,
+						    kStageTilemapScroll, 2u, 2u, 1u, 1u, 4u, 2u>;
+#endif
 
 /// **Aplicación que recibe un juego de escenario** (`StageApp`): envuelve el `App` real (o el de
 /// contrato) y expone solo el vocabulario de escenario del contrato D: `surface()`,
@@ -65,6 +80,14 @@ public:
 	/// o el backend no puede representarla (`BackgroundStrategy::None`).
 	[[nodiscard]] bool add_background_layer(BackgroundLayer& layer) noexcept {
 		return m_owner.add_background_layer(layer);
+	}
+	/// Declara el mundo DPF 3+3 de escenario (`StageTilemap`: dos `Tilemap` + paleta + camara).
+	/// El host lo materializa con `TilemapWorld` (scroll hardware por Copper/anillo) y mueve la
+	/// camara con `scroll_x`/`scroll_y`; no mezclar con `add_background_layer`/`Screen`.
+	/// \param layer mundo tilemap D (vive en el juego; no se copia).
+	/// \return `true` si la declaracion es valida y queda registrada.
+	[[nodiscard]] bool set_tilemap(StageTilemap& layer) noexcept {
+		return m_owner.set_tilemap(layer);
 	}
 	/// Estado de entrada del frame (joystick/pads, ratón, teclado) rellenado por los ganchos del
 	/// host; el juego lo lee sin sondear registros.
@@ -187,6 +210,12 @@ public:
 			}
 			m_dpf = true;
 			m_ready = true;
+		} else if (m_tilemap.valid()) {
+			// Ruta D pura de escenario DPF 3+3: el juego declaro dos Tilemap + paleta/camara.
+			if (!materialize_tilemap(app)) {
+				::eng::amiga::mark_failed(::eng::debug::BootFail::Display);
+				return;
+			}
 		} else if (!materialize(app)) {
 			::eng::amiga::mark_failed(::eng::debug::BootFail::Display);
 			return;
@@ -214,7 +243,9 @@ public:
 			m_game.update(stage_app);
 		}
 #if defined(ENG_AMIGA)
-		if (m_ready && !m_dpf) {
+		if (m_ready && m_tilemap.valid() && m_tilemap_world != nullptr) {
+			m_tilemap_world->set_camera(m_tilemap->scroll_x, m_tilemap->scroll_y);
+		} else if (m_ready && !m_dpf) {
 			const BackgroundLayer& main = main_layer();
 			app.bitmap_stage().set_camera(main.effective_scroll_x(), 0);
 		}
@@ -243,6 +274,15 @@ public:
 	/// \return superficie con `width`/`height` de la capa principal, `planes` de su bitmap y
 	/// `camera_x` = scroll efectivo (`camera_y` = 0).
 	[[nodiscard]] StageSurface surface() const noexcept {
+		if (m_tilemap.valid()) {
+			StageSurface s {};
+			s.width = m_tilemap->view_w;
+			s.height = m_tilemap->view_h;
+			s.camera_x = m_tilemap->scroll_x;
+			s.camera_y = m_tilemap->scroll_y;
+			s.planes = m_tilemap->planes;
+			return s;
+		}
 		if (m_layer_count == 0u) {
 			return StageSurface {};
 		}
@@ -254,6 +294,17 @@ public:
 		s.camera_y = 0;
 		s.planes = main.bitmap.planes();
 		return s;
+	}
+
+	/// Registra el mundo DPF D de escenario (`StageTilemap`) que el host materializa en `init`.
+	/// \param layer declaracion D del mundo (doble Tilemap, paleta y camara).
+	/// \return `true` si `layer.valid()` y no habia otro tilemap registrado.
+	[[nodiscard]] bool set_tilemap(StageTilemap& layer) noexcept {
+		if (!layer.valid() || m_tilemap.valid()) {
+			return false;
+		}
+		m_tilemap = Ref<StageTilemap> {layer};
+		return true;
 	}
 
 	/// Registra una capa de fondo (`BackgroundLayer`) en la tabla fija del host. En host/contrato
@@ -563,10 +614,111 @@ private:
 	static constexpr u32 kHudDrawInterval = 128u; ///< frames entre redibujados del overlay.
 #endif
 
+#if defined(ENG_AMIGA)
+	/// Fila de tile del mapa de fondo (`map`/PF1) leida del banco D contiguo `[tile][line][plane]`.
+	/// \param glyph indice de glifo 0..15.
+	/// \param variant variante de tile 0..3.
+	/// \param row fila dentro del tile 0..15.
+	/// \param plane plano 0..2.
+	/// \return palabra de bits de la fila/plano.
+	static eng::u16 stage_bg_row(eng::u8 glyph, eng::u8 variant, eng::u8 row, eng::u8 plane) noexcept {
+		const eng::playfield::TilemapView& v = *s_tilemap_bg;
+		const eng::u16 id = static_cast<eng::u16>((glyph & 15u) | ((variant & 3u) << 4u));
+		return v.bank[id * v.bank_stride_words + static_cast<eng::u32>(row & 15u) * 3u + (plane & 3u)];
+	}
+	/// Fila de tile del mapa de primer plano (`map2`/PF2) desde el banco D contiguo.
+	/// \param glyph indice de glifo 0..15.
+	/// \param variant variante de tile 0..3.
+	/// \param row fila dentro del tile 0..15.
+	/// \param plane plano 0..2.
+	/// \return palabra de bits de la fila/plano.
+	static eng::u16 stage_fg_row(eng::u8 glyph, eng::u8 variant, eng::u8 row, eng::u8 plane) noexcept {
+		const eng::playfield::TilemapView& v = *s_tilemap_fg;
+		const eng::u16 id = static_cast<eng::u16>((glyph & 15u) | ((variant & 3u) << 4u));
+		return v.bank[id * v.bank_stride_words + static_cast<eng::u32>(row & 15u) * 3u + (plane & 3u)];
+	}
+	/// Materializa la declaracion D `StageTilemap` en un `TilemapWorld` DPF 3+3 propiedad del `App`.
+	/// \tparam AppT tipo del `App`.
+	/// \param app aplicacion ya arrancada.
+	/// \return `true` si el mundo arranco con plan DPF de dos capas.
+	template <class AppT>
+	[[nodiscard]] bool materialize_tilemap(AppT& app) {
+		StageTilemap& tm = *m_tilemap;
+		const auto& bg = tm.background.view();
+		const auto& fg = tm.foreground.view();
+		s_tilemap_bg = &bg;
+		s_tilemap_fg = &fg;
+		StageTilemapWorld& world = app.template own_world<StageTilemapWorld>();
+		auto& cfg = world.config();
+		cfg.fetch_mode = 0u;
+		cfg.y_mode = eng::playfield::AxisPolicy::Ring;
+		cfg.direction = eng::playfield::DirectionPolicy::Bidirectional;
+		cfg.max_step = 2u;
+		cfg.map.cells = eng::Span<const eng::u16> {bg.tiles, static_cast<eng::usize>(bg.cols) * bg.rows};
+		cfg.map.width = bg.cols;
+		cfg.map.height = bg.rows;
+		cfg.map.wrap_x = 0u;
+		cfg.map.wrap_y = 0u;
+		cfg.map.edge_tile = 0u;
+		cfg.map.empty_tile = tm.background_empty_tile;
+		cfg.map2.cells = eng::Span<const eng::u16> {fg.tiles, static_cast<eng::usize>(fg.cols) * fg.rows};
+		cfg.map2.width = fg.cols;
+		cfg.map2.height = fg.rows;
+		cfg.map2.wrap_x = 0u;
+		cfg.map2.wrap_y = 0u;
+		cfg.map2.edge_tile = 0u;
+		cfg.map2.empty_tile = tm.foreground_empty_tile;
+		cfg.tileset_count = tm.tileset_count;
+		cfg.fg_row_fn = &ScrollStageHost::stage_bg_row;
+		cfg.bg_row_fn = &ScrollStageHost::stage_fg_row;
+		m_tilemap_bg_blocks = eng::playfield::xlimited_build_blocks_bitmap_from_planar(
+			app.memory_manager(), tm.planes, tm.tile_w, tm.tile_h, tm.tileset_count,
+			bg.bank, bg.bank_stride_words);
+		m_tilemap_fg_blocks = eng::playfield::xlimited_build_blocks_bitmap_from_planar(
+			app.memory_manager(), tm.planes, tm.tile_w, tm.tile_h, tm.tileset_count,
+			fg.bank, fg.bank_stride_words);
+		if (!m_tilemap_bg_blocks.valid() || !m_tilemap_fg_blocks.valid()) {
+			return false;
+		}
+		cfg.blocks_prebuilt = m_tilemap_bg_blocks.data();
+		cfg.blocks_prebuilt_size = static_cast<eng::u32>(m_tilemap_bg_blocks.size());
+		cfg.blocks_prebuilt2 = m_tilemap_fg_blocks.data();
+		cfg.blocks_prebuilt2_size = static_cast<eng::u32>(m_tilemap_fg_blocks.size());
+		cfg.sprite_data_bytes = 64u;
+		eng::playfield::ScrollPlan layer {};
+		layer.viewport_w = tm.view_w;
+		layer.viewport_h = tm.view_h;
+		layer.tile_w = tm.tile_w;
+		layer.tile_h = tm.tile_h;
+		layer.planes = tm.planes;
+		layer.display_height = tm.ring_height;
+		layer.tilemap.palette = tm.palette.words();
+		eng::scene::ScenePlan<2u> plan {};
+		(void)plan.add(eng::scene::LayerRole::Background, eng::scene::LayerPlacement {}, layer);
+		(void)plan.add(eng::scene::LayerRole::Foreground, eng::scene::LayerPlacement {0u, 0u, 2u}, layer);
+		if (!world.begin(app, plan)) {
+			return false;
+		}
+		world.set_camera(tm.scroll_x, tm.scroll_y);
+		m_tilemap_world = &world;
+		m_dpf = true;
+		m_ready = true;
+		return true;
+	}
+	static inline const eng::playfield::TilemapView* s_tilemap_bg = nullptr; ///< Banco D del mapa de fondo.
+	static inline const eng::playfield::TilemapView* s_tilemap_fg = nullptr; ///< Banco D del mapa de primer plano.
+#endif
+
 	Game& m_game;                            ///< juego observado (no propietario).
 	Ref<BackgroundLayer> m_layers[kMaxLayers] {}; ///< capas registradas (no propietarias).
 	BackgroundPlan m_plans[kMaxLayers] {};   ///< estrategia resuelta por capa.
 	u8 m_layer_count = 0u;                   ///< capas registradas (0..`kMaxLayers`).
+	Ref<StageTilemap> m_tilemap {};          ///< mundo DPF D declarado por el juego (opcional).
+#if defined(ENG_AMIGA)
+	StageTilemapWorld* m_tilemap_world = nullptr; ///< mundo DPF propiedad del `App` (no propietario).
+	eng::Block<eng::TileBankTag> m_tilemap_bg_blocks {}; ///< banco interleaved PF1 (vive en el host).
+	eng::Block<eng::TileBankTag> m_tilemap_fg_blocks {}; ///< banco interleaved PF2 (vive en el host).
+#endif
 	PaletteWords m_palette {};               ///< paleta del display (32 colores RGB444).
 	EffectCaps m_caps {};                    ///< capacidades del frontend (backend o host).
 	util::TextLine<40> m_label {};           ///< etiqueta "NOMBRE número" del overlay.

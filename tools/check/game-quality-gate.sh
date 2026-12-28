@@ -44,7 +44,7 @@ if [ ! -d "$ROOT/$TARGET/src" ]; then echo "[quality] no existe $TARGET/src" >&2
 DEMO_ID="$(basename "$TARGET")"
 QJSON="$TARGET/quality.json"
 MISSING=()
-for f in README.md VALIDATION.md src/INTENT.md src/VISION.md vision-dynamics.json quality.json; do
+for f in README.md VALIDATION.md src/INTENT.md vision-dynamics.json quality.json; do
 	[ -f "$ROOT/$TARGET/$f" ] || MISSING+=("$TARGET/$f")
 done
 if [ "${#MISSING[@]}" -gt 0 ]; then
@@ -113,6 +113,7 @@ if [ "$SKIP_VLM" -eq 1 ]; then
 else
 	node "$ROOT/tools/analyze/vision-final.mjs" "$DEMO_ID" "$SEQ_DIR" \
 		--demo-dir "$ROOT/$TARGET" --frames "$FRAMES" >/dev/null
+	[ -s "$ROOT/$TARGET/src/VISION.md" ] || { echo "[quality] falta $TARGET/src/VISION.md" >&2; exit 1; }
 fi
 if [ -f "$ROOT/$TARGET/vision-regions.json" ]; then
 	node "$ROOT/tools/analyze/scene-regions.mjs" "$SEQ_DIR" --spec "$ROOT/$TARGET/vision-regions.json" >/dev/null
