@@ -202,6 +202,18 @@ struct PlayScene : eng::Scene {
 		}
 	}
 
+	void update_record(auto& app) {
+		if (state == nullptr || state->score <= state->record) return;
+		state->record = state->score;
+		const eng::u8 bytes[4] = {
+			static_cast<eng::u8>(state->record & 0xffu),
+			static_cast<eng::u8>((state->record >> 8u) & 0xffu),
+			static_cast<eng::u8>((state->record >> 16u) & 0xffu),
+			static_cast<eng::u8>((state->record >> 24u) & 0xffu),
+		};
+		(void)app.save().write("record", eng::Span<const eng::u8> {bytes, sizeof(bytes)});
+	}
+
 	void hit_brick(auto& app, eng::u8 c, eng::u8 r, eng::u8 id) {
 		eng::u8 next = 0u;
 		eng::u32 points = 10u;
@@ -235,6 +247,7 @@ struct PlayScene : eng::Scene {
 		}
 		if (state != nullptr) {
 			state->score += points;
+			update_record(app);
 		}
 		hud_dirty = true;
 		(void)app.play_sfx("brick");
@@ -356,6 +369,10 @@ struct PlayScene : eng::Scene {
 
 	void update(auto& app) {
 		const auto& in = app.input();
+		if (in.key_pressed(eng::Key::Escape)) {
+			app.request_stop();
+			return;
+		}
 		const bool fire = in.pad0.fire || in.pad1.fire || in.mouse.left_button ||
 				  in.key_pressed(eng::Key::Return);
 		const bool human = fire || in.pad0.left || in.pad0.right || in.pad1.left ||
@@ -533,6 +550,7 @@ struct PlayScene : eng::Scene {
 				power_timer = kPowerFrames;
 				if (state != nullptr) {
 					state->score += 100u;
+					update_record(app);
 				}
 				hud_dirty = true;
 				const eng::s16 new_max = static_cast<eng::s16>(kRightWall - paddle_width());

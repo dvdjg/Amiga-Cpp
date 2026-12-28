@@ -76,9 +76,11 @@ constexpr eng::u8 kTxtReturnOff = 7u;
 constexpr eng::u8 kTxtYouWin = 8u;
 constexpr eng::u8 kTxtAllClear = 9u;
 constexpr eng::u8 kTxtScoreLabel = 10u;
+constexpr eng::u8 kTxtHi = 11u;
 
 struct GameState {
 	eng::u32 score = 0u;
+	eng::u32 record = 0u;
 	eng::u8 lives = 3u;
 	eng::u8 level = 0u;
 };
@@ -132,6 +134,10 @@ struct OverScene : eng::Scene {
 	void update(auto& app) {
 		++tick;
 		const auto& in = app.input();
+		if (in.key_pressed(eng::Key::Escape)) {
+			app.request_stop();
+			return;
+		}
 		// Flancos: mantener fuego pulsado desde la partida no encadena game over->título en el
 		// mismo botón; solo una pulsación nueva (pad/mouse/Return) confirma.
 		const bool confirm = in.pad0_pressed().fire || in.pad1_pressed().fire ||
@@ -188,6 +194,7 @@ struct TitleScene : eng::Scene {
 	GameState* state = nullptr;
 	eng::Sprite logo {};
 	eng::Sprite texts {};
+	eng::Sprite digits {};
 	eng::u8 phase = 0u;
 	eng::u8 blink_state = 0xffu;
 	eng::u32 tick = 0u;
@@ -198,6 +205,7 @@ struct TitleScene : eng::Scene {
 		tick = 0u;
 		logo = app.assets().sprite("logo");
 		texts = app.assets().sprite("texts");
+		digits = app.assets().sprite("digits");
 		if (state != nullptr) {
 			state->score = 0u;
 			state->lives = 3u;
@@ -219,6 +227,10 @@ struct TitleScene : eng::Scene {
 		fx.bars[0].phase = static_cast<eng::u16>((tick >> 6u) % 5u);
 		(void)app.set_frame_effects(fx);
 		const auto& in = app.input();
+		if (in.key_pressed(eng::Key::Escape)) {
+			app.request_stop();
+			return;
+		}
 		// `any_pressed()` agrupa pads, ratón y teclado: una pulsación nueva confirma el título
 		// (no el estado mantenido de un botón que venía de otra escena).
 		if ((tick > 30u && in.any_pressed()) || tick >= 300u) {
@@ -254,6 +266,12 @@ struct TitleScene : eng::Scene {
 			} else if (texts.valid()) {
 				(void)s.sprite(texts, 64, 124, kTxtTitle1);
 				(void)s.sprite(texts, 80, 148, kTxtTitle2);
+				if (state != nullptr && texts.valid() && digits.valid()) {
+					// `texts` es una tira de 192 px: se dibuja en x=128 para que quepa entera y
+					// la etiqueta HI (primeros 16 px) quede junto al récord de 6 dígitos.
+					(void)s.sprite(texts, 128, 24, kTxtHi);
+					draw_number6(s, digits, 144, 24, state->record);
+				}
 			}
 			++phase;
 		} else {
@@ -275,6 +293,17 @@ struct ArkanoidGame {
 	PlayScene play {};
 	OverScene over {};
 	TitleScene title {};
+
+	void prestart(auto& app) {
+		eng::u8 bytes[4] {};
+		const auto r = app.save().read("record", eng::Span<eng::u8> {bytes, sizeof(bytes)});
+		if (r.ok() && r.bytes == 4u) {
+			state.record = static_cast<eng::u32>(bytes[0]) |
+				       (static_cast<eng::u32>(bytes[1]) << 8u) |
+				       (static_cast<eng::u32>(bytes[2]) << 16u) |
+				       (static_cast<eng::u32>(bytes[3]) << 24u);
+		}
+	}
 
 	void init(auto& app) {
 		title.play = &play;

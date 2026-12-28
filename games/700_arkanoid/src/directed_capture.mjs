@@ -320,13 +320,7 @@ async function main() {
     } catch { keyAddr = 0; }
     // Arranca la partida desde el título. `start` inyecta pulsos de Return por teclado en el
     // bucle al detectar el título para validar `Input::any_pressed` y el fuego con teclado;
-    // `wall`/`level` no inyectan input para no desactivar el modo auto.
-    if (GOAL === 'powerup') {
-      await sleep(900);
-      await side.action('input mouse button 0 1');
-      await sleep(90);
-      await side.action('input mouse button 0 0');
-    }
+    // `powerup`/`wall`/`level` no inyectan input para no desactivar el modo auto.
     const t0 = Date.now();
     let frames = 0;
     let capsuleSeen = 0;
@@ -490,13 +484,6 @@ async function main() {
       }
       if (GOAL === 'powerup') {
         if (wideSeen >= 8) break; // pala ancha observada estable
-        if (!st.paddle && !st.ball) { // titulo/game over: pulsar fuego suave
-          await side.action('input mouse button 0 1');
-          await sleep(60);
-          await side.action('input mouse button 0 0');
-          await sleep(600);
-          continue;
-        }
         // Modo pasivo: el modo auto del juego lleva la pala tras la bola. Solo intervenimos
         // si la capsula cae fuera de la ventana de recogida (|err| > 12 px) y ya no da tiempo
         // a esperar: asi el auto sigue activo casi toda la caida y la bola no se pierde por

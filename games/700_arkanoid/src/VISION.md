@@ -2,7 +2,7 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-12-27T22:00:47.525Z
+- Fecha: 2026-12-27T23:05:54.166Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
 - Frames: frame_000.png, frame_001.png, frame_003.png, frame_004.png, frame_005.png (5)
 - Secuencia: `out/run/700_arkanoid/A500_release/sequence`
@@ -15,26 +15,36 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 
 ## Respuesta (cruda)
 
-**Análisis de las imágenes en orden temporal:**
+**Análisis de las imágenes:**
 
-**Elementos gráficos fijos:**
-*   **Encabezado superior:** Muestra "ARKANOID 700 v1.0.16677 | F572 49.6FPS", "SCORE 000010", "LV 1", "LIVES 3". Estos elementos permanecen inalterados en todas las imágenes.
-*   **Tablero de bloques:** Un conjunto de bloques rectangulares de colores (rojo, naranja, verde, azul) dispuestos en filas. Un bloque central en la fila verde es de color púrpura con un símbolo amarillo en su interior. La estructura del tablero es idéntica en todas las imágenes.
-*   **Barra de juego:** Una barra horizontal de color púrpura con un borde amarillo, ubicada en la parte inferior del área de juego.
-*   **Fondo:** Un fondo degradado con franjas horizontales de azul oscuro a púrpura.
-*   **Postes laterales:** Dos postes verticales de color marrón oscuro, uno a cada lado del tablero.
+Las tres imágenes muestran una partida del juego *Arkanoid 700* en su nivel 1, con 3 vidas y una puntuación de 20 puntos en las dos últimas imágenes. El estado del campo de juego es idéntico en todas ellas, excepto por la posición de la pelota, que cambia entre las imágenes.
 
-**Elementos gráficos móviles (la pelota):**
-*   **Imagen 1:** La pelota (un círculo amarillo) está en la parte superior central del área de juego, justo debajo de los bloques. Su contorno es limpio, sin halos ni artefactos. El fondo inmediatamente alrededor es uniforme.
-*   **Imagen 2:** La pelota se ha movido hacia abajo y a la izquierda. Su contorno es limpio. El fondo alrededor es uniforme.
-*   **Imagen 3:** La pelota se ha movido aún más hacia abajo y a la izquierda, ahora cerca del centro inferior del área de juego. Su contorno es limpio. El fondo alrededor es uniforme.
+**Elementos gráficos observables:**
+
+*   **Interfaz de usuario (UI) en la parte superior:**
+    *   En la esquina superior izquierda: texto que indica el nombre del juego y la versión: `ARKANOID 700 v1.0.16680 | F572 49.6FPS`.
+    *   En la parte superior central: `SCORE 000010` en la primera imagen, y `SCORE 000020` en las siguientes dos.
+    *   En la parte superior derecha: `LV 1` y `LIVES 3`.
+*   **Campo de juego:**
+    *   **Bloques:** Una estructura de bloques en forma de cuadrícula, dispuesta en cuatro filas horizontales.
+        *   La fila superior: bloques rojos.
+        *   La segunda fila: bloques naranjas.
+        *   La tercera fila: bloques verdes, con un bloque central de color púrpura que contiene un símbolo de estrella amarilla.
+        *   La cuarta fila: bloques azules.
+        *   Debajo de estas cuatro filas, hay dos bloques rojos aislados, uno a la izquierda y otro a la derecha.
+    *   **Pelota:** Un círculo amarillo que se mueve en el campo de juego.
+    *   **Raqueta:** Una barra horizontal de color púrpura con un borde blanco, situada en la parte inferior del campo de juego.
+    *   **Fondo:** Un fondo degradado de azul oscuro a púrpura, con líneas horizontales.
+    *   **Postes laterales:** Dos postes verticales de color marrón oscuro, uno a cada lado del campo de juego.
 
 **Cambios entre imágenes:**
-*   **Posición de la pelota:** Cambia de posición en cada imagen, indicando movimiento.
-*   **Puntuación:** En la imagen 1, la puntuación es "000010". En las imágenes 2 y 3, la puntuación es "000020". Esto sugiere que la pelota ha golpeado un bloque entre la imagen 1 y la 2, y posiblemente otro entre la 2 y la 3.
 
-**Observaciones:**
-*   **Contorno de la pelota:** En todas las imágenes, el contorno de la pelota es limpio, sin artefactos visibles.
-*   **Fondo:** El fondo inmediatamente alrededor de la pelota es uniforme en cada imagen, sin restos de su posición anterior.
-*   **Elementos fijos:** Todos los elementos fijos (bloques, barra, postes, texto) permanecen en la misma posición y apariencia en todas las imágenes.
-*   **No hay artefactos visibles.**
+*   **Posición de la pelota:** La pelota cambia de posición en cada imagen, lo que indica que el juego está en curso.
+    *   En la primera imagen, la pelota está en la parte central inferior del campo.
+    *   En la segunda imagen, la pelota se ha desplazado hacia la izquierda.
+    *   En la tercera imagen, la pelota se ha desplazado aún más hacia la izquierda.
+*   **Puntuación:** La puntuación cambia de `000010` a `000020` entre la primera y la segunda imagen, lo que sugiere que la pelota ha golpeado un bloque y ha obtenido puntos. La puntuación permanece en `000020` en la tercera imagen.
+
+**Elementos extraños o incoherentes:**
+
+*   **No hay elementos extraños o incoherentes.** Todos los elementos gráficos están bien definidos, sin artefactos, parpadeos o restos de posiciones anteriores. El contorno de la pelota es limpio y no presenta halos ni píxeles cortados. El fondo inmediatamente alrededor de la pelota y la raqueta se ve uniforme y no presenta artefactos visibles. La pelota parece moverse de forma fluida y natural dentro del campo de juego.

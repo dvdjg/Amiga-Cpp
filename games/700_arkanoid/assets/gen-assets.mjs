@@ -473,6 +473,7 @@ const TEXT_FRAMES = [
   ['YOU WIN!', 27, 8, false],                 // 8
   ['ALL LEVELS CLEAR', 31, 8, false],         // 9
   ['SCORE', 27, 8, false],                    // 10 rótulo marcador en game over
+  ['HI', 27, 8, false],                       // 11 etiqueta de récord en título
 ];
 const textsSprite = writeSprite(
   'texts.bob',

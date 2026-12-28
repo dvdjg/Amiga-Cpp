@@ -121,7 +121,7 @@
       "width": 384,
       "height": 8,
       "planes": 5,
-      "frames": 11,
+      "frames": 12,
       "frame_stride": 3840,
       "layout": "interleaved",
       "draw": "cookie_cut",
