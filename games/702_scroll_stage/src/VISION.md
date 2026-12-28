@@ -2,7 +2,7 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-12-28T22:46:32.486Z
+- Fecha: 2026-12-28T23:08:17.011Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
 - Frames: frame_000.png, frame_001.png, frame_002.png, frame_003.png, frame_004.png, frame_005.png (6)
 - Secuencia: `out/run/702_scroll_stage/A500_release/live_sequence`
@@ -15,29 +15,33 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 
 ## Respuesta (cruda)
 
-**Descripción de las imágenes en orden temporal:**
+**Análisis de las imágenes en orden temporal:**
 
 **Imagen 1:**
 - **Elementos gráficos:**
-  - **Cielo:** Un fondo oscuro azul-negro con un patrón de puntos que simulan estrellas dispersas.
-  - **Planeta:** Un planeta de color azul claro con franjas horizontales verdes y un anillo amarillo brillante. Está situado en la parte superior izquierda, parcialmente visible.
-  - **Landscape:** Una franja horizontal de color púrpura con un patrón de líneas diagonales. Debajo, una forma ondulada de color púrpura más oscuro que representa un valle o montañas.
-  - **Base:** Una franja negra en la parte inferior con un patrón de líneas diagonales verdes brillantes.
-- **Estado:** Todos los elementos están completos y sin recortes. El planeta está en su posición inicial.
+  - **Cielo:** Fondo oscuro azul con un patrón de puntos que simulan estrellas. Las estrellas son de colores azul claro y amarillo.
+  - **Planeta:** Un planeta de color azul claro con franjas horizontales verdes y un anillo amarillo. Está situado en la parte superior izquierda, parcialmente visible.
+  - **Landscape:** Una serie de capas horizontales de color púrpura con un patrón de líneas diagonales. Hay una depresión oscura en el centro.
+  - **Base:** Una franja negra en la parte inferior con un patrón de líneas diagonales verdes y azules.
+- **Estado del planeta:** Completo, sin recortes ni artefactos. Su contorno es limpio, sin halos ni píxeles colgantes. El fondo inmediatamente alrededor está intacto.
 
 **Imagen 2:**
 - **Cambios respecto a la imagen 1:**
-  - El planeta ha avanzado hacia la izquierda, desplazándose fuera del borde izquierdo de la imagen. Solo se ve una parte de su anillo y una pequeña porción de su cuerpo.
-- **Estado:** El resto del fondo y el landscape permanecen sin cambios. No hay artefactos ni restos de la posición anterior del planeta.
+  - El planeta ha avanzado hacia la izquierda, ahora está más a la izquierda y parcialmente fuera del borde izquierdo de la imagen.
+  - Su contorno sigue siendo limpio, sin artefactos ni píxeles cortados.
+  - El fondo inmediatamente alrededor del planeta es el mismo que en la imagen 1, sin cambios visibles.
 
 **Imagen 3:**
 - **Cambios respecto a la imagen 2:**
-  - El planeta ha desaparecido por completo del lado izquierdo.
-  - **Nuevo elemento:** En la parte inferior derecha, aparece un pequeño objeto circular de color naranja, parcialmente visible. Este objeto no estaba en las imágenes anteriores.
-- **Estado:** El fondo y el landscape permanecen sin cambios. El objeto naranja aparece de forma abrupta, sin transición visible.
+  - El planeta ha avanzado aún más hacia la izquierda, ahora está casi completamente fuera del borde izquierdo.
+  - En la parte derecha de la imagen, aparece un nuevo elemento: un pequeño círculo de color naranja, que parece ser un planeta o un objeto similar, parcialmente visible.
+  - El contorno del planeta que se va (a la izquierda) es limpio, sin artefactos.
+  - El fondo inmediatamente alrededor del planeta que se va es el mismo que en las imágenes anteriores.
+  - El nuevo objeto (naranja) tiene un contorno limpio, sin artefactos ni píxeles cortados.
 
-**Observaciones:**
-- El movimiento del planeta es continuo y lineal hacia la izquierda.
-- El objeto naranja en la imagen 3 es inesperado y no se observa en las imágenes anteriores.
-- No hay artefactos, halos, píxeles cortados ni restos de posiciones anteriores en ningún momento.
-- El fondo permanece intacto y uniforme en todas las imágenes.
+**Resumen de lo observable:**
+- El planeta azul con anillo se mueve hacia la izquierda en todas las imágenes.
+- En la imagen 3, aparece un nuevo objeto naranja en la parte derecha.
+- Todos los objetos tienen contornos limpios, sin artefactos ni píxeles cortados.
+- El fondo permanece constante, excepto por la aparición del nuevo objeto en la imagen 3.
+- No hay parpadeos, recortes ni elementos superpuestos.

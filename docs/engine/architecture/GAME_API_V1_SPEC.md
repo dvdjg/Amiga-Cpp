@@ -361,7 +361,7 @@ struct eng::StageTilemap {
 
 - **Semantica:** el juego D de escenario declara dos `Tilemap` obtenidos de `app.assets().tileset("...")(`, una `Palette` de `app.assets().palette("...")`, la geometria fija del corte y la camara; llama `app.set_tilemap(map)` en `init`. El host `run_stage_game`/ `ScrollStageHost` construye un `TilemapWorld` DPF 3+3 propiedad del `App` (bancos D convertidos a bloques interleaved, callbacks de fila sobre `TilemapView::bank`), mueve la camara con `scroll_x`/`scroll_y` en `update` y compone/parchea la copperlist (scroll hardware/anillo, sin copias de pantalla completa ni jobs de juego por frame). No se mezcla con `add_background_layer`/`Screen` en la misma escena.
 - **Limites del corte (v1.2):** ventana 320x208, tile 16x16, 3 planos por campo, anillo 240, mapas de hasta 256x32 celdas y hasta 128 tiles; `valid()` rechaza geometrias fuera de rango y `set_tilemap` devuelve `false`. Es la base para migrar el mundo/tilemap de `500_caverna`; los actores/HUD/audio de 500 siguen pendientes de su adaptador D.
-- **Evidencia:** `games/703_caverna_stage` (corte D-only con assets de 500) pasa `tools/check/game-quality-gate.sh` (60 s, 6/6, live capture, motion/VLM) y `api-contract`; `Tilemap::view()` es el acceso interno para adaptadores del host.
+- **Evidencia:** `games/703_caverna_stage` (corte D-only con assets de 500; staging 14..19 vaciado en el asset de 500) pasa `tools/check/game-quality-gate.sh` (60 s, 6/6, live capture, motion/VLM) y `api-contract`; `Tilemap::view()` es el acceso interno para adaptadores del host.
 
 ## 7. Entrada (`eng::Input`)
 

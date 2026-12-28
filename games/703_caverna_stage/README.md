@@ -13,7 +13,7 @@ bash tools/check/game-quality-gate.sh games/703_caverna_stage
 - `StageTilemap`: `background` (`cave`), `foreground` (`terrain`), `palette` (`pal`) resueltos con `app.assets().tileset/tileset/palette`; geometría 320×208, tile 16×16, 3+3 planos, anillo 240 y cámara `scroll_x`/`scroll_y`.
 - Host DPF: `ScrollStageHost::set_tilemap` construye `TilemapWorld` propiedad del `App` con bancos D convertidos a bloques interleaved y callbacks de fila sobre el banco contiguo; el scroll lo hace el hardware/Copper por frame (0 jobs de juego por frame).
 - Entrada D: flechas/pads izquierda-derecha cambian dirección, arriba/abajo velocidad (2/4 px/frame); `Escape` llama `app.request_stop()`.
-- Assets de `500_caverna` reutilizados por manifiesto propio; `terrain_tiles.dat` local con las filas de staging 14..19 vacías (la copia de 500 las tenía con terreno y aparecía un bloque en la parte alta al hacer scroll de anillo; ver `VALIDATION.md`).
+- Assets de `500_caverna` reutilizados por manifiesto propio; `terrain_tiles.dat` de 500 corregido con las filas de staging 14..19 vac?as (antes aparec?a un bloque de terreno arriba a la derecha al hacer scroll de anillo; ver `VALIDATION.md`).
 
 ## Pendiente de la migración completa (no incluido aún)
 

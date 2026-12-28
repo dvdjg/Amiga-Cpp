@@ -24,5 +24,5 @@ Presupuesto PAL: **~142.102 ciclos/frame** a 50 Hz; display DPF 3+3 (320×208 vi
 ## Notas de migración
 
 - `StageTilemap` es la nueva pieza D v1.2: dos `Tilemap` (fondo/terreno), `Palette`, geometría 320×208, 16×16, 3 planos, anillo 240 y cámara. El host `ScrollStageHost::materialize_tilemap` construye el `TilemapWorld` DPF y convierte los bancos D a bloques interleaved; no requiere que el juego nombre tipos internos.
-- **Staging**: la copia de `terrain_tiles.dat` de 500 tiene terreno en las filas 14..19 y al usarla con el anillo de 240 px aparecía un bloque de terreno arriba a la derecha; este corte usa una copia local con esas filas vacías (`games/703_caverna_stage/assets/terrain_tiles.dat`). Conviene regenerar/corregir el asset de 500 en su migración completa.
+- **Staging**: `terrain_tiles.dat` de 500 ten?a terreno en las filas 14..19 y con el anillo de 240 px aparec?a un bloque arriba a la derecha; corregido en `games/500_caverna/src/caverna_art.cpp` (`build_map` deja vac?as esas filas) y asset regenerado. 703 apunta ya al asset de 500; captura de control de 500 (`out/tmp/500_caverna_fixed.png`) sin bloque.
 - **Pendiente para migrar 500 entero**: actores D de escenario (sprites HW/BOB) + física/colisiones (Kinematic/Collision), HUD de juego, audio por nombre y gates de 500; `main.cpp` de 500 sigue sobre `DpfWorld` interno hasta cerrar esa API.

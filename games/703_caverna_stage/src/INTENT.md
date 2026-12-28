@@ -14,7 +14,7 @@ Corte D-only de la capa de mundo de `500_caverna`: muestra la cueva de fondo (`c
 ## Elementos en pantalla
 
 - **PF1 (fondo)**: muro de cueva teal/gris con ladrillos, grietas, columnas y cristales (`cave`), 256×32 celdas de 16×16, DPF 3 planos.
-- **PF2 (terreno)**: césped superior, tierra con brillos y rocas (`terrain`, índice 0 transparente), 3 planos; las filas 14..19 del mapa local son staging vacío para el anillo de 240 px.
+- **PF2 (terreno)**: césped superior, tierra con brillos y rocas (`terrain`, índice 0 transparente), 3 planos; las filas 14..19 del mapa (asset de 500 corregido) son staging vacío para el anillo de 240 px.
 - **Paleta**: 32 colores RGB444 de 500 (`caverna_palette.dat`).
 - **Overlay de host**: `CAVERNA STAGE 703 v1.1.<build>` + frame/FPS (compuesto por el host).
 
