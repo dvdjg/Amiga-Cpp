@@ -54,6 +54,9 @@ bash tools/run/run-demo.sh games/700_arkanoid --config A500_release --wait-ms 15
 node games/700_arkanoid/src/record_flow.mjs --wait-ms 15000
 bash tools/run/run-demo.sh games/700_arkanoid --config A500_release --wait-ms 600 --settle-ms 600 --screenshot out/tmp/700_record_title.png
 
+# Gate del flujo de récord (lo integra test-regression.sh en la columna Record)
+bash games/700_arkanoid/analyze-record.sh --config A500_release --no-build
+
 # Gates de R1
 bash games/700_arkanoid/analyze-fps.sh games/700_arkanoid A500_release --no-build              # 20 s (defecto)
 bash games/700_arkanoid/analyze-fps.sh games/700_arkanoid A500_release --no-build --duration-ms 60000

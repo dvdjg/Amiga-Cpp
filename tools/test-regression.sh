@@ -346,8 +346,8 @@ MD="$REPORT_DIR/regression-report.md"
 {
 	echo "# Regression $TIMESTAMP"
 	echo ""
-	echo "| Demo | Build | Run | Analyze | Sequence | PixelAssert | Vision | Flicker | Dynamics | Notes |"
-	echo "|---|---:|---:|---:|---:|---:|---:|---:|---:|---|"
+	echo "| Demo | Build | Run | Analyze | Sequence | PixelAssert | Vision | Flicker | Dynamics | Record | Notes |"
+	echo "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|"
 } >"$MD"
 
 JSON_RESULTS="[]"
@@ -364,7 +364,9 @@ for demo_path in "${DEMO_DIRS[@]}"; do
 	else
 		demo_id="$demo_name"
 	fi
-	build="pending"; run="skipped"; analyze="pending"; sequence="none"; pixel_assert="none"; essential="none"; flicker="none"; dynamics="none"; notes=""
+	build="pending"; run="skipped"; analyze="pending"; sequence="none"; pixel_assert="none"; essential="none"; flicker="none"; dynamics="none"; record="none"; notes=""
+	reg_cfg="A500_debug"
+	[ "$RELEASE_BUILD" -eq 1 ] && reg_cfg="A500_release"
 
 	echo "== ${demo_name}: build =="
 	build_args=("$BUILD" "$relative_demo")
@@ -439,6 +441,17 @@ for demo_path in "${DEMO_DIRS[@]}"; do
 			else
 				sequence="fail"; notes="sequence"
 			fi
+		fi
+	fi
+
+	# Gate de flujo de record/salida ordenada (opcional por demo: <demo>/analyze-record.sh).
+	if [ "$SKIP_RUN" -eq 0 ] && [ "$build" = "ok" ] && [ -f "$demo_path/analyze-record.sh" ] && command -v node >/dev/null 2>&1; then
+		echo "== ${demo_name}: record =="
+		record="pending"
+		if bash "$demo_path/analyze-record.sh" --config "$reg_cfg" --no-build; then
+			record="ok"
+		else
+			record="fail"; notes="${notes:+$notes,}record"
 		fi
 	fi
 
@@ -555,7 +568,7 @@ for demo_path in "${DEMO_DIRS[@]}"; do
 	fi
 
 	{
-		echo "| $demo_name | $build | $run | $analyze | $sequence | $pixel_assert | $essential | $flicker | $dynamics | $notes |"
+		echo "| $demo_name | $build | $run | $analyze | $sequence | $pixel_assert | $essential | $flicker | $dynamics | $record | $notes |"
 	} >>"$MD"
 
 	if [ "$build" != "ok" ] || { [ "$run" != "ok" ] && [ "$run" != "skipped" ]; } || \
@@ -564,6 +577,7 @@ for demo_path in "${DEMO_DIRS[@]}"; do
 	   [ "$essential" = "fail" ] || \
 	   [ "$flicker" = "fail" ] || \
 	   { [ "$dynamics" != "ok" ] && [ "$dynamics" != "none" ]; } || \
+	   { [ "$record" != "ok" ] && [ "$record" != "none" ]; } || \
 	   { [ "$REQUIRE_FLICKER_OK" -eq 1 ] && [ "$flicker" = "candidates" ]; }; then
 		FAILED=$((FAILED + 1))
 		if [ "$KEEP_GOING" -eq 0 ]; then

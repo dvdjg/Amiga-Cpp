@@ -11,5 +11,5 @@ bash tools/analyze/analyze-demo.sh tests/amiga/l1_backend/001_app_display_teardo
 ```
 
 El estado final `READY/detail=31` confirma: la capa Fill con cámara se materializó, la app arrancó, el readback de
-`DMACONR` no muestra canales DMA habilitados y el banco Chip recuperó su capacidad inicial. WinUAE de
+`DMACONR` no muestra canales DMA habilitados y el banco Chip recuperó su memoria libre inicial (la cota se toma con `free_bytes()` tras configurar memoria, porque el backend reserva 2 B permanentes para la palabra de descarte del trazador de líneas). La prueba directa sin takeover usa `app.run_polling(kFrames)` para no caer en la guarda E212 de espera insegura bajo AmigaDOS. WinUAE de
 este proyecto modela A500/OCS; no es evidencia de ejecución en A1200/AGA físico.

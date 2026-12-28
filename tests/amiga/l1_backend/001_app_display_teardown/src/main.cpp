@@ -51,7 +51,7 @@ int main() {
 		eng::debug::mark_failed(g_eng_run_status, 0x00010001u);
 		return 0;
 	}
-	const eng::u32 chip_capacity = backend.memory_manager().chip().capacity();
+	const eng::u32 chip_baseline = backend.memory_manager().chip().free_bytes();
 	bool app_started = false;
 	bool background_added = false;
 	bool background_materialized = false;
@@ -68,7 +68,9 @@ int main() {
 			return 0;
 		}
 		app_started = true;
-		app.run(kFrames);
+		// Prueba directa sin takeover: se usa el bucle de sondeo para no caer en la guarda
+		// de espera insegura bajo AmigaDOS (E212), ya que aquí no hay run_demo que tome el SO.
+		app.run_polling(kFrames);
 		if (!app.shutdown_complete()) {
 			eng::debug::mark_failed(g_eng_run_status, 0x00010003u);
 			return 0;
@@ -86,7 +88,7 @@ int main() {
 	// DMACONR ($DFF002, AHRM cap. 6) informa el estado real de todos los canales DMA.
 	volatile eng::u16* const dmaconr = reinterpret_cast<volatile eng::u16*>(0xdff002u);
 	const eng::u16 active_dma = static_cast<eng::u16>(*dmaconr & kDmaEnableMask);
-	const bool pool_reclaimed = backend.memory_manager().chip().free_bytes() == chip_capacity;
+	const bool pool_reclaimed = backend.memory_manager().chip().free_bytes() == chip_baseline;
 	const eng::u32 detail = (active_dma == 0u ? 1u : 0u) | (pool_reclaimed ? 2u : 0u) |
 			(static_cast<eng::u32>(app_started) << 2u) |
 			(static_cast<eng::u32>(background_materialized) << 3u) |

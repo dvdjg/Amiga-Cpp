@@ -17,9 +17,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const ARGV = process.argv.slice(2);
 const arg = (n, d) => { const i = ARGV.indexOf(n); return i >= 0 && i + 1 < ARGV.length ? ARGV[i + 1] : d; };
 const WAIT_MS = parseInt(arg('--wait-ms', '15000'), 10);
+const CONFIG = arg('--config', 'A500_release');
 const GDB_PORT = parseInt(process.env.WINUAE_GDB_PORT || '2395', 10);
 const SIDE_PORT = parseInt(process.env.WINUAE_SIDE_CHANNEL_PORT || '2455', 10);
-const RUN_DIR = path.join(ROOT, 'out/run/700_arkanoid/A500_release');
+const RUN_DIR = path.join(ROOT, 'out/run/700_arkanoid', CONFIG);
 const DH1 = path.join(RUN_DIR, 'dh1');
 const SAVE = path.join(DH1, 'save_record.sav');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -124,7 +125,7 @@ function verifyTitleRecord(record) {
 	const bash = fs.existsSync('C:\\Program Files\\Git\\bin\\bash.exe')
 		? 'C:\\Program Files\\Git\\bin\\bash.exe' : 'bash';
 	const shot = path.join(ROOT, 'out/tmp/700_record_title.png');
-	const r = spawnSync(bash, ['tools/run/run-demo.sh', 'games/700_arkanoid', '--config', 'A500_release',
+	const r = spawnSync(bash, ['tools/run/run-demo.sh', 'games/700_arkanoid', '--config', CONFIG,
 		'--wait-ms', '600', '--settle-ms', '600', '--screenshot', shot],
 		{ cwd: ROOT, encoding: 'utf8' });
 	if (r.status !== 0) throw new Error(`run-demo de título falló: ${(r.stderr || '').slice(-300)}`);
@@ -138,7 +139,7 @@ function verifyTitleRecord(record) {
 }
 
 async function main() {
-	const builtExe = path.join(ROOT, 'out/demos/700_arkanoid/A500_release/700_arkanoid.A500_release.exe');
+	const builtExe = path.join(ROOT, `out/demos/700_arkanoid/${CONFIG}/700_arkanoid.${CONFIG}.exe`);
 	const report = JSON.parse(fs.readFileSync(path.join(RUN_DIR, 'run-report.json'), 'utf8'));
 	const runnerUae = path.join(RUN_DIR, 'runner.uae');
 	fs.copyFileSync(builtExe, path.join(DH1, 'a.exe'));
