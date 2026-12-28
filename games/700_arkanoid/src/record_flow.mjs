@@ -6,6 +6,8 @@
 //   bash tools/run/run-demo.sh games/700_arkanoid --config A500_release --wait-ms 1500
 //   node games/700_arkanoid/src/record_flow.mjs [--wait-ms 15000]
 import { WinUAEConnection } from '../../../../mcp-winuae-emu/dist/winuae-connection.js';
+import { readPng } from '../../../dist/tools/lib/image.js';
+import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -78,6 +80,63 @@ function parseSave(file) {
 	return p.readUInt32LE(0);
 }
 
+const FONT_DIGITS = {
+	'0': ['.###.', '#...#', '#..##', '#.#.#', '##..#', '#...#', '.###.'],
+	'1': ['..#..', '.##..', '..#..', '..#..', '..#..', '..#..', '###..'],
+	'2': ['.###.', '#...#', '....#', '...#.', '..#..', '.#...', '#####'],
+	'3': ['####.', '....#', '....#', '.###.', '....#', '....#', '####.'],
+	'4': ['...#.', '..##.', '.#.#.', '#..#.', '#####', '...#.', '...#.'],
+	'5': ['#####', '#....', '####.', '....#', '....#', '#...#', '.###.'],
+	'6': ['..##.', '.#...', '#....', '####.', '#...#', '#...#', '.###.'],
+	'7': ['#####', '....#', '...#.', '..#..', '.#...', '.#...', '.#...'],
+	'8': ['.###.', '#...#', '#...#', '.###.', '#...#', '#...#', '.###.'],
+	'9': ['.###.', '#...#', '#...#', '.####', '....#', '...#.', '.##..'],
+};
+const FONT_HI = {H: ['#...#', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+	I: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '#####']};
+
+function decodeGlyphs(img, baseX, baseY, count, font) {
+	let out = '';
+	for (let i = 0; i < count; i++) {
+		let matched = '?';
+		for (const [ch, rows] of Object.entries(font)) {
+			let ok = true;
+			for (let gy = 0; gy < 7 && ok; gy++) {
+				for (let gx = 0; gx < 5 && ok; gx++) {
+					const cx = baseX + i * 8 + 1 + gx;
+					const cy = baseY + gy;
+					const ix = 76 + cx * 2;
+					const iy = 36 + cy * 2;
+					const k = (iy * img.width + ix) * 4;
+					const bright = img.data[k] + img.data[k + 1] + img.data[k + 2] > 420;
+					const want = rows[gy][gx] === '#';
+					if (bright !== want) ok = false;
+				}
+			}
+			if (ok) { matched = ch; break; }
+		}
+		out += matched;
+	}
+	return out;
+}
+
+function verifyTitleRecord(record) {
+	const bash = fs.existsSync('C:\\Program Files\\Git\\bin\\bash.exe')
+		? 'C:\\Program Files\\Git\\bin\\bash.exe' : 'bash';
+	const shot = path.join(ROOT, 'out/tmp/700_record_title.png');
+	const r = spawnSync(bash, ['tools/run/run-demo.sh', 'games/700_arkanoid', '--config', 'A500_release',
+		'--wait-ms', '600', '--settle-ms', '600', '--screenshot', shot],
+		{ cwd: ROOT, encoding: 'utf8' });
+	if (r.status !== 0) throw new Error(`run-demo de título falló: ${(r.stderr || '').slice(-300)}`);
+	const img = readPng(shot);
+	const hi = decodeGlyphs(img, 128, 24, 2, FONT_HI);
+	const shown = decodeGlyphs(img, 144, 24, 6, FONT_DIGITS);
+	const want = String(Math.min(record, 999999)).padStart(6, '0');
+	if (hi !== 'HI') throw new Error(`etiqueta de título no es HI (leído '${hi}')`);
+	if (shown !== want) throw new Error(`título muestra '${shown}' y el récord guardado es '${want}'`);
+	return shown;
+}
+
 async function main() {
 	const builtExe = path.join(ROOT, 'out/demos/700_arkanoid/A500_release/700_arkanoid.A500_release.exe');
 	const report = JSON.parse(fs.readFileSync(path.join(RUN_DIR, 'run-report.json'), 'utf8'));
@@ -137,7 +196,8 @@ async function main() {
 	const record = parseSave(SAVE);
 	if (fs.existsSync(`${SAVE}.tmp`)) throw new Error('quedo save_record.sav.tmp tras flush_saves()');
 	if (record === 0) throw new Error('record guardado es 0');
-	console.log(`[record] OK: Escape provoco request_stop+flush_saves; record=${record} en dh1/save_record.sav`);
+	const shown = verifyTitleRecord(record);
+	console.log(`[record] OK: Escape provoco request_stop+flush_saves; record=${record} en dh1/save_record.sav; título HI=${shown} verificado por píxeles`);
 }
 
 main().catch((e) => {

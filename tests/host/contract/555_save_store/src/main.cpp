@@ -100,16 +100,37 @@ void test_store() {
 struct SaveGame {
 	bool roundtrip_ok = false;
 	bool erase_ok = false;
+	bool prestart_ok = false;
+	bool stop_ok = false;
+	int updates = 0;
+	void prestart(auto& app) {
+		const eng::u8 data[3] = {0x51u, 0x52u, 0x53u};
+		auto& save = app.save();
+		const bool wrote = save.write("boot", eng::Span<const eng::u8> {data, sizeof(data)}).ok();
+		eng::u8 out[4] {};
+		const auto r = save.read("boot", eng::Span<eng::u8> {out, sizeof(out)});
+		prestart_ok = wrote && r.ok() && r.bytes == sizeof(data) && out[0] == 0x51u &&
+			      out[1] == 0x52u && out[2] == 0x53u;
+	}
 	void init(auto& app) {
 		const eng::u8 data[4] = {0x7du, 0x01u, 0x02u, 0x03u};
 		auto& save = app.save();
-		roundtrip_ok = save.write("scores", eng::Span<const eng::u8> {data, sizeof(data)}).ok();
 		eng::u8 out[8] {};
+		const auto boot = save.read("boot", eng::Span<eng::u8> {out, sizeof(out)});
+		prestart_ok = prestart_ok && boot.ok() && boot.bytes == 3u && out[0] == 0x51u;
+		roundtrip_ok = save.write("scores", eng::Span<const eng::u8> {data, sizeof(data)}).ok();
 		const auto r = save.read("scores", eng::Span<eng::u8> {out, sizeof(out)});
 		roundtrip_ok = roundtrip_ok && r.ok() && r.bytes == sizeof(data) && out[0] == 0x7du &&
 			       out[3] == 0x03u;
 		erase_ok = save.erase("scores") &&
 			   save.read("scores", eng::Span<eng::u8> {out, sizeof(out)}).status == eng::SaveStatus::Missing;
+	}
+	void update(auto& app) {
+		++updates;
+		if (updates == 2) {
+			app.request_stop();
+			stop_ok = app.stop_requested();
+		}
 	}
 };
 
@@ -122,8 +143,10 @@ int main() {
 	eng::run_game(game, display);
 	check(game.roundtrip_ok, "App::save() round-trip en host");
 	check(game.erase_ok, "App::save() erase en host");
+	check(game.prestart_ok, "run_game planar llama prestart y conserva el slot");
+	check(game.updates == 2 && game.stop_ok, "run_game planar se detiene con App::request_stop()");
 	if (failures == 0) {
-		std::printf("OK: SaveStore round-trip, cabecera/CRC, límites y App::save() en host\n");
+		std::printf("OK: SaveStore round-trip, cabecera/CRC, límites, App::save() y prestart/stop planar en host\n");
 	}
 	return failures == 0 ? 0 : 1;
 }
