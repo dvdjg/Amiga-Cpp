@@ -51,6 +51,7 @@ int main() {
 | Gestionar la pila | `app.push_scene`, `pop_scene`, `set_scene` | `game.hpp:294`, `game.hpp:322`, `game.hpp:332` | Pila sin heap ni vtable; la escena debe seguir viva. |
 | Salir del frame | `app.present()` | `game.hpp:1329` | Ejecuta el plan, publica y espera el siguiente VBlank. |
 | Número de frame | `app.frame()` | `game.hpp:339` | Empieza en 0 y avanza una vez por frame. |
+| Salir ordenadamente | `app.request_stop()`, `app.stop_requested()` | `game.hpp:340` | Termina el bucle al acabar el frame actual; en Amiga restaura el SO y ejecuta `flush_saves()`. |
 | Controlar el display en crudo | `app.set_display(display)`, `app.start()`, `app.run(frames)` | `game.hpp:271`, `game.hpp:196`, `game.hpp:164` | Camino imperativo de bajo nivel que usan demos y tutoriales; el juego D normal no lo necesita. |
 
 ### 1.1 `GameDisplay`: qué se declara antes de arrancar
@@ -146,6 +147,7 @@ El objeto de juego de escenario implementa el mismo `init/update/render` con `au
 | Leer entrada | `app.input()` | `game_stage_runtime.hpp:71` | Estado lógico del frame, igual que en `run_game`. |
 | Leer assets | `app.assets()` | `game_stage_runtime.hpp:74` | `GameAssets` tipado por nombre. |
 | Guardado | `app.save()` | `game_stage_runtime.hpp:75` | `eng::SaveStore` ligado al backend; el juego puede declarar `prestart(auto& app)` para leer slots con AmigaDOS vivo (el host lo reenvía antes del takeover). |
+| Salir ordenadamente | `app.request_stop()`, `app.stop_requested()` | `game_stage_runtime.hpp:112` | Termina el bucle al acabar el frame actual; `flush_saves()` persiste los slots al volver al SO. |
 | Consultar capacidades | `app.effect_caps()` | `game_stage_runtime.hpp:78` | Capacidades del frontend para degradar o elegir ramas. |
 | Frame actual | `app.frame()` | `game_stage_runtime.hpp:82` | Índice de frame del `App`. |
 | Audio por nombre | `define_sfx`, `play_sfx`, `play_music`, `stop_music` | `game_stage_runtime.hpp:86`, `:93`, `:99`, `:101` | Misma semántica que el contrato D planar. |

@@ -42,8 +42,8 @@ namespace eng::detail {
 
 /// **Aplicación que recibe un juego de escenario** (`StageApp`): envuelve el `App` real (o el de
 /// contrato) y expone solo el vocabulario de escenario del contrato D: `surface()`,
-/// `add_background_layer()`, `input()`, `assets()`, `save()`, audio por nombre, `effect_caps()`
-/// y `frame()`. No expone `screen()` ni `present()`: el sustrato planar no se mezcla con el
+/// `add_background_layer()`, `input()`, `assets()`, `save()`, `request_stop()`,
+/// `stop_requested()`, audio por nombre, `effect_caps()` y `frame()`. No expone `screen()` ni `present()`: el sustrato planar no se mezcla con el
 /// stage. El juego puede declarar `prestart(auto& app)` para leer `app.save()` con AmigaDOS vivo.
 /// \tparam AppT tipo concreto del `App` que conduce el host (se deduce).
 /// \tparam Owner host de escenario (`ScrollStageHost`) dueño de la superficie y las capas.
@@ -106,6 +106,11 @@ public:
 	void stop_music() { m_app.stop_music(); }
 	/// `true` si hay música sonando.
 	[[nodiscard]] bool music_playing() { return m_app.music_playing(); }
+	/// Pide terminar el bucle del `App` al acabar el frame actual (salida ordenada y flush de
+	/// `SaveStore` en Amiga).
+	void request_stop() noexcept { m_app.request_stop(); }
+	/// `true` si `request_stop()` ya se pidió.
+	[[nodiscard]] bool stop_requested() const noexcept { return m_app.stop_requested(); }
 	/// Volumen maestro de juego (0..64, saturado).
 	void set_master_volume(u8 volume) { m_app.set_master_volume(volume); }
 	/// Volumen de música (0..64, saturado).

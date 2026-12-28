@@ -345,6 +345,11 @@ public:
 	[[nodiscard]] u16 scene_depth() const noexcept { return m_scene_depth; }
 
 	[[nodiscard]] u32 frame() const noexcept { return m_frame; }
+	/// Pide terminar el bucle del `App` al acabar el frame actual: `run_demo`/`run_game`
+	/// retornan, se restaura el sistema y `flush_saves()` persiste los slots de `app.save()`.
+	void request_stop() noexcept { m_engine.request_stop(); }
+	/// `true` si `request_stop()` ya se pidió; el bucle no inicia más frames.
+	[[nodiscard]] bool stop_requested() const noexcept { return m_engine.stop_requested(); }
 	[[nodiscard]] task::BackgroundQueue& tasks() noexcept { return *m_context.get()->background; }
 
 	/// **Ganchos de frame** opcionales (nivel S/P; los instala el arranque D `run_game` para

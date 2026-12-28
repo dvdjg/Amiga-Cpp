@@ -21,7 +21,7 @@ Cada test es una app del flujo normal (`tools/build/build-demo.sh`) con su `veri
 | `l1_backend/006_director_state` (L1-006) | `SpriteDirector`: alta de 8 entidades, persistencia de `count()` tras `init` y canarios alrededor del director | `detail=0xbeef0801`: 8 entidades, checks OK y magic `0xBEEF` |
 | `l1_backend/008_shadow_mask_parity` (L1-008) | `ShadowMaskLayer`: `paint` alineado vs `paint_cpu`, `paint_cpu` desplazado vs oráculo bit a bit y rechazo de `src_x` no alineado, en planar e interleaved | `detail=0x1f`: 5 bits de paridad/recorte |
 | `l1_backend/010_save_store` (L1-010) | `SaveStore` real en `dh1` durante dos ejecuciones: escritura diferida, `flush_saves()` con temporal+rename, lectura de `v1` antes de `start()` (fase `prestart`), reemplazo por `v2` y `erase` | Fase 1 `detail=0x1ff`; fase 2 `detail=0x1f`; cabecera `ESV1`, CRC y payload verificados en host |
-| `l1_backend/011_stage_save_prestart` (L1-011) | `run_stage_game` real en Amiga: `prestart(auto&)` recibe `StageApp` con `save()` (write/read/erase antes del takeover), `init` relee el slot y se materializa una capa mínima | `detail=0x7f`: 7 bits de `save`/`prestart`/capa/`surface()` |
+| `l1_backend/011_stage_save_prestart` (L1-011) | `run_stage_game` real en Amiga en dos fases: `prestart(auto&)` con `StageApp::save()` (write/read/erase antes del takeover), `request_stop()` y `flush_saves()` real en `dh1` (`v1` → `v2` por rename), capa materializada y `surface()` | `detail=0x7f` en ambas fases; cabecera `ESV1`, CRC y payload verificados en host |
 
 ## Ejecución
 

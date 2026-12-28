@@ -476,6 +476,7 @@ int run_game(Demo& game, const GameDisplay& display) {
 #else
 	detail::HostBackend backend {};
 	App<detail::HostBackend, detail::GameApiHost<Demo>> app {backend, host};
+	host.prestart(app);
 	(void)app.set_display(display);
 	app.run(detail::kHostContractFrames);
 	return 0;

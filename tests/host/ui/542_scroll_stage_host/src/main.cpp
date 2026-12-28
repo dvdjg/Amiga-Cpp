@@ -54,6 +54,7 @@ struct RunState {
 	bool added = false;
 	bool prestarted = false;
 	bool save_ok = false;
+	bool stop_ok = false;
 	bool saw_surface = false;
 	eng::StageSurface last_surface {};
 	eng::EffectCaps caps {};
@@ -133,6 +134,10 @@ struct RunGame {
 		bg.scroll_x += 3;
 		g_run.last_surface = app.surface();
 		g_run.saw_surface = app.surface().valid();
+		if (g_run.updates == 3) {
+			app.request_stop();
+			g_run.stop_ok = app.stop_requested();
+		}
 	}
 	void render(auto& app) {
 		++g_run.renders;
@@ -237,7 +242,8 @@ int main() {
 	check(g_run.prestarted, "run_stage_game (host) llama prestart antes de init");
 	check(g_run.save_ok, "StageApp::save() hace round-trip en prestart (HostBackend)");
 	check(g_run.inits == 1, "run_stage_game llama init una vez");
-	check(g_run.updates > 0, "run_stage_game llama update al menos una vez");
+	check(g_run.updates == 3, "run_stage_game se detiene al pedir request_stop()");
+	check(g_run.stop_ok, "StageApp::stop_requested refleja request_stop()");
 	check(g_run.renders == g_run.updates, "run_stage_game llama render por frame");
 	check(g_run.added, "la capa BackgroundLayer valida se registra en el host");
 	check(g_run.caps.framebuffer && !g_run.caps.hardware_scroll,

@@ -139,6 +139,12 @@ class Engine {
 	void set_blit_service_enabled(bool on) noexcept { m_blit_service_enabled = on; }
 	[[nodiscard]] bool blit_service_enabled() const noexcept { return m_blit_service_enabled; }
 
+	/// Pide terminar el bucle de frames al acabar el frame actual (salida ordenada a AmigaDOS:
+	/// `App::run` retorna, se restaura el sistema y se persisten los `SaveStore` sucios).
+	void request_stop() noexcept { m_stop_requested = true; }
+	/// `true` si `request_stop()` ya se pidió; el bucle deja de iniciar frames nuevos.
+	[[nodiscard]] bool stop_requested() const noexcept { return m_stop_requested; }
+
 	/// Modo **polling** (fallback, **sin** IRQ de VBlank): `update -> wait_vblank -> render`
 	/// en el bucle principal, con el fondo drenado en el hueco de VBlank y en las esperas de
 	/// Blitter. Se usa cuando el backend no ofrece `set_vblank_service`. Para trabajo normal,
@@ -162,7 +168,7 @@ class Engine {
 			m_backend.set_blitter_service(&BackgroundBlitterService::run, blitter_service);
 		}
 
-		for (u32 i = 0; i < frame_count; ++i) {
+		for (u32 i = 0; i < frame_count && !m_stop_requested; ++i) {
 			context.frame.frame_index = i;
 			// Polling: cada iteracion consume UN latido (espera en `wait_vblank`), asi
 			// que el contador de latidos avanza igual que el de frames; los servicios
@@ -261,7 +267,7 @@ class Engine {
 				// dibujado.
 				u32 seen = 0u;
 				u32 done = 0u;
-				while (done < frame_count) {
+				while (done < frame_count && !m_stop_requested) {
 					if (hb.frames == seen) {
 						// Pacing por LATIDO (`hb.frames`), como los servicios del fondo.
 						m_background.run_slice(hb.frames, 0u);
@@ -313,6 +319,7 @@ private:
 	Game& m_game;
 	task::BackgroundQueue m_background {};
 	bool m_blit_service_enabled = true;
+	bool m_stop_requested = false;
 	VBlankHook m_vblank_hook = nullptr;
 	void* m_vblank_user = nullptr;
 };
