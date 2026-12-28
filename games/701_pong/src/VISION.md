@@ -2,10 +2,10 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-12-28T12:02:16.071Z
+- Fecha: 2026-12-28T19:32:39.664Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
 - Frames: frame_000.png, frame_001.png, frame_002.png, frame_003.png, frame_004.png, frame_005.png (6)
-- Secuencia: `out/run/701_pong/A500_release/sequence`
+- Secuencia: `out/run/701_pong/A500_release/seq_clean`
 
 ## Prompt (canónico, tools/analyze/vision-prompt.txt)
 
@@ -15,44 +15,24 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 
 ## Respuesta (cruda)
 
-**Análisis de las imágenes en orden temporal:**
+**Análisis de las imágenes:**
 
-**Imagen 1:**
-- **Fondo:** Pantalla de color azul oscuro.
-- **Elementos fijos:**
-  - En la parte superior izquierda, el texto "PONG" en letras blancas.
-  - En la parte superior derecha, dos cuadrados naranjas pequeños, uno al lado del otro.
-  - En la parte inferior derecha, una barra vertical naranja.
-- **Elementos móviles:**
-  - En la parte inferior izquierda, una barra vertical compuesta por tres segmentos: uno gris oscuro en la parte inferior, uno cian en el medio y uno gris oscuro en la parte superior. La barra está parcialmente visible.
-  - En la parte inferior derecha, una pelota blanca de forma rectangular, con un borde blanco y un interior blanco, que parece estar en movimiento hacia la izquierda.
-- **Estado de la pelota:** La pelota está en la parte inferior derecha, cerca de la barra naranja.
+Las tres imágenes son idénticas. No hay cambios en la posición de los elementos, ni en la animación, ni en la calidad de los píxeles. Por lo tanto, no hay elementos que cambien entre imágenes, ni artefactos, ni defectos visibles.
 
-**Imagen 2:**
-- **Fondo:** Igual que la imagen 1.
-- **Elementos fijos:** Igual que la imagen 1.
-- **Elementos móviles:**
-  - La barra izquierda (cian y gris) ha cambiado de posición: ahora está más arriba que en la imagen 1.
-  - La pelota blanca ha cambiado de posición: ahora está más arriba y a la izquierda, en el centro de la pantalla, y parece haberse movido hacia la izquierda.
-  - Se ha añadido un nuevo elemento: un pequeño cuadrado gris claro en el centro de la pantalla, justo debajo de la pelota blanca. Este cuadrado parece ser un artefacto o un error visual, ya que no es parte del juego estándar de Pong.
-- **Estado de la pelota:** La pelota está en el centro de la pantalla, y el nuevo cuadrado gris aparece debajo de ella.
+**Descripción de los elementos gráficos observables:**
 
-**Imagen 3:**
-- **Fondo:** Igual que las imágenes anteriores.
-- **Elementos fijos:** Igual que las imágenes anteriores.
-- **Elementos móviles:**
-  - La barra izquierda (cian y gris) ha cambiado de posición: ahora está más abajo que en la imagen 2, pero más arriba que en la imagen 1.
-  - La pelota blanca ha cambiado de posición: ahora está más abajo y a la izquierda que en la imagen 2, y parece haberse movido hacia la izquierda.
-  - El pequeño cuadrado gris claro que apareció en la imagen 2 ya no está presente.
-- **Estado de la pelota:** La pelota está en la parte inferior izquierda, y el cuadrado gris ha desaparecido.
+*   **Fondo:** Un espacio profundo de color azul oscuro, salpicado de píxeles brillantes que simulan estrellas. En el centro-derecha hay una mancha de píxeles púrpuras, y en la parte superior derecha, una mancha de píxeles azules más difusa.
+*   **Texto en la parte superior:**
+    *   En la esquina superior izquierda: "PONG 701 v1.1.16743 | F108 48.4FPS".
+    *   En la parte superior central: "PONG 701".
+    *   En la esquina superior derecha: tres cuadrados amarillos.
+*   **Elementos principales:**
+    *   **Palo izquierdo (azul cian):** Un rectángulo vertical de color azul cian, situado en el lado izquierdo de la pantalla. Tiene un contorno limpio y no muestra artefactos.
+    *   **Palo derecho (amarillo):** Un rectángulo vertical de color amarillo, situado en el lado derecho de la pantalla. Tiene un contorno limpio y no muestra artefactos.
+    *   **Planeta central:** Un círculo grande con un diseño de franjas horizontales (azul claro, azul oscuro y púrpura), situado en el centro-derecha. Tiene un contorno limpio.
+    *   **Pelotas:** Dos pequeños cuadrados blancos, situados en el centro de la pantalla, entre los palos. Están en movimiento, pero en todas las imágenes están en la misma posición, lo que sugiere que la animación no se ha iniciado o está detenida.
+*   **Fondo inferior:** Una serie de líneas horizontales y diagonales de color azul cian, que forman un patrón de rejilla. No hay artefactos ni píxeles cortados.
 
-**Cambios entre imágenes:**
-- La pelota blanca se mueve de la parte inferior derecha hacia la izquierda, pasando por el centro de la pantalla.
-- La barra izquierda se mueve hacia arriba y luego hacia abajo.
-- En la imagen 2, aparece un cuadrado gris claro debajo de la pelota, que desaparece en la imagen 3.
-- Los elementos fijos (texto, cuadrados naranjas, barra naranja) permanecen en la misma posición en todas las imágenes.
+**Conclusión:**
 
-**Observaciones:**
-- Los contornos de los objetos (barra, pelota) son limpios y no presentan bandas, halos ni píxeles cortados.
-- El fondo alrededor de los objetos es uniforme y no muestra artefactos.
-- El cuadrado gris en la imagen 2 parece un error visual o un artefacto del sistema, ya que no es parte del juego estándar de Pong.
+Las tres imágenes son exactamente iguales. No hay movimiento, cambios ni artefactos visibles. Todos los elementos gráficos están bien definidos, sin restos de su posición anterior ni píxeles cortados. El fondo se ve igual en todas las áreas, incluso donde los objetos están.

@@ -33,6 +33,7 @@
 #include <eng/graphics/palette.hpp>
 #include <eng/graphics/sprite_asset.hpp>
 #include <eng/input/input.hpp>
+#include <eng/scene/projectile_pool.hpp>
 #include <eng/scene/virtual_scene.hpp>
 #include <eng/api/screen.hpp>
 #include <eng/api/save.hpp>
@@ -371,6 +372,19 @@ struct Collision {
 		return {Axis::Y, 0, dy};
 	}
 };
+
+/// **Proyectil de juego** del pool fijo `eng::Projectiles`: posicion/velocidad en pixeles
+/// (unidades de pantalla/mundo), ticks de vida (`life == 0` = slot inactivo), bando emisor
+/// (`owner`) y perfil de arte/dano (`kind`). Es un valor; el juego lo lee tras `step()`.
+using Projectile = scene::Projectile<s16>;
+
+/// **Pool fijo de proyectiles de juego** (sin heap, capacidad 32): el juego dispara con
+/// `spawn` (devuelve el slot o `kNoSlot` si el pool esta lleno), avanza todos los activos con
+/// `step` (mueve por `vx`/`vy` y descuenta `life`) y los retira con `release` o al expirar.
+/// `at(slot)` devuelve el proyectil del slot (fuera de rango devuelve el slot 0, inactivo si
+/// el pool esta vacioo); `active(slot)` comprueba si el slot tiene vida. No dibuja ni conoce
+/// sprites: el juego pinta los proyectiles activos con `Screen::sprite` o `SpriteLayer`.
+using Projectiles = scene::ProjectilePool<s16, 32u>;
 
 /// **Teclas comunes de Amiga** (scancodes crudos del AHRM, tabla de códigos 0x40–0x5F). Son
 /// posicionales (no ASCII): la leyenda impresa cambia por país. `Input::key(Key)` acepta estos

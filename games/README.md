@@ -17,7 +17,7 @@ La especificación completa está en `docs/STRUCTURE.md` (§9).
 | [`300_sim_world`](300_sim_world/README.md) | build → run → analyze OK; pulido pendiente | `eng::sim`: ecosistema vivo con **LOD real (cámara)** y **planificación GOAP integrada** (`plan_tick`, caché + sufijo); overlay con nombre + versión + frames y sincronización por señal de VBlank (`os::init` + `run_frames`) |
 | [`500_caverna`](500_caverna/README.md) | V0-V3 parcial: build/run OK; 49,67 fps con proyectiles | Slice 2D: `FixedTileLayerMap<256>`, cámara, jugador, DPF 3+3, `scene::DpfWorld` (BG+FG+actores) y proyectiles dinámicos; audio y colisión de balas pendientes |
 | [`700_arkanoid`](700_arkanoid/README.md) | R1: juego jugable en solo D (título→juego→game over, 3 niveles, power-up, HUD, música), 49 fps PASS 20 s/60 s, secuencia+VISION, tamaño 344 696 B; R2 pendiente (SFX audibles, Copper/raster, <=500 líneas) | Juego de referencia de nivel D (`eng/api/game_api.hpp`): título→juego→game over, paddle/bola/ladrillos, power-up, HUD, música P61 + SFX, Copper/Blitter; 3 niveles y 49 fps PASS estable |
-| [`701_pong`](701_pong/README.md) | build/run OK; segundo juego real D-only (título→juego→game over, 3 vidas, IA, `Collision::resolve`) | Contrato D (`eng/api/game_api.hpp`): escenas, `Screen` con `fill_box`/`clear_box`/`text_words`, input, colisión y `request_stop` |
+| [`701_pong`](701_pong/README.md) | build/run OK; 49,92 fps PASS 6/6 (20 s); fondo bitmap est?tico con restauraci?n por regiones, sprites animados, `Projectiles` y rebote angular (sin scroll/DPF a?n) | Contrato D (`eng/api/game_api.hpp`): `Screen::bitmap` con `source_y`, `Sprite`/`Anim`/`SpriteLayer`, `Projectiles`, `Collision::resolve`, `GameAssets`, `text_words`, `request_stop` |
 
 ## Estructura
 

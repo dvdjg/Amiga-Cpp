@@ -87,7 +87,7 @@
     }
   ],
   "ollama": {
-    "expect": "videojuego PONG con dos palas verticales, una pelota blanca que se mueve y rebota, marcador de vidas naranja y HUD PONG; sin artefactos ni objetos cortados",
+    "expect": "videojuego PONG espacial con dos palas verticales (cian y naranja), una pelota blanca que se mueve, fondo de estrellas, nebulosas, planeta y horizonte neon; sin artefactos ni recortes",
     "expect_bounce": false
   },
   "capture": {

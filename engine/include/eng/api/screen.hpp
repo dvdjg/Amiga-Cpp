@@ -345,7 +345,7 @@ public:
 	/// desplazamiento fino (p. ej. un fondo que scrollea sin re-materializar); el asset debe cubrir
 	/// la palabra extra del barrel shift.
 	[[nodiscard]] bool bitmap(graphics::ChipBitmapView<PlaneTag> source, Box destination,
-				  u16 source_x = 0u, u8 source_shift = 0u) {
+				  u16 source_x = 0u, u8 source_shift = 0u, u16 source_y = 0u) {
 		const Box screen_bounds = bounds();
 		const auto& target = m_target.bob_target();
 		if (!m_target.plan().valid() || !source.valid() || destination.empty() ||
@@ -364,7 +364,8 @@ public:
 		    (destination.w & (graphics::kPixelsPerBlitterWord - 1u)) != 0u ||
 		    source.width / graphics::kPixelsPerBlitterWord > graphics::kBlitterMaxWordsPerRow ||
 		    source.height > graphics::kBlitterMaxRows ||
-		    destination.h != source.height) return false;
+		    destination.h > source.height ||
+		    static_cast<u32>(source_y) + destination.h > source.height) return false;
 		const u16 words = static_cast<u16>(destination.w / graphics::kPixelsPerBlitterWord);
 		const u32 copied_row_bytes = static_cast<u32>(words) * graphics::kBytesPerBlitterWord;
 		const u32 source_byte_x = static_cast<u32>(source_x) / graphics::kPixelsPerByte;
@@ -386,22 +387,34 @@ public:
 					   : target.row_bytes;
 		graphics::BlitJob job {};
 		job.kind = graphics::BlitJobKind::CopyRect;
-		job.source = graphics::BlitPtr {source.planes, static_cast<s32>(source_byte_x)};
+		job.source = graphics::BlitPtr {source.planes,
+						static_cast<s32>(source_byte_x +
+								 static_cast<u32>(source_y) * source_row_stride)};
 		job.destination = graphics::BlitPtr {target.planes,
 			static_cast<s32>(static_cast<u32>(destination.y) * destination_row_stride +
 					 destination.x / graphics::kPixelsPerByte)};
 		job.words_per_row = words;
-		job.height = source.height;
 		job.source_shift = source_shift;
-		// El módulo sale del **stride real** del asset (no del ancho copiado): una ventana más
-		// estrecha que la fila del asset debe saltar el resto de la fila (el `0` fijo solo valía
-		// cuando `row_bytes == copied_row_bytes`, y con ventana no lo es).
-		job.source_modulo_bytes = static_cast<s16>(source_row_stride - copied_row_bytes);
-		job.destination_modulo_bytes = static_cast<s16>(destination_row_stride - copied_row_bytes);
-		job.bitplane_count = source.plane_count;
-		job.interleaved = source_interleaved;
-		job.source_plane_stride_bytes = source.plane_pointer_step();
-		job.destination_plane_stride_bytes = target.plane_pointer_step();
+		const u32 max_rows = static_cast<u32>(graphics::kBlitterMaxRows);
+		const u32 flat_rows = static_cast<u32>(destination.h) * source.plane_count;
+		if (source_interleaved && destination_interleaved && destination.h < source.height && flat_rows <= max_rows) {
+			// Interleaved a interleaved: un solo blit encadena los planos de cada fila fisica.
+			job.height = static_cast<u16>(flat_rows);
+			job.source_modulo_bytes = static_cast<s16>(source.row_bytes - copied_row_bytes);
+			job.destination_modulo_bytes = static_cast<s16>(target.row_bytes - copied_row_bytes);
+			job.bitplane_count = 1u;
+			job.interleaved = true;
+			job.source_plane_stride_bytes = 0u;
+			job.destination_plane_stride_bytes = 0u;
+		} else {
+			job.height = destination.h;
+			job.source_modulo_bytes = static_cast<s16>(source_row_stride - copied_row_bytes);
+			job.destination_modulo_bytes = static_cast<s16>(destination_row_stride - copied_row_bytes);
+			job.bitplane_count = source.plane_count;
+			job.interleaved = source_interleaved;
+			job.source_plane_stride_bytes = source.plane_pointer_step();
+			job.destination_plane_stride_bytes = target.plane_pointer_step();
+		}
 		return m_target.plan()->add_copy_rect(job);
 	}
 

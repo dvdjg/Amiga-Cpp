@@ -1,0 +1,79 @@
+{
+  "namespace": "pong_assets",
+  "assets": [
+    {
+      "name": "bg",
+      "kind": "bitmap",
+      "path": "out/assets/701_pong/bg.bpl",
+      "width": 320,
+      "height": 256,
+      "planes": 4,
+      "layout": "interleaved"
+    },
+    {
+      "name": "ball",
+      "kind": "sprite",
+      "path": "out/assets/701_pong/ball.bob",
+      "width": 32,
+      "height": 8,
+      "planes": 4,
+      "frames": 4,
+      "frame_stride": 256,
+      "layout": "interleaved",
+      "draw": "cookie_cut",
+      "mask_pack": "interleaved_pair"
+    },
+    {
+      "name": "paddle_cyan",
+      "kind": "sprite",
+      "path": "out/assets/701_pong/paddle_cyan.bob",
+      "width": 32,
+      "height": 24,
+      "planes": 4,
+      "frames": 2,
+      "frame_stride": 768,
+      "layout": "interleaved",
+      "draw": "cookie_cut",
+      "mask_pack": "interleaved_pair"
+    },
+    {
+      "name": "paddle_orange",
+      "kind": "sprite",
+      "path": "out/assets/701_pong/paddle_orange.bob",
+      "width": 32,
+      "height": 24,
+      "planes": 4,
+      "frames": 2,
+      "frame_stride": 768,
+      "layout": "interleaved",
+      "draw": "cookie_cut",
+      "mask_pack": "interleaved_pair"
+    },
+    {
+      "name": "lives",
+      "kind": "sprite",
+      "path": "out/assets/701_pong/lives.bob",
+      "width": 96,
+      "height": 8,
+      "planes": 4,
+      "frames": 4,
+      "frame_stride": 768,
+      "layout": "interleaved",
+      "draw": "cookie_cut",
+      "mask_pack": "interleaved_pair"
+    },
+    {
+      "name": "bolt",
+      "kind": "sprite",
+      "path": "out/assets/701_pong/bolt.bob",
+      "width": 32,
+      "height": 4,
+      "planes": 4,
+      "frames": 2,
+      "frame_stride": 128,
+      "layout": "interleaved",
+      "draw": "cookie_cut",
+      "mask_pack": "interleaved_pair"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
-# Especificación de la API de juego 2D v1 (nivel D) — v1.0 congelada
+# Especificaci?n de la API de juego 2D v1 (nivel D) - v1.1 aditiva sobre v1.0
 
 **Versión:** v1.0 (congelada el 2026-12-28; base v0.1 de R0) · **Owner:** H0 (contrato e integración) · **Ámbito:** juegos 2D para Amiga 500/OCS sobre el engine C++ de este repositorio.
+**Extension v1.1 (aditiva, 2026-12-28):** agrega `eng::Projectiles` / `eng::Projectile` (pool fijo de disparos) y extiende `Screen::bitmap` con `source_y` y copia de subrectangulos (`destination.h <= source.height`), sin cambiar firmas v1.0 existentes.
 
 Este documento fija la **superficie inicial de Developer API (nivel D)** del `ROADMAP_API_JUGADOR_V1.md` §3.2: firmas exactas, semántica, errores, política de audio, reglas de assets y ejemplos compilables. Es el contrato que consumen los juegos (empezando por `games/700_arkanoid`) y el límite de lo que el juego puede nombrar: cualquier símbolo nuevo entra por `out/coordination/api_v1/GAPS.md` y solo se incorpora tras una decisión `ACCEPTED` en `DECISIONS.md`.
 
@@ -214,6 +215,7 @@ public:
 - **`bobs(layer, fine_scroll)`:** dibuja todos los actores visibles de una `SpriteLayer` en orden de inserción usando `sprite`; `fine_scroll` se reserva para el ajuste fino de campo (0 en v1.0). Devuelve el número de actores dibujados (0 sin escena).
 - **`present()`:** publica el frame actual delegando en el publicador del `App` (`app.present()`); es equivalente a `app.present()` y no hace nada si el `Screen` no está ligado.
 - **Errores y clip:** todas las primitivas recortan contra `bounds()`; las que devuelven `bool` usan `false` para “fuera de clip/no cabe/sin contexto”, nunca lanzan ni reservan memoria. Las primitivas inmediatas (`frame`, `line`, `circle`, `pixel`, `text`) se resuelven en el contexto de dibujo; las diferidas (`fill_box`, `clear_box`, `sprite`, `bobs`) se ejecutan al publicar (`present`).
+- **`bitmap(source, dst, source_x = 0, source_shift = 0, source_y = 0)` (v1.1):** copia una ventana de un `Bitmap` asset (`app.assets().bitmap("nombre")`) al plan del frame. `dst.x` y `dst.w` deben ser multiplos de 16; `source_x` multiplo de 16; `source_shift` 0..15 (desplazamiento fino con palabra de guarda en el asset); `source_y + dst.h <= source.height` y `dst.h <= source.height`; en Amiga interleaved se emite un solo blit para todos los planos cuando `dst.h * planes <= 1023`. Devuelve `false` si la geometria, layout o planos no encajan. Sirve para fondo estatico y para restaurar regiones pequenas bajo objetos moviles.
 - **Extensiones internas:** las firmas del motor aceptan parámetros opcionales de operación de rasterizado y expuestos `Screen::fill`/`clear`/`bitmap` que no forman parte del contrato D v0.1; el juego no los usa.
 
 Ejemplo compilable de todos los verbos: `tests/contract/api_v1/drawing.cpp`.
@@ -324,6 +326,19 @@ public:
 - **Errores:** `Box`/`Collision` no fallan; `Tilemap` vacío devuelve `valid() == false`, `cols() == rows() == 0` y `tile_at` = 0; `World::set_tilemap` devuelve `false` con un tilemap vacío; `Camera` recorta o envuelve y nunca falla.
 
 Ejemplo compilable: `tests/contract/api_v1/world_scene.cpp`.
+
+## 6.1 Proyectiles de juego (`eng::Projectiles`, v1.1)
+
+```cpp
+using eng::Projectile = eng::scene::Projectile<eng::s16>; // x,y,vx,vy,life,owner,kind
+using eng::Projectiles = eng::scene::ProjectilePool<eng::s16, 32u>;
+// spawn(x, y, vx, vy, life, owner = 0, kind = 0) -> slot o Projectiles::kNoSlot
+// step() -> #expirados; release(slot); active(slot); at(slot); active_count(); clear(); capacity()
+```
+
+- **Semantica:** pool fijo sin heap (capacidad 32). `spawn` reserva el siguiente slot libre y devuelve su indice o `Projectiles::kNoSlot` si esta lleno o `life == 0`; `step()` avanza todos los activos (`x += vx`, `y += vy`), descuenta `life` y libera los que llegan a 0; `release(slot)` retira uno; `active(slot)` consulta si vive; `at(slot)` lee el proyectil (fuera de rango devuelve el slot 0); `active_count()` y `capacity()` dan el estado del pool. El juego dibuja los activos con `Screen::sprite` o `SpriteLayer` y decide colisiones con `Collision::overlaps`/`resolve`; el engine no impone sprites, gravedad ni da?o. Error: sin excepciones; slots llenos devuelven `kNoSlot`.
+
+Ejemplo: `tests/contract/api_v1/projectiles.cpp`.
 
 ## 7. Entrada (`eng::Input`)
 
@@ -475,6 +490,7 @@ Los ejemplos de contrato viven en `tests/contract/api_v1/` y **solo** incluyen `
 - `drawing.cpp`: todos los verbos de `Screen` más `Sprite`, `Anim`, `Actor` y `SpriteLayer`.
 - `input_audio_assets_util.cpp`: entrada (`Input`), audio por nombre, assets tipados por nombre y utilidades (`Random`, `lerp`, `clamp`).
 - `world_scene.cpp`: `Tilemap`, `World`, `Camera`, `Collision` y `Box`.
+- `projectiles.cpp` (v1.1): `eng::Projectiles` (spawn, step, release, capacidad y rechazo al llenarse).
 
 Compilación y ejecución de host (valida tipos y ciclo de vida contra el engine actual):
 
@@ -484,7 +500,8 @@ node tests/contract/api_v1/run.mjs
 [api_v1] PASS: input_audio_assets_util.cpp -> OK: contrato v1.0 input/audio/assets/util/save/collision validados.
 [api_v1] PASS: lifecycle.cpp -> OK: contrato v0.1 ciclo de vida (titulo -> juego -> game over).
 [api_v1] PASS: world_scene.cpp -> OK: contrato v0.1 mundo/camara/colision validados.
-[api_v1] OK: 4 ejemplo(s) de contrato compilan y ejecutan (host).
+[api_v1] PASS: projectiles.cpp -> OK: contrato v1.1 proyectiles validados.
+[api_v1] OK: 5 ejemplo(s) de contrato compilan y ejecutan (host).
 ```
 
 El comando del script es `g++ -std=gnu++23 -Iengine/include -Wall -Wextra -Werror=narrowing -fno-rtti -O0 <ejemplo>.cpp -o <bin>` con el `g++` de host del entorno (`CXX` permite otro compilador). El gate de contrato se ejecuta con `node tools/check/api-contract.mjs` y falla si un juego incluye cabeceras prohibidas, usa símbolos prohibidos de §3.3, emplea `__asm__`/`INCBIN`, o si `game_api.hpp` menciona un símbolo prohibido o aparece una cabecera pública nueva fuera de `engine/include/eng/api/`; su modo `--self-test` demuestra que los detectores cazan violaciones y `--json` sirve a H2 para `tests/host/contract`. Salida del check: 0 limpio, 1 con violaciones, 2 error de uso. Presupuesto de tamaño del ejecutable `A500_release` para el juego de referencia: `<= 550 000` bytes (gate de `analyze-size.sh`, ratificado en `DECISIONS.md`).
@@ -492,3 +509,6 @@ El comando del script es `g++ -std=gnu++23 -Iengine/include -Wall -Wextra -Werro
 ## 14. Congelación y cambios
 
 v1.0 queda **congelada**: los juegos de referencia y los hilos H1–H7 no editan este contrato ni `game_api.hpp` sin pasar por `out/coordination/api_v1/GAPS.md`. Un hueco debe justificarse con código del juego de referencia (o de un consumidor real) e incluir firma, semántica, error y ejemplo compilable; el owner H0 responde `ACCEPTED`/`REJECTED`/`DEFERRED` en `DECISIONS.md` y, si se acepta, actualiza esta especificación, `game_api.hpp` y los ejemplos/tests en la misma pasada. Los cambios incompatibles solo pueden entrar en una v2.0 con decisión explícita.
+
+
+**v1.1 (aditiva):** agrega `eng::Projectiles` y `Screen::bitmap` con `source_y`/subrectangulo; v1.0 sigue siendo el nucleo congelado y los cambios son solo adiciones compatibles.
