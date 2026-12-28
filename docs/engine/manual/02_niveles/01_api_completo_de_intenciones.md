@@ -102,6 +102,8 @@ El juego no construye hojas de sprite ni interpreta su memoria: pide el asset po
 | `text_words(x, y, texto, color)` | `screen.hpp:146` | Variante de texto por palabras. |
 | `pixel(x, y, color)` | `screen.hpp:125` | Escribir un píxel. |
 | `circle(cx, cy, radius, color, ...)` | `screen.hpp:134` | Círculo relleno o contorno. |
+| `fill_polygon(xs, ys, color)` | `screen.hpp:172` | Polígono relleno de 3..255 vértices; ruta por plano/Blitter o scanline CPU del destino. |
+| `polygon(xs, ys, color)` | `screen.hpp:190` | Contorno de 1 px de un polígono cerrado. |
 | `clear_box(box)`, `fill_box(box, color)` | `screen.hpp:153`, `screen.hpp:173` | Operaciones de caja por Blitter con máscaras para escenas que no pueden esperar a la composición completa. |
 | `sprite(sprite, x, y, frame)` | `screen.hpp:240` | Dibujar un frame del asset. |
 | `erase_sprite(sprite, x, y)` | `screen.hpp:258` | Recuperar el fondo de un sprite previamente pintado. |

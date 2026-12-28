@@ -136,6 +136,40 @@ public:
 		return m_target.circle(cx, cy, radius, color, op);
 	}
 
+	/// **Polígono relleno** (contorno cerrado): rellena el interior de los vértices
+	/// `(xs[i], ys[i])` con `color`, recortado al clip del contexto. Usa la ruta de relleno de
+	/// polígonos del destino (en Amiga, el `PolygonFillSink` por plano/Blitter cuando está
+	/// instalado; si no, scanline CPU); el juego no elige la técnica.
+	/// \param xs coordenadas X de los vértices (px), al menos 3 y como máximo 255.
+	/// \param ys coordenadas Y de los vértices (px), misma longitud que `xs`.
+	/// \param color índice de paleta.
+	/// \return `false` si las vistas no coinciden, el número de vértices es inválido o
+	///         no hay contexto de dibujo.
+	bool fill_polygon(Span<const s16> xs, Span<const s16> ys, u8 color) {
+		if (xs.size() != ys.size() || xs.size() < 3u || xs.size() > 255u) {
+			return false;
+		}
+		return m_target.surface().fill_polygon(xs.data(), ys.data(),
+						       static_cast<u8>(xs.size()), color);
+	}
+	/// **Polígono en contorno** (líneas de 1 px entre vértices consecutivos y cierre).
+	/// \param xs coordenadas X de los vértices (px), al menos 3 y como máximo 255.
+	/// \param ys coordenadas Y de los vértices (px), misma longitud que `xs`.
+	/// \param color índice de paleta.
+	/// \return `false` si las vistas no coinciden, el número de vértices es inválido o
+	///         algún segmento queda fuera del clip.
+	bool polygon(Span<const s16> xs, Span<const s16> ys, u8 color) {
+		if (xs.size() != ys.size() || xs.size() < 3u || xs.size() > 255u) {
+			return false;
+		}
+		bool ok = true;
+		for (usize i = 0u; i < xs.size(); ++i) {
+			const usize j = (i + 1u == xs.size()) ? 0u : i + 1u;
+			ok = m_target.line(xs[i], ys[i], xs[j], ys[j], color) && ok;
+		}
+		return ok;
+	}
+
 	/// **Texto por palabras** (HUD de depuración): dos glifos de Font8 por palabra de 16 px,
 	/// una escritura por fila y plano (`Surface::draw_text_words`). Es la vía barata del
 	/// HUD; `x` debe estar alineada a 16 px y la línea (8 filas) dentro del clip.

@@ -189,6 +189,8 @@ public:
     bool frame(eng::Box b, eng::u8 color);
     bool line(eng::s16 x0, eng::s16 y0, eng::s16 x1, eng::s16 y1, eng::u8 color);
     bool circle(eng::s32 cx, eng::s32 cy, eng::s32 radius, eng::u8 color);
+    bool fill_polygon(eng::util::Span<const eng::s16> xs, eng::util::Span<const eng::s16> ys, eng::u8 color);
+    bool polygon(eng::util::Span<const eng::s16> xs, eng::util::Span<const eng::s16> ys, eng::u8 color);
     bool pixel(eng::s16 x, eng::s16 y, eng::u8 color);
     bool text(eng::s16 x, eng::s16 y, const char* s, eng::u8 color);
     bool text_words(eng::s32 x, eng::s32 y, const char* s, eng::u8 color);
@@ -203,6 +205,8 @@ public:
 - **`frame(b, color)`:** dibuja el marco de 1 px de `b` (cuatro lados) con `color`; devuelve `false` si alguna parte no cabía en el clip.
 - **`line(x0, y0, x1, y1, color)`:** segmento de 1 px entre ambos extremos con `color`; recorta al clip; devuelve `false` si queda fuera.
 - **`circle(cx, cy, radius, color)`:** contorno de círculo de 1 px centrado en `(cx, cy)` con radio `radius` en píxeles (`>= 0`) y color `color`; recorta al clip; devuelve `false` si el radio es negativo o no hay contexto.
+- **`fill_polygon(xs, ys, color)`:** rellena el interior de un polígono simple de 3..255 vértices (`xs`/`ys` con la misma longitud) con `color`, recortado al clip; en Amiga usa la ruta de relleno por plano/Blitter del destino (`PolygonFillSink`) o scanline CPU si no hay sink; el juego no elige la técnica. Devuelve `false` si las longitudes no coinciden, el número de vértices es inválido o no hay contexto.
+- **`polygon(xs, ys, color)`:** dibuja el contorno de 1 px del mismo polígono cerrando el último vértice con el primero; devuelve `false` si hay vértices inválidos o algún segmento queda fuera del clip.
 - **`pixel(x, y, color)`:** píxel suelto recortado al clip; devuelve `false` si el punto queda fuera.
 - **`text(x, y, s, color)`:** texto ASCII/Latin-1 con la fuente del engine, esquina superior izquierda en `(x, y)` píxeles; recorta al clip; devuelve `false` si no cabe. `s` es una cadena terminada en NUL no nula.
 - **`text_words(x, y, s, color)`:** texto por palabras (dos glifos de 8 px por palabra de 16 px), vía barata del HUD; `x` debe estar alineada a 16 píxeles y la línea de 8 filas debe caber en el clip; devuelve `false` si no se cumple.

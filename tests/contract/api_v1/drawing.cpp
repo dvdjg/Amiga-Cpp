@@ -43,6 +43,12 @@ struct DrawScene : eng::Scene {
 		(void)s.line(0, 64, 64, 64, 3u);
 		(void)s.circle(48, 96, 16, 4u);
 		(void)s.pixel(4, 4, 5u);
+		const eng::s16 px[] = {120, 150, 135};
+		const eng::s16 py[] = {80, 84, 110};
+		(void)s.fill_polygon(eng::Span<const eng::s16> {px, 3u},
+				     eng::Span<const eng::s16> {py, 3u}, 1u);
+		(void)s.polygon(eng::Span<const eng::s16> {px, 3u},
+				eng::Span<const eng::s16> {py, 3u}, 2u);
 		(void)s.text(8, 8, "SCORE 000000", 2u);
 		(void)s.text_words(0u, 48u, "HUD 01", 2u);
 		(void)s.sprite(sprite, 100, 120, anim.frame());
@@ -84,6 +90,6 @@ int main() {
 		std::printf("FAIL: estado de sprites/animacion inesperado\n");
 		return 1;
 	}
-	std::printf("OK: contrato v0.1 dibujo (todos los verbos de Screen + sprites/anim).\n");
+	std::printf("OK: contrato v1.0 dibujo (todos los verbos de Screen, polígonos, sprites/anim).\n");
 	return 0;
 }
