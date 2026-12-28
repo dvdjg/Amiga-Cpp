@@ -2,7 +2,7 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-12-28T23:05:17.345Z
+- Fecha: 2026-12-28T23:50:07.434Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
 - Frames: frame_000.png, frame_001.png, frame_002.png, frame_003.png, frame_004.png, frame_005.png (6)
 - Secuencia: `out/run/703_caverna_stage/A500_release/live_sequence`
@@ -16,24 +16,26 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 ## Respuesta (cruda)
 
 **Imagen 1:**
-- **Fondo:** Un cielo oscuro con un patrón de cuadrícula diagonal. Una franja de tierra marrón con una línea verde en la parte superior. Debajo, una capa de tierra más oscura con puntos verdes dispersos.
-- **Objeto:** Un poste azul y blanco, de forma cilíndrica, con tres anillos blancos, situado en la esquina superior derecha, sobre la tierra.
+- **Personaje principal:** Un personaje naranja, de forma rectangular con un cuadrado blanco en la cabeza, está en el centro de la pantalla, sobre una plataforma de tierra marrón.
+- **Enemigos:** Hay varios enemigos rojos en forma de "X" y otros enemigos blancos con patas, flotando en el fondo oscuro.
+- **Elementos del entorno:** En el fondo, hay varios triángulos naranjas y una estructura vertical azul y blanca a la derecha.
+- **Fondo:** El fondo es oscuro con un patrón de líneas horizontales y verticales. La tierra tiene una textura de capas con puntos verdes.
 
 **Imagen 2:**
-- **Fondo:** Igual que en la imagen 1.
-- **Objetos nuevos:**
-  - Dos postes idénticos al anterior, ahora en el centro-derecha.
-  - Tres pequeñas estructuras triangulares azules, situadas entre los postes.
-  - Un bloque de tierra marrón elevado, a la izquierda de los postes, que parece ser una plataforma o obstáculo.
+- **Personaje principal:** El personaje naranja ha avanzado hacia la derecha y ahora está posicionado sobre una plataforma de tierra más alta, a la derecha de la estructura azul y blanca.
+- **Cambio observable:** La estructura azul y blanca está ahora más a la derecha, y el personaje ha dejado de estar en el centro.
+- **Enemigos:** Los enemigos rojos y blancos siguen flotando en el fondo, pero su posición ha cambiado ligeramente.
+- **Fondo:** El fondo y la tierra mantienen la misma textura y patrón que en la imagen anterior.
 
 **Imagen 3:**
-- **Fondo:** Igual que en la imagen 1.
-- **Objetos nuevos:**
-  - Dos postes idénticos al anterior, ahora en el centro-izquierda.
-  - Tres pequeñas estructuras triangulares azules, situadas entre los postes.
-  - Un bloque de tierra marrón elevado, a la derecha de los postes, que parece ser una plataforma o obstáculo.
+- **Personaje principal:** El personaje naranja ha avanzado aún más hacia la derecha, ahora está más alejado de la estructura azul y blanca.
+- **Cambio observable:** La estructura azul y blanca está ahora más a la izquierda, y el personaje ha dejado de estar en el centro.
+- **Enemigos:** Los enemigos rojos y blancos siguen flotando en el fondo, pero su posición ha cambiado ligeramente.
+- **Fondo:** El fondo y la tierra mantienen la misma textura y patrón que en las imágenes anteriores.
 
-**Cambios entre imágenes:**
-- La posición de los postes y las estructuras triangulares cambia entre las imágenes.
-- La posición de los bloques de tierra elevados también cambia.
-- No hay elementos superpuestos ni artefactos visibles. Los contornos de los objetos son limpios y no presentan halos ni píxeles cortados. El fondo permanece igual en las áreas no cubiertas por los objetos.
+**Observaciones:**
+- **Movimiento del personaje:** El personaje se mueve hacia la derecha en todas las imágenes, lo que sugiere un avance continuo.
+- **Enemigos:** Los enemigos flotan en el fondo y parecen moverse ligeramente, pero no hay un patrón claro de movimiento.
+- **Elementos del entorno:** La estructura azul y blanca y los triángulos naranjas permanecen en el fondo, pero su posición relativa al personaje cambia.
+- **Contorno de los objetos:** Los contornos de los objetos son limpios y no hay bandas, halos ni píxeles cortados.
+- **Fondo:** El fondo permanece uniforme y no hay artefactos visibles.

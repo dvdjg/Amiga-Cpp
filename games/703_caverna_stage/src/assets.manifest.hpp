@@ -16,6 +16,11 @@ INCBIN(caverna_stage_assets_cave_tiles, "games/500_caverna/assets/cave_tiles.dat
 INCBIN(caverna_stage_assets_terrain_bank, "games/500_caverna/assets/terrain_bank.dat");
 INCBIN(caverna_stage_assets_terrain_tiles, "games/500_caverna/assets/terrain_tiles.dat");
 INCBIN(caverna_stage_assets_pal, "games/500_caverna/assets/caverna_palette.dat");
+INCBIN(caverna_stage_assets_player, "games/703_caverna_stage/assets/player.bpl");
+INCBIN(caverna_stage_assets_enemy1, "games/703_caverna_stage/assets/enemy1.bpl");
+INCBIN(caverna_stage_assets_enemy2, "games/703_caverna_stage/assets/enemy2.bpl");
+INCBIN(caverna_stage_assets_enemy3, "games/703_caverna_stage/assets/enemy3.bpl");
+INCBIN(caverna_stage_assets_bullet, "games/703_caverna_stage/assets/bullet.bpl");
 
 namespace caverna_stage_assets {
 
@@ -35,6 +40,21 @@ namespace caverna_stage_assets {
 [[nodiscard]] inline const eng::u16* pal_words() noexcept { return reinterpret_cast<const eng::u16*>(caverna_stage_assets_pal); }
 [[nodiscard]] inline eng::u32 pal_size() noexcept { return CAVERNA_STAGE_ASSETS_BLOB_SIZE(caverna_stage_assets_pal); }
 
+[[nodiscard]] inline const eng::u8* player_data() noexcept { return reinterpret_cast<const eng::u8*>(caverna_stage_assets_player); }
+[[nodiscard]] inline eng::u32 player_size() noexcept { return CAVERNA_STAGE_ASSETS_BLOB_SIZE(caverna_stage_assets_player); }
+
+[[nodiscard]] inline const eng::u8* enemy1_data() noexcept { return reinterpret_cast<const eng::u8*>(caverna_stage_assets_enemy1); }
+[[nodiscard]] inline eng::u32 enemy1_size() noexcept { return CAVERNA_STAGE_ASSETS_BLOB_SIZE(caverna_stage_assets_enemy1); }
+
+[[nodiscard]] inline const eng::u8* enemy2_data() noexcept { return reinterpret_cast<const eng::u8*>(caverna_stage_assets_enemy2); }
+[[nodiscard]] inline eng::u32 enemy2_size() noexcept { return CAVERNA_STAGE_ASSETS_BLOB_SIZE(caverna_stage_assets_enemy2); }
+
+[[nodiscard]] inline const eng::u8* enemy3_data() noexcept { return reinterpret_cast<const eng::u8*>(caverna_stage_assets_enemy3); }
+[[nodiscard]] inline eng::u32 enemy3_size() noexcept { return CAVERNA_STAGE_ASSETS_BLOB_SIZE(caverna_stage_assets_enemy3); }
+
+[[nodiscard]] inline const eng::u8* bullet_data() noexcept { return reinterpret_cast<const eng::u8*>(caverna_stage_assets_bullet); }
+[[nodiscard]] inline eng::u32 bullet_size() noexcept { return CAVERNA_STAGE_ASSETS_BLOB_SIZE(caverna_stage_assets_bullet); }
+
 /// Registra **todos** los assets del manifiesto en el `Assets` del juego, con su geometría.
 /// `Assets` es plantilla para no acoplar el header a `eng/api/assets.hpp` (lo incluye el juego).
 template <class Assets>
@@ -42,6 +62,11 @@ template <class Assets>
 	if (!a.add_tilemap("cave", cave_bank_words(), cave_bank_size() / 2u, 48u, cave_tiles_words(), 256u, 32u)) return false;
 	if (!a.add_tilemap("terrain", terrain_bank_words(), terrain_bank_size() / 2u, 48u, terrain_tiles_words(), 256u, 32u)) return false;
 	if (!a.template add<eng::PaletteTag>("pal", reinterpret_cast<const eng::u8*>(pal_words()), pal_size())) return false;
+	if (!a.add_bitmap("player", player_data(), player_size(), 16u, 16u, 2u, eng::graphics::PlaneLayout::Interleaved)) return false;
+	if (!a.add_bitmap("enemy1", enemy1_data(), enemy1_size(), 16u, 16u, 2u, eng::graphics::PlaneLayout::Interleaved)) return false;
+	if (!a.add_bitmap("enemy2", enemy2_data(), enemy2_size(), 16u, 16u, 2u, eng::graphics::PlaneLayout::Interleaved)) return false;
+	if (!a.add_bitmap("enemy3", enemy3_data(), enemy3_size(), 16u, 16u, 2u, eng::graphics::PlaneLayout::Interleaved)) return false;
+	if (!a.add_bitmap("bullet", bullet_data(), bullet_size(), 16u, 16u, 2u, eng::graphics::PlaneLayout::Interleaved)) return false;
 	return true;
 }
 

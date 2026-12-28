@@ -52,7 +52,19 @@ using StageTilemapMap = eng::playfield::FixedTileLayerMap<256u>;
 constexpr eng::playfield::ScrollConsts kStageTilemapScroll {16u, 16u, 240u, 240u * 3u, 3u};
 /// Motor DPF 3+3 del host para declaraciones `StageTilemap` (capacidades minimas sin actores).
 using StageTilemapWorld = eng::scene::TilemapWorld<eng::amiga::AmigaBackend, StageTilemapMap,
-						    kStageTilemapScroll, 2u, 2u, 1u, 1u, 4u, 2u>;
+						    kStageTilemapScroll, 24u, 20u, 1u, 1u, 48u, 4u>;
+/// Capacidad fija de actores sprite D de escenario (slots 0..15).
+constexpr eng::u8 kMaxStageSprites = 16u;
+/// Slot de actor sprite D: hoja (16x16x2 interleaved), posicion de pantalla y handles del DP.
+struct StageSpriteSlot {
+	bool active = false;             ///< actor ya materializado en el mundo.
+	bool pending = false;            ///< alta pedida en `init`, pendiente de materializar.
+	eng::Bitmap sheet {};            ///< asset 16x16x2 interleaved (vista Chip viva).
+	eng::s16 x = 0;                  ///< X actual de pantalla.
+	eng::s16 y = 0;                  ///< Y actual de pantalla.
+	eng::scene::SpriteId actor {};   ///< handle del director de sprites.
+	eng::scene::VisualId visual {};  ///< handle del visual registrado.
+};
 #endif
 
 /// **Aplicación que recibe un juego de escenario** (`StageApp`): envuelve el `App` real (o el de
@@ -89,6 +101,30 @@ public:
 	[[nodiscard]] bool set_tilemap(StageTilemap& layer) noexcept {
 		return m_owner.set_tilemap(layer);
 	}
+	/// Da de alta (o reemplaza) un actor sprite HW del mundo de escenario en `slot` (0..15).
+	/// La hoja es un `Bitmap` 16x16x2 interleaved (16 filas por frame, DAT/DATB; color 0
+	/// transparente); `x`/`y` son coordenadas de pantalla (p. ej. mundo - `scroll_x/y`).
+	/// \param slot indice fijo 0..15 del actor en el host.
+	/// \param sheet bitmap de arte del actor (se conserva la vista del asset).
+	/// \param x coordenada X de pantalla en pixeles.
+	/// \param y coordenada Y de pantalla en pixel-linea.
+	/// \return `true` si quedo registrado (se aplica al materializar el mundo DPF).
+	[[nodiscard]] bool add_sprite(eng::u8 slot, const eng::Bitmap& sheet, eng::s16 x,
+				      eng::s16 y) noexcept {
+		return m_owner.add_sprite(slot, sheet, x, y);
+	}
+	/// Mueve el sprite `slot` a la posicion de pantalla `(x, y)`.
+	/// \param slot indice 0..15.
+	/// \param x nueva X de pantalla en pixeles.
+	/// \param y nueva Y de pantalla en pixel-linea.
+	/// \return `true` si el slot estaba registrado y se movio.
+	bool move_sprite(eng::u8 slot, eng::s16 x, eng::s16 y) noexcept {
+		return m_owner.move_sprite(slot, x, y);
+	}
+	/// Retira el sprite `slot` (el visual del actor queda reservado en el host).
+	/// \param slot indice 0..15.
+	/// \return `true` si estaba activo y se retiro.
+	bool remove_sprite(eng::u8 slot) noexcept { return m_owner.remove_sprite(slot); }
 	/// Estado de entrada del frame (joystick/pads, ratón, teclado) rellenado por los ganchos del
 	/// host; el juego lo lee sin sondear registros.
 	/// \return referencia al `Input` del `App`.
@@ -243,7 +279,7 @@ public:
 			m_game.update(stage_app);
 		}
 #if defined(ENG_AMIGA)
-		if (m_ready && m_tilemap.valid() && m_tilemap_world != nullptr) {
+		if (m_ready && m_tilemap.valid() && m_tilemap_world.valid()) {
 			m_tilemap_world->set_camera(m_tilemap->scroll_x, m_tilemap->scroll_y);
 		} else if (m_ready && !m_dpf) {
 			const BackgroundLayer& main = main_layer();
@@ -305,6 +341,72 @@ public:
 		}
 		m_tilemap = Ref<StageTilemap> {layer};
 		return true;
+	}
+
+	/// Da de alta o reemplaza un actor sprite HW D (`slot` 0..15, hoja 16x16x2 interleaved).
+	/// En `init` queda pendiente hasta que el host materializa `TilemapWorld`; en `update` se
+	/// aplica directo. \param slot indice fijo; \param sheet bitmap 16x16x2; \param x,y pantalla.
+	/// \return `true` si la hoja es valida y el slot queda registrado.
+	[[nodiscard]] bool add_sprite(eng::u8 slot, const eng::Bitmap& sheet, eng::s16 x,
+				      eng::s16 y) noexcept {
+#if defined(ENG_AMIGA)
+		if (slot >= kMaxStageSprites || !sheet.valid()) {
+			return false;
+		}
+		StageSpriteSlot& s = m_sprites[slot];
+		s = StageSpriteSlot {};
+		s.sheet = sheet;
+		s.x = x;
+		s.y = y;
+		s.pending = true;
+		if (m_tilemap_world.valid()) {
+			return apply_sprite(slot);
+		}
+		return true;
+#else
+		(void)slot;
+		(void)sheet;
+		(void)x;
+		(void)y;
+		return false;
+#endif
+	}
+
+	/// Mueve el actor sprite D `slot` a `(x,y)` de pantalla.
+	/// \return `true` si el slot esta activo o pendiente.
+	bool move_sprite(eng::u8 slot, eng::s16 x, eng::s16 y) noexcept {
+#if defined(ENG_AMIGA)
+		if (slot >= kMaxStageSprites) return false;
+		StageSpriteSlot& s = m_sprites[slot];
+		if (!s.active && !s.pending) return false;
+		s.x = x;
+		s.y = y;
+		if (s.active && m_tilemap_world.valid()) {
+			return m_tilemap_world->move_actor(s.actor, x, y);
+		}
+		return true;
+#else
+		(void)slot;
+		(void)x;
+		(void)y;
+		return false;
+#endif
+	}
+
+	/// Retira el actor sprite D `slot` del mundo.
+	/// \return `true` si estaba activo.
+	bool remove_sprite(eng::u8 slot) noexcept {
+#if defined(ENG_AMIGA)
+		if (slot >= kMaxStageSprites) return false;
+		StageSpriteSlot& s = m_sprites[slot];
+		bool ok = true;
+		if (s.active && m_tilemap_world.valid()) ok = m_tilemap_world->remove_actor(s.actor);
+		s = StageSpriteSlot {};
+		return ok;
+#else
+		(void)slot;
+		return false;
+#endif
 	}
 
 	/// Registra una capa de fondo (`BackgroundLayer`) en la tabla fija del host. En host/contrato
@@ -637,6 +739,44 @@ private:
 		const eng::u16 id = static_cast<eng::u16>((glyph & 15u) | ((variant & 3u) << 4u));
 		return v.bank[id * v.bank_stride_words + static_cast<eng::u32>(row & 15u) * 3u + (plane & 3u)];
 	}
+	/// Registra el visual/actor pendiente de `slot` en el `TilemapWorld` ya materializado.
+	/// \param slot indice 0..15.
+	/// \return `true` si la hoja 16x16x2 es valida y el actor se creo.
+	[[nodiscard]] bool apply_sprite(eng::u8 slot) {
+		if (slot >= kMaxStageSprites || !m_tilemap_world.valid()) return false;
+		StageSpriteSlot& s = m_sprites[slot];
+		if (!s.pending || !s.sheet.valid()) return false;
+		const auto view = s.sheet.view();
+		if (!view.valid() || view.width != 16u || view.plane_count != 2u ||
+		    !view.interleaved() || view.height == 0u || (view.height & 15u) != 0u ||
+		    view.height > 128u) {
+			return false;
+		}
+		const eng::u16 frames = static_cast<eng::u16>(view.height / 16u);
+		eng::graphics::Visual v {};
+		v.pixels = eng::Span<const eng::u16> {
+			reinterpret_cast<const eng::u16*>(view.cdata()), view.byte_count() / 2u};
+		v.w = 16u;
+		v.h = 16u;
+		v.bitplanes = 2u;
+		v.layout = eng::graphics::VisualLayout::InterleavedDma;
+		v.frame_count = static_cast<eng::u8>(frames > 255u ? 255u : frames);
+		v.frame_stride = 16u * 4u;
+		const eng::scene::VisualId vid = m_tilemap_world->add_visual(v);
+		if (!vid.valid()) return false;
+		eng::scene::SpriteDesc desc {};
+		desc.content = eng::scene::SpriteVisualRef::simple(vid);
+		desc.hint.policy = eng::scene::SpritePolicy::Sprite;
+		desc.x = s.x;
+		desc.y = s.y;
+		const eng::scene::SpriteId aid = m_tilemap_world->add_actor(desc);
+		if (!aid.valid()) return false;
+		s.visual = vid;
+		s.actor = aid;
+		s.active = true;
+		s.pending = false;
+		return true;
+	}
 	/// Materializa la declaracion D `StageTilemap` en un `TilemapWorld` DPF 3+3 propiedad del `App`.
 	/// \tparam AppT tipo del `App`.
 	/// \param app aplicacion ya arrancada.
@@ -646,8 +786,8 @@ private:
 		StageTilemap& tm = *m_tilemap;
 		const auto& bg = tm.background.view();
 		const auto& fg = tm.foreground.view();
-		s_tilemap_bg = &bg;
-		s_tilemap_fg = &fg;
+		s_tilemap_bg = eng::Ref<const eng::playfield::TilemapView> {&bg};
+		s_tilemap_fg = eng::Ref<const eng::playfield::TilemapView> {&fg};
 		StageTilemapWorld& world = app.template own_world<StageTilemapWorld>();
 		auto& cfg = world.config();
 		cfg.fetch_mode = 0u;
@@ -700,13 +840,18 @@ private:
 			return false;
 		}
 		world.set_camera(tm.scroll_x, tm.scroll_y);
-		m_tilemap_world = &world;
+		m_tilemap_world = eng::Ref<StageTilemapWorld> {&world};
 		m_dpf = true;
 		m_ready = true;
+		for (eng::u8 i = 0u; i < kMaxStageSprites; ++i) {
+			if (m_sprites[i].pending && !apply_sprite(i)) {
+				return false;
+			}
+		}
 		return true;
 	}
-	static inline const eng::playfield::TilemapView* s_tilemap_bg = nullptr; ///< Banco D del mapa de fondo.
-	static inline const eng::playfield::TilemapView* s_tilemap_fg = nullptr; ///< Banco D del mapa de primer plano.
+	static inline eng::Ref<const eng::playfield::TilemapView> s_tilemap_bg {}; ///< Vista D del mapa de fondo.
+	static inline eng::Ref<const eng::playfield::TilemapView> s_tilemap_fg {}; ///< Vista D del mapa de primer plano.
 #endif
 
 	Game& m_game;                            ///< juego observado (no propietario).
@@ -715,7 +860,8 @@ private:
 	u8 m_layer_count = 0u;                   ///< capas registradas (0..`kMaxLayers`).
 	Ref<StageTilemap> m_tilemap {};          ///< mundo DPF D declarado por el juego (opcional).
 #if defined(ENG_AMIGA)
-	StageTilemapWorld* m_tilemap_world = nullptr; ///< mundo DPF propiedad del `App` (no propietario).
+	eng::Ref<StageTilemapWorld> m_tilemap_world {}; ///< mundo DPF propiedad del `App` (no propietario).
+	StageSpriteSlot m_sprites[kMaxStageSprites] {}; ///< actores sprite D (slots 0..15).
 	eng::Block<eng::TileBankTag> m_tilemap_bg_blocks {}; ///< banco interleaved PF1 (vive en el host).
 	eng::Block<eng::TileBankTag> m_tilemap_fg_blocks {}; ///< banco interleaved PF2 (vive en el host).
 #endif

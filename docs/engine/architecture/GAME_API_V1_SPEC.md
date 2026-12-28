@@ -363,6 +363,17 @@ struct eng::StageTilemap {
 - **Limites del corte (v1.2):** ventana 320x208, tile 16x16, 3 planos por campo, anillo 240, mapas de hasta 256x32 celdas y hasta 128 tiles; `valid()` rechaza geometrias fuera de rango y `set_tilemap` devuelve `false`. Es la base para migrar el mundo/tilemap de `500_caverna`; los actores/HUD/audio de 500 siguen pendientes de su adaptador D.
 - **Evidencia:** `games/703_caverna_stage` (corte D-only con assets de 500; staging 14..19 vaciado en el asset de 500) pasa `tools/check/game-quality-gate.sh` (60 s, 6/6, live capture, motion/VLM) y `api-contract`; `Tilemap::view()` es el acceso interno para adaptadores del host.
 
+### 6.3 Actores sprite HW de escenario (v1.2)
+
+```cpp
+bool StageApp::add_sprite(eng::u8 slot, const eng::Bitmap& sheet, eng::s16 x, eng::s16 y) noexcept;
+bool StageApp::move_sprite(eng::u8 slot, eng::s16 x, eng::s16 y) noexcept;
+bool StageApp::remove_sprite(eng::u8 slot) noexcept;
+```
+
+- **Semantica:** `slot` 0..15; `sheet` es un `Bitmap` asset 16x16x2 interleaved (16 filas por frame, DAT/DATB; color 0 transparente; `height` multiplo de 16 = numero de frames, sin animacion automatica en este corte). `x/y` son coordenadas de pantalla (tipicamente mundo - `scroll_x/scroll_y`). En `init` las altas quedan pendientes hasta que el host materializa `TilemapWorld`; en `update` se crean/mueven/retiran con `SpriteDirector` (`SpritePolicy::Sprite`, canales HW). Maximo 16 slots, 24 actores y 20 visuales en el mundo; al retirar un actor el visual queda reservado. El juego no ve `SpriteDirector`, `Visual` ni Copper.
+- **Evidencia:** `games/703_caverna_stage` usa 9 sprites HW (jugador + 8 enemigos) con bitmaps 16x16x2 generados desde `caverna_art`; gate 60 s **49,92 fps, 6/6, dispersion 0,66**, motion/VLM OK.
+
 ## 7. Entrada (`eng::Input`)
 
 ```cpp

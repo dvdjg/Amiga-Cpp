@@ -62,3 +62,7 @@ graphics/frame_plan.hpp
 # assets, util); SaveStore ya se separo en api/save.hpp. Se acepta mientras el resto no tenga
 # una frontera de consumidor propia.
 api/game_api_types.hpp
+
+# api/game_stage_runtime.hpp (922): host D de escenario con StageSurface/BackgroundLayer,
+# StageTilemap/DPF y actores HW D (703); pendiente partir en runtime + mundo/actores.
+api/game_stage_runtime.hpp

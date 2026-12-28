@@ -24,6 +24,51 @@
       "kind": "palette",
       "path": "games/500_caverna/assets/caverna_palette.dat",
       "colors": 32
+    },
+    {
+      "name": "player",
+      "kind": "bitmap",
+      "path": "games/703_caverna_stage/assets/player.bpl",
+      "width": 16,
+      "height": 16,
+      "planes": 2,
+      "layout": "interleaved"
+    },
+    {
+      "name": "enemy1",
+      "kind": "bitmap",
+      "path": "games/703_caverna_stage/assets/enemy1.bpl",
+      "width": 16,
+      "height": 16,
+      "planes": 2,
+      "layout": "interleaved"
+    },
+    {
+      "name": "enemy2",
+      "kind": "bitmap",
+      "path": "games/703_caverna_stage/assets/enemy2.bpl",
+      "width": 16,
+      "height": 16,
+      "planes": 2,
+      "layout": "interleaved"
+    },
+    {
+      "name": "enemy3",
+      "kind": "bitmap",
+      "path": "games/703_caverna_stage/assets/enemy3.bpl",
+      "width": 16,
+      "height": 16,
+      "planes": 2,
+      "layout": "interleaved"
+    },
+    {
+      "name": "bullet",
+      "kind": "bitmap",
+      "path": "games/703_caverna_stage/assets/bullet.bpl",
+      "width": 16,
+      "height": 16,
+      "planes": 2,
+      "layout": "interleaved"
     }
   ]
 }

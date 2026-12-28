@@ -1,6 +1,6 @@
 # 703 - CAVERNA STAGE (corte de migración D de 500)
 
-Corte inicial de migración de `500_caverna` a la ruta D de escenario/DPF: juego D-only (`<eng/api/game_api.hpp>` + `eng::run_stage_game`) que declara un `eng::StageTilemap` DPF 3+3 con los tilemaps/paleta de 500 (`cave`, `terrain`, `pal`) y deja que el host materialice `TilemapWorld`/Xlimited con scroll hardware (Copper/anillo/punteros), sin copias de pantalla completa ni cabeceras internas.
+Corte de migración de `500_caverna` a la ruta D de escenario/DPF: juego D-only (`<eng/api/game_api.hpp>` + `eng::run_stage_game`) con mundo `eng::StageTilemap` DPF 3+3 (cueva + terreno de 500), **jugador y ocho enemigos como sprites HW D**, colisión de cajas contra el tilemap, salto/gravedad y cámara con scroll hardware. Sin cabeceras internas, Copper/Blitter/planos en el juego ni copias de pantalla completa.
 
 ```bash
 bash ./tools/build/build-demo.sh games/703_caverna_stage --release
@@ -8,13 +8,15 @@ bash ./tools/run/run-demo.sh games/703_caverna_stage --config A500_release --wai
 bash tools/check/game-quality-gate.sh games/703_caverna_stage
 ```
 
-## Qué incluye este corte
+## Qué incluye
 
-- `StageTilemap`: `background` (`cave`), `foreground` (`terrain`), `palette` (`pal`) resueltos con `app.assets().tileset/tileset/palette`; geometría 320×208, tile 16×16, 3+3 planos, anillo 240 y cámara `scroll_x`/`scroll_y`.
-- Host DPF: `ScrollStageHost::set_tilemap` construye `TilemapWorld` propiedad del `App` con bancos D convertidos a bloques interleaved y callbacks de fila sobre el banco contiguo; el scroll lo hace el hardware/Copper por frame (0 jobs de juego por frame).
-- Entrada D: flechas/pads izquierda-derecha cambian dirección, arriba/abajo velocidad (2/4 px/frame); `Escape` llama `app.request_stop()`.
-- Assets de `500_caverna` reutilizados por manifiesto propio; `terrain_tiles.dat` de 500 corregido con las filas de staging 14..19 vac?as (antes aparec?a un bloque de terreno arriba a la derecha al hacer scroll de anillo; ver `VALIDATION.md`).
+- **Mundo DPF**: `StageTilemap` con `background` (`cave`), `foreground` (`terrain`) y `palette` (`pal`); 320×208, tile 16×16, 3+3 planos, anillo 240; `scroll_x`/`scroll_y` por cámara.
+- **Actores HW D**: `StageApp::add_sprite(slot, bitmap16x16x2, x, y)`, `move_sprite` y `remove_sprite`; 9 sprites (jugador + 8 enemigos) con bitmaps 16×16×2 interleaved (DAT/DATB) e índices de paleta de 500.
+- **Jugador**: caminar izquierda/derecha (2 px/frame), salto (Space/Up/fuego), gravedad y colisión AABB por celdas sólidas del `Tilemap` D; cámara con zona muerta/anclaje 152 y saturación al mapa (X 0..3776).
+- **Auto-demo**: sin entrada humana el jugador avanza y salta los montículos; cualquier dirección/salto toma el control.
+- **Entrada**: flechas/pads; `Escape` llama `app.request_stop()`.
+- **Assets**: tilemaps/paleta de 500 en manifiesto propio y 5 bitmaps de actores (player/enemy1-3/bullet) generados desde `caverna_art` (`tools/assets/gen-caverna-actors.cpp`); `terrain_tiles.dat` de 500 corregido con staging 14..19 vacío.
 
 ## Pendiente de la migración completa (no incluido aún)
 
-- Actores D de escenario (jugador, enemigos, proyectiles) sobre `TilemapWorld`/sprites HW; física/colisiones de 500; HUD de juego; audio; gates de 500. Este corte valida solo la ruta D de **mundo tilemap/DPF + cámara + scroll hardware** con presupuesto medido; el `main` de `500_caverna` sigue con la fachada interna `DpfWorld` hasta cerrar esa API de actores.
+- IA/patrulla y animación de enemigos, colisión jugador-enemigo, proyectiles y chispas (API de actores con más frames/bajas), HUD de juego, audio y gates de 500. `500_caverna/src/main.cpp` sigue sobre `DpfWorld` interno hasta cerrar esos puntos.

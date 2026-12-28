@@ -2,24 +2,27 @@
 
 ## Qué hace
 
-Corte D-only de la capa de mundo de `500_caverna`: muestra la cueva de fondo (`cave`), el terreno jugable (`terrain`) y el relieve de la paleta de 500 mediante un `eng::StageTilemap` DPF 3+3 declarado en el juego. El host `run_stage_game` construye `TilemapWorld`/Xlimited con los bancos de tiles del manifiesto y mueve la cámara con scroll hardware (Copper, anillo X/Y, punteros), sin copias de pixeles por frame. El scroll recorre el mapa horizontalmente (0..3776 px) en ping-pong; flechas/pads permiten invertir dirección o cambiar velocidad y `Escape` sale ordenadamente.
+Corte D-only de `500_caverna`: mundo tilemap DPF 3+3 con la cueva y el terreno de 500, un jugador controlable con salto/gravedad y colisión contra tiles sólidos, y ocho enemigos como sprites HW. La cámara sigue al jugador con scroll hardware (anillo X/Y de 240 px, Copper) sin copias de pantalla llena ni trabajo de blits del juego. El modo automático (sin entrada) avanza y salta los montículos para que la secuencia sea reproducible; flechas/pads izquierda-derecha mueven al jugador, Space/Up/fuego salta, Escape sale con `request_stop()`.
 
 ## Qué pretende demostrar
 
-1. **Ruta D de mundo/tilemap/DPF sin tipos internos**: `eng::StageTilemap` + `app.assets().tileset()` + `app.set_tilemap()` son suficientes para un mundo DPF 3+3 con bancos de tiles, paleta y cámara; el juego no nombra `TilemapWorld`, `DpfWorld`, `XlimitedScene`, planos, Copper ni Blitter.
-2. **Reutilización de contenido real de 500**: los mismos `cave_bank.dat`, `cave_tiles.dat`, `terrain_bank.dat`, `terrain_tiles.dat` y paleta que usa `500_caverna`, registrados con manifiesto generado (`assets.manifest.cpp`), sin `INCBIN` en la lógica.
-3. **Scroll hardware con presupuesto**: ningún blit de juego por frame; el motor Xlimited/DPF mantiene el anillo y la copperlist; se mide 50 Hz y 6/6 ventanas con `game-quality-gate.sh`.
-4. **Primer paso verificable de la migración**: deja la API D de mundo/DPF probada sobre assets de 500 y documenta el siguiente corte (actores/colisiones/HUD/audio) sin sustituir aún `main.cpp` de 500.
+1. **Mundo DPF D**: `StageTilemap` + `StageApp::set_tilemap` permiten a un juego D declarar dos `Tilemap`/`Palette` de 500 y obtener `TilemapWorld`/Xlimited con scroll hardware sin nombrar motores ni planos.
+2. **Actores HW D**: `add_sprite`/`move_sprite`/`remove_sprite` sobre bitmaps 16×16×2 interleaved (DAT/DATB) exponen el canal de sprites hardware del mundo DPF; el juego no ve `SpriteDirector`, `Visual` ni Copper.
+3. **Lógica de juego en D**: movimiento, salto, gravedad y colisión contra celdas sólidas usando `Tilemap::tile_at` y `eng::Collision`/AABB en el juego; la cámara mueve el mundo.
+4. **Presupuesto**: 0 jobs de Blitter del juego por frame; 9 sprites HW y DPF 3+3 con Copper; <= 142k ciclos/frame y 6/6 ventanas en 60 s.
+5. **Migración incremental de 500**: el corte usa los assets reales de 500; los puntos pendientes (IA/proyectiles/HUD/audio) quedan acotados para el siguiente corte.
 
 ## Elementos en pantalla
 
-- **PF1 (fondo)**: muro de cueva teal/gris con ladrillos, grietas, columnas y cristales (`cave`), 256×32 celdas de 16×16, DPF 3 planos.
-- **PF2 (terreno)**: césped superior, tierra con brillos y rocas (`terrain`, índice 0 transparente), 3 planos; las filas 14..19 del mapa (asset de 500 corregido) son staging vacío para el anillo de 240 px.
-- **Paleta**: 32 colores RGB444 de 500 (`caverna_palette.dat`).
-- **Overlay de host**: `CAVERNA STAGE 703 v1.1.<build>` + frame/FPS (compuesto por el host).
+- **PF1 (fondo)**: cueva de 500 (muro, grietas, columnas, cristales) en 256×32 celdas de 16×16, 3 planos.
+- **PF2 (terreno)**: césped, tierra con brillos y rocas, 3 planos; filas de staging 14..19 vacías en el asset de 500 corregido.
+- **Jugador**: sprite HW 16×16 (tipo 0 de `caverna_art`), naranja/blanco.
+- **Enemigos**: 8 sprites HW 16×16 con tipos 1..3 de `caverna_art` en posiciones de mundo de 500.
+- **Overlay de host**: `CAVERNA STAGE 703 v1.2.<build>` + frame/FPS.
 
 ## Evolución temporal
 
-- Al entrar, la cámara arranca en `scroll_x=64` y avanza 2 px/frame hacia la derecha; al llegar al máximo del mapa (3776 px) invierte la dirección (ping-pong) y el terreno/cueva se desplazan de forma continua sin saltos.
-- Flechas/pads izquierda-derecha fijan la dirección; arriba/abajo cambian la velocidad entre 4 y 2 px/frame; `Escape` pide terminar el bucle con `request_stop()`.
-- El anillo Y de 240 px permanece listo para el siguiente corte (cámara vertical/actores) aunque este corte mantiene `scroll_y=0`.
+- Al entrar, el jugador está en el suelo (y=112) y la cámara en scroll_x=48; en auto avanza 2 px/frame, salta automáticamente al detectar un tile sólido delante y la cámara lo sigue hasta el máximo del mapa (3776 px).
+- La gravedad es +1/frame y el salto -8/frame; la colisión horizontal/vertical se resuelve contra las celdas sólidas (tiles 2..13) de `terrain`.
+- Los enemigos permanecen en sus posiciones de mundo y se desplazan en pantalla con la cámara; cada frame se actualizan sus posiciones con `move_sprite`.
+- Flechas/pads desactivan el auto y controlan al jugador; `Escape` pide terminar el bucle.
