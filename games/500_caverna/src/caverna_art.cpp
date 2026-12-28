@@ -126,7 +126,10 @@ void build_map() {
 					tile = static_cast<eng::u16>(8u + ((x / 2u + y * 3u) & 3u));
 				}
 			}
-			g_cells[static_cast<eng::u32>(y) * kMapWidth + x] = tile;
+			// Filas 14..19 = staging del anillo de 240 px (no visibles): deben quedar
+			// vacias tambien en el asset; con terreno ahi el anillo lo asomaba arriba.
+			const bool staging = y >= 14u && y <= 19u;
+			g_cells[static_cast<eng::u32>(y) * kMapWidth + x] = staging ? 0u : tile;
 
 			eng::u16 bg = 0u;
 			const eng::u16 col = static_cast<eng::u16>(x % 32u);

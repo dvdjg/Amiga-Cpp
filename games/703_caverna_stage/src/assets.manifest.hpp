@@ -14,7 +14,7 @@
 INCBIN(caverna_stage_assets_cave_bank, "games/500_caverna/assets/cave_bank.dat");
 INCBIN(caverna_stage_assets_cave_tiles, "games/500_caverna/assets/cave_tiles.dat");
 INCBIN(caverna_stage_assets_terrain_bank, "games/500_caverna/assets/terrain_bank.dat");
-INCBIN(caverna_stage_assets_terrain_tiles, "games/703_caverna_stage/assets/terrain_tiles.dat");
+INCBIN(caverna_stage_assets_terrain_tiles, "games/500_caverna/assets/terrain_tiles.dat");
 INCBIN(caverna_stage_assets_pal, "games/500_caverna/assets/caverna_palette.dat");
 
 namespace caverna_stage_assets {
