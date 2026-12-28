@@ -1,0 +1,11 @@
+{
+  "capture": {
+    "settle_ms": 4200,
+    "interval_ms": 120,
+    "frames": 6
+  },
+  "fps": {
+    "duration_ms": 60000,
+    "require_all_core_windows": true
+  }
+}

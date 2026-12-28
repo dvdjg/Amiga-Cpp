@@ -54,7 +54,7 @@ struct OverScene;struct PlayScene : eng::Scene {
 	eng::s16 ball_vx_q = 576;
 	eng::s16 ball_vy_q = 192;
 	eng::u16 fire_cd = 0u;
-	eng::u16 ai_fire_cd = 40u;
+	eng::u16 ai_fire_cd = 880u;
 	eng::u16 left_stun = 0u;
 	eng::u16 right_stun = 0u;
 	bool auto_mode = true;
@@ -94,7 +94,7 @@ struct OverScene;struct PlayScene : eng::Scene {
 		ball_vx_q = 576;
 		ball_vy_q = 192;
 		fire_cd = 100u;
-		ai_fire_cd = 120u;
+		ai_fire_cd = 880u;
 		left_stun = right_stun = 0u;
 		auto_mode = true;
 		serve_left = false;
@@ -151,9 +151,8 @@ struct OverScene;struct PlayScene : eng::Scene {
 		if (left_stun > 0u) --left_stun;
 		if (right_stun > 0u) --right_stun;
 
-		const bool human = in.pad0.up || in.pad0.down || in.pad0.fire ||
-				   in.pad1.up || in.pad1.down || in.pad1.fire || in.mouse.dx != 0 ||
-				   in.mouse.dy != 0 || in.mouse.left_button ||
+		const bool human = in.pad0.up || in.pad0.down || in.pad1.up || in.pad1.down ||
+				   in.mouse.dx != 0 || in.mouse.dy != 0 ||
 				   in.key_held(eng::Key::Up) || in.key_held(eng::Key::Down) ||
 				   in.key_held(eng::Key::Return);
 		if (human) auto_mode = false;
@@ -164,8 +163,8 @@ struct OverScene;struct PlayScene : eng::Scene {
 			if (auto_mode) {
 				const eng::s16 target = static_cast<eng::s16>((ball_y_q >> 8) + kBall / 2);
 				const eng::s16 center = static_cast<eng::s16>(right_y + kPaddleH / 2);
-				if (center + 2 < target) right_y = static_cast<eng::s16>(right_y + 3);
-				else if (center > target + 2) right_y = static_cast<eng::s16>(right_y - 3);
+				if (center + 4 < target) right_y = static_cast<eng::s16>(right_y + 3);
+				else if (center > target + 4) right_y = static_cast<eng::s16>(right_y - 3);
 			} else if (right_stun == 0u) {
 				if (in.pad0.up || in.pad1.up || in.key_held(eng::Key::Up)) right_y = static_cast<eng::s16>(right_y - 3);
 				if (in.pad0.down || in.pad1.down || in.key_held(eng::Key::Down)) right_y = static_cast<eng::s16>(right_y + 3);
@@ -182,8 +181,8 @@ struct OverScene;struct PlayScene : eng::Scene {
 				const eng::s16 target = static_cast<eng::s16>((ball_y_q >> 8) + kBall / 2);
 				const eng::s16 center = static_cast<eng::s16>(left_y + kPaddleH / 2);
 				const eng::s16 speed = ball_vx_q < 0 ? 2 : 1;
-				if (center + 2 < target) left_y = static_cast<eng::s16>(left_y + speed);
-				else if (center > target + 2) left_y = static_cast<eng::s16>(left_y - speed);
+				if (center + 3 < target) left_y = static_cast<eng::s16>(left_y + speed);
+				else if (center > target + 3) left_y = static_cast<eng::s16>(left_y - speed);
 			}
 			left_y = eng::util::clamp<eng::s16>(left_y, kPaddleMin, kPaddleMax);
 			left_vy = static_cast<eng::s16>(left_y - old);
@@ -196,17 +195,18 @@ struct OverScene;struct PlayScene : eng::Scene {
 			}
 			return false;
 		};
-		const bool fire = !auto_mode && (in.pad0.fire || in.pad1.fire ||
-				  in.key_held(eng::Key::Return) || in.mouse.left_button);
-		if (fire && fire_cd >= (auto_mode ? 180u : 12u) && right_stun == 0u && !has_shot(1u)) {
+		const bool fire = in.pad0_pressed().fire || in.pad1_pressed().fire ||
+				  in.key_pressed(eng::Key::Return) || in.mouse_left_pressed();
+		if (fire && fire_cd >= 24u && right_stun == 0u && !has_shot(1u)) {
 			fire_cd = 0u;
 			(void)shots.spawn(static_cast<eng::s16>(kRightX - kBall),
-					  static_cast<eng::s16>(right_y + 14), -4, 0, 84u, 1u, 0u);
+					  static_cast<eng::s16>(right_y + 14), -8, 0, 42u, 1u, 0u);
 		}
-		if (!auto_mode && ai_fire_cd >= 220u && left_stun == 0u && !has_shot(0u)) {
+		const eng::u16 ai_period = auto_mode ? 900u : 300u;
+		if ((fire || !auto_mode) && ai_fire_cd >= ai_period && left_stun == 0u && !has_shot(0u)) {
 			ai_fire_cd = 0u;
 			(void)shots.spawn(static_cast<eng::s16>(kLeftX + kPaddleW),
-					  static_cast<eng::s16>(left_y + 14), 3, 0, 110u, 0u, 0u);
+					  static_cast<eng::s16>(left_y + 14), 8, 0, 42u, 0u, 0u);
 		}
 
 		(void)shots.step();

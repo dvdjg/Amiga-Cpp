@@ -2,10 +2,10 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-12-28T19:32:39.664Z
+- Fecha: 2026-12-28T22:48:40.719Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
 - Frames: frame_000.png, frame_001.png, frame_002.png, frame_003.png, frame_004.png, frame_005.png (6)
-- Secuencia: `out/run/701_pong/A500_release/seq_clean`
+- Secuencia: `out/run/701_pong/A500_release/live_sequence`
 
 ## Prompt (canónico, tools/analyze/vision-prompt.txt)
 
@@ -17,22 +17,30 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 
 **Análisis de las imágenes:**
 
-Las tres imágenes son idénticas. No hay cambios en la posición de los elementos, ni en la animación, ni en la calidad de los píxeles. Por lo tanto, no hay elementos que cambien entre imágenes, ni artefactos, ni defectos visibles.
+Las tres imágenes muestran una secuencia de un juego de *Pong* con un estilo retro-futurista espacial. El contenido visual es casi idéntico en las tres, con una única diferencia en la posición del objeto móvil.
 
-**Descripción de los elementos gráficos observables:**
+**Elementos gráficos fijos:**
 
-*   **Fondo:** Un espacio profundo de color azul oscuro, salpicado de píxeles brillantes que simulan estrellas. En el centro-derecha hay una mancha de píxeles púrpuras, y en la parte superior derecha, una mancha de píxeles azules más difusa.
-*   **Texto en la parte superior:**
-    *   En la esquina superior izquierda: "PONG 701 v1.1.16743 | F108 48.4FPS".
-    *   En la parte superior central: "PONG 701".
-    *   En la esquina superior derecha: tres cuadrados amarillos.
-*   **Elementos principales:**
-    *   **Palo izquierdo (azul cian):** Un rectángulo vertical de color azul cian, situado en el lado izquierdo de la pantalla. Tiene un contorno limpio y no muestra artefactos.
-    *   **Palo derecho (amarillo):** Un rectángulo vertical de color amarillo, situado en el lado derecho de la pantalla. Tiene un contorno limpio y no muestra artefactos.
-    *   **Planeta central:** Un círculo grande con un diseño de franjas horizontales (azul claro, azul oscuro y púrpura), situado en el centro-derecha. Tiene un contorno limpio.
-    *   **Pelotas:** Dos pequeños cuadrados blancos, situados en el centro de la pantalla, entre los palos. Están en movimiento, pero en todas las imágenes están en la misma posición, lo que sugiere que la animación no se ha iniciado o está detenida.
-*   **Fondo inferior:** Una serie de líneas horizontales y diagonales de color azul cian, que forman un patrón de rejilla. No hay artefactos ni píxeles cortados.
+*   **Fondo:** Un espacio profundo de color azul oscuro, salpicado de píxeles que simulan estrellas. En el centro-derecha hay una gran mancha de píxeles púrpuras, y en la parte superior derecha, una mancha más pequeña de píxeles azules.
+*   **Título y estadísticas:** En la esquina superior izquierda, se muestra el texto "PONG 701 v1.1.16770 | F188 49.9FPS".
+*   **Puntuación:** En la esquina superior derecha, hay tres cuadrados amarillos, que probablemente representan la puntuación.
+*   **Plataformas:** En la parte inferior, hay una estructura de líneas horizontales y diagonales de color cian, que actúa como una especie de campo o pista.
+*   **Objetos fijos:** A la izquierda, un rectángulo cian vertical. A la derecha, un rectángulo amarillo vertical. Entre ellos, un gran círculo con franjas horizontales (azul y morado).
+
+**Elemento en movimiento:**
+
+*   **Pelota:** Un pequeño cuadrado blanco que se mueve horizontalmente desde la izquierda hacia la derecha.
+*   **Cambio entre imágenes:**
+    *   **Imagen 1:** La pelota está cerca del centro de la pantalla, a la izquierda del círculo.
+    *   **Imagen 2:** La pelota ha avanzado hacia la derecha, ahora está más cerca del centro.
+    *   **Imagen 3:** La pelota ha avanzado aún más hacia la derecha, ahora está más cerca del rectángulo amarillo.
+
+**Observaciones sobre el contorno y el fondo:**
+
+*   El contorno de la pelota es limpio, sin halos ni artefactos. No hay píxeles cortados ni colgando en los bordes.
+*   El fondo inmediatamente alrededor de la pelota se ve igual que en las otras imágenes, lo que indica que el objeto no tapa un rectángulo de color uniforme, sino que simplemente se mueve sobre el fondo estrellado.
+*   No hay elementos superpuestos ni incompletos. La secuencia es coherente y muestra el movimiento de la pelota en una dirección constante.
 
 **Conclusión:**
 
-Las tres imágenes son exactamente iguales. No hay movimiento, cambios ni artefactos visibles. Todos los elementos gráficos están bien definidos, sin restos de su posición anterior ni píxeles cortados. El fondo se ve igual en todas las áreas, incluso donde los objetos están.
+Las imágenes muestran una secuencia temporal de un juego de *Pong* en un entorno espacial. La única variación observable es el desplazamiento de la pelota hacia la derecha en cada imagen, lo que indica que el juego está en curso. Todo el resto del escenario permanece fijo.

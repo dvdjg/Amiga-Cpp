@@ -13,10 +13,10 @@ node tests/contract/api_v1/run.mjs
 ## Controles
 
 - **Pad 0 / pad 1 / teclado**: `Up`/`Down` o `key_held` mueven la pala derecha (también ratón en `mouse.dy`).
-- **Fuego / Return / clic izquierdo**: dispara bolt desde la pala derecha; la IA también dispara.
+- **Fuego / Return / clic izquierdo** (flanco, no mantenido): dispara un bolt desde la pala derecha; la IA responde con otro bolt al pulsar o cada ~18 s en auto-demo (cada ~6 s con control humano).
 - **Fuego / Return / cualquier pulsación**: inicia la partida desde el título y vuelve al título desde game over.
 - **Escape**: sale ordenadamente con `app.request_stop()`.
-- **Auto-demo**: tras entrar en juego, si no hay entrada humana la pala derecha sigue la bola con zona muerta y la IA también; cualquier dirección, fuego o ratón toma el control. La IA izquierda tiene 24 px de pala y 3 vidas el jugador (pips sprite).
+- **Auto-demo**: tras entrar en juego, si no hay dirección/ratón humano la pala derecha sigue la bola con zona muerta (4 px) y la IA también (3 px); mover dirección o ratón toma el control. El fuego no desactiva el auto: se puede disparar mientras el auto-demo pilota.
 
 ## Implementación D
 
@@ -30,4 +30,4 @@ node tests/contract/api_v1/run.mjs
 
 - Builds debug/release OK; `api-contract` limpio; `analyze-fps` 20 s **PASS 49,92 fps mediana, 6/6 ventanas, dispersión 0,80**; secuencia+VLM/motion-audit PASS; tamaño release ~281 KB (< 550 KB).
 - **No incluye scroll/DPF de fondo**: las copias bitmap de pantalla completa por frame costaban >400k ciclos (17 fps) y las estrellas como objetos sueltos bajaban a ~40 fps; el fondo estático con restauración por regiones es la solución actual. El scroll de fondo real (DPF/hardware fine scroll) queda para el host de escenario (`run_stage_game` con `BackgroundLayer`) o una futura ruta D de scroll.
-- Los disparos no se disparan en auto-demo para no comprometer el presupuesto de 50 fps; se activan con fuego/Return/clic humano y se validan en contrato (`projectiles.cpp`).
+- Los disparos son edge-trigger (un bolt por pulsación; `has_shot` limita a uno por bando, vida 42 frames, velocidad 8 px/frame, cooldown 24). En auto-demo sin fuego no hay bolts; con clic/fuego se validan por captura live (`analyze-shots.sh` -> `directed_shots.mjs` + `shots_flow.mjs`).

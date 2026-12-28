@@ -435,8 +435,8 @@ private:
 			.view_w = main.view_w,
 			.view_h = main.view_h,
 			.planes = src.plane_count,
-			// DDF con una palabra de guarda a la izquierda para el scroll fino por píxel.
-			.fetch_bytes = static_cast<u16>(main.view_w / 8u + 4u),
+			// DDF $30/$D0: 42 B para 320 px visibles (incluye la palabra de guarda del scroll fino).
+			.fetch_bytes = static_cast<u16>(main.view_w / 8u + 2u),
 			.palette = m_palette,
 			.copper_bytes = 4096u,
 		};

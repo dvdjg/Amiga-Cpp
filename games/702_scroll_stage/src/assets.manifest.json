@@ -1,0 +1,14 @@
+{
+  "namespace": "scroll_stage_assets",
+  "assets": [
+    {
+      "name": "bg",
+      "kind": "bitmap",
+      "path": "out/assets/702_scroll_stage/bg.bpl",
+      "width": 640,
+      "height": 256,
+      "planes": 3,
+      "layout": "interleaved"
+    }
+  ]
+}
