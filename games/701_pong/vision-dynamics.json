@@ -1,0 +1,98 @@
+{
+  "content": {
+    "x": 76,
+    "y": 36,
+    "scale": 2,
+    "width": 320,
+    "height": 256
+  },
+  "diff_threshold": 24,
+  "min_frames": 4,
+  "require_motion": true,
+  "max_duplicate_pairs": 1,
+  "min_changed_pairs": 3,
+  "min_changed_ratio": 0.0001,
+  "tracks": [
+    {
+      "name": "ball",
+      "colors": [
+        "#ffffff"
+      ],
+      "tolerance": 10,
+      "roi": [
+        0,
+        32,
+        300,
+        216
+      ],
+      "min_pixels": 20,
+      "max_pixels": 1000,
+      "max_bbox": 20,
+      "pick": "nearest",
+      "expect": {
+        "min_visible_frames": 2,
+        "min_total_travel_px": 10,
+        "max_step_px": 40,
+        "stuck_px": 1,
+        "max_stuck_frames": 2
+      }
+    },
+    {
+      "name": "paddle_left",
+      "colors": [
+        "#00ffff"
+      ],
+      "tolerance": 8,
+      "roi": [
+        16,
+        32,
+        32,
+        224
+      ],
+      "min_pixels": 100,
+      "max_pixels": 2000,
+      "max_bbox": 40,
+      "pick": "largest",
+      "expect": {
+        "min_visible_frames": 5,
+        "min_total_travel_px": 2,
+        "max_step_px": 48,
+        "stuck_px": 1,
+        "max_stuck_frames": 6
+      }
+    },
+    {
+      "name": "paddle_right",
+      "colors": [
+        "#ff8800"
+      ],
+      "tolerance": 8,
+      "roi": [
+        280,
+        32,
+        24,
+        224
+      ],
+      "min_pixels": 100,
+      "max_pixels": 2000,
+      "max_bbox": 40,
+      "pick": "largest",
+      "expect": {
+        "min_visible_frames": 5,
+        "min_total_travel_px": 0,
+        "max_step_px": 48,
+        "stuck_px": 1,
+        "max_stuck_frames": 12
+      }
+    }
+  ],
+  "ollama": {
+    "expect": "videojuego PONG con dos palas verticales, una pelota blanca que se mueve y rebota, marcador de vidas naranja y HUD PONG; sin artefactos ni objetos cortados",
+    "expect_bounce": false
+  },
+  "capture": {
+    "wait_ms": 8000,
+    "frames": 8,
+    "interval_ms": 150
+  }
+}
