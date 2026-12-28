@@ -13,7 +13,7 @@ using namespace eng;
 
 namespace {
 
-alignas(16) u8 g_chip[512 * 1024];
+alignas(16) u8 g_chip[2 * 1024 * 1024];
 
 MemoryManager make_memory() {
 	MemoryManager mem;
@@ -48,8 +48,11 @@ int main() {
 
 	graphics::composition::Scene s;
 	copper::PatchHandle sky {};
+	// Doble buffer: el PatchHandle escribe en el bloque inactivo (DT-032 protege el activo).
+	auto r1 = graphics::composition::planar(320, 256, 4);
+	r1.buffers = 2;
 	const bool composed = graphics::composition::compose(
-		s, mem, graphics::composition::planar(320, 256, 4), graphics::composition::ocs_a500,
+		s, mem, r1, graphics::composition::ocs_a500,
 		graphics::composition::display(0x2c81, 0x2cc1, 0x0038, 0x00d0, 0x4200),
 		graphics::composition::palette(eng::PaletteWords {pal, 4}, 0, 4),
 		// Etapa propia: emite un MOVE parcheable (p. ej. el color de fondo por frame).
@@ -63,6 +66,7 @@ int main() {
 	check(s.scheduler().words_used() > 0u, "la copperlist tiene palabras");
 
 	check(sky.valid(), "la etapa emitio un PatchHandle valido");
+	s.plan().flip(); // el handle queda en el bloque inactivo (DT-032 protege el activo)
 	sky.set(0x0abcu);
 	const u16* words = s.scheduler().data();
 	check(words[sky.slot.data_word()] == 0x0abcu, "el PatchHandle parchea el color por frame");
@@ -138,8 +142,10 @@ int main() {
 		graphics::composition::PaletteZone {16, eng::PaletteWords {pal, 4}, 0, 4},
 		graphics::composition::PaletteZone {32, eng::PaletteWords {pal, 4}, 0, 4},
 	};
+	auto r6 = graphics::composition::planar(320, 256, 4);
+	r6.buffers = 2;
 	const bool ok6 = graphics::composition::compose(
-		s6, mem, graphics::composition::planar(320, 256, 4), graphics::composition::ocs_a500,
+		s6, mem, r6, graphics::composition::ocs_a500,
 		graphics::composition::display(graphics::composition::kPal320x256, graphics::composition::kBplcon0_4Planes),
 		graphics::composition::palette_zones(
 			eng::Span<const graphics::composition::PaletteZone> {zones2, 2},
@@ -147,6 +153,7 @@ int main() {
 	check(ok6 && s6.ok(), "escena con zonas de paleta parcheables compone");
 	check(bindings[1].line == 32u && bindings[1].count == 4u, "los bindings de zona son correctos");
 	const copper::PatchHandle zone_h = graphics::composition::zone_color(s6.scheduler(), bindings[1], 2);
+	s6.plan().flip();
 	zone_h.set(0x0aaau);
 	const u16* zwords = s6.scheduler().data();
 	check(zwords[zone_h.slot.data_word()] == 0x0aaau, "un color de zona se parchea por frame");
@@ -158,13 +165,16 @@ int main() {
 		{copper::Register::BPL1MOD, 0x0040},
 		{copper::Register::BPL2MOD, 0x0040},
 	};
+	auto r7 = graphics::composition::planar(320, 256, 4);
+	r7.buffers = 2;
 	const bool ok7 = graphics::composition::compose(
-		s7, mem, graphics::composition::planar(320, 256, 4), graphics::composition::ocs_a500,
+		s7, mem, r7, graphics::composition::ocs_a500,
 		graphics::composition::display(graphics::composition::kPal320x256, graphics::composition::kBplcon0_4Planes),
 		graphics::composition::patchable_zone(
 			40, eng::Span<const graphics::composition::PatchSlot> {mod_slots, 2}, &mod_zone));
 	check(ok7 && s7.ok(), "zona parcheable generica (offsets de scanline) compone");
 	const copper::PatchHandle mod_h = mod_zone.handle(s7.scheduler(), 0);
+	s7.plan().flip();
 	mod_h.set(0x0050u);
 	const u16* mw = s7.scheduler().data();
 	check(mw[mod_h.slot.data_word()] == 0x0050u, "un offset BPL1MOD se parchea por frame");

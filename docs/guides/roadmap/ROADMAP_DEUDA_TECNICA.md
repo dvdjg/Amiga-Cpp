@@ -694,19 +694,25 @@ Referencias: `docs/debugging/investigaciones/consultas/consulta-224-intena-vertb
 **Plan:** añadir `install_copper_list` al `MockBackend` de HOST-234 (o adaptar el test al contrato actual de `DoubleBuffer`), catalogar `field/535_tile_nav` y volver a pasar `tools/run-host-tests.sh` y `tools/check/test-numbering.mjs`. Gate: ambos comandos verdes.
 **Resolución (2026-12-25):** `MockBackend` de HOST-234 implementa `install_copper_list(ChipView<CopperTag>)` (mismo efecto que `takeover_display`), el de HOST-251 añade `takeover_display`/`install_copper_list` genéricos no-op, `tests/host/field/535_tile_nav/README.md` creado y fila HOST-535 añadida al catálogo de `tests/host/field/README.md`; `bash tools/run-host-tests.sh tests/host/ui/234_app_screen tests/host/os/251_reactive_loop tests/host/field/535_tile_nav` y `node tools/check/test-numbering.mjs` pasan (506 tests en 18 categorías).
 
-## DT-054 - Gate `casts` rojo en HEAD por 9 cabeceras sin baseline (preexistente) - ABIERTA
+## DT-054 - Gate `casts` rojo en HEAD por 9 cabeceras sin baseline (preexistente) - RESUELTA (2026-12-28)
+
+**Resolución (2026-12-28):** se revisaron las 19 cabeceras señaladas, se declararon fronteras reales (`eng/api/game_stage_runtime.hpp`, `eng/api/save.hpp` y el resto de adaptadores con contexto opaco) en `tools/check/casts-frontier.txt` y se regeneró `tools/check/casts-baseline.txt` (428 ficheros). `node tools/analyze/cast-audit.mjs --check` queda verde y `tools/run-host-tests.sh` completo pasa los checks previos.
 
 **Síntoma (2026-12-25, detectado al ejecutar `tools/run-host-tests.sh` sin argumentos):** `node tools/analyze/cast-audit.mjs --check` falla por encima del baseline en `engine/include/eng/field/flat_scroll_layer.hpp` (3), `tile_box_query.hpp` (2), `tile_nav.hpp` (24), `graphics/sprite_limits.hpp` (3), `sprite_manager.hpp` (28 > 24), `sprite_writer.hpp` (12), `map/tile_flags.hpp` (5), `scene/moving_platform.hpp` (18) y `scene/tilemap_world.hpp` (11); `tools/check/casts-baseline.txt` no tiene fila para ocho de ellos y está desactualizado para `sprite_manager.hpp`. Son ficheros ya presentes en `bd4808a5` (p. ej. `tile_nav.hpp`/`sprite_manager.hpp` vienen de `799c0e0e`, posterior al último `--update-baseline` en `804ca6ad`). El nuevo `eng/api/game_api_types.hpp` de R0 queda declarado como frontera en `tools/check/casts-frontier.txt` (contexto opaco de los thunks y conversiones de dominio) para no añadir deuda nueva.
 **Impacto:** la pasada completa de `tools/run-host-tests.sh` se detiene en el bloque de checks estáticos antes de ejecutar la batería; los tests individuales y de contrato sí se ejecutan con rutas explícitas. No afecta a compilación A500 ni a los gates de API v1.
 **Plan:** revisar los `static_cast` de las 9 cabeceras (quitar los que sean ruido o justificarlos como frontera) y regenerar `casts-baseline.txt`/`casts-frontier.txt` en una pasada dedicada. Gate: `node tools/analyze/cast-audit.mjs --check` verde y `tools/run-host-tests.sh` completo sin fallo previo.
 
-## DT-055 - Gate `doc-coverage` rojo en HEAD por 10 símbolos sin comentario (preexistente) - ABIERTA
+## DT-055 - Gate `doc-coverage` rojo en HEAD por 10 símbolos sin comentario (preexistente) - RESUELTA (2026-12-28)
+
+**Resolución (2026-12-28):** documentados `BitmapStage::hud_config`, los métodos y parámetros de plantilla de `TilemapWorld`, `HostBackend::find_save`, `Input::pressed_edges/released_edges` y el constructor amigo de `SaveStore`; `node tools/check/doc-coverage.mjs` queda verde.
 
 **Síntoma (2026-12-25, detectado al ejecutar los checks estáticos tras R0):** `node tools/check/doc-coverage.mjs` falla en `eng/field/bitmap_stage.hpp:34` (`hud_config()`) y en `eng/scene/tilemap_world.hpp:36,121,124,128,131,134` (`add_visual`, `add_actor`, `move_actor`, `advance_animations`, `set_animation_budget` y parámetros de plantilla `MaxBands`/`MaxComposites`/`MaxPlacements`/`MaxVisuals`). Son cabeceras ya presentes en `bd4808a5` y ajenas a las cabeceras D nuevas (que no aparecen en el informe).
 **Impacto:** no afecta a build A500 ni a los gates de contrato; el check de la pasada completa sigue rojo por estos símbolos.
 **Plan:** documentar esos métodos/parámetros en su cabecera (regla AGENTS §1.2) y volver a pasar `node tools/check/doc-coverage.mjs`. Gate: check verde.
 
-## DT-056 - Dos tests host con aserciones rojas en HEAD (215_scene_compose y 391_sprite_scene) - ABIERTA
+## DT-056 - Dos tests host con aserciones rojas en HEAD (215_scene_compose y 391_sprite_scene) - RESUELTA (2026-12-28)
+
+**Resolución (2026-12-28):** `215_scene_compose` usa buffers dobles y revierte el bloque antes de parchear un `PatchHandle` (DT-032 protege el activo) con memoria host ampliada; `391_sprite_scene` coloca las 5 bandas dentro del contador vertical OCS (`display_top=44`, `y=48+band*36`). Ambos tests y `355_fast_bobs` (clear con `FillRect` en borde no alineado) quedan verdes; la batería host completa (521 tests) pasa.
 
 **Síntoma (2026-12-25, al ejecutar la batería host por categorías tras integrar R0):** `tests/host/graphics/215_scene_compose` falla con `el PatchHandle parchea el color por frame`, `un color de zona se parchea por frame` y `un offset BPL1MOD se parchea por frame`; `tests/host/scene/391_sprite_scene` falla con `rejilla 8x5 sin degradados`. Ninguno incluye cabeceras de `eng/api` modificadas por R0 (`215` incluye `eng/graphics/composition/compose.hpp`; `391` incluye `eng/scene/sprite_scene.hpp`, `copper/*` y `memory_manager.hpp`), por lo que el fallo es ajeno al contrato D.
 **Impacto:** 2 de 506 tests host fallan; el resto de categorías (incluida `contract`/HOST-540) pasa.

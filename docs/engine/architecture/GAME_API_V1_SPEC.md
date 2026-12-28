@@ -1,6 +1,6 @@
-# Especificación de la API de juego 2D v1 (nivel D) — v0.1 congelada
+# Especificación de la API de juego 2D v1 (nivel D) — v1.0 congelada
 
-**Versión:** v0.1 (congelada en R0 el 2026-12-25) · **Owner:** H0 (contrato e integración) · **Ámbito:** juegos 2D para Amiga 500/OCS sobre el engine C++ de este repositorio.
+**Versión:** v1.0 (congelada el 2026-12-28; base v0.1 de R0) · **Owner:** H0 (contrato e integración) · **Ámbito:** juegos 2D para Amiga 500/OCS sobre el engine C++ de este repositorio.
 
 Este documento fija la **superficie inicial de Developer API (nivel D)** del `ROADMAP_API_JUGADOR_V1.md` §3.2: firmas exactas, semántica, errores, política de audio, reglas de assets y ejemplos compilables. Es el contrato que consumen los juegos (empezando por `games/700_arkanoid`) y el límite de lo que el juego puede nombrar: cualquier símbolo nuevo entra por `out/coordination/api_v1/GAPS.md` y solo se incorpora tras una decisión `ACCEPTED` en `DECISIONS.md`.
 
@@ -152,7 +152,7 @@ struct eng::Scene {
 
 Ejemplo compilable completo: `tests/contract/api_v1/lifecycle.cpp` (título→juego→game over con texto, puntuación y vidas).
 
-### 3.5 Guardado (`eng::SaveStore`)
+### 3.5 Guardado (`eng::SaveStore`, `eng/api/save.hpp`)
 
 ```cpp
 enum class eng::SaveStatus : eng::u8 { Ok, Missing, IoError, Corrupt, TooLarge, Invalid };
@@ -477,7 +477,7 @@ Compilación y ejecución de host (valida tipos y ciclo de vida contra el engine
 ```text
 node tests/contract/api_v1/run.mjs
 [api_v1] PASS: drawing.cpp -> OK: contrato v0.1 dibujo (todos los verbos de Screen + sprites/anim).
-[api_v1] PASS: input_audio_assets_util.cpp -> OK: contrato v0.1 input/audio/assets/util validados.
+[api_v1] PASS: input_audio_assets_util.cpp -> OK: contrato v1.0 input/audio/assets/util/save/collision validados.
 [api_v1] PASS: lifecycle.cpp -> OK: contrato v0.1 ciclo de vida (titulo -> juego -> game over).
 [api_v1] PASS: world_scene.cpp -> OK: contrato v0.1 mundo/camara/colision validados.
 [api_v1] OK: 4 ejemplo(s) de contrato compilan y ejecutan (host).
@@ -487,4 +487,4 @@ El comando del script es `g++ -std=gnu++23 -Iengine/include -Wall -Wextra -Werro
 
 ## 14. Congelación y cambios
 
-v0.1 queda **congelada** en R0: los juegos de referencia y los hilos H1–H7 no editan este contrato ni `game_api.hpp` sin pasar por `out/coordination/api_v1/GAPS.md`. Un hueco debe justificarse con código del juego de referencia (o de un consumidor real) e incluir firma, semántica, error y ejemplo compilable; el owner H0 responde `ACCEPTED`/`REJECTED`/`DEFERRED` en `DECISIONS.md` y, si se acepta, actualiza esta especificación, `game_api.hpp` y los ejemplos/tests en la misma pasada. Los cambios incompatibles solo pueden entrar en una v2.0 con decisión explícita.
+v1.0 queda **congelada**: los juegos de referencia y los hilos H1–H7 no editan este contrato ni `game_api.hpp` sin pasar por `out/coordination/api_v1/GAPS.md`. Un hueco debe justificarse con código del juego de referencia (o de un consumidor real) e incluir firma, semántica, error y ejemplo compilable; el owner H0 responde `ACCEPTED`/`REJECTED`/`DEFERRED` en `DECISIONS.md` y, si se acepta, actualiza esta especificación, `game_api.hpp` y los ejemplos/tests en la misma pasada. Los cambios incompatibles solo pueden entrar en una v2.0 con decisión explícita.

@@ -30,7 +30,11 @@ public:
 
 	[[nodiscard]] FlatScrollLayerConfig& config() noexcept { return m_layer.config(); }
 	[[nodiscard]] const FlatScrollLayerConfig& config() const noexcept { return m_layer.config(); }
+	/// Configuración editable del HUD del escenario (franja/overlay de sprites).
+	/// \return referencia a `FlatScrollHudConfig` del motor.
 	[[nodiscard]] FlatScrollHudConfig& hud_config() noexcept { return m_layer.hud_config(); }
+	/// Configuración del HUD del escenario en modo solo lectura.
+	/// \return referencia constante a `FlatScrollHudConfig` del motor.
 	[[nodiscard]] const FlatScrollHudConfig& hud_config() const noexcept {
 		return m_layer.hud_config();
 	}

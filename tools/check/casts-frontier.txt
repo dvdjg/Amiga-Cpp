@@ -38,3 +38,5 @@ engine/include/eng/map/tile_page_policy.hpp   # indices de chunk/pagina: aritmet
 engine/include/eng/map/paged_layer_view.hpp   # tile logico -> pagina/slot fisico: aritmetica u16 acotada por page_tiles
 engine/include/eng/api/game_api_types.hpp   # adaptador D v0.1: contexto opaco void*->Backend* en thunks y conversiones de dominio
 engine/include/eng/api/game_api_runtime.hpp   # arranque D: contexto opaco void*<->App*/GameApiHost* en ganchos y registro de manifiesto
+engine/include/eng/api/game_stage_runtime.hpp   # host de escenario D: contexto opaco void*<->App*/ScrollStageHost* en ganchos y game_assets
+engine/include/eng/api/save.hpp   # adaptador D: contexto opaco void*<->Backend* en thunks de SaveStore

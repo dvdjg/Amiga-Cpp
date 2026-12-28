@@ -57,3 +57,8 @@ graphics/render3d.hpp
 graphics/map_sprite.hpp
 graphics/bob.hpp
 graphics/frame_plan.hpp
+
+# api/game_api_types.hpp (1054): vocabulario D cohesivo (escena, sprites, mundo, input/KeyRepeat,
+# assets, util); SaveStore ya se separo en api/save.hpp. Se acepta mientras el resto no tenga
+# una frontera de consumidor propia.
+api/game_api_types.hpp

@@ -398,6 +398,9 @@ struct HostBackend {
 	};
 	HostSaveSlot saves[kSaveSlots] {};
 
+	/// Busca un slot de guardado por nombre en la caché simulada de host.
+	/// \param n nombre lógico del slot.
+	/// \return índice en `saves` o `kSaveSlots` si no existe.
 	u8 find_save(util::StringView n) const noexcept {
 		for (u8 i = 0u; i < kSaveSlots; ++i) {
 			if (!saves[i].used || saves[i].name[0] == '\0') continue;

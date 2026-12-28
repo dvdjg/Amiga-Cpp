@@ -241,7 +241,7 @@ int main() {
 	for (eng::u8 band = 0u; band < 5u; ++band) {
 		for (eng::u8 ch = 0u; ch < 8u; ++ch) {
 			eng::scene::ActorDesc g = d;
-			g.y = static_cast<eng::s16>(40u + band * 40u);
+			g.y = static_cast<eng::s16>(48u + band * 36u);
 			g.x = static_cast<eng::s16>(16u + ch * 36u);
 			g.preferred_channel = ch;
 			g.assign_rank = 1u;

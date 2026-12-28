@@ -31,7 +31,12 @@ namespace eng::scene {
 /// \tparam Backend backend concreto del `App`.
 /// \tparam MapT tipo de mapa de tiles (capacidad/geometría del mundo).
 /// \tparam SC constantes de geometría del scroll.
-/// \tparam MaxActors..MaxPaletteEvents capacidades del motor y del director de sprites.
+/// \tparam MaxActors capacidad máxima de actores del motor de sprites.
+/// \tparam MaxVisuals capacidad máxima de visuales registrados.
+/// \tparam MaxComposites composiciones simultáneas del motor.
+/// \tparam MaxBands bandas de palette/raster del motor.
+/// \tparam MaxPlacements colocaciones de sprites por frame.
+/// \tparam MaxPaletteEvents eventos de paleta por frame.
 /// \tparam Profile política del motor de scroll.
 template <class Backend, class MapT, playfield::ScrollConsts SC, eng::u16 MaxActors = 16u,
 	  eng::u16 MaxVisuals = 16u, eng::u16 MaxComposites = 1u, eng::u16 MaxBands = 1u,
@@ -118,19 +123,37 @@ public:
 	[[nodiscard]] eng::u16 world_height() const noexcept { return m_world_h; }
 
 	[[nodiscard]] eng::Span<eng::u16> sprite_words() noexcept { return m_engine.sprite_words(); }
+	/// Registra un visual (hoja de sprite) en el motor y devuelve su id.
+	/// \param visual visual con píxeles, dimensiones y frames.
+	/// \return id válido o inválido si no cabe.
 	[[nodiscard]] VisualId add_visual(const eng::graphics::Visual& visual) noexcept {
 		return m_engine.add_visual(visual);
 	}
+	/// Da de alta un actor en el director de sprites.
+	/// \param desc descripción del actor (visual, posición, política).
+	/// \return id del actor o inválido si no cabe.
 	[[nodiscard]] SpriteId add_actor(const SpriteDesc& desc) noexcept {
 		return m_engine.add_actor(desc);
 	}
+	/// Retira un actor por id.
+	/// \param id id devuelto por `add_actor`.
+	/// \return `true` si existía y se retiró.
 	[[nodiscard]] bool remove_actor(SpriteId id) noexcept { return m_engine.remove_actor(id); }
+	/// Mueve un actor a una nueva posición de pantalla.
+	/// \param id id del actor.
+	/// \param x nueva coordenada X (px de pantalla).
+	/// \param y nueva coordenada Y (px de pantalla).
+	/// \return `true` si el actor existe.
 	[[nodiscard]] bool move_actor(SpriteId id, eng::s16 x, eng::s16 y) noexcept {
 		return m_engine.move_actor(id, x, y);
 	}
+	/// Avanza las animaciones de los actores registrados.
+	/// \param ticks número de ticks de animación a avanzar.
 	void advance_animations(eng::u16 ticks = 1u) noexcept {
 		m_engine.advance_animations(ticks);
 	}
+	/// Fija el presupuesto de actualizaciones de animación por frame.
+	/// \param budget límites de actualizaciones de datos y BOB.
 	void set_animation_budget(const eng::ActorAnimationBudget& budget) noexcept {
 		m_engine.set_animation_budget(budget);
 	}

@@ -2,7 +2,7 @@
 
 <!-- generado por tools/analyze/vision-final.mjs; no editar a mano -->
 
-- Fecha: 2026-12-24T14:31:22.492Z
+- Fecha: 2026-12-28T11:33:38.761Z
 - Modelo: `qwen3-vl:8b-instruct-q8_0`
 - Frames: frame_000.png, frame_001.png, frame_002.png, frame_003.png (4)
 - Secuencia: `out/run/000_template/A500_release/sequence`
@@ -15,19 +15,18 @@ Las imágenes adjuntas van EN ORDEN TEMPORAL (si hay más de una). Describe con 
 
 ## Respuesta (cruda)
 
-Las dos imágenes son idénticas.
+**Imagen 1:**
+- **Fondo:** Un rectángulo azul sólido que ocupa toda la pantalla.
+- **Elemento central:** Un rectángulo verde sólido, horizontal, centrado en la pantalla. Su contorno es limpio, sin halos ni artefactos. El fondo inmediatamente alrededor es el azul uniforme.
+- **Texto inferior:** La palabra "TEMPLATE" en letras mayúsculas blancas, ubicada en la esquina inferior izquierda.
 
-**Descripción de los elementos gráficos:**
+**Imagen 2:**
+- **Fondo:** Igual que en la imagen 1, un rectángulo azul sólido.
+- **Elemento central:** El rectángulo verde está en la misma posición, contorno limpio, sin artefactos, y el fondo alrededor es azul uniforme.
+- **Texto superior:** Aparece una línea de texto en la esquina superior izquierda: "TEMPLATE v1.0.16700 | F60 49.3FPS". El texto es blanco y está superpuesto sobre el fondo azul.
+- **Texto inferior:** La palabra "TEMPLATE" en la esquina inferior izquierda permanece igual.
 
-*   **Fondo:** Un rectángulo de color azul intenso que ocupa toda la imagen.
-*   **Objeto central:** Un rectángulo horizontal de color verde brillante, centrado horizontalmente en la imagen. Está situado en la mitad superior del área visible.
-*   **Texto inferior:** En la esquina inferior izquierda, hay una línea de texto en color blanco que dice: `TEMPLATE v1.0.16220 F 0`.
-
-**Análisis de cambios y artefactos:**
-
-*   **Cambios entre imágenes:** No hay ningún cambio. Las dos imágenes son exactamente iguales.
-*   **Elementos extraños o defectuosos:** No se observan artefactos, parpadeos, recortes, píxeles cortados, bandas o halos alrededor de los objetos. Los contornos de los rectángulos son limpios y completos. El fondo inmediatamente alrededor de los objetos es uniforme y no muestra restos de posiciones anteriores. No hay elementos superpuestos ni incompletos.
-
-**Conclusión:**
-
-La imagen muestra una pantalla estática con un fondo azul, un rectángulo verde en el centro y texto en la esquina inferior izquierda. No hay movimiento ni cambio entre las dos imágenes proporcionadas.
+**Cambios entre imágenes:**
+- Se añade un texto en la esquina superior izquierda en la segunda imagen.
+- No hay cambios en la posición, forma ni apariencia del rectángulo verde central.
+- No hay parpadeos, recortes ni artefactos visibles en ninguna parte de las imágenes.

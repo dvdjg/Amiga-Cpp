@@ -125,7 +125,11 @@ void test_degrade_by_move() {
 	plan.clear();
 	const eng::u16 drawn = l.emit(plan, target());
 	check(drawn == 2u, "ambos pintados");
-	check(count_kind(plan, BlitJobKind::ClearRect) == 1u, "clear del area previa");
+	// El area previa empieza en x=56 (no alineada a 16): `clear_box` usa FillRect con
+	// mascaras de borde; el rectangulo alineado usaria ClearRect.
+	check(count_kind(plan, BlitJobKind::FillRect) == 1u &&
+		      count_kind(plan, BlitJobKind::ClearRect) == 0u,
+	      "clear del area previa (FillRect en borde no alineado)");
 	check(count_kind(plan, BlitJobKind::MaskedBobCookieCut) == 1u, "el movido degrada a cookie-cut");
 	check(count_kind(plan, BlitJobKind::OrBlob) == 1u, "el quieto sigue rapido");
 }

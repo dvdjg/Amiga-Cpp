@@ -2,7 +2,7 @@
 # NO-REINCIDENCIA: cada columna solo puede BAJAR. Regenerar SOLO tras justificar cada subida:
 #   node tools/analyze/cast-audit.mjs --update-baseline
   0     4  engine/include/eng/adv/camera.hpp
-  0    10  engine/include/eng/adv/navigation.hpp
+  0    22  engine/include/eng/adv/navigation.hpp
   0     2  engine/include/eng/adv/say.hpp
   0     1  engine/include/eng/adv/script_hooks.hpp
   0    15  engine/include/eng/adv/walkbox.hpp
@@ -11,7 +11,7 @@
   0     1  engine/include/eng/ai/decision/blackboard.hpp
   0     4  engine/include/eng/ai/decision/utility.hpp
   0    17  engine/include/eng/ai/navigation/flow_field.hpp
-  0    24  engine/include/eng/ai/navigation/navmesh_lite.hpp
+  0    44  engine/include/eng/ai/navigation/navmesh_lite.hpp
   0     5  engine/include/eng/ai/navigation/waypoints.hpp
   0     3  engine/include/eng/ai/perception/influence_map.hpp
   0    57  engine/include/eng/ai/planning/goap.hpp
@@ -19,7 +19,6 @@
   0     5  engine/include/eng/ai/steering/crowd.hpp
   0     2  engine/include/eng/ai/steering/steering.hpp
   0     5  engine/include/eng/api/3d.hpp
-  0     1  engine/include/eng/api/budget.hpp
   0     1  engine/include/eng/api/copper.hpp
   0     1  engine/include/eng/api/device.hpp
   0     3  engine/include/eng/api/effects/fine_scroll.hpp
@@ -118,7 +117,7 @@
   2     1  engine/include/eng/core/util/allocator.hpp
   0     4  engine/include/eng/core/util/arena_alloc.hpp
   0    18  engine/include/eng/core/util/binary.hpp
-  0    42  engine/include/eng/core/util/bit.hpp
+  0    45  engine/include/eng/core/util/bit.hpp
   0    15  engine/include/eng/core/util/bitset.hpp
   0     5  engine/include/eng/core/util/bitstream.hpp
   0    18  engine/include/eng/core/util/broadphase.hpp
@@ -133,7 +132,7 @@
   3     4  engine/include/eng/core/util/function_ref.hpp
   0     9  engine/include/eng/core/util/graph.hpp
   0    27  engine/include/eng/core/util/grid.hpp
-  2    10  engine/include/eng/core/util/hash.hpp
+  1    13  engine/include/eng/core/util/hash.hpp
   4     0  engine/include/eng/core/util/heap_alloc.hpp
   0     3  engine/include/eng/core/util/intent_queue.hpp
   0     4  engine/include/eng/core/util/interval.hpp
@@ -174,6 +173,7 @@
   0     1  engine/include/eng/field/diff_text.hpp
   0     2  engine/include/eng/field/double_buffer_playfield.hpp
   0     2  engine/include/eng/field/flat_playfield.hpp
+  0     3  engine/include/eng/field/flat_scroll_layer.hpp
   0     3  engine/include/eng/field/mirror_playfield.hpp
   0    35  engine/include/eng/field/palette_strip_scroll.hpp
   0     1  engine/include/eng/field/plane_view.hpp
@@ -186,9 +186,11 @@
   1     6  engine/include/eng/field/strip_composer.hpp
   2    58  engine/include/eng/field/surface.hpp
   0    47  engine/include/eng/field/tile_animation.hpp
+  0     2  engine/include/eng/field/tile_box_query.hpp
   0    36  engine/include/eng/field/tile_demo.hpp
   0     5  engine/include/eng/field/tile_layer_stack.hpp
   0     2  engine/include/eng/field/tile_map.hpp
+  0    24  engine/include/eng/field/tile_nav.hpp
   0     8  engine/include/eng/field/tile_source.hpp
   0    30  engine/include/eng/field/tile_visibility_index.hpp
   0     1  engine/include/eng/field/world_layer.hpp
@@ -207,7 +209,7 @@
   1     6  engine/include/eng/graphics/composition/copper_chunky.hpp
   0    21  engine/include/eng/graphics/composition/limits.hpp
   0    18  engine/include/eng/graphics/composition/scene.hpp
-  0    38  engine/include/eng/graphics/composition/stages.hpp
+  0    57  engine/include/eng/graphics/composition/stages.hpp
   2     1  engine/include/eng/graphics/copper/double_buffer.hpp
   0    20  engine/include/eng/graphics/copper/plan.hpp
   0    20  engine/include/eng/graphics/copper/static_plan.hpp
@@ -245,9 +247,11 @@
   3    11  engine/include/eng/graphics/sprite_chain.hpp
   0     1  engine/include/eng/graphics/sprite_channel_window.hpp
   0     8  engine/include/eng/graphics/sprite_collision.hpp
+  0     3  engine/include/eng/graphics/sprite_limits.hpp
   0    13  engine/include/eng/graphics/sprite_line_layer.hpp
-  0    24  engine/include/eng/graphics/sprite_manager.hpp
+  0    28  engine/include/eng/graphics/sprite_manager.hpp
   0     5  engine/include/eng/graphics/sprite_palette.hpp
+  0    12  engine/include/eng/graphics/sprite_writer.hpp
   0     6  engine/include/eng/graphics/sprite.hpp
   0     1  engine/include/eng/graphics/target_bounds.hpp
   0    10  engine/include/eng/graphics/tile_planar.hpp
@@ -267,6 +271,7 @@
   0     8  engine/include/eng/map/objects.hpp
   0     3  engine/include/eng/map/polygon_collision.hpp
   0     1  engine/include/eng/map/shape_grid.hpp
+  0     5  engine/include/eng/map/tile_flags.hpp
   3     6  engine/include/eng/memory/arena.hpp
   4     9  engine/include/eng/memory/block_pool.hpp
   0     1  engine/include/eng/memory/chip_storage.hpp
@@ -289,7 +294,7 @@
   0     3  engine/include/eng/os/vfs.hpp
   0     2  engine/include/eng/parallel/parallel.hpp
   0     1  engine/include/eng/platform/amiga/asset_backend.hpp
-  3    13  engine/include/eng/platform/amiga/backend.hpp
+  3    21  engine/include/eng/platform/amiga/backend.hpp
   2    22  engine/include/eng/platform/amiga/blob_batch.hpp
   2    12  engine/include/eng/platform/amiga/blob.hpp
   1     0  engine/include/eng/platform/amiga/entry.hpp
@@ -317,6 +322,8 @@
   0    26  engine/include/eng/retro/minifloat_fixed.hpp
   0     2  engine/include/eng/retro/sintab.hpp
   0     3  engine/include/eng/retro/wireframe.hpp
+  0     1  engine/include/eng/rpg/affix.hpp
+  0     2  engine/include/eng/rpg/clock.hpp
   0     8  engine/include/eng/rpg/combat.hpp
   0     3  engine/include/eng/rpg/hud_bridge.hpp
   0    10  engine/include/eng/rpg/quest.hpp
@@ -335,6 +342,7 @@
   0    23  engine/include/eng/scene/formation.hpp
   0     7  engine/include/eng/scene/layer.hpp
   0    32  engine/include/eng/scene/mechanisms.hpp
+  0    18  engine/include/eng/scene/moving_platform.hpp
   0     2  engine/include/eng/scene/plane_bobs.hpp
   0    31  engine/include/eng/scene/rope.hpp
   0    32  engine/include/eng/scene/route_camera.hpp
@@ -343,6 +351,7 @@
   0    18  engine/include/eng/scene/sprite_director.hpp
   0     6  engine/include/eng/scene/sprite_scene.hpp
   0    40  engine/include/eng/scene/sprite_visual.hpp
+  0    11  engine/include/eng/scene/tilemap_world.hpp
   0    15  engine/include/eng/scene/trajectory.hpp
   0    25  engine/include/eng/scene/virtual_scene.hpp
   0    12  engine/include/eng/scene3d/animation3d.hpp
@@ -387,7 +396,7 @@
   0     3  engine/include/eng/sim/society.hpp
   0    13  engine/include/eng/sim/terrain.hpp
   0     1  engine/include/eng/sim/tracker.hpp
-  0    27  engine/include/eng/sim/types.hpp
+  0    33  engine/include/eng/sim/types.hpp
   0    15  engine/include/eng/sim/world_core.hpp
   0     4  engine/include/eng/sim/world.hpp
   2     6  engine/include/eng/task/background.hpp

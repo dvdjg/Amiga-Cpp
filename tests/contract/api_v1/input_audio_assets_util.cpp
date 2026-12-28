@@ -19,6 +19,9 @@ struct ServiceState {
 	bool assets_checked = false;
 	bool input_read = false;
 	bool util_ok = false;
+	bool save_ok = false;
+	bool repeat_ok = false;
+	bool collision_ok = false;
 };
 
 /// Escena de servicios: audio por escena y lectura de entrada/assets/utilidades.
@@ -44,6 +47,13 @@ struct ServiceScene : eng::Scene {
 		(void)pal.get(eng::color_index(1u));
 		state->assets_checked = mus.valid() && smp.valid();
 		state->sfx_played = app.play_sfx("bounce") >= 0;
+		// Guardado D v1.0: round-trip en el almacén simulado de host.
+		const eng::u8 score[4] = {0x2au, 0x00u, 0x00u, 0x00u};
+		eng::u8 back[4] {};
+		auto& save = app.save();
+		const bool wrote = save.write("score", eng::Span<const eng::u8> {score, 4u}).ok();
+		const auto got = save.read("score", eng::Span<eng::u8> {back, 4u});
+		state->save_ok = wrote && got.ok() && got.bytes == 4u && back[0] == 0x2au;
 	}
 
 	void update(auto& app) {
@@ -62,7 +72,20 @@ struct ServiceScene : eng::Scene {
 		(void)dy;
 		(void)buttons;
 		(void)return_key;
+		(void)in.key_held(0x4cu);
 		state->input_read = true;
+
+		// KeyRepeat v1.0: pulsación inicial con la tecla mantenida.
+		eng::Input local {};
+		local.keys.held = static_cast<eng::u8>(eng::Key::Down);
+		eng::KeyRepeat repeat {};
+		state->repeat_ok = repeat.update(local) && local.key_held(static_cast<eng::u8>(eng::Key::Down));
+
+		// Collision::resolve v1.0: separación mínima en X.
+		const auto hit = eng::Collision::resolve(eng::Box {0, 0, 10u, 10u},
+							 eng::Box {5, 0, 10u, 10u});
+		state->collision_ok = hit.hit() && hit.axis == eng::Collision::Axis::X &&
+				      hit.dx == -5 && hit.dy == 0;
 
 		eng::util::Random rng {12345u};
 		const eng::u32 r = rng.next();
@@ -117,14 +140,16 @@ int main() {
 	}
 	const ServiceState& st = game.state;
 	if (!st.music_started || !st.sfx_defined || !st.sfx_played || !st.assets_checked ||
-	    !st.input_read || !st.util_ok || !st.music_stopped) {
-		std::printf("FAIL: servicios incompletos (%d %d %d %d %d %d %d)\n",
+	    !st.input_read || !st.util_ok || !st.music_stopped || !st.save_ok ||
+	    !st.repeat_ok || !st.collision_ok) {
+		std::printf("FAIL: servicios incompletos (%d %d %d %d %d %d %d %d %d %d)\n",
 			    st.music_started ? 1 : 0, st.sfx_defined ? 1 : 0,
 			    st.sfx_played ? 1 : 0, st.assets_checked ? 1 : 0,
 			    st.input_read ? 1 : 0, st.util_ok ? 1 : 0,
-			    st.music_stopped ? 1 : 0);
+			    st.music_stopped ? 1 : 0, st.save_ok ? 1 : 0,
+			    st.repeat_ok ? 1 : 0, st.collision_ok ? 1 : 0);
 		return 1;
 	}
-	std::printf("OK: contrato v0.1 input/audio/assets/util validados.\n");
+	std::printf("OK: contrato v1.0 input/audio/assets/util/save/collision validados.\n");
 	return 0;
 }
