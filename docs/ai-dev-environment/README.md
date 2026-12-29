@@ -7,6 +7,8 @@ Este árbol documenta las piezas que permiten trabajar sobre el engine Amiga 500
 ```text
 ai-dev-environment/
 ├── README.md                 # mapa, contratos y estado resumido
+├── agents-referencia-interna.md # AGENTS expandido (referencia histórica §0–§5, consulta bajo demanda)
+├── playbooks-operativos.md   # recetas por tarea: juego D, migración, optimización, bug, cierre
 ├── AMIGA_DEV_GUIDE.md        # guía transversal: toolchain, run, debug (GDB+canal), MCP, capturas, perfil, Ollama
 ├── DOC-MAP-PRINCIPAL.md      # navegación IA → documentación (leer primero)
 ├── project-map.md            # archivos y proyectos de alto valor
@@ -44,7 +46,7 @@ El estado comprobado de una instalación operativa (versiones de Ollama, binario
 
 ## Lectura inicial para una nueva IA
 
-El orden de lectura de arranque es **único** y vive en `AGENTS.md` («Cómo usar este documento»); su router y el `DOC-MAP-PRINCIPAL.md` remiten a todo lo demás. Recursos del **entorno** que un hilo nuevo debe tener localizados:
+El orden de lectura de arranque es **único** y vive en `AGENTS.md` («Cómo usar este documento»); su router y el `DOC-MAP-PRINCIPAL.md` remiten a todo lo demás. `AGENTS.md` es el contrato diario compacto; el texto completo histórico de reglas está en [`agents-referencia-interna.md`](agents-referencia-interna.md) y las recetas por tarea en [`playbooks-operativos.md`](playbooks-operativos.md) (consultar solo la sección necesaria). Recursos del **entorno** que un hilo nuevo debe tener localizados:
 
 - `docs/emulation/mcp-live-coding-workflow.md` — flujo vivo de edición/depuración con MCP.
 - `docs/emulation/WINUAE_SIDE_CHANNEL_DEBUG.md` — canal lateral: contratos y comandos.

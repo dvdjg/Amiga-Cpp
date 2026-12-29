@@ -12,6 +12,8 @@ Cuando termine la lectura contextual, puede abrir solo los enlaces que necesite.
 > nunca en duplicar. Solo cuando no exista nada equivalente se crea contenido
 > nuevo, y siempre en el sitio canónico (ver [STRUCTURE.md](../STRUCTURE.md)).
 
+> `AGENTS.md` es el contrato operativo diario; las referencias a `AGENTS.md §1.x`/`§2`/`§3` de este mapa se resuelven en [agents-referencia-interna.md](agents-referencia-interna.md), que conserva el texto expandido. Las recetas por tarea están en [playbooks-operativos.md](playbooks-operativos.md).
+
 ---
 
 ## 1. Protocolo previo a cualquier tarea

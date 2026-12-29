@@ -139,6 +139,7 @@ Código e ideas tomadas de terceros, con su licencia. Si incorporas código de u
 | Fuentes externas (manuales, cursos) | `reference/` |
 | Notas históricas sin limpiar | `legacy/` |
 | Operación IA, Ollama, evidencias y mapa de proyectos | `ai-dev-environment/` |
+| Contrato operativo diario, AGENTS expandido histórico y playbooks por tarea | `AGENTS.md`, `ai-dev-environment/agents-referencia-interna.md`, `ai-dev-environment/playbooks-operativos.md` |
 | Navegación IA → documentación (qué leer antes de cada tarea) | `ai-dev-environment/DOC-MAP-PRINCIPAL.md` |
 
 > **Documentos nuevos → enlazarlos SIEMPRE en la tabla «Dónde va cada documento nuevo» de este índice** (es la única tabla de destino; `STRUCTURE.md` §10.1 remite aquí). Si además es regla dura de dominio, añadir fila en `AGENTS.md` §4; si un programador lo buscaría por tarea, en `DOC-MAP-PRINCIPAL.md` §3. Un documento sin enlace desde este índice se pierde para futuras sesiones.

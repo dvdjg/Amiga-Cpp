@@ -266,6 +266,20 @@ if [ -f "$ENTRYPOINTS_CHECK" ]; then
 	fi
 fi
 
+# --- AGENTS.md compacto: limite de tamano y enlaces a referencia/playbooks ---
+AGENTS_COMPACT_CHECK="$ROOT/tools/check/agents-compact.mjs"
+if [ -f "$AGENTS_COMPACT_CHECK" ]; then
+	if command -v node >/dev/null 2>&1; then
+		echo "== agents-compact =="
+		if ! node "$AGENTS_COMPACT_CHECK"; then
+			echo "agents-compact fallo: AGENTS.md crecio o perdio los enlaces/secciones de referencia." >&2
+			exit 1
+		fi
+	else
+		echo "node no disponible; se omite agents-compact." >&2
+	fi
+fi
+
 # --- Manifiestos de assets: el header generado debe coincidir con su JSON (ROADMAP_GAME_API 4) ---
 ASSET_MANIFESTS="$ROOT/tools/check/asset-manifests.mjs"
 if [ -f "$ASSET_MANIFESTS" ]; then

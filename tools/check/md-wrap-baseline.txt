@@ -1,6 +1,6 @@
 # Baseline del gate md-wrap (ver tools/check/md-wrap.mjs): documentos con hard-wrap
 # historico. NO-REINCIDENCIA: al reflowar un documento, borra su linea.
-    20 AGENTS.md
+    20 docs/ai-dev-environment/agents-referencia-interna.md
      4 assets/amiga/sprites/spr_layer/README.md
      5 assets/README.md
     39 demos/features/board/chess/amiga/123_chess_match/README.md

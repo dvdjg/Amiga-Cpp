@@ -235,6 +235,15 @@ if [ "${#ARGS[@]}" -eq 0 ] && [ -z "$CATEGORY" ]; then
 			exit 1
 		fi
 	fi
+	# AGENTS.md compacto: el detalle debe vivir en la referencia interna y playbooks.
+	AGENTS_COMPACT_CHECK="$ROOT/tools/check/agents-compact.mjs"
+	if [ -f "$AGENTS_COMPACT_CHECK" ] && command -v node >/dev/null 2>&1; then
+		echo "== agents-compact =="
+		if ! node "$AGENTS_COMPACT_CHECK"; then
+			echo "agents-compact fallo: AGENTS.md crecio o perdio los enlaces/secciones de referencia." >&2
+			exit 1
+		fi
+	fi
 	# Markdown sin hard-wrap: parrafos/items en UNA linea logica (AGENTS §1.2).
 	MD_WRAP_CHECK="$ROOT/tools/check/md-wrap.mjs"
 	if [ -f "$MD_WRAP_CHECK" ] && command -v node >/dev/null 2>&1; then
